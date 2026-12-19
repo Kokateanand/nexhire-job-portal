@@ -176,7 +176,7 @@ class PhonePeGatewayAdapter implements PaymentGatewayInterface {
         }
     }
 
-    private function request(string $method, string $url, array $headers, ?string $body = null): array {
+    protected function request(string $method, string $url, array $headers, ?string $body = null): array {
         if (!function_exists('curl_init')) {
             throw new RuntimeException('cURL extension is required for PhonePe gateway requests.');
         }

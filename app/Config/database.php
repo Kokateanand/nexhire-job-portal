@@ -30,6 +30,13 @@ if ($isTesting) {
         fwrite(STDERR, "\n[FATAL ERROR]: Refusing to execute database operations in test mode on production environment ({$targetEnv})!\n");
         exit(1);
     }
+    if (PHP_SAPI === 'cli') {
+        $selfContainedFile = dirname(__DIR__, 2) . '/tests/Support/SelfContainedTestBootstrap.php';
+        if (is_file($selfContainedFile)) {
+            require_once $selfContainedFile;
+            \Tests\Support\SelfContainedTestBootstrap::ensureReady();
+        }
+    }
 }
 
 $dbHost = (string) env('DB_HOST', '127.0.0.1');

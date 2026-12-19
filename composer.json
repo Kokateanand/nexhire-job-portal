@@ -31,5 +31,11 @@
     "require-dev": {
         "phpstan/phpstan": "^2.4",
         "phpunit/phpunit": "^12.5"
+    },
+    "scripts": {
+        "lint": "php tests/run_ci_all.php --only=lint",
+        "phpstan": "phpstan analyse -c phpstan.neon --memory-limit=1G --no-progress",
+        "test:unit": "phpunit -c phpunit.xml --testsuite Unit,Feature",
+        "test": "php tests/run_ci_all.php --throwaway"
     }
 }

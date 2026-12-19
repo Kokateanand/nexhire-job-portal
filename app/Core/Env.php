@@ -32,9 +32,6 @@ class Env {
         self::$rootDir = $rootDir ? rtrim($rootDir, '/\\') : dirname(__DIR__, 2);
         
         $envFile = self::$rootDir . '/.env';
-        if (!file_exists($envFile)) {
-            $envFile = self::$rootDir . '/.env.example';
-        }
 
         $isTesting = (defined('NEXHIRE_TEST_MODE') && NEXHIRE_TEST_MODE === true)
             || ((getenv('APP_ENV') ?: ($_ENV['APP_ENV'] ?? '')) === 'testing');
@@ -46,6 +43,11 @@ class Env {
                     $isTesting = true;
                 }
             }
+        }
+
+        // Only fall back to .env.example in non-testing runtimes (never inject sample prod defaults into CI/tests)
+        if (!file_exists($envFile) && !$isTesting) {
+            $envFile = self::$rootDir . '/.env.example';
         }
 
         // Fast OPcacheable compiled env cache for non-testing requests

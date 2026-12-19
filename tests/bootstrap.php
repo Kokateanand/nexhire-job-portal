@@ -78,6 +78,13 @@ if (class_exists(\App\Core\Env::class)) {
     \App\Core\Env::load($rootPath, true);
 }
 
+// Auto-provision throwaway/empty test DB schema and deterministic actors in CI or fresh clones
+$selfContainedHelper = $rootPath . '/tests/Support/SelfContainedTestBootstrap.php';
+if (is_file($selfContainedHelper)) {
+    require_once $selfContainedHelper;
+    \Tests\Support\SelfContainedTestBootstrap::ensureReady();
+}
+
 // Load foundational application configurations
 require_once $rootPath . '/app/Config/constants.php';
 require_once $rootPath . '/app/Config/database.php';

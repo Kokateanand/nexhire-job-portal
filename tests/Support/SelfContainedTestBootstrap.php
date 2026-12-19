@@ -1,0 +1,486 @@
+<?php
+/**
+ * NexHire - Self-Contained Test Database & Environment Bootstrapper
+ *
+ * Ensures test suites never depend on pre-populated local developer databases or .env files.
+ * Works identically on empty CI containers (GitHub Actions) and local machines:
+ * - Refuses strictly to mutate production or `nexhire_db`.
+ * - Optionally creates and cleans up an isolated throwaway MySQL database when NEXHIRE_THROWAWAY_DB=1.
+ * - Imports canonical schema from app/Config/install_schema.php when tables are absent.
+ * - Seeds deterministic minimal test actors (admin, approved/pending recruiters, jobseeker, plans, categories, jobs).
+ * - Provides in-memory / temp SQLite PDO helper for isolated DAO/unit tests.
+ */
+
+declare(strict_types=1);
+
+namespace Tests\Support;
+
+use PDO;
+use RuntimeException;
+
+class SelfContainedTestBootstrap {
+    private static bool $envPrepared = false;
+    private static bool $schemaReady = false;
+    private static ?string $throwawayDbToDrop = null;
+
+    public static function prepareEnvironment(): void {
+        if (self::$envPrepared) {
+            return;
+        }
+        self::$envPrepared = true;
+
+        $setDefault = static function (string $key, string $val): void {
+            $cur = getenv($key);
+            if ($cur === false || $cur === '') {
+                $cur = $_ENV[$key] ?? ($_SERVER[$key] ?? '');
+            }
+            if ($cur === false || $cur === '') {
+                putenv("{$key}={$val}");
+                $_ENV[$key] = $val;
+                $_SERVER[$key] = $val;
+            }
+        };
+
+        putenv('APP_ENV=testing');
+        $_ENV['APP_ENV'] = 'testing';
+        $_SERVER['APP_ENV'] = 'testing';
+
+        $setDefault('APP_DEBUG', 'true');
+        $setDefault('DB_HOST', '127.0.0.1');
+        $setDefault('DB_PORT', '3306');
+        $setDefault('DB_USER', 'root');
+        if (getenv('DB_PASS') === false && !isset($_ENV['DB_PASS'])) {
+            putenv('DB_PASS=');
+            $_ENV['DB_PASS'] = '';
+            $_SERVER['DB_PASS'] = '';
+        }
+        $setDefault('DB_CHARSET', 'utf8mb4');
+        $setDefault('MAIL_DRIVER', 'array');
+        $setDefault('MAIL_MAILER', 'array');
+        $setDefault('CACHE_DRIVER', 'array');
+        $setDefault('CAPTCHA_LOCALHOST_BYPASS', 'true');
+
+        // Ephemeral deterministic runtime keys ONLY for testing when .env.testing is absent
+        $setDefault('APP_KEY', hash('sha256', 'nexhire-ci-ephemeral-app-key-' . __DIR__));
+        $setDefault('JWT_SECRET', hash('sha256', 'nexhire-ci-ephemeral-jwt-secret-' . __DIR__));
+
+        // Optional throwaway schema per top-level test runner invocation
+        $useThrowaway = (string)(getenv('NEXHIRE_THROWAWAY_DB') ?: ($_ENV['NEXHIRE_THROWAWAY_DB'] ?? '')) === '1';
+        $activeTestDb = (string)(getenv('DB_TEST_NAME') ?: ($_ENV['DB_TEST_NAME'] ?? ''));
+
+        if ($useThrowaway && $activeTestDb === '') {
+            $throwaway = 'nexhire_throwaway_' . getmypid() . '_' . bin2hex(random_bytes(3));
+            putenv("DB_TEST_NAME={$throwaway}");
+            $_ENV['DB_TEST_NAME'] = $throwaway;
+            $_SERVER['DB_TEST_NAME'] = $throwaway;
+            putenv("DB_NAME={$throwaway}");
+            $_ENV['DB_NAME'] = $throwaway;
+            $_SERVER['DB_NAME'] = $throwaway;
+            putenv('NEXHIRE_THROWAWAY_OWNER_PID=' . getmypid());
+            self::$throwawayDbToDrop = $throwaway;
+
+            register_shutdown_function(static function (): void {
+                self::dropThrowawayIfOwner();
+            });
+        } else {
+            $targetDb = $activeTestDb !== '' ? $activeTestDb : (string)(getenv('DB_NAME') ?: ($_ENV['DB_NAME'] ?? 'nexhire_testing'));
+            if ($targetDb === '' || strcasecmp($targetDb, 'nexhire_db') === 0) {
+                $targetDb = 'nexhire_testing';
+            }
+            putenv("DB_TEST_NAME={$targetDb}");
+            $_ENV['DB_TEST_NAME'] = $targetDb;
+            $_SERVER['DB_TEST_NAME'] = $targetDb;
+            putenv("DB_NAME={$targetDb}");
+            $_ENV['DB_NAME'] = $targetDb;
+            $_SERVER['DB_NAME'] = $targetDb;
+        }
+    }
+
+    public static function ensureReady(): void {
+        if (self::$schemaReady) {
+            return;
+        }
+        self::prepareEnvironment();
+
+        $appEnv = strtolower((string)(getenv('APP_ENV') ?: ($_ENV['APP_ENV'] ?? '')));
+        if (in_array($appEnv, ['production', 'prod', 'live'], true)) {
+            throw new RuntimeException('Refusing to auto-provision test schema in production environment.');
+        }
+
+        $dbName = (string)(getenv('DB_TEST_NAME') ?: getenv('DB_NAME') ?: 'nexhire_testing');
+        if (!preg_match('/^[a-zA-Z0-9_]+$/', $dbName) || strcasecmp($dbName, 'nexhire_db') === 0) {
+            throw new RuntimeException("Refusing to initialize non-isolated database '{$dbName}'.");
+        }
+
+        $host = (string)(getenv('DB_HOST') ?: '127.0.0.1');
+        $port = (string)(getenv('DB_PORT') ?: '3306');
+        $user = (string)(getenv('DB_USER') ?: 'root');
+        $pass = (string)(getenv('DB_PASS') !== false ? getenv('DB_PASS') : '');
+        $portSql = ($port !== '' && $port !== '3306' && $host !== 'localhost') ? ";port={$port}" : '';
+
+        try {
+            $rootPdo = new PDO("mysql:host={$host}{$portSql};charset=utf8mb4", $user, $pass, [
+                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+                PDO::ATTR_TIMEOUT => 5,
+            ]);
+        } catch (\Throwable $e) {
+            return;
+        }
+
+        $rootPdo->exec("CREATE DATABASE IF NOT EXISTS `{$dbName}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+        $rootPdo->exec("USE `{$dbName}`");
+
+        $tableCount = count($rootPdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN));
+        $rootDir = dirname(__DIR__, 2);
+        $installSchemaFile = $rootDir . '/app/Config/install_schema.php';
+
+        if ($tableCount < 100 && is_file($installSchemaFile)) {
+            $statements = require $installSchemaFile;
+            if (is_array($statements)) {
+                $rootPdo->exec('SET FOREIGN_KEY_CHECKS = 0');
+                foreach ($statements as $sql) {
+                    $trimmed = trim((string)$sql);
+                    if ($trimmed === '') {
+                        continue;
+                    }
+                    $rootPdo->exec($trimmed);
+                }
+                $rootPdo->exec('SET FOREIGN_KEY_CHECKS = 1');
+            }
+        }
+
+        self::seedMinimalFixtures($rootPdo);
+        self::$schemaReady = true;
+    }
+
+    public static function seedMinimalFixtures(PDO $db): void {
+        try {
+            if (!(bool)$db->query("SHOW TABLES LIKE 'users'")->fetchColumn()) {
+                return;
+            }
+        } catch (\Throwable $e) {
+            return;
+        }
+
+        $passHash = password_hash('TestPass#2026!', PASSWORD_BCRYPT, ['cost' => 4]);
+
+        $actors = [
+            [
+                'email' => 'audit_seeker@example.test',
+                'full_name' => 'Test Job Seeker',
+                'mobile' => '9800000001',
+                'role' => 'jobseeker',
+                'status' => 'active',
+            ],
+            [
+                'email' => 'audit_rec_approved@example.test',
+                'full_name' => 'Test Approved Recruiter',
+                'mobile' => '9800000002',
+                'role' => 'recruiter',
+                'status' => 'active',
+            ],
+            [
+                'email' => 'audit_rec_pending@example.test',
+                'full_name' => 'Test Pending Recruiter',
+                'mobile' => '9800000003',
+                'role' => 'recruiter',
+                'status' => 'active',
+            ],
+            [
+                'email' => 'audit_admin@example.test',
+                'full_name' => 'Test Super Admin',
+                'mobile' => '9800000004',
+                'role' => 'admin',
+                'status' => 'active',
+            ],
+        ];
+
+        $appKey = (string)(getenv('APP_KEY') ?: ($_ENV['APP_KEY'] ?? ''));
+        $cryptoFile = dirname(__DIR__, 2) . '/app/Core/Crypto.php';
+        if (is_file($cryptoFile)) {
+            require_once $cryptoFile;
+        }
+
+        $findUser = $db->prepare('SELECT id, role FROM users WHERE email = ? LIMIT 1');
+        $chkMob = $db->prepare('SELECT id FROM users WHERE mobile_hash = ? LIMIT 1');
+        $insUser = $db->prepare("
+            INSERT INTO users (full_name, email, mobile, mobile_hash, password_hash, role, status, email_verified, email_verified_at, mobile_verified, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 1, NOW(), 1, NOW(), NOW())
+        ");
+
+        $actorIds = [];
+        foreach ($actors as $a) {
+            $findUser->execute([$a['email']]);
+            $row = $findUser->fetch(PDO::FETCH_ASSOC);
+            if ($row) {
+                $actorIds[$a['email']] = (int)$row['id'];
+                continue;
+            }
+            $mob = $a['mobile'];
+            $mobHash = hash('sha256', $mob);
+            $chkMob->execute([$mobHash]);
+            if ($chkMob->fetchColumn()) {
+                $mob = '99' . str_pad((string)random_int(10000000, 99999999), 8, '0', STR_PAD_LEFT);
+                $mobHash = hash('sha256', $mob);
+            }
+            $storedMob = $mob;
+            if ($appKey !== '' && class_exists(\App\Core\Crypto::class)) {
+                try {
+                    $storedMob = \App\Core\Crypto::encrypt($mob, 'users.mobile');
+                } catch (\Throwable $e) {
+                    $storedMob = $mob;
+                }
+            }
+            $insUser->execute([$a['full_name'], $a['email'], $storedMob, $mobHash, $passHash, $a['role'], $a['status']]);
+            $actorIds[$a['email']] = (int)$db->lastInsertId();
+        }
+
+        $adminId = $actorIds['audit_admin@example.test'] ?? 0;
+        if ($adminId > 0) {
+            $admStmt = $db->prepare('SELECT two_factor_enabled, two_factor_secret, admin_tier FROM users WHERE id = ? LIMIT 1');
+            $admStmt->execute([$adminId]);
+            $adm = $admStmt->fetch(PDO::FETCH_ASSOC);
+            if ($adm && (empty($adm['two_factor_enabled']) || empty($adm['two_factor_secret']))) {
+                $totpSecret = 'JBSWY3DPEHPK3PXP';
+                $storedSecret = $totpSecret;
+                if ($appKey !== '' && class_exists(\App\Core\Crypto::class)) {
+                    try {
+                        $storedSecret = \App\Core\Crypto::encrypt($totpSecret, 'users.two_factor_secret');
+                    } catch (\Throwable $e) {
+                        $storedSecret = $totpSecret;
+                    }
+                }
+                $db->prepare("UPDATE users SET two_factor_enabled = 1, two_factor_secret = ?, admin_tier = COALESCE(admin_tier, 'super_admin') WHERE id = ?")
+                   ->execute([$storedSecret, $adminId]);
+            }
+        }
+
+        $seekerId = $actorIds['audit_seeker@example.test'] ?? 0;
+        if ($seekerId > 0) {
+            $hasSp = $db->prepare('SELECT user_id FROM jobseeker_profiles WHERE user_id = ? LIMIT 1');
+            $hasSp->execute([$seekerId]);
+            if (!$hasSp->fetchColumn()) {
+                $db->prepare("INSERT INTO jobseeker_profiles (user_id, profile_headline, city, total_experience_years, is_onboarded, created_at) VALUES (?, 'Software Developer', 'Bengaluru', 2.0, 1, NOW())")
+                   ->execute([$seekerId]);
+            }
+        }
+
+        $recId = $actorIds['audit_rec_approved@example.test'] ?? 0;
+        $companyId = (int)($db->query("SELECT id FROM companies WHERE deleted_at IS NULL AND status = 'active' AND kyc_status = 'verified' LIMIT 1")->fetchColumn() ?: 0);
+        if ($companyId <= 0) {
+            $db->exec("INSERT INTO companies (name, slug, company_type, website, industry, city, state, country, is_verified, verified_at, status, is_active, kyc_status, created_at) VALUES ('Test Approved Corp', 'test-approved-corp', 'company', 'https://example.test', 'Technology', 'Bengaluru', 'Karnataka', 'India', 1, NOW(), 'active', 1, 'verified', NOW())");
+            $companyId = (int)$db->lastInsertId();
+        }
+        if ($recId > 0 && $companyId > 0) {
+            $hasRp = $db->prepare('SELECT user_id FROM recruiter_profiles WHERE user_id = ? LIMIT 1');
+            $hasRp->execute([$recId]);
+            if (!$hasRp->fetchColumn()) {
+                $db->prepare("INSERT INTO recruiter_profiles (user_id, company_id, designation, account_type, owner_document_status, created_at) VALUES (?, ?, 'Hiring Manager', 'company', 'verified', NOW())")
+                   ->execute([$recId, $companyId]);
+            }
+        }
+
+        $pendId = $actorIds['audit_rec_pending@example.test'] ?? 0;
+        if ($pendId > 0) {
+            $hasPendRp = $db->prepare('SELECT user_id FROM recruiter_profiles WHERE user_id = ? LIMIT 1');
+            $hasPendRp->execute([$pendId]);
+            if (!$hasPendRp->fetchColumn()) {
+                $db->exec("INSERT INTO companies (name, slug, company_type, industry, city, state, country, is_verified, status, is_active, kyc_status, created_at) VALUES ('Test Pending Corp', 'test-pending-corp', 'company', 'Technology', 'Pune', 'Maharashtra', 'India', 0, 'pending', 1, 'pending_review', NOW())");
+                $pendCompId = (int)$db->lastInsertId();
+                $db->prepare("INSERT INTO recruiter_profiles (user_id, company_id, designation, account_type, owner_document_status, created_at) VALUES (?, ?, 'Recruiter', 'company', 'pending_review', NOW())")
+                   ->execute([$pendId, $pendCompId]);
+            }
+        }
+
+        $catId = (int)($db->query('SELECT id FROM job_categories LIMIT 1')->fetchColumn() ?: 0);
+        if ($catId <= 0) {
+            $db->exec("INSERT INTO job_categories (name, slug, icon, is_active, sort_order) VALUES ('Software & IT', 'software-it', 'fas fa-code', 1, 1)");
+            $catId = (int)$db->lastInsertId();
+        }
+
+        $planCount = (int)$db->query('SELECT COUNT(*) FROM subscription_plans WHERE deleted_at IS NULL')->fetchColumn();
+        if ($planCount === 0) {
+            $db->exec("
+                INSERT INTO subscription_plans (name, slug, description, price, duration_days, job_post_limit, resume_view_limit, featured_jobs, urgent_jobs, max_team_seats, features, is_popular, is_active, sort_order)
+                VALUES
+                ('Free Starter', 'free-starter', 'Starter recruiting plan', 0.00, 30, 3, 20, 0, 0, 2, '[\"3 Job Postings\"]', 0, 1, 1),
+                ('Growth Hiring', 'growth-hiring', 'Growing team plan', 1999.00, 30, 25, 250, 3, 2, 5, '[\"25 Job Postings\"]', 1, 1, 2),
+                ('Enterprise Scale', 'enterprise-scale', 'High-volume hiring plan', 7999.00, 90, 100, 2000, 20, 15, 10, '[\"100 Job Postings\"]', 0, 1, 3)
+            ");
+        }
+
+        $placementCount = (int)$db->query('SELECT COUNT(*) FROM ad_placements')->fetchColumn();
+        if ($placementCount === 0) {
+            $db->exec("
+                INSERT INTO ad_placements (slug, name, page_module, position, desktop_dimensions, mobile_dimensions, description, max_concurrent, is_active)
+                VALUES ('featured-job-banner', 'Featured Job Banner', 'jobs', 'top', '728x90', '320x100', 'Top job board banner slot', 5, 1)
+            ");
+        }
+
+        $blogCatCount = (int)$db->query('SELECT COUNT(*) FROM blog_categories')->fetchColumn();
+        if ($blogCatCount === 0) {
+            $db->exec("INSERT INTO blog_categories (name, slug) VALUES ('Career Tips', 'career-tips')");
+        }
+
+        $jobCount = (int)$db->query("SELECT COUNT(*) FROM jobs WHERE deleted_at IS NULL")->fetchColumn();
+        if ($jobCount === 0 && $recId > 0 && $companyId > 0) {
+            $db->prepare("
+                INSERT INTO jobs (company_id, recruiter_id, title, slug, description, category_id, city, work_type, job_type, salary_min, salary_max, status, approved_by, approved_at, created_at, updated_at)
+                VALUES (?, ?, 'Senior Backend PHP Engineer', 'senior-backend-php-engineer', 'Self-contained test job listing with detailed PHP 8.2 MySQL requirements.', ?, 'Bengaluru', 'hybrid', 'full_time', 600000.00, 1200000.00, 'active', ?, NOW(), NOW(), NOW())
+            ")->execute([$companyId, $recId, $catId, max(1, $adminId)]);
+        }
+
+        if ($pendId > 0 && $companyId > 0) {
+            $cntOther = (int)$db->query("SELECT COUNT(*) FROM jobs WHERE recruiter_id != {$recId} AND deleted_at IS NULL AND status != 'removed'")->fetchColumn();
+            if ($cntOther === 0) {
+                $db->prepare("
+                    INSERT INTO jobs (company_id, recruiter_id, title, slug, description, category_id, city, work_type, job_type, salary_min, salary_max, status, created_at, updated_at)
+                    VALUES (?, ?, 'Secondary Recruiter Listing', 'secondary-recruiter-listing', 'Isolated listing owned by another recruiter.', ?, 'Pune', 'remote', 'full_time', 500000.00, 900000.00, 'active', NOW(), NOW())
+                ")->execute([$companyId, $pendId, $catId]);
+            }
+        }
+
+        // Seed EC P-256 VAPID keys once if install_schema left empty placeholders
+        $vapidPub = (string)($db->query("SELECT setting_value FROM site_settings WHERE setting_key = 'vapid_public_key' LIMIT 1")->fetchColumn() ?: '');
+        $vapidPriv = (string)($db->query("SELECT setting_value FROM site_settings WHERE setting_key = 'vapid_private_key' LIMIT 1")->fetchColumn() ?: '');
+        if (($vapidPub === '' || $vapidPriv === '') && function_exists('openssl_pkey_new')) {
+            $ecOpts = ['curve_name' => 'prime256v1', 'private_key_type' => OPENSSL_KEYTYPE_EC];
+            $res = openssl_pkey_new($ecOpts);
+            if (!$res) {
+                foreach ([getenv('OPENSSL_CONF') ?: '', dirname(PHP_BINARY) . '/extras/ssl/openssl.cnf', 'C:/xampp/php/extras/ssl/openssl.cnf', '/etc/ssl/openssl.cnf'] as $cnf) {
+                    if ($cnf !== '' && is_file($cnf)) {
+                        $ecOpts['config'] = $cnf;
+                        $res = openssl_pkey_new($ecOpts);
+                        if ($res) {
+                            break;
+                        }
+                    }
+                }
+            }
+            if ($res) {
+                $det = openssl_pkey_get_details($res);
+                $ec = $det['ec'] ?? [];
+                if (!empty($ec['x']) && !empty($ec['y']) && !empty($ec['d'])) {
+                    $b64Url = static fn (string $bin): string => rtrim(strtr(base64_encode($bin), '+/', '-_'), '=');
+                    $pub = $b64Url("\x04" . str_pad($ec['x'], 32, "\0", STR_PAD_LEFT) . str_pad($ec['y'], 32, "\0", STR_PAD_LEFT));
+                    $privRaw = $b64Url(str_pad($ec['d'], 32, "\0", STR_PAD_LEFT));
+                    $privEnc = ($appKey !== '' && class_exists(\App\Core\Crypto::class))
+                        ? \App\Core\Crypto::encrypt($privRaw, 'setting')
+                        : $privRaw;
+                    $up = $db->prepare("INSERT INTO site_settings (setting_key, setting_value, setting_group, setting_type, description) VALUES (?, ?, 'realtime', 'text', ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)");
+                    $up->execute(['vapid_public_key', $pub, 'EC P-256 public key for Web Push subscriptions']);
+                    $up->execute(['vapid_private_key', $privEnc, 'Encrypted EC P-256 VAPID private key']);
+                }
+            }
+        }
+    }
+
+    public static function createThrowawaySqlitePdo(): PDO {
+        $pdo = new PDO('sqlite::memory:', null, null, [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        ]);
+        $pdo->exec('PRAGMA foreign_keys = ON');
+        return $pdo;
+    }
+
+    /**
+     * Ensure an ephemeral HTTP server is listening on $host:$port backed by current test DB.
+     *
+     * @return array{baseUrl:string, managed:bool}
+     */
+    public static function ensureHttpServer(string $host = '127.0.0.1', int $port = 8000): array {
+        $baseUrl = "http://{$host}:{$port}";
+        $fp = @fsockopen($host, $port, $e, $s, 0.3);
+        if ($fp) {
+            fclose($fp);
+            return ['baseUrl' => $baseUrl, 'managed' => false];
+        }
+
+        self::ensureReady();
+        $rootDir = dirname(__DIR__, 2);
+        $logDir = $rootDir . '/writable/logs';
+        if (!is_dir($logDir)) {
+            @mkdir($logDir, 0755, true);
+        }
+        $logFile = $logDir . "/ci_http_{$port}.log";
+
+        $envMap = getenv();
+        $cleanEnv = [];
+        if (is_array($envMap)) {
+            foreach ($envMap as $k => $v) {
+                if (is_string($k) && is_scalar($v)) {
+                    $cleanEnv[$k] = (string)$v;
+                }
+            }
+        }
+        foreach (['APP_ENV', 'APP_DEBUG', 'DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_TEST_NAME', 'DB_USER', 'DB_PASS', 'APP_KEY', 'JWT_SECRET', 'CAPTCHA_LOCALHOST_BYPASS'] as $ek) {
+            if (isset($_ENV[$ek]) && is_scalar($_ENV[$ek])) {
+                $cleanEnv[$ek] = (string)$_ENV[$ek];
+            }
+        }
+        $cleanEnv['APP_ENV'] = 'testing';
+        $cleanEnv['NEXHIRE_TEST_MODE'] = '1';
+        $cleanEnv['APP_URL'] = $baseUrl;
+
+        $phpBin = PHP_BINARY ?: 'php';
+        $cmd = '"' . $phpBin . '" -S ' . $host . ':' . $port . ' -t "' . $rootDir . '/public" "' . $rootDir . '/public/index.php"';
+        $desc = [0 => ['pipe', 'r'], 1 => ['file', $logFile, 'a'], 2 => ['file', $logFile, 'a']];
+        $proc = proc_open($cmd, $desc, $pipes, $rootDir, $cleanEnv, ['bypass_shell' => true]);
+        if (is_resource($proc) && isset($pipes[0]) && is_resource($pipes[0])) {
+            fclose($pipes[0]);
+        }
+
+        for ($i = 0; $i < 40; $i++) {
+            usleep(100000);
+            $probe = @fsockopen($host, $port, $e1, $e2, 0.3);
+            if ($probe) {
+                fclose($probe);
+                break;
+            }
+        }
+
+        register_shutdown_function(static function () use (&$proc): void {
+            if (is_resource($proc)) {
+                $st = proc_get_status($proc);
+                if (!empty($st['running']) && !empty($st['pid'])) {
+                    if (stripos(PHP_OS, 'WIN') === 0) {
+                        @exec('taskkill /F /T /PID ' . (int)$st['pid'] . ' > NUL 2>&1');
+                    } else {
+                        @proc_terminate($proc);
+                    }
+                }
+                @proc_close($proc);
+            }
+        });
+
+        return ['baseUrl' => $baseUrl, 'managed' => true];
+    }
+
+    public static function dropThrowawayIfOwner(): void {
+        if (self::$throwawayDbToDrop === null) {
+            return;
+        }
+        $ownerPid = (int)(getenv('NEXHIRE_THROWAWAY_OWNER_PID') ?: 0);
+        if ($ownerPid !== getmypid()) {
+            return;
+        }
+        $dbName = self::$throwawayDbToDrop;
+        self::$throwawayDbToDrop = null;
+        if (!preg_match('/^nexhire_throwaway_[a-zA-Z0-9_]+$/', $dbName)) {
+            return;
+        }
+        try {
+            $host = (string)(getenv('DB_HOST') ?: '127.0.0.1');
+            $port = (string)(getenv('DB_PORT') ?: '3306');
+            $user = (string)(getenv('DB_USER') ?: 'root');
+            $pass = (string)(getenv('DB_PASS') !== false ? getenv('DB_PASS') : '');
+            $portSql = ($port !== '' && $port !== '3306' && $host !== 'localhost') ? ";port={$port}" : '';
+            $pdo = new PDO("mysql:host={$host}{$portSql};charset=utf8mb4", $user, $pass, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+            $pdo->exec("DROP DATABASE IF EXISTS `{$dbName}`");
+        } catch (\Throwable $e) {
+            // Cleanup best-effort on process exit
+        }
+    }
+}

@@ -1,0 +1,103 @@
+name: NexHire CI & Security Checks
+
+on:
+  push:
+    branches: [ '**' ]
+  pull_request:
+    branches: [ main, master, develop ]
+
+jobs:
+  lint-php-82:
+    name: PHP 8.2 Syntax Compatibility Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.2
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, zip, pdo_mysql, pdo_sqlite, openssl, curl, gd, sodium
+
+      - name: Run php -l Across All Project PHP Files
+        run: php tests/run_ci_all.php --only=lint
+
+  gitleaks:
+    name: Secret Scan (Gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Full History
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_CONFIG: .gitleaks.toml
+
+  quality-and-tests:
+    name: PHPStan (Level 5), PHPUnit & Self-Contained Suites
+    needs: [ lint-php-82, gitleaks ]
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MYSQL_DATABASE: nexhire_testing
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=15
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.3 (PHPStan & PHPUnit 12.5)
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, zip, pdo_mysql, pdo_sqlite, openssl, curl, gd, sodium
+          coverage: none
+
+      - name: Install Composer Dependencies (incl. dev)
+        run: composer install --no-interaction --no-progress
+
+      - name: Validate Composer Configuration
+        run: composer validate --strict
+
+      - name: Ensure Clean Writable Directories
+        run: mkdir -p writable/logs writable/cache/pages writable/session writable/rate_limits writable/backups writable/imports writable/updates
+
+      - name: Run PHPStan Level 5 & PHPUnit Unit/Feature Suites
+        env:
+          APP_ENV: testing
+          NEXHIRE_TEST_MODE: '1'
+          DB_HOST: '127.0.0.1'
+          DB_PORT: '3306'
+          DB_NAME: nexhire_testing
+          DB_TEST_NAME: nexhire_testing
+          DB_USER: root
+          DB_PASS: ''
+        run: |
+          php tests/run_ci_all.php --only=phpstan
+          php tests/run_ci_all.php --only=unit
+
+      - name: Run Self-Contained Backend Test Suites Against Ephemeral HTTP Server
+        env:
+          APP_ENV: testing
+          NEXHIRE_TEST_MODE: '1'
+          DB_HOST: '127.0.0.1'
+          DB_PORT: '3306'
+          DB_NAME: nexhire_testing
+          DB_TEST_NAME: nexhire_testing
+          DB_USER: root
+          DB_PASS: ''
+        run: php tests/run_ci_all.php --only=backend

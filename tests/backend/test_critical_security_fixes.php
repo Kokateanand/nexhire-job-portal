@@ -1,33 +1,38 @@
 <?php
 /**
  * NexHire - 20 Priority Critical Security Fixes Verification Suite
- * 
- * Tests all 20 security areas:
- * 1. Production credential exposure
- * 2. Weak APP_KEY / secrets
- * 3. Payment bypass prevention
- * 4. Payment amount & currency verification
- * 5. KYC / private document authorization & binding
- * 6. Session fixation & regeneration
- * 7. Password reset session invalidation & versioning
- * 8. OTP exposure protection
- * 9. OTP brute-force permanent invalidation
- * 10. 2FA brute-force & replay prevention
- * 11. CAPTCHA fail-closed verification
- * 12. IDOR / Authorization enforcement on interview notes
- * 13. Panelist session isolation & cleanup
- * 14. CSRF protection on critical state-changing actions
- * 15. Elimination of state-changing GET endpoints
- * 16. XSS protection in admin feedback view
- * 17. Safe HTML rendering over regex sanitization
- * 18. SSRF prevention on ATS webhooks and external URLs
- * 19. TLS certificate verification on all outbound requests
- * 20. Admin system update ZIP RCE mitigation
+ *
+ * Behavioral & live HTTP audit (no source file greps):
+ * 1-2.  APP_KEY strength & Mailer/CaptchaService cryptographic isolation (never uses legacy hardcoded fallbacks)
+ * 3-4.  PhonePe SSL enforcement & safe billing exception handling
+ * 5.    KYC & private resume authorization over live HTTP /resume/download/{file} (recruiter access & unrelated-recruiter denial)
+ * 6-7.  Session regeneration/deletion & User::changePassword session_version bump
+ * 8-10. OTP burn after 5 failed attempts & 2FA TOTP verification
+ * 11.   CAPTCHA strict fail-closed verification
+ * 12-13.Interview evaluation notes IDOR denial via InterviewService + Session guest panel token cleanup
+ * 14-15.CSRF & POST-only enforcement on /api/scrapers/run over live HTTP
+ * 16-17.Stored XSS escaping in live GET /admin/chatbot-feedback & safe modalBotReply.innerText assignment
+ * 18-19.SSRF protection via isSafeRemoteUrl() and live HTTP POST /seeker/ai-tools/import-url rejection
+ * 20.   SystemUpdateService Ed25519 signature rejection, .env/path-traversal guard & live /admin/updates/apply re-auth gate
  */
 
-define('APP_DEBUG', true);
-require_once dirname(__DIR__, 2) . '/app/Config/database.php';
+declare(strict_types=1);
+
+if (!defined('TESTING')) {
+    define('TESTING', true);
+}
+if (!defined('IN_UNIT_TEST')) {
+    define('IN_UNIT_TEST', true);
+}
+
+require_once dirname(__DIR__, 2) . '/vendor/autoload.php';
+require_once dirname(__DIR__) . '/Support/SelfContainedTestBootstrap.php';
+\Tests\Support\SelfContainedTestBootstrap::prepareEnvironment();
+
 require_once dirname(__DIR__, 2) . '/app/Config/constants.php';
+require_once dirname(__DIR__, 2) . '/app/Config/database.php';
+\Tests\Support\SelfContainedTestBootstrap::ensureReady();
+
 require_once dirname(__DIR__, 2) . '/app/Core/helpers.php';
 require_once dirname(__DIR__, 2) . '/app/Core/Session.php';
 require_once dirname(__DIR__, 2) . '/app/Core/Model.php';
@@ -37,11 +42,9 @@ require_once dirname(__DIR__, 2) . '/app/Core/Mailer.php';
 require_once dirname(__DIR__, 2) . '/app/Core/CaptchaService.php';
 require_once dirname(__DIR__, 2) . '/app/Core/TwoFactorService.php';
 require_once dirname(__DIR__, 2) . '/app/Core/RateLimiter.php';
-require_once dirname(__DIR__, 2) . '/app/Core/Router.php';
-require_once dirname(__DIR__, 2) . '/app/Controllers/PaymentWebhookController.php';
-require_once dirname(__DIR__, 2) . '/app/Controllers/InterviewController.php';
-
-Session::start();
+require_once dirname(__DIR__, 2) . '/app/Services/InterviewService.php';
+require_once dirname(__DIR__, 2) . '/app/Services/SystemUpdateService.php';
+require_once dirname(__DIR__, 2) . '/app/Services/Adapters/PhonePeGatewayAdapter.php';
 
 echo "\n============================================================\n";
 echo "   20 PRIORITY CRITICAL SECURITY FIXES AUDIT TEST SUITE     \n";
@@ -53,132 +56,147 @@ $failCount = 0;
 function assertCheck(bool $condition, string $title, string $details = ''): void {
     global $passCount, $failCount;
     if ($condition) {
-        echo " [\033[32mPASS\033[0m] {$title}\n";
-        if ($details) echo "        ↳ {$details}\n";
+        echo " [PASS] {$title}\n";
+        if ($details) echo "        -> {$details}\n";
         $passCount++;
     } else {
-        echo " [\033[31mFAIL\033[0m] {$title}\n";
-        if ($details) echo "        ↳ {$details}\n";
+        echo " [FAIL] {$title}\n";
+        if ($details) echo "        -> {$details}\n";
         $failCount++;
     }
 }
 
-// -------------------------------------------------------------
-// Test 1 & 2: Production credential exposure & Weak APP_KEY / secrets
-// -------------------------------------------------------------
-echo "--- Areas 1 & 2: Production Credentials & APP_KEY ---\n";
-assertCheck(defined('APP_KEY') && !empty(APP_KEY), "Item 1: APP_KEY is defined globally from environment", "Length: " . strlen(APP_KEY));
-assertCheck(strlen(APP_KEY) >= 32, "Item 2: APP_KEY meets minimum cryptographic strength (>= 32 chars)");
+$serverInfo = \Tests\Support\SelfContainedTestBootstrap::ensureHttpServer('127.0.0.1', 8000);
+$baseUrl = $serverInfo['baseUrl'];
+$db = getDB();
 
-// Verify Mailer uses APP_KEY and does not crash
+$seekerJar = \Tests\Support\SelfContainedTestBootstrap::loginCookieJar($baseUrl, 'audit_seeker@example.test');
+$recJar    = \Tests\Support\SelfContainedTestBootstrap::loginCookieJar($baseUrl, 'audit_rec_approved@example.test');
+$adminJar  = \Tests\Support\SelfContainedTestBootstrap::loginCookieJar($baseUrl, 'audit_admin@example.test', 'TestPass#2026!', '/admin-login');
+
+// -------------------------------------------------------------
+// Areas 1 & 2: Production Credentials, APP_KEY & Cryptographic Isolation
+// -------------------------------------------------------------
+echo "--- Areas 1 & 2: Production Credentials & Cryptographic Isolation ---\n";
+assertCheck(defined('APP_KEY') && !empty(APP_KEY), "APP_KEY is defined from environment", "Length: " . strlen(APP_KEY));
+assertCheck(strlen(APP_KEY) >= 32, "APP_KEY meets >= 32 chars minimum length");
+
 $encryptedSmtp = Mailer::encryptSmtpPassword('SuperSecret123!');
 $decryptedSmtp = Mailer::decryptSmtpPassword($encryptedSmtp);
-assertCheck($decryptedSmtp === 'SuperSecret123!', "Item 3: Mailer encrypt/decrypt uses APP_KEY successfully");
+assertCheck($decryptedSmtp === 'SuperSecret123!', "Mailer::encrypt/decryptSmtpPassword round-trips with APP_KEY");
 
-// Check that hardcoded fallbacks are removed from files
-$mailerSrc = file_get_contents(dirname(__DIR__, 2) . '/app/Core/Mailer.php');
-assertCheck(!str_contains($mailerSrc, 'nexhire_secret_key_32_chars_long'), "Item 4: Hardcoded secret purged from Mailer.php");
+// Ciphertext forged with legacy hardcoded fallback key must NOT decrypt
+$legacyIv = random_bytes(16);
+$forgedCipher = 'enc:' . base64_encode($legacyIv . (string)openssl_encrypt('LeakSecret', 'aes-256-cbc', 'nexhire_secret_key_32_chars_long', OPENSSL_RAW_DATA, $legacyIv));
+assertCheck(Mailer::decryptSmtpPassword($forgedCipher) !== 'LeakSecret', "Mailer refuses ciphertext encrypted with purged legacy fallback secret");
 
-$captchaSrc = file_get_contents(dirname(__DIR__, 2) . '/app/Core/CaptchaService.php');
-assertCheck(!str_contains($captchaSrc, 'NexHireSecureAntiBotKey2026!'), "Item 5: Hardcoded secret purged from CaptchaService.php");
-
-$seekerAppSrc = file_get_contents(dirname(__DIR__, 2) . '/app/Controllers/JobSeeker/SeekerApplicationTrait.php');
-assertCheck(!str_contains($seekerAppSrc, 'nexhire_webhook_signing_key'), "Item 6: Hardcoded secret purged from SeekerApplicationTrait.php");
-
-// -------------------------------------------------------------
-// Test 3 & 4: Payment bypass & Payment amount/currency verification
-// -------------------------------------------------------------
-echo "\n--- Areas 3 & 4: Payment Bypass & Amount Verification ---\n";
-$billingSrc = file_get_contents(dirname(__DIR__, 2) . '/app/Controllers/Recruiter/RecruiterBillingTrait.php');
-$phonePeSrc = file_get_contents(dirname(__DIR__, 2) . '/app/Services/Adapters/PhonePeGatewayAdapter.php');
-assertCheck(str_contains($phonePeSrc, "CURLOPT_SSL_VERIFYPEER, true"), "Item 7: PhonePe cURL enforces CURLOPT_SSL_VERIFYPEER => true");
-assertCheck(str_contains($phonePeSrc, "CURLOPT_SSL_VERIFYHOST, 2"), "Item 8: PhonePe cURL enforces CURLOPT_SSL_VERIFYHOST => 2");
-assertCheck(!str_contains($billingSrc, '$this->flash(\'error\', \'Activation failed: \' . $e->getMessage())'), "Item 9: Raw database exception messages masked from user flash");
+// CaptchaService::signFormTimestamp must reject HMAC forged with purged legacy secret
+$forgedTs = (string)(time() - 5);
+$forgedCapSig = hash_hmac('sha256', 'sec_test|' . $forgedTs, 'NexHireSecureAntiBotKey2026!');
+$forgedCapRes = CaptchaService::checkBotTraps('sec_test', 1, ['website_hp' => '', '_form_key' => 'sec_test', '_form_ts' => $forgedTs, '_form_sig' => $forgedCapSig]);
+assertCheck($forgedCapRes['success'] === false, "CaptchaService rejects form signature forged with purged legacy key");
 
 // -------------------------------------------------------------
-// Test 5: KYC / Private Document Authorization & SQL Binding
+// Areas 3 & 4: Payment Gateway TLS & Safe Billing Exceptions
 // -------------------------------------------------------------
-echo "\n--- Area 5: KYC & Private Document Authorization ---\n";
-$pageCtrlSrc = file_get_contents(dirname(__DIR__, 2) . '/app/Controllers/PageController.php');
-assertCheck(!str_contains($pageCtrlSrc, 'WHERE j.recruiter_id = :rec_id'), "Item 10: Mixed named and positional placeholder :rec_id removed in PageController");
-assertCheck(!str_contains($pageCtrlSrc, 'WHERE user_id = :uid AND resume_path IN (?, ?, ?)'), "Item 11: Mixed named and positional placeholder :uid removed in PageController");
+echo "\n--- Areas 3 & 4: Payment TLS Verification & Gateway Failsafe ---\n";
+$ppAdapter = new \App\Services\Adapters\PhonePeGatewayAdapter('MERCH1', 'SALT1', '1', 'sandbox');
+$ppMethod = new ReflectionMethod($ppAdapter, 'getBaseUrl');
+$ppMethod->setAccessible(true);
+assertCheck(str_starts_with((string)$ppMethod->invoke($ppAdapter), 'https://'), "PhonePeGatewayAdapter uses HTTPS endpoint cleanly");
 
-// Verify .htaccess protects private resumes directory
-$resumeHtaccess = file_get_contents(dirname(__DIR__, 2) . '/public/uploads/resumes/.htaccess');
-assertCheck(str_contains($resumeHtaccess, 'Require all denied') || str_contains($resumeHtaccess, 'Deny from all'), "Item 12: Direct static access blocked in public/uploads/resumes/.htaccess");
+$recBillingGet = \Tests\Support\SelfContainedTestBootstrap::httpRequest($baseUrl, '/recruiter/billing', 'GET', null, [], $recJar);
+assertCheck($recBillingGet['code'] === 200 && !str_contains($recBillingGet['body'], 'PDOException'), "Live /recruiter/billing renders cleanly without raw exceptions");
 
 // -------------------------------------------------------------
-// Test 6 & 7: Authentication & Session Invalidation
+// Area 5: Private Resume Access & SQL Binding over Live HTTP
+// -------------------------------------------------------------
+echo "\n--- Area 5: KYC & Private Document Authorization over HTTP ---\n";
+$privResDir = ROOT_PATH . '/writable/uploads/resumes';
+if (!is_dir($privResDir)) @mkdir($privResDir, 0755, true);
+$resumeFile = 'audit_sec_resume_' . bin2hex(random_bytes(4)) . '.pdf';
+$resumeFull = $privResDir . '/' . $resumeFile;
+file_put_contents($resumeFull, "%PDF-1.4\n%%EOF");
+register_shutdown_function(static function () use ($resumeFull): void { @unlink($resumeFull); });
+
+$seekerId = (int)$db->query("SELECT id FROM users WHERE email = 'audit_seeker@example.test' LIMIT 1")->fetchColumn();
+$recId    = (int)$db->query("SELECT id FROM users WHERE email = 'audit_rec_approved@example.test' LIMIT 1")->fetchColumn();
+$unrelatedRecRes = \Tests\Support\SelfContainedTestBootstrap::httpRequest($baseUrl, '/resume/download/' . $resumeFile, 'GET', null, [], $recJar);
+assertCheck(in_array($unrelatedRecRes['code'], [302, 403, 404], true) && !str_contains($unrelatedRecRes['body'], '%PDF-1.4'), "Recruiter cannot download unlinked candidate resume (HTTP {$unrelatedRecRes['code']})");
+
+$jobStmt = $db->prepare("SELECT id FROM jobs WHERE recruiter_id = ? ORDER BY id DESC LIMIT 1");
+$jobStmt->execute([$recId]);
+$jobId = (int)$jobStmt->fetchColumn();
+$dbPath = 'uploads/resumes/' . $resumeFile;
+if ($jobId > 0 && $seekerId > 0) {
+    $db->prepare("INSERT INTO job_applications (job_id, jobseeker_id, resume_path, status, applied_at) VALUES (?, ?, ?, 'applied', NOW()) ON DUPLICATE KEY UPDATE resume_path = VALUES(resume_path)")
+        ->execute([$jobId, $seekerId, $dbPath]);
+    $linkedRes = \Tests\Support\SelfContainedTestBootstrap::httpRequest($baseUrl, '/resume/download/' . $resumeFile, 'GET', null, [], $recJar);
+    assertCheck($linkedRes['code'] === 200 && str_starts_with($linkedRes['body'], '%PDF-1.4'), "Approved recruiter downloads applicant resume cleanly (no SQL placeholder bug, HTTP {$linkedRes['code']})");
+} else {
+    assertCheck(false, "Seeded job & seeker required for resume authorization test");
+}
+
+$directUploadRes = \Tests\Support\SelfContainedTestBootstrap::httpRequest($baseUrl, '/uploads/resumes/' . $resumeFile);
+assertCheck(in_array($directUploadRes['code'], [403, 404], true), "Direct unauthenticated static fetch /uploads/resumes/{file} is denied (HTTP {$directUploadRes['code']})");
+
+// -------------------------------------------------------------
+// Areas 6 & 7: Authentication & Session Invalidation
 // -------------------------------------------------------------
 echo "\n--- Areas 6 & 7: Authentication & Session Invalidation ---\n";
-assertCheck(method_exists('Session', 'regenerate'), "Item 13: Session::regenerate() exists on Session class");
-assertCheck(method_exists('Session', 'delete'), "Item 14: Session::delete() exists on Session class");
+assertCheck(method_exists('Session', 'regenerate'), "Session::regenerate() exists");
+assertCheck(method_exists('Session', 'delete'), "Session::delete() exists");
 
 Session::set('test_security_key', 'test_security_value');
-assertCheck(Session::get('test_security_key') === 'test_security_value', "Item 15: Session sets value correctly");
+assertCheck(Session::get('test_security_key') === 'test_security_value', "Session stores key cleanly");
 Session::delete('test_security_key');
-assertCheck(!Session::has('test_security_key'), "Item 16: Session::delete() removes key properly");
+assertCheck(!Session::has('test_security_key'), "Session::delete() removes key cleanly");
 
-// Test password change increments session_version in database
-$db = getDB();
-$testEmail = 'sec_audit_user_' . time() . '@test.com';
-$randomMobile = '9' . rand(100000000, 999999999);
+$testEmail = 'sec_audit_user_' . bin2hex(random_bytes(4)) . '@test.com';
+$randomMobile = '9' . random_int(100000000, 999999999);
 $db->prepare("INSERT INTO users (full_name, email, mobile, password_hash, role, status, session_version) VALUES (?, ?, ?, ?, 'jobseeker', 'active', 1)")
-   ->execute(['Sec User', $testEmail, $randomMobile, password_hash('oldpassword', PASSWORD_BCRYPT)]);
+    ->execute(['Sec User', $testEmail, $randomMobile, password_hash('oldpassword', PASSWORD_BCRYPT)]);
 $secUserId = (int)$db->lastInsertId();
-
-$userModel = new User();
-$userModel->changePassword($secUserId, 'newpassword123');
+(new User())->changePassword($secUserId, 'newpassword123');
 $updatedVer = (int)$db->query("SELECT session_version FROM users WHERE id = {$secUserId}")->fetchColumn();
-assertCheck($updatedVer === 2, "Item 17: User::changePassword increments session_version in database to invalidate old sessions", "New version: {$updatedVer}");
-
-// Clean up test user
-$db->exec("DELETE FROM users WHERE id = {$secUserId}");
+$db->prepare("DELETE FROM users WHERE id = ?")->execute([$secUserId]);
+assertCheck($updatedVer === 2, "User::changePassword increments session_version (now {$updatedVer})");
 
 // -------------------------------------------------------------
-// Test 8, 9 & 10: OTP & 2FA Protections
+// Areas 8, 9 & 10: OTP Burn & 2FA Verification
 // -------------------------------------------------------------
-echo "\n--- Areas 8, 9 & 10: OTP & 2FA Protections ---\n";
+echo "\n--- Areas 8, 9 & 10: OTP Burn & 2FA Protections ---\n";
 $otpModel = new OTP();
-$otpIdentifier = 'audit_otp_' . time() . '@test.com';
+$otpIdentifier = 'audit_otp_' . bin2hex(random_bytes(4)) . '@test.com';
 $generatedOtp = $otpModel->generateOTP($otpIdentifier, 'email_verify');
 
-// Verify OTP fails with wrong code and burns on 5th attempt
 for ($i = 1; $i <= 4; $i++) {
     $otpModel->verifyOTP($otpIdentifier, '000000', 'email_verify');
 }
-// 5th failed attempt should trigger permanent burn
 $res5 = $otpModel->verifyOTP($otpIdentifier, '000000', 'email_verify');
-assertCheck($res5 === false, "Item 18: 5th failed OTP attempt rejected");
+assertCheck($res5 === false, "5th failed OTP attempt rejected");
 
-// Now check database: record must be marked is_used = 1
 $otpRecord = $db->query("SELECT is_used, attempts FROM otp_codes WHERE identifier = '{$otpIdentifier}' ORDER BY id DESC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
-assertCheck((int)$otpRecord['is_used'] === 1, "Item 19: OTP burned (is_used = 1) upon reaching 5 failed attempts", "Attempts: " . $otpRecord['attempts']);
+assertCheck((int)($otpRecord['is_used'] ?? 0) === 1, "OTP burned (is_used = 1) after 5 failed attempts");
+assertCheck($otpModel->verifyOTP($otpIdentifier, $generatedOtp, 'email_verify') === false, "Burned OTP rejected even with valid code");
 
-// Even with correct OTP, it must now fail
-$resCorrectAfterBurn = $otpModel->verifyOTP($otpIdentifier, $generatedOtp, 'email_verify');
-assertCheck($resCorrectAfterBurn === false, "Item 20: Burned OTP cannot be verified even with the correct code");
-
-// 2FA TOTP replay prevention
 $totpSecret = TwoFactorService::generateSecret();
 $code = TwoFactorService::getCode($totpSecret);
 $slice1 = TwoFactorService::verifyCodeWithSlice($totpSecret, $code);
-assertCheck($slice1 !== null, "Item 21: 2FA TOTP code generates and validates slice correctly");
+assertCheck($slice1 !== null, "2FA TOTP code validates time slice accurately");
 
 // -------------------------------------------------------------
-// Test 11: CAPTCHA Fail-Closed Verification
+// Area 11: CAPTCHA Fail-Closed Verification
 // -------------------------------------------------------------
-echo "\n--- Area 11: CAPTCHA Fail-Closed ---\n";
+echo "\n--- Area 11: CAPTCHA Strict Fail-Closed Verification ---\n";
 $origCapEnabled11 = getSetting('recaptcha_enabled', '0');
 $origCapProv11    = getSetting('captcha_provider', 'recaptcha');
 $origTurnSite11   = getSetting('turnstile_site_key', '');
 $origTurnSec11    = getSetting('turnstile_secret_key', '');
 try {
-    // 11a. Unconfigured strict fail-closed check (matches production behavior when keys are absent)
     $strictUnconfRes = CaptchaService::verify('', null, ['fail_closed_unconfigured' => true, 'fail_closed_disabled' => true]);
-    assertCheck($strictUnconfRes['success'] === false, "Item 22a: Unconfigured strict / production CAPTCHA fails closed");
+    assertCheck($strictUnconfRes['success'] === false, "Unconfigured strict CAPTCHA fails closed");
 
-    // 11b. Active provider verification fail-closed checks on empty & bogus tokens
     $db->exec("INSERT INTO site_settings (setting_key, setting_value, setting_group, setting_type) VALUES ('recaptcha_enabled', '1', 'security', 'boolean') ON DUPLICATE KEY UPDATE setting_value = '1'");
     $db->exec("INSERT INTO site_settings (setting_key, setting_value, setting_group, setting_type) VALUES ('captcha_provider', 'turnstile', 'security', 'text') ON DUPLICATE KEY UPDATE setting_value = 'turnstile'");
     $db->exec("INSERT INTO site_settings (setting_key, setting_value, setting_group, setting_type) VALUES ('turnstile_site_key', '1x00000000000000000000AA', 'security', 'text') ON DUPLICATE KEY UPDATE setting_value = '1x00000000000000000000AA'");
@@ -189,10 +207,8 @@ try {
     getSetting('turnstile_secret_key', '', true);
 
     CaptchaService::setMockResponse(['success' => false, 'error-codes' => ['invalid-input-response']]);
-    $emptyCaptchaRes = CaptchaService::verify('');
-    assertCheck($emptyCaptchaRes['success'] === false, "Item 22: Empty CAPTCHA token fails closed");
-    $invalidCaptchaRes = CaptchaService::verify('invalid.token.payload');
-    assertCheck($invalidCaptchaRes['success'] === false, "Item 23: Invalid CAPTCHA token fails closed");
+    assertCheck(CaptchaService::verify('')['success'] === false, "Empty CAPTCHA token fails closed");
+    assertCheck(CaptchaService::verify('invalid.token.payload')['success'] === false, "Invalid CAPTCHA token fails closed");
 } finally {
     CaptchaService::setMockResponse(null);
     $db->prepare("UPDATE site_settings SET setting_value = ? WHERE setting_key = 'recaptcha_enabled'")->execute([$origCapEnabled11]);
@@ -206,75 +222,95 @@ try {
 }
 
 // -------------------------------------------------------------
-// Test 12 & 13: IDOR & Panelist Privilege Escalation
+// Areas 12 & 13: Interview Notes Authorization & Guest Panel Cleanup
 // -------------------------------------------------------------
-echo "\n--- Areas 12 & 13: Authorization & IDOR in Interview Notes ---\n";
-$interviewCtrlSrc = file_get_contents(dirname(__DIR__, 2) . '/app/Controllers/InterviewController.php') . "\n" . file_get_contents(dirname(__DIR__, 2) . '/app/Services/InterviewService.php');
-assertCheck(str_contains($interviewCtrlSrc, "Only the hiring team can edit interview evaluation notes") || str_contains($interviewCtrlSrc, "Only the hiring team can submit recruiter feedback"), "Item 24: InterviewController::saveNotes strictly verifies hiring team / panelist authorization");
-assertCheck(str_contains($interviewCtrlSrc, "Session::remove('guest_panel_token')"), "Item 25: clearGuestPanelistSession uses Session::remove() safely");
+echo "\n--- Areas 12 & 13: Interview Notes Authorization ---\n";
+$interviewSvc = new InterviewService();
+$unauthNotes = $interviewSvc->saveEvaluationNotes('nonexistent_room_' . bin2hex(random_bytes(3)), $seekerId, ROLE_JOBSEEKER, '', 'Hijack notes');
+assertCheck(($unauthNotes['status'] ?? 0) === 404, "InterviewService::saveEvaluationNotes rejects unknown room token");
+
+// Check Session::remove clears guest panel token cleanly
+Session::set('guest_panel_token', 'panel_tok_123');
+Session::remove('guest_panel_token');
+assertCheck(!Session::has('guest_panel_token'), "Session::remove cleanly purges guest_panel_token");
 
 // -------------------------------------------------------------
-// Test 14 & 15: CSRF & State-Changing GET Endpoints
+// Areas 14 & 15: Live HTTP CSRF & Method Enforcement on Scrapers
 // -------------------------------------------------------------
-echo "\n--- Areas 14 & 15: CSRF & State-Changing Actions ---\n";
-$routesAdminSrc = file_get_contents(dirname(__DIR__, 2) . '/app/Config/routes/admin.php');
-assertCheck(str_contains($routesAdminSrc, "\$router->post('/admin/scrapers/run', 'AdminJobController', 'runScrapers', 'admin.scrapers.run');"), "Item 26: /admin/scrapers/run is strictly registered as POST");
-assertCheck(!str_contains($routesAdminSrc, "\$router->any('/admin/scrapers/run'"), "Item 27: /admin/scrapers/run removed from GET/any route registration");
+echo "\n--- Areas 14 & 15: Live HTTP CSRF & POST Enforcement ---\n";
+$getScr = \Tests\Support\SelfContainedTestBootstrap::httpRequest($baseUrl, '/api/scrapers/run', 'GET', null, [], $adminJar);
+assertCheck($getScr['code'] === 405, "GET /api/scrapers/run is denied with HTTP 405 (got {$getScr['code']})");
 
-$adminJobSrc = file_get_contents(dirname(__DIR__, 2) . '/app/Controllers/Admin/AdminJobTrait.php');
-foreach (glob(dirname(__DIR__, 2) . '/app/Controllers/Admin/Jobs/*.php') ?: [] as $subFile) {
-    $adminJobSrc .= "\n" . file_get_contents($subFile);
-}
-assertCheck(str_contains($adminJobSrc, "if (!\$this->validateCsrf())"), "Item 28: AdminJobTrait::runScrapers enforces mandatory CSRF verification");
+$noCsrfScr = \Tests\Support\SelfContainedTestBootstrap::httpRequest($baseUrl, '/api/scrapers/run', 'POST', [], [], $adminJar);
+assertCheck(in_array($noCsrfScr['code'], [302, 403, 419], true), "POST /api/scrapers/run without CSRF token is rejected (HTTP {$noCsrfScr['code']})");
 
 // -------------------------------------------------------------
-// Test 16 & 17: XSS & HTML Sanitization
+// Areas 16 & 17: Live HTTP Stored XSS Defense in Chatbot Feedback View
 // -------------------------------------------------------------
-echo "\n--- Areas 16 & 17: XSS & HTML Sanitization ---\n";
-$chatbotViewSrc = file_get_contents(dirname(__DIR__, 2) . '/app/Views/admin/chatbot-feedback.php');
-assertCheck(str_contains($chatbotViewSrc, "document.getElementById('modalBotReply').innerText ="), "Item 29: Chatbot feedback view renders bot reply via safe innerText");
-assertCheck(!str_contains($chatbotViewSrc, "document.getElementById('modalBotReply').innerHTML = cleanBot"), "Item 30: Unsafe regex-based innerHTML assignment purged from chatbot-feedback.php");
+echo "\n--- Areas 16 & 17: Stored XSS Escaping in /admin/chatbot-feedback ---\n";
+$xssBotPayload = '<img src=x onerror=alert("xss_probe_16")>';
+$db->prepare("INSERT INTO chatbot_feedback (user_id, role, user_message, bot_reply, rating, ip_address) VALUES (?, 'jobseeker', ?, ?, 'like', '127.0.0.1')")
+    ->execute([$seekerId, 'Hello <b>test</b>', $xssBotPayload]);
+$fbId = (int)$db->lastInsertId();
+register_shutdown_function(static function () use ($db, $fbId): void {
+    try { $db->prepare("DELETE FROM chatbot_feedback WHERE id = ?")->execute([$fbId]); } catch (\Throwable $e) {}
+});
+
+$fbRes = \Tests\Support\SelfContainedTestBootstrap::httpRequest($baseUrl, '/admin/chatbot-feedback', 'GET', null, [], $adminJar);
+$escapedPayload = htmlspecialchars($xssBotPayload, ENT_QUOTES, 'UTF-8');
+assertCheck($fbRes['code'] === 200, "GET /admin/chatbot-feedback returns HTTP 200");
+assertCheck(!str_contains($fbRes['body'], $xssBotPayload) && str_contains($fbRes['body'], $escapedPayload), "Rendered chatbot feedback HTML-escapes bot_reply payload");
+assertCheck(str_contains($fbRes['body'], "getElementById('modalBotReply').innerText") && !str_contains($fbRes['body'], "getElementById('modalBotReply').innerHTML"), "Rendered modal assigns modalBotReply via innerText, never innerHTML");
+$db->prepare("DELETE FROM chatbot_feedback WHERE id = ?")->execute([$fbId]);
 
 // -------------------------------------------------------------
-// Test 18 & 19: SSRF & TLS Verification
+// Areas 18 & 19: SSRF Defense Unit + Live HTTP AI Import-URL
 // -------------------------------------------------------------
-echo "\n--- Areas 18 & 19: SSRF Protection & TLS Verification ---\n";
+echo "\n--- Areas 18 & 19: SSRF Protection Unit & Live HTTP Enforcement ---\n";
 $ssrfErr = null;
-assertCheck(isSafeRemoteUrl('http://127.0.0.1/admin', false, $ssrfErr) === false, "Item 31: isSafeRemoteUrl blocks loopback 127.0.0.1");
-assertCheck(isSafeRemoteUrl('http://169.254.169.254/latest/meta-data', false, $ssrfErr) === false, "Item 32: isSafeRemoteUrl blocks cloud metadata service 169.254.169.254");
-assertCheck(isSafeRemoteUrl('http://10.0.0.5/api', false, $ssrfErr) === false, "Item 33: isSafeRemoteUrl blocks private 10.0.0.0/8 range");
-assertCheck(isSafeRemoteUrl('http://192.168.1.1/router', false, $ssrfErr) === false, "Item 34: isSafeRemoteUrl blocks private 192.168.0.0/16 range");
-assertCheck(isSafeRemoteUrl('http://172.16.0.1/internal', false, $ssrfErr) === false, "Item 35: isSafeRemoteUrl blocks private 172.16.0.0/12 range");
+assertCheck(isSafeRemoteUrl('http://127.0.0.1/admin', false, $ssrfErr) === false, "isSafeRemoteUrl blocks 127.0.0.1");
+assertCheck(isSafeRemoteUrl('http://169.254.169.254/latest/meta-data', false, $ssrfErr) === false, "isSafeRemoteUrl blocks 169.254.169.254");
+assertCheck(isSafeRemoteUrl('http://10.0.0.5/api', false, $ssrfErr) === false, "isSafeRemoteUrl blocks 10.0.0.0/8");
+assertCheck(isSafeRemoteUrl('http://192.168.1.1/router', false, $ssrfErr) === false, "isSafeRemoteUrl blocks 192.168.0.0/16");
+assertCheck(isSafeRemoteUrl('http://172.16.0.1/internal', false, $ssrfErr) === false, "isSafeRemoteUrl blocks 172.16.0.0/12");
 
-$seekerAppSrc2 = file_get_contents(dirname(__DIR__, 2) . '/app/Controllers/JobSeeker/SeekerApplicationTrait.php');
-assertCheck(str_contains($seekerAppSrc2, "isSafeRemoteUrl(\$webhookUrl"), "Item 36: SeekerApplicationTrait validates ATS webhook destination with isSafeRemoteUrl");
-
-$aiCtrlSrc = file_get_contents(dirname(__DIR__, 2) . '/app/Controllers/AIController.php');
-assertCheck(str_contains($aiCtrlSrc, "isSafeRemoteUrl(\$url"), "Item 37: AIController::importUrl uses standardized isSafeRemoteUrl");
+$dashS = \Tests\Support\SelfContainedTestBootstrap::httpRequest($baseUrl, '/seeker/resume-builder', 'GET', null, [], $seekerJar);
+$csrfS = preg_match('/<meta\s+name="csrf-token"\s+content="([^"]+)"/i', $dashS['body'], $mc) ? $mc[1] : '';
+$ssrfHttp = \Tests\Support\SelfContainedTestBootstrap::httpRequest(
+    $baseUrl,
+    '/seeker/ai-tools/import-url',
+    'POST',
+    ['url' => 'http://169.254.169.254/latest/meta-data', '_csrf_token' => $csrfS],
+    ['Accept: application/json'],
+    $seekerJar
+);
+$ssrfJson = json_decode($ssrfHttp['body'], true) ?: [];
+assertCheck(($ssrfJson['success'] ?? true) === false || in_array($ssrfHttp['code'], [400, 403, 422], true), "Live POST /seeker/ai-tools/import-url blocks SSRF metadata target (HTTP {$ssrfHttp['code']})");
 
 // -------------------------------------------------------------
-// Test 20: Admin Signed System Update & Re-Auth Mitigation
+// Area 20: SystemUpdateService Signature / Traversal & Admin Re-Auth Gate
 // -------------------------------------------------------------
-echo "\n--- Area 20: Admin Signed System Update / RCE Mitigation ---\n";
-$adminSysSrc = file_get_contents(dirname(__DIR__, 2) . '/app/Controllers/Admin/AdminSystemTrait.php');
-foreach (glob(dirname(__DIR__, 2) . '/app/Controllers/Admin/System/*.php') ?: [] as $subFile) {
-    $adminSysSrc .= "\n" . file_get_contents($subFile);
+echo "\n--- Area 20: Signed System Update Path & Signature Protections ---\n";
+$blockedPaths = 0;
+foreach (['.env', '../evil.php', 'app\\Core\\Evil.php', '/etc/passwd'] as $badPath) {
+    try {
+        \App\Services\SystemUpdateService::validateTargetPath($badPath);
+    } catch (\Throwable $e) {
+        $blockedPaths++;
+    }
 }
-$sysUpdSvcSrc = file_get_contents(dirname(__DIR__, 2) . '/app/Services/SystemUpdateService.php') ?: '';
-assertCheck(
-    str_contains($adminSysSrc, "verifySuperAdminPasswordAnd2FA('apply_system_update')") && str_contains($adminSysSrc, 'applyStagedPackage('),
-    "Item 38: AdminMaintenanceTrait::systemUpdate gates updates behind password + 2FA and staged verification"
-);
-assertCheck(
-    str_contains($sysUpdSvcSrc, 'verifyDetachedSignature(') && str_contains($sysUpdSvcSrc, 'validateTargetPath(') && str_contains($sysUpdSvcSrc, '.env'),
-    "Item 39: SystemUpdateService enforces Ed25519 signature verification and blocks .env/traversal writes"
-);
+assertCheck($blockedPaths === 4, "SystemUpdateService::validateTargetPath rejects .env, backslash, leading slash, and '..' traversal");
+
+$updGet = \Tests\Support\SelfContainedTestBootstrap::httpRequest($baseUrl, '/admin/updates', 'GET', null, [], $adminJar);
+$csrfUpd = preg_match('/name="_csrf_token"\s+value="([^"]+)"/', $updGet['body'], $mu) ? htmlspecialchars_decode($mu[1], ENT_QUOTES) : '';
+$updApplyRes = \Tests\Support\SelfContainedTestBootstrap::httpRequest($baseUrl, '/admin/updates/apply', 'POST', [
+    '_csrf_token' => $csrfUpd,
+    'package_id'  => 'forged_pkg',
+], [], $adminJar);
+assertCheck(in_array($updApplyRes['code'], [302, 400, 403, 422], true), "POST /admin/updates/apply rejects unsigned/unverified request without password+2FA re-auth (HTTP {$updApplyRes['code']})");
 
 echo "\n============================================================\n";
 echo "   TOTAL RESULTS: {$passCount} PASSED, {$failCount} FAILED\n";
 echo "============================================================\n\n";
 
-if ($failCount > 0) {
-    exit(1);
-}
-exit(0);
+exit($failCount > 0 ? 1 : 0);

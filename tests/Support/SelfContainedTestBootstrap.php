@@ -274,11 +274,15 @@ class SelfContainedTestBootstrap {
             $companyId = (int)$db->lastInsertId();
         }
         if ($recId > 0 && $companyId > 0) {
-            $hasRp = $db->prepare('SELECT user_id FROM recruiter_profiles WHERE user_id = ? LIMIT 1');
+            $hasRp = $db->prepare('SELECT user_id, owner_document_status FROM recruiter_profiles WHERE user_id = ? LIMIT 1');
             $hasRp->execute([$recId]);
-            if (!$hasRp->fetchColumn()) {
-                $db->prepare("INSERT INTO recruiter_profiles (user_id, company_id, designation, account_type, owner_document_status, created_at) VALUES (?, ?, 'Hiring Manager', 'company', 'verified', NOW())")
+            $rpRow = $hasRp->fetch(PDO::FETCH_ASSOC);
+            if (!$rpRow) {
+                $db->prepare("INSERT INTO recruiter_profiles (user_id, company_id, designation, account_type, owner_document_status, created_at) VALUES (?, ?, 'Hiring Manager', 'company', 'approved', NOW())")
                    ->execute([$recId, $companyId]);
+            } elseif (($rpRow['owner_document_status'] ?? '') !== 'approved') {
+                $db->prepare("UPDATE recruiter_profiles SET owner_document_status = 'approved' WHERE user_id = ?")
+                   ->execute([$recId]);
             }
         }
 

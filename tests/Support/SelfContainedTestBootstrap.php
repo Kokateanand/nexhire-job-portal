@@ -514,6 +514,18 @@ class SelfContainedTestBootstrap {
      * Caller should unlink the returned file when finished (also auto-cleaned on shutdown).
      */
     public static function loginCookieJar(string $baseUrl, string $email, string $password = 'TestPass#2026!', string $loginPath = '/login', string $totpSecret = 'JBSWY3DPEHPK3PXP'): string {
+        $rlFile = dirname(__DIR__, 2) . '/app/Core/RateLimiter.php';
+        if (is_file($rlFile)) {
+            require_once $rlFile;
+            if (class_exists('RateLimiter')) {
+                \RateLimiter::clearLogin($email);
+                \RateLimiter::clear('admin_login_user_' . md5($email));
+                \RateLimiter::clear('admin_login_ip_' . md5('127.0.0.1'));
+                \RateLimiter::clear('admin_login_ip_' . md5('::1'));
+                \RateLimiter::clear('2fa_attempts_ip_127.0.0.1');
+                \RateLimiter::clear('2fa_attempts_ip_::1');
+            }
+        }
         $jar = sys_get_temp_dir() . '/nh_jar_' . bin2hex(random_bytes(5)) . '.txt';
         register_shutdown_function(static function () use ($jar): void {
             if (is_file($jar)) {

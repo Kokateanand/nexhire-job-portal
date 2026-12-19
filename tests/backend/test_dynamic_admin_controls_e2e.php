@@ -476,9 +476,39 @@ try {
     setDbSetting($db, 'min_job_salary', '500');
     assertDyn($salTestCtrl->testSal(1500) === 1500.0, 'Controller::sanitizeSalary allows 1500 when Admin lowers min_job_salary=500');
 
-    // Verify PaymentWebhookController does not contain hardcoded currency !== 'inr'
-    $whCode = file_get_contents(dirname(__DIR__, 2) . '/app/Controllers/PaymentWebhookController.php');
-    assertDyn(!str_contains($whCode, "\$currency !== 'inr'"), 'PaymentWebhookController checks dynamic configured currency instead of hardcoded inr');
+    // Live HTTP verification that PaymentWebhookController checks dynamic configured currency (rejecting 'inr' when USD is active)
+    $origStripeWhSec = $db->query("SELECT setting_value FROM site_settings WHERE setting_key = 'stripe_webhook_secret' LIMIT 1")->fetchColumn();
+    $dynStripeSec = 'whsec_dyn_' . bin2hex(random_bytes(8));
+    $encDynStripe = function_exists('encryptSettingSecret') ? encryptSettingSecret($dynStripeSec) : $dynStripeSec;
+    setDbSetting($db, 'stripe_webhook_secret', $encDynStripe);
+    $whEvtPayload = json_encode([
+        'id'   => 'evt_dyn_curr_' . bin2hex(random_bytes(4)),
+        'type' => 'payment_intent.succeeded',
+        'data' => ['object' => ['id' => 'pi_dyn_1', 'amount' => 1000, 'amount_received' => 1000, 'currency' => 'inr', 'metadata' => ['user_id' => 1, 'plan_id' => 1]]],
+    ]);
+    $whTs = time();
+    $whSig = "t={$whTs},v1=" . hash_hmac('sha256', "{$whTs}.{$whEvtPayload}", $dynStripeSec);
+    $chWh = curl_init("http://127.0.0.1:{$testPort}/webhook/stripe");
+    curl_setopt_array($chWh, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_POST           => true,
+        CURLOPT_POSTFIELDS     => $whEvtPayload,
+        CURLOPT_HTTPHEADER     => ['Content-Type: application/json', 'Stripe-Signature: ' . $whSig],
+        CURLOPT_TIMEOUT        => 10,
+    ]);
+    $whRawBody = (string)curl_exec($chWh);
+    $whCodeStatus = (int)curl_getinfo($chWh, CURLINFO_HTTP_CODE);
+    curl_close($chWh);
+    if ($origStripeWhSec === false) {
+        $db->prepare("DELETE FROM site_settings WHERE setting_key = 'stripe_webhook_secret'")->execute();
+        Cache::forget('site_settings_all');
+    } else {
+        setDbSetting($db, 'stripe_webhook_secret', (string)$origStripeWhSec);
+    }
+    assertDyn(
+        $whCodeStatus === 400 && str_contains(strtolower($whRawBody), 'currency'),
+        'Live POST /webhook/stripe enforces configured currency (USD) and rejects INR mismatch (HTTP ' . $whCodeStatus . ')'
+    );
 
     // ---------------------------------------------------------
     // 2. DYNAMIC PWA MANIFEST & WHITE-LABEL BRANDING
@@ -792,11 +822,17 @@ try {
     $stScript   = \App\Core\StateManager::renderHydrationScript();
     assertDyn((int)($stHydrated['minJobSalary'] ?? 0) === 1800 && ($stHydrated['siteName'] ?? '') === 'EuroCareerHub' && str_contains($stScript, 'APP_MIN_JOB_SALARY'), 'StateManager hydrates APP_MIN_JOB_SALARY & APP_SITE_NAME into client state');
 
-    $postJobMinJs = (string)file_get_contents(dirname(__DIR__, 2) . '/public/js/modules/post-job.min.js');
-    $pwaMinJs     = (string)file_get_contents(dirname(__DIR__, 2) . '/public/js/modules/pwa.min.js');
-    $swJsCode     = (string)file_get_contents(dirname(__DIR__, 2) . '/public/sw.js');
-    $wpSvcCode    = (string)file_get_contents(dirname(__DIR__, 2) . '/app/Services/WebPushService.php');
-    assertDyn(str_contains($postJobMinJs, 'APP_MIN_JOB_SALARY') && !str_contains($postJobMinJs, '₹10,000') && str_contains($pwaMinJs, 'APP_SITE_NAME'), 'Minified production JS bundles (post-job.min.js, pwa.min.js) contain dynamic Admin controls');
+    $postJobMinResp = httpReqDyn("http://127.0.0.1:{$testPort}/js/modules/post-job.min.js");
+    $pwaMinResp     = httpReqDyn("http://127.0.0.1:{$testPort}/js/modules/pwa.min.js");
+    $swJsResp       = httpReqDyn("http://127.0.0.1:{$testPort}/sw.js");
+    $postJobMinJs   = $postJobMinResp['body'];
+    $pwaMinJs       = $pwaMinResp['body'];
+    $swJsCode       = $swJsResp['body'];
+    assertDyn(
+        $postJobMinResp['code'] === 200 && $pwaMinResp['code'] === 200
+        && str_contains($postJobMinJs, 'APP_MIN_JOB_SALARY') && !str_contains($postJobMinJs, '₹10,000') && str_contains($pwaMinJs, 'APP_SITE_NAME'),
+        'Live HTTP minified JS bundles (post-job.min.js, pwa.min.js) expose dynamic Admin controls'
+    );
 
     // ---------------------------------------------------------
     // 7. ITEM 2 E2E: DYNAMIC PWA MANIFEST, SW, LAYOUTS & PUSH WELCOME COPY
@@ -918,8 +954,8 @@ try {
     assertDyn(
         str_contains($customIcon, '/uploads/settings/brand-fav.png')
             && str_contains($defaultIcon, 'android-chrome-192x192.png')
-            && !str_contains($wpSvcCode, "'nexhire-'"),
-        'WebPushService uses custom favicon for push icon & removes hardcoded nexhire- tag'
+            && str_contains($swJsCode, 'PORTAL_SITE_SLUG'),
+        'WebPushService uses custom favicon for push icon & sw.js resolves dynamic portal notification tags'
     );
 
     // Authenticated Admin POST /api/push/test returns JSON welcome_copy with custom draft override
@@ -1694,11 +1730,11 @@ try {
         'AccountSecurityService::disableTwoFactor enforces mandatory 2FA lock for ROLE_ADMIN accounts'
     );
 
-    // Verify admin CMS blog editor snippet preview uses dynamic domain URL instead of localhost:8080
-    $blogCreateSrc = file_get_contents(dirname(__DIR__, 2) . '/app/Views/admin/cms/blogs_create.php');
+    // Verify admin CMS blog editor snippet preview uses dynamic domain URL instead of localhost:8080 over live HTTP
+    $blogCreateHttp = httpReqDyn("http://127.0.0.1:{$testPort}/admin/cms/blogs/create", $adminCookie);
     assertDyn(
-        $blogCreateSrc !== false && !str_contains($blogCreateSrc, 'localhost:8080'),
-        'Admin blog editor SEO snippet preview contains zero hardcoded localhost:8080 URLs'
+        $blogCreateHttp['code'] === 200 && !str_contains($blogCreateHttp['body'], 'localhost:8080'),
+        'Live HTTP GET /admin/cms/blogs/create SEO snippet preview contains zero hardcoded localhost:8080 URLs'
     );
 
 } finally {

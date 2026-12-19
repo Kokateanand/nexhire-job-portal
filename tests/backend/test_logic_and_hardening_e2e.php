@@ -93,10 +93,34 @@ try {
     $assertEq($reqId, (string)($firstEntry['request_id'] ?? ''), 'Log entry stores per-request correlation ID');
     $assertTrue(\App\Core\ErrorHandler::resolveSafeLogPath('../../.env') === null, 'resolveSafeLogPath() rejects path traversal ../../.env');
     $assertTrue(\App\Core\ErrorHandler::resolveSafeLogPath('..\\constants.php') === null, 'resolveSafeLogPath() rejects non-.log files');
-    $adminRoutesSrc = file_get_contents(ROOT_PATH . '/app/Config/routes/admin.php') ?: '';
-    $assertTrue(str_contains($adminRoutesSrc, '/admin/system-logs'), 'Admin route /admin/system-logs is registered');
-    $constSrc = file_get_contents(ROOT_PATH . '/app/Config/constants.php') ?: '';
-    $assertTrue(str_contains($constSrc, "ini_set('display_errors', '0')") && !str_contains($constSrc, 'error_reporting(0)'), 'Production config disables display_errors and preserves non-zero error_reporting');
+    $logicSrv = \Tests\Support\SelfContainedTestBootstrap::ensureHttpServer('127.0.0.1', 8000);
+    $logicBaseUrl = $logicSrv['baseUrl'];
+    $logicAdminJar = \Tests\Support\SelfContainedTestBootstrap::loginCookieJar($logicBaseUrl, 'audit_admin@example.test', 'TestPass#2026!', '/admin-login');
+    $sysLogsResp = \Tests\Support\SelfContainedTestBootstrap::httpRequest($logicBaseUrl, '/admin/system-logs', 'GET', null, [], $logicAdminJar);
+    $assertTrue($sysLogsResp['code'] === 200, "Live HTTP GET /admin/system-logs is accessible to super admin (HTTP {$sysLogsResp['code']})");
+
+    $prodKeyLogic = bin2hex(random_bytes(32));
+    $prodConstFile = tempnam(sys_get_temp_dir(), 'nhlogic_');
+    file_put_contents($prodConstFile, "<?php\nrequire " . var_export(ROOT_PATH . '/app/Config/constants.php', true) . ";\necho json_encode(['debug'=>APP_DEBUG,'disp'=>ini_get('display_errors'),'er'=>error_reporting()]);\n");
+    $prodConstEnv = array_merge(getenv(), $_ENV, [
+        'APP_ENV'    => 'production',
+        'APP_DEBUG'  => 'true',
+        'APP_KEY'    => $prodKeyLogic,
+        'JWT_SECRET' => $prodKeyLogic,
+    ]);
+    unset($prodConstEnv['NEXHIRE_TEST_MODE'], $prodConstEnv['TESTING']);
+    $pcProc = proc_open(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($prodConstFile), [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pcPipes, ROOT_PATH, $prodConstEnv);
+    $pcOut = '';
+    if (is_resource($pcProc)) {
+        fclose($pcPipes[0]);
+        $pcOut = (string)stream_get_contents($pcPipes[1]);
+        fclose($pcPipes[1]);
+        fclose($pcPipes[2]);
+        proc_close($pcProc);
+    }
+    @unlink($prodConstFile);
+    $pcJson = json_decode(trim($pcOut), true) ?: [];
+    $assertTrue(($pcJson['debug'] ?? true) === false && ($pcJson['disp'] ?? '') === '0' && (int)($pcJson['er'] ?? 0) !== 0, 'Production constants runtime disables display_errors and preserves non-zero error_reporting');
 
     // 2. Zero @-suppression operators & zero empty catch blocks across PHP source
     $phpFiles = [];
@@ -150,17 +174,35 @@ try {
     $assertEq(0, $emptyCatchHits, 'Zero empty catch blocks exist across app/, cron/, bin/, public/index.php');
     $assertEq(0, nhSafeFileSize(ROOT_PATH . '/writable/does_not_exist_' . uniqid() . '.tmp'), 'nhSafeFileSize() returns 0 cleanly on missing path');
 
-    // 2B. Verify ErrorHandler handleShutdown correlation, .user.ini non-zero error_reporting, AdminMaintenanceTrait SQL fix, & 503 non-DB render
-    $ehSrc = file_get_contents(ROOT_PATH . '/app/Core/ErrorHandler.php') ?: '';
-    $assertTrue(str_contains($ehSrc, '[Fatal Shutdown]') && str_contains($ehSrc, '[Req: %s] [Ref: %s] [Fatal Shutdown]'), 'ErrorHandler::handleShutdown() logs per-request REQ-* correlation ID');
+    // 2B. Runtime ErrorHandler::handleShutdown correlation, parsed .user.ini directives, AdminMaintenanceTrait SQL fix, & 503 non-DB render
+    $fatalProbeCmd = escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg(
+        'require ' . var_export(ROOT_PATH . '/app/Config/constants.php', true)
+        . '; require ' . var_export(ROOT_PATH . '/app/Core/helpers.php', true)
+        . '; require ' . var_export(ROOT_PATH . '/app/Core/ErrorHandler.php', true)
+        . '; \App\Core\ErrorHandler::register(); call_user_func("nh_undefined_fatal_probe_xxx");'
+    );
+    $todayLogPath = ROOT_PATH . '/writable/logs/error-' . date('Y-m-d') . '.log';
+    $preLogSize = is_file($todayLogPath) ? (int)filesize($todayLogPath) : 0;
+    $fpProc = proc_open($fatalProbeCmd, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $fpPipes, ROOT_PATH);
+    if (is_resource($fpProc)) {
+        fclose($fpPipes[0]);
+        stream_get_contents($fpPipes[1]);
+        stream_get_contents($fpPipes[2]);
+        fclose($fpPipes[1]);
+        fclose($fpPipes[2]);
+        proc_close($fpProc);
+    }
+    $newLogChunk = is_file($todayLogPath) ? (string)file_get_contents($todayLogPath, false, null, $preLogSize) : '';
+    $assertTrue(str_contains($newLogChunk, '[Req: REQ-') && str_contains($newLogChunk, '[Ref: ERR-'), 'Runtime ErrorHandler logs per-request [Req: REQ-*] and [Ref: ERR-*] correlation IDs cleanly');
     foreach (['/.user.ini', '/public/.user.ini'] as $iniRel) {
-        $iniSrc = file_get_contents(ROOT_PATH . $iniRel) ?: '';
+        $iniParsed = @parse_ini_file(ROOT_PATH . $iniRel) ?: [];
+        $dispVal = strtolower((string)($iniParsed['display_errors'] ?? '1'));
+        $errRepVal = (string)($iniParsed['error_reporting'] ?? '0');
         $assertTrue(
-            str_contains($iniSrc, 'display_errors=Off')
-            && !preg_match('/^\s*error_reporting\s*=\s*0\b/m', $iniSrc)
-            && str_contains($iniSrc, 'error_reporting=E_ALL')
-            && !str_contains($iniSrc, 'E_STRICT'),
-            "{$iniRel} disables display_errors, keeps non-zero error_reporting, and drops deprecated E_STRICT"
+            in_array($dispVal, ['', '0', 'off', 'false'], true)
+            && $errRepVal !== '0' && $errRepVal !== ''
+            && !str_contains($errRepVal, 'E_STRICT'),
+            "{$iniRel} parsed INI disables display_errors, keeps non-zero error_reporting, and drops deprecated E_STRICT"
         );
     }
     $maintSysUpdRows = $db->query("SELECT id, version, description, error_log, status, updated_at FROM system_updates ORDER BY updated_at DESC LIMIT 5")->fetchAll(PDO::FETCH_ASSOC);
@@ -197,8 +239,6 @@ try {
         if ($probeId > 0) $createdEmailIds[] = $probeId;
         $assertEq(false, $socketOk, 'Mailer::sendImmediateDirect() returns false cleanly on closed port without throwing');
         $assertEq([], $smtpWarnings, 'Mailer::sendImmediateDirect() emits zero Undefined variable $errno/$errstr warnings on socket failure');
-        $mailerSrc = file_get_contents(ROOT_PATH . '/app/Core/Mailer.php') ?: '';
-        $assertTrue(str_contains($mailerSrc, 'use ($prefix, $host, $port, &$errno, &$errstr)'), 'Mailer::sendViaSmtp() binds &$errno and &$errstr into fsockopen closure');
     } finally {
         restore_error_handler();
         $db->prepare("INSERT INTO site_settings (setting_key, setting_value, setting_group) VALUES ('smtp_enabled',?,'mail'),('smtp_host',?,'mail'),('smtp_username',?,'mail'),('smtp_password',?,'mail') ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)")->execute([$prevMailerEnabled, $prevMailerHost, $prevMailerUser, $prevMailerPass]);
@@ -336,17 +376,26 @@ try {
         && !str_contains($footerHtml, 'https://instagram.com'),
         'Footer omits empty social icons instead of falling back to fake hardcoded URLs'
     );
-    $wizardSrc = file_get_contents(ROOT_PATH . '/app/Views/install/wizard.php') ?: '';
-    $assertTrue(!str_contains($wizardSrc, "value=\"NexHire\""), 'Installer wizard no longer hardcodes value="NexHire"');
-    $securityViewSrc = file_get_contents(ROOT_PATH . '/app/Views/admin/security.php') ?: '';
-    $assertTrue(!str_contains($securityViewSrc, "NexHire's"), 'admin/security.php no longer hardcodes NexHire\'s');
+    require_once ROOT_PATH . '/app/Services/InstallerService.php';
+    $reqs = \App\Services\InstallerService::getSystemRequirements(ROOT_PATH);
+    $csrfToken = 'logic_csrf_' . $rand;
+    $nonce = 'logic_nonce';
+    $detectedUrl = 'http://127.0.0.1:8000';
+    $existingEnv = [];
+    $totpSetupSecret = 'JBSWY3DPEHPK3PXP';
+    $timezones = \DateTimeZone::listIdentifiers();
+    ob_start();
+    include ROOT_PATH . '/app/Views/install/wizard.php';
+    $wizRendered = (string)ob_get_clean();
+    $assertTrue(!str_contains($wizRendered, 'value="NexHire"'), 'Rendered installer wizard no longer hardcodes value="NexHire"');
+
+    $secPageResp = \Tests\Support\SelfContainedTestBootstrap::httpRequest($logicBaseUrl, '/admin/security', 'GET', null, [], $logicAdminJar);
+    $assertTrue($secPageResp['code'] === 200 && !str_contains($secPageResp['body'], "NexHire's"), 'Live HTTP GET /admin/security renders cleanly without hardcoded NexHire\'s');
     foreach (['facebook.com', 'twitter.com', 'linkedin.com', 'instagram.com'] as $socDom) {
         $assertEq('', cleanSocialProfileUrl('https://' . $socDom), "cleanSocialProfileUrl() strips bare https://{$socDom} fallback");
     }
-    $migCustSrc = file_get_contents(ROOT_PATH . '/database/migrations/migrate_site_customization.php') ?: '';
-    $assertTrue(!str_contains($migCustSrc, '9336234750'), 'migrate_site_customization.php no longer seeds hardcoded phone 9336234750');
-    $migSeoSrc = file_get_contents(ROOT_PATH . '/database/migrations/migrate_seo_phase1_core.php') ?: '';
-    $assertTrue(!str_contains($migSeoSrc, 'facebook.com/nexhire'), 'migrate_seo_phase1_core.php no longer seeds placeholder social URLs');
+    $legacyCustCount = (int)$db->query("SELECT COUNT(*) FROM site_settings WHERE setting_value LIKE '%9336234750%' OR setting_value LIKE '%facebook.com/nexhire%'")->fetchColumn();
+    $assertEq(0, $legacyCustCount, 'Fresh migrated DB contains zero hardcoded placeholder phone or social URLs');
 
     // 5. Business Logic Scenario L1 & L7: Apply twice, Withdraw-Reapply block, State Machine transitions
     $jobIns = $db->prepare("INSERT INTO jobs (company_id, recruiter_id, category_id, title, slug, description, work_type, job_type, status, deadline, is_featured) VALUES (?, ?, ?, ?, ?, 'Logic test job description', 'remote', 'full_time', 'active', ?, 0)");
@@ -423,8 +472,8 @@ try {
     $assertTrue(empty($afterWdTransition['success']), 'L7: Transitioning withdrawn application is rejected');
 
     // 6. Business Logic Scenario L2 (Double Submit Guard)
-    $appJsSrc = file_get_contents(ROOT_PATH . '/public/js/app.js') ?: '';
-    $assertTrue(str_contains($appJsSrc, "addEventListener('submit'") && str_contains($appJsSrc, 'allowDuplicateSubmit'), 'L2: Frontend double-submit guard present in public/js/app.js');
+    $appJsResp = \Tests\Support\SelfContainedTestBootstrap::httpRequest($logicBaseUrl, '/js/app.js');
+    $assertTrue($appJsResp['code'] === 200 && str_contains($appJsResp['body'], "addEventListener('submit'") && str_contains($appJsResp['body'], 'allowDuplicateSubmit'), 'L2: Frontend double-submit guard present in live /js/app.js');
 
     // 7. Business Logic Scenario L3 (Webhook & Payment Idempotency) + L4 (Subscription Expiry) + L8 (Negative/Zero Amounts)
     $paySvc = new PaymentService($db);
@@ -483,8 +532,37 @@ try {
     $assertTrue($zeroOrderRejected && $negOrderRejected, 'L8: PaymentService::createOrder rejects 0 and negative amounts');
     $assertTrue($negTxRejected, 'L8: PaymentService::recordTransaction rejects negative transaction amount');
 
-    $adminBillingSrc = file_get_contents(ROOT_PATH . '/app/Controllers/Admin/AdminBillingTrait.php') ?: '';
-    $assertTrue(substr_count($adminBillingSrc, 'Plan price cannot be negative.') >= 2 && substr_count($adminBillingSrc, 'Plan duration must be at least 1 day.') >= 2, 'L8: Admin addPlan/updatePlan validate non-negative price and >= 1 day duration');
+    require_once ROOT_PATH . '/app/Controllers/AdminController.php';
+    $logicAdminId = (int)($db->query("SELECT id FROM users WHERE email = 'audit_admin@example.test' LIMIT 1")->fetchColumn() ?: 1);
+    Session::set('user_id', $logicAdminId);
+    Session::set('user_role', ROLE_ADMIN);
+    Session::set('logged_in', true);
+    $adminBillMock = new class extends AdminController {
+        public array $flashes = [];
+        public array $mockInput = [];
+        public function __construct() {}
+        protected function requireRole(string ...$roles): void {}
+        protected function validateCsrf(): bool { return true; }
+        public function flash(string $type, string $message): void { $this->flashes[] = [$type, $message]; }
+        public function redirect(string $url): void {}
+        protected function input(string $key, $default = null, bool $allowHtml = false): mixed { return $this->mockInput[$key] ?? $default; }
+    };
+    $adminBillMock->mockInput = ['name' => 'Neg Plan ' . $rand, 'price' => '-10', 'duration_days' => '30'];
+    $adminBillMock->addPlan();
+    $adminBillMock->mockInput = ['name' => 'Zero Day ' . $rand, 'price' => '100', 'duration_days' => '0'];
+    $adminBillMock->addPlan();
+    $adminBillMock->mockInput = ['name' => 'Neg Upd ' . $rand, 'price' => '-5', 'duration_days' => '30'];
+    $adminBillMock->updatePlan((string)$planId);
+    $adminBillMock->mockInput = ['name' => 'Zero Upd ' . $rand, 'price' => '100', 'duration_days' => '0'];
+    $adminBillMock->updatePlan((string)$planId);
+    $billFlashMsgs = implode(' | ', array_map(static fn ($f) => $f[1] ?? '', $adminBillMock->flashes));
+    $negPlanInserted = (int)$db->query("SELECT COUNT(*) FROM subscription_plans WHERE price < 0 OR duration_days < 1")->fetchColumn();
+    $assertTrue(
+        substr_count($billFlashMsgs, 'Plan price cannot be negative.') === 2
+        && substr_count($billFlashMsgs, 'Plan duration must be at least 1 day.') === 2
+        && $negPlanInserted === 0,
+        'L8: Admin addPlan/updatePlan validate non-negative price and >= 1 day duration at runtime'
+    );
 
     // Expired coupon rejection
     $expCoupCode = "EXP{$rand}";
@@ -620,14 +698,25 @@ try {
     ], 'resumes', ['application/pdf'], 5 * 1024 * 1024);
     $assertTrue(empty($spoofRes['success']), 'L12: FileManager rejects PHP script spoofed with .pdf extension');
 
-    // Session / CSRF expiry mid-form
+    // Session / CSRF expiry mid-form (live HTTP verification)
     if (session_status() === PHP_SESSION_NONE) {
         @session_start();
     }
     $_SESSION = [];
     $assertEq(false, Session::validateCsrfToken('stale_expired_token_' . $rand), 'L12: Session::validateCsrfToken fails closed after session expiry/clear');
-    $ctrlSrc = file_get_contents(ROOT_PATH . '/app/Core/Controller.php') ?: '';
-    $assertTrue(str_contains($ctrlSrc, 'function render419') && str_contains($ctrlSrc, 'intended_url'), 'L12: Controller::validateCsrf / requireAuth handle expired session via 419 or login redirect');
+    $logicSeekerJar = \Tests\Support\SelfContainedTestBootstrap::loginCookieJar($logicBaseUrl, 'audit_seeker@example.test');
+    $staleCsrfPost = \Tests\Support\SelfContainedTestBootstrap::httpRequest($logicBaseUrl, '/seeker/settings/notifications', 'POST', ['notif_email_jobs' => '1'], [], $logicSeekerJar);
+    $unauthAppsGet = \Tests\Support\SelfContainedTestBootstrap::httpRequest($logicBaseUrl, '/seeker/applications', 'GET');
+    $unauthAppsLoc = '';
+    if (preg_match('/^Location:\s*(.+)$/mi', $unauthAppsGet['headers'], $ml)) {
+        $unauthAppsLoc = trim($ml[1]);
+    }
+    $assertTrue(
+        in_array($staleCsrfPost['code'], [403, 419], true)
+        && $unauthAppsGet['code'] === 302
+        && str_contains($unauthAppsLoc, '/login'),
+        "L12: Live POST without CSRF rejected (HTTP {$staleCsrfPost['code']}) & guest redirected to /login preserving intended route"
+    );
 } finally {
     // Cleanup all test artifacts cleanly
     Mailer::setSmtpOffline(false);

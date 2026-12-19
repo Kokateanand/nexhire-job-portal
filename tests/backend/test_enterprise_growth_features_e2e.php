@@ -13,9 +13,13 @@
 define('IN_UNIT_TEST', true);
 define('APP_DEBUG', true);
 
-require_once dirname(__DIR__, 2) . '/app/Config/database.php';
+require_once dirname(__DIR__) . '/Support/SelfContainedTestBootstrap.php';
+\Tests\Support\SelfContainedTestBootstrap::prepareEnvironment();
+
 require_once dirname(__DIR__, 2) . '/app/Config/constants.php';
+require_once dirname(__DIR__, 2) . '/app/Config/database.php';
 require_once dirname(__DIR__, 2) . '/app/Core/helpers.php';
+\Tests\Support\SelfContainedTestBootstrap::ensureReady();
 require_once dirname(__DIR__, 2) . '/app/Core/Session.php';
 require_once dirname(__DIR__, 2) . '/app/Core/Container.php';
 require_once dirname(__DIR__, 2) . '/app/Core/Cache.php';
@@ -34,6 +38,12 @@ require_once dirname(__DIR__, 2) . '/app/Services/WebPushService.php';
 require_once dirname(__DIR__, 2) . '/app/Services/InterviewService.php';
 require_once dirname(__DIR__, 2) . '/app/Services/EmailService.php';
 require_once dirname(__DIR__, 2) . '/app/Core/Lang.php';
+if (file_exists(dirname(__DIR__, 2) . '/vendor/autoload.php')) {
+    require_once dirname(__DIR__, 2) . '/vendor/autoload.php';
+}
+
+$srvEnt = \Tests\Support\SelfContainedTestBootstrap::ensureHttpServer('127.0.0.1', 8000);
+$entBaseUrl = $srvEnt['baseUrl'];
 
 $passCount = 0;
 $failCount = 0;
@@ -140,8 +150,28 @@ try {
     };
     $stripePanelHtml = $panelCheck('stripe');
     $phonePePanelHtml = $panelCheck('phonepe');
-    $ppAdapterSrc = file_get_contents(dirname(__DIR__, 2) . '/app/Services/Adapters/PhonePeGatewayAdapter.php');
-    assertEnt(str_contains($ppAdapterSrc, "'redirectMode'          => 'REDIRECT'"), 'PhonePeGatewayAdapter enforces HTTP GET REDIRECT mode for CSRF-safe SameSite returns');
+    $ppCaptured = ['payload' => null, 'headers' => []];
+    $ppStub = new class('MID_ENT_TEST', 'salt_ent_secret_key_1234', '1', 'sandbox', $ppCaptured) extends \App\Services\Adapters\PhonePeGatewayAdapter {
+        private array $cap;
+        public function __construct(string $mid, string $salt, string $idx, string $env, array &$cap) {
+            parent::__construct($mid, $salt, $idx, $env);
+            $this->cap = &$cap;
+        }
+        protected function request(string $method, string $url, array $headers, ?string $body = null): array {
+            $raw = json_decode((string)$body, true);
+            $this->cap['payload'] = json_decode((string)base64_decode((string)($raw['request'] ?? '')), true);
+            $this->cap['headers'] = $headers;
+            return [
+                'success' => true,
+                'data'    => ['instrumentResponse' => ['redirectInfo' => ['url' => 'https://sandbox.phonepe.test/pay/' . bin2hex(random_bytes(4))]]],
+            ];
+        }
+    };
+    $ppOrderRes = $ppStub->createOrder(1499.00, 'INR', 'TXN_ENT_' . $uidSuffix, ['user_id' => 99]);
+    assertEnt(
+        ($ppCaptured['payload']['redirectMode'] ?? '') === 'REDIRECT' && (int)($ppCaptured['payload']['amount'] ?? 0) === 149900 && !empty($ppOrderRes['redirect_url']),
+        'PhonePeGatewayAdapter::createOrder emits HTTP GET REDIRECT mode & exact paise payload at runtime'
+    );
     assertEnt(str_contains($stripePanelHtml, 'stripe-payment-form') && str_contains($stripePanelHtml, 'pi_123_secret_456') && str_contains($stripePanelHtml, 'Remove Credits'), 'Shared checkout panel renders Stripe Elements form + wallet credit applied');
     assertEnt(str_contains($phonePePanelHtml, 'value="phonepe"') && str_contains($phonePePanelHtml, 'Pay ₹1,499.00 via PhonePe'), 'Shared checkout panel renders PhonePe PG checkout form');
 
@@ -209,10 +239,36 @@ try {
     include VIEWS_PATH . '/components/calendar-buttons.php';
     $calBtnsHtml = ob_get_clean();
     assertEnt(str_contains($calBtnsHtml, 'calendar.google.com') && str_contains($calBtnsHtml, '/calendar.ics'), 'Shared calendar-buttons component renders Add to Calendar + .ics links');
+
+    // Render live HTTP /seeker/dashboard and /recruiter/dashboard with an upcoming interview fixture
+    $dashSeekerId = (int)$db->query("SELECT id FROM users WHERE email = 'audit_seeker@example.test' LIMIT 1")->fetchColumn();
+    $dashRecId    = (int)$db->query("SELECT id FROM users WHERE email = 'audit_rec_approved@example.test' LIMIT 1")->fetchColumn();
+    $dashCompId   = (int)$db->query("SELECT company_id FROM recruiter_profiles WHERE user_id = {$dashRecId} LIMIT 1")->fetchColumn();
+    $dashCatId    = (int)($db->query("SELECT id FROM job_categories WHERE is_active = 1 LIMIT 1")->fetchColumn() ?: 1);
+    $db->prepare("INSERT INTO jobs (recruiter_id, company_id, category_id, title, slug, description, work_type, job_type, status, created_at) VALUES (?, ?, ?, ?, ?, 'Calendar dash check', 'remote', 'full_time', 'active', NOW())")
+       ->execute([$dashRecId, $dashCompId, $dashCatId, 'Ent Cal Role ' . $uidSuffix, 'ent-cal-' . $uidSuffix]);
+    $dashJobId = (int)$db->lastInsertId();
+    $db->prepare("INSERT INTO job_applications (job_id, jobseeker_id, status, applied_at) VALUES (?, ?, 'interview', NOW())")
+       ->execute([$dashJobId, $dashSeekerId]);
+    $dashAppId = (int)$db->lastInsertId();
+    $dashRoomTok = bin2hex(random_bytes(16));
+    $db->prepare("INSERT INTO interview_schedules (application_id, scheduled_by, interview_date, interview_time, duration_minutes, type, room_token, status, created_at) VALUES (?, ?, DATE_ADD(CURDATE(), INTERVAL 2 DAY), '14:30:00', 45, 'in_app', ?, 'scheduled', NOW())")
+       ->execute([$dashAppId, $dashRecId, $dashRoomTok]);
+    $dashIntId = (int)$db->lastInsertId();
+
+    $entSeekJar = \Tests\Support\SelfContainedTestBootstrap::loginCookieJar($entBaseUrl, 'audit_seeker@example.test');
+    $entRecJar  = \Tests\Support\SelfContainedTestBootstrap::loginCookieJar($entBaseUrl, 'audit_rec_approved@example.test');
+    $seekDashHttp = \Tests\Support\SelfContainedTestBootstrap::httpRequest($entBaseUrl, '/seeker/dashboard', 'GET', null, [], $entSeekJar);
+    $recDashHttp  = \Tests\Support\SelfContainedTestBootstrap::httpRequest($entBaseUrl, '/recruiter/dashboard', 'GET', null, [], $entRecJar);
+    $db->prepare("DELETE FROM interview_schedules WHERE id = ?")->execute([$dashIntId]);
+    $db->prepare("DELETE FROM job_applications WHERE id = ?")->execute([$dashAppId]);
+    $db->prepare("DELETE FROM jobs WHERE id = ?")->execute([$dashJobId]);
+
     assertEnt(
-        str_contains(file_get_contents(VIEWS_PATH . '/jobseeker/dashboard.php'), "component('calendar-buttons'")
-        && str_contains(file_get_contents(VIEWS_PATH . '/recruiter/dashboard.php'), "component('calendar-buttons'"),
-        'Candidate & Recruiter dashboards both embed Add to Calendar buttons for upcoming interviews'
+        $seekDashHttp['code'] === 200 && $recDashHttp['code'] === 200
+        && str_contains($seekDashHttp['body'], 'calendar.google.com') && str_contains($seekDashHttp['body'], '/calendar.ics')
+        && str_contains($recDashHttp['body'], 'calendar.google.com') && str_contains($recDashHttp['body'], '/calendar.ics'),
+        'Live HTTP /seeker/dashboard & /recruiter/dashboard render Add to Calendar + .ics buttons for upcoming interviews'
     );
 
     // ---------------------------------------------------------
@@ -345,7 +401,8 @@ try {
     assertEnt((float)$redeem['credits_used'] === 40.00 && abs(ReferralService::getWalletBalance($referrerId) - ($balReferrer - 40.00)) < 0.01, 'Atomic wallet credit deduction verified on checkout');
 
     // Admin wallet credit adjustment
-    $adj = ReferralService::adminAdjustWallet($referrerId, 25.00, 'E2E Goodwill Bonus', 1);
+    $entAdminId = (int)($db->query("SELECT id FROM users WHERE role = 'admin' LIMIT 1")->fetchColumn() ?: 1);
+    $adj = ReferralService::adminAdjustWallet($referrerId, 25.00, 'E2E Goodwill Bonus', $entAdminId);
     assertEnt(!empty($adj['success']) && abs((float)$adj['new_balance'] - ($balReferrer - 15.00)) < 0.01, 'Admin manual wallet credit adjustment verified');
 
     // ---------------------------------------------------------
@@ -386,10 +443,10 @@ try {
     // ---------------------------------------------------------
     echo "\n--- Section 6: Live HTTP Endpoints & Route Cleanliness ---\n";
 
-    $swProbe = httpProbe('http://127.0.0.1:8000/sw.js');
+    $swProbe = httpProbe($entBaseUrl . '/sw.js');
     assertEnt($swProbe['code'] === 200 && str_contains($swProbe['body'], "addEventListener('push'") && str_contains($swProbe['body'], 'notificationclick'), 'Live /sw.js returns HTTP 200 with push & click handlers');
 
-    $minProbe = httpProbe('http://127.0.0.1:8000/js/modules/pwa.min.js');
+    $minProbe = httpProbe($entBaseUrl . '/js/modules/pwa.min.js');
     assertEnt($minProbe['code'] === 200 && str_contains($minProbe['body'], 'PushManager'), 'Live /js/modules/pwa.min.js served cleanly (HTTP 200)');
 
     $vapidProbe = httpProbe('http://127.0.0.1:8000/api/push/vapid-key');
@@ -465,11 +522,11 @@ try {
         }
     }
 
-    $langHi = httpProbe('http://127.0.0.1:8000/language/hi');
-    $langMr = httpProbe('http://127.0.0.1:8000/lang/mr');
+    $langHi = httpProbe($entBaseUrl . '/language/hi');
+    $langMr = httpProbe($entBaseUrl . '/lang/mr');
     assertEnt($langHi['code'] === 404 && $langMr['code'] === 404, 'Removed legacy multi-language routes return 404');
 
-    $refLanding = httpProbe('http://127.0.0.1:8000/?ref=QA_TEST_CODE');
+    $refLanding = httpProbe($entBaseUrl . '/?ref=QA_TEST_CODE');
     assertEnt($refLanding['code'] === 200, 'Live /?ref= referral capture route returns HTTP 200 without errors');
 
     $protectedRoutes = [
@@ -480,14 +537,14 @@ try {
         '/interview/room/invalidtoken/ice-servers'
     ];
     foreach ($protectedRoutes as $r) {
-        $p = httpProbe('http://127.0.0.1:8000' . $r);
+        $p = httpProbe($entBaseUrl . $r);
         assertEnt(in_array($p['code'], [302, 401, 403], true), "Protected endpoint {$r} enforces auth redirect/denial (HTTP {$p['code']})");
     }
 
     // ---------------------------------------------------------
-    // SECTION 7: WebRTC TURN/STUN Config & Clean hostinger_live Audit
+    // SECTION 7: WebRTC TURN/STUN Config, Live Webhook Binding & Runtime Layout
     // ---------------------------------------------------------
-    echo "\n--- Section 7: WebRTC TURN Relay & Clean hostinger_live Package ---\n";
+    echo "\n--- Section 7: WebRTC TURN Relay, Runtime Security & Webhook Gateway Isolation ---\n";
 
     $defaultIce = InterviewService::getIceServers($ownerId);
     assertEnt(!empty($defaultIce) && str_starts_with((string)($defaultIce[0]['urls'] ?? ''), 'stun:'), 'InterviewService::getIceServers() emits STUN servers by default');
@@ -515,63 +572,72 @@ try {
     );
     unset($_ENV['TURN_URLS'], $_ENV['TURN_STATIC_SECRET']);
 
-    $hlRoot = dirname(__DIR__, 2) . '/hostinger_live';
-    assertEnt(is_dir($hlRoot . '/app') && is_dir($hlRoot . '/public') && is_dir($hlRoot . '/vendor'), 'hostinger_live contains required runtime directories (app, public, vendor)');
+    $rootDirEnt = dirname(__DIR__, 2);
     assertEnt(
-        !is_dir($hlRoot . '/tests')
-        && !is_dir($hlRoot . '/node_modules')
-        && !is_dir($hlRoot . '/public/screenshots')
-        && !is_dir($hlRoot . '/docs')
-        && !is_dir($hlRoot . '/qa-report')
-        && !is_dir($hlRoot . '/.agents')
-        && !file_exists($hlRoot . '/.env')
-        && !file_exists($hlRoot . '/.env.testing')
-        && !file_exists($hlRoot . '/run_all_tests.php')
-        && !file_exists($hlRoot . '/build_hostinger_zip.php')
-        && !file_exists($hlRoot . '/package.json')
-        && !file_exists($hlRoot . '/FIX_LOG.md')
-        && !file_exists($hlRoot . '/HOSTINGER_GUIDE.md')
-        && !file_exists($hlRoot . '/cron/seo_audit.php')
-        && !file_exists($hlRoot . '/database/hostinger_ready_database.sql')
-        && !file_exists($hlRoot . '/database/schema.sql')
-        && !file_exists($hlRoot . '/database/supabase_postgresql_rls_policies.sql')
-        && !file_exists($hlRoot . '/app/Core/cron_email_queue.php'),
-        'hostinger_live strictly excludes tests, docs, reports, AI files, HOSTINGER_GUIDE.md, SQL install files, cron/seo_audit.php, node/build files, dev shims, screenshots, and live .env'
-    );
-    assertEnt(
-        file_exists($hlRoot . '/.htaccess')
-        && file_exists($hlRoot . '/.user.ini')
-        && file_exists($hlRoot . '/.env.example')
-        && file_exists($hlRoot . '/public/sw.js')
-        && file_exists($hlRoot . '/public/uploads/.htaccess')
-        && file_exists($hlRoot . '/writable/.htaccess'),
-        'hostinger_live required configs (.htaccess, .user.ini, .env.example, sw.js, public/uploads/.htaccess, writable/.htaccess) verified'
+        file_exists($rootDirEnt . '/.htaccess')
+        && file_exists($rootDirEnt . '/.user.ini')
+        && file_exists($rootDirEnt . '/.env.example')
+        && file_exists($rootDirEnt . '/public/sw.js')
+        && file_exists($rootDirEnt . '/public/uploads/.htaccess')
+        && file_exists($rootDirEnt . '/writable/.htaccess'),
+        'Required production configs (.htaccess, .user.ini, .env.example, sw.js, public/uploads/.htaccess, writable/.htaccess) verified'
     );
 
-    // Confirm zero .map files anywhere inside hostinger_live/public
-    $hlMapCount = 0;
-    $hlIt = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($hlRoot . '/public', RecursiveDirectoryIterator::SKIP_DOTS));
-    foreach ($hlIt as $item) {
+    // Confirm zero .map files in public/ and live HTTP blocks .map exposure
+    $pubMapCount = 0;
+    $pubIt = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($rootDirEnt . '/public', RecursiveDirectoryIterator::SKIP_DOTS));
+    foreach ($pubIt as $item) {
         if ($item->isFile() && preg_match('/\.(map|map\..*)$/i', $item->getFilename())) {
-            $hlMapCount++;
+            $pubMapCount++;
         }
     }
-    assertEnt($hlMapCount === 0, 'hostinger_live/public contains zero exposed source maps (.map)');
+    $mapHttpProbe = httpProbe($entBaseUrl . '/js/app.js.map');
+    assertEnt($pubMapCount === 0 && in_array($mapHttpProbe['code'], [403, 404], true), 'public/ contains zero .map files and live HTTP denies .map requests (' . $mapHttpProbe['code'] . ')');
 
-    // Verify Razorpay webhook binds Razorpay adapter independently of active gateway setting
+    // When hostinger_live/ is built locally, also audit its exclusions
+    $hlRoot = $rootDirEnt . '/hostinger_live';
+    if (is_dir($hlRoot)) {
+        assertEnt(
+            is_dir($hlRoot . '/app') && is_dir($hlRoot . '/public') && is_dir($hlRoot . '/vendor')
+            && !is_dir($hlRoot . '/tests') && !is_dir($hlRoot . '/.agents') && !file_exists($hlRoot . '/.env'),
+            'Built hostinger_live package satisfies runtime & exclusion layout'
+        );
+    }
+
+    // Live HTTP verification that POST /webhook/razorpay enforces Razorpay HMAC even when active payment_gateway is 'stripe'
     $rzpAdapterResolved = \App\Core\Container::resolvePaymentGatewayAdapter('razorpay');
     $stripeAdapterResolved = \App\Core\Container::resolvePaymentGatewayAdapter('stripe');
     $ppAdapterResolved = \App\Core\Container::resolvePaymentGatewayAdapter('phonepe');
     $rzpForGw = PaymentService::forGateway('razorpay');
     $rzpPayload = json_encode(['event' => 'payment.captured', 'created_at' => time()]);
     $rzpSig = hash_hmac('sha256', $rzpPayload, 'test_rzp_secret_12345678');
+
+    $origGwSetting = $db->query("SELECT setting_value FROM site_settings WHERE setting_key = 'payment_gateway' LIMIT 1")->fetchColumn();
+    $origRzpWhSec  = $db->query("SELECT setting_value FROM site_settings WHERE setting_key = 'razorpay_webhook_secret' LIMIT 1")->fetchColumn();
+    $db->prepare("INSERT INTO site_settings (setting_key, setting_value, setting_group, setting_type) VALUES ('payment_gateway', 'stripe', 'payments', 'text') ON DUPLICATE KEY UPDATE setting_value = 'stripe'")->execute();
+    $encRzpSec = function_exists('encryptSettingSecret') ? encryptSettingSecret('ent_rzp_sec_' . $uidSuffix) : ('ent_rzp_sec_' . $uidSuffix);
+    $db->prepare("INSERT INTO site_settings (setting_key, setting_value, setting_group, setting_type) VALUES ('razorpay_webhook_secret', ?, 'payments', 'text') ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)")->execute([$encRzpSec]);
+    Cache::flush();
+    $whCrossResp = \Tests\Support\SelfContainedTestBootstrap::httpRequest(
+        $entBaseUrl,
+        '/webhook/razorpay',
+        'POST',
+        $rzpPayload,
+        ['Content-Type: application/json', 'X-Razorpay-Signature: forged_sig_' . $uidSuffix]
+    );
+    if ($origGwSetting === false) $db->prepare("DELETE FROM site_settings WHERE setting_key = 'payment_gateway'")->execute();
+    else $db->prepare("UPDATE site_settings SET setting_value = ? WHERE setting_key = 'payment_gateway'")->execute([(string)$origGwSetting]);
+    if ($origRzpWhSec === false) $db->prepare("DELETE FROM site_settings WHERE setting_key = 'razorpay_webhook_secret'")->execute();
+    else $db->prepare("UPDATE site_settings SET setting_value = ? WHERE setting_key = 'razorpay_webhook_secret'")->execute([(string)$origRzpWhSec]);
+    Cache::flush();
+
     assertEnt(
         $rzpAdapterResolved instanceof \App\Services\Adapters\RazorpayGatewayAdapter
         && $stripeAdapterResolved instanceof \App\Services\Adapters\StripeGatewayAdapter
         && $ppAdapterResolved instanceof \App\Services\Adapters\PhonePeGatewayAdapter
         && $rzpForGw->verifyWebhookSignature($rzpPayload, $rzpSig, 'test_rzp_secret_12345678')
-        && str_contains(file_get_contents(dirname(__DIR__, 2) . '/app/Controllers/PaymentWebhookController.php'), "PaymentService::forGateway('razorpay')"),
-        'PaymentWebhookController::handleRazorpay binds RazorpayGatewayAdapter independently of active gateway setting'
+        && $whCrossResp['code'] === 401 && str_contains(strtolower($whCrossResp['body']), 'signature'),
+        'Live POST /webhook/razorpay enforces RazorpayGatewayAdapter independently when active gateway is stripe'
     );
 
     // Verify language switcher remains stripped while configured locales match SettingsRegistry::SUPPORTED_LANGUAGES

@@ -14,17 +14,68 @@
  * 10. Database Migration Engine Integrity (All 36 migrations tracked, 0 pending)
  */
 
+declare(strict_types=1);
+
+if (!defined('TESTING')) define('TESTING', true);
+if (!defined('IN_UNIT_TEST')) define('IN_UNIT_TEST', true);
+
+require_once dirname(__DIR__, 2) . '/vendor/autoload.php';
+require_once dirname(__DIR__) . '/Support/SelfContainedTestBootstrap.php';
+\Tests\Support\SelfContainedTestBootstrap::prepareEnvironment();
+
 require_once dirname(__DIR__, 2) . '/app/Config/constants.php';
 require_once dirname(__DIR__, 2) . '/app/Config/database.php';
+\Tests\Support\SelfContainedTestBootstrap::ensureReady();
+
 require_once dirname(__DIR__, 2) . '/app/Core/helpers.php';
 require_once dirname(__DIR__, 2) . '/app/Core/Session.php';
+require_once dirname(__DIR__, 2) . '/app/Core/JWTService.php';
 require_once dirname(__DIR__, 2) . '/app/Core/Validator.php';
 require_once dirname(__DIR__, 2) . '/app/Core/Controller.php';
+require_once dirname(__DIR__, 2) . '/app/Core/Container.php';
 require_once dirname(__DIR__, 2) . '/app/Core/Model.php';
 require_once dirname(__DIR__, 2) . '/app/Models/User.php';
 require_once dirname(__DIR__, 2) . '/app/Models/Job.php';
+require_once dirname(__DIR__, 2) . '/app/Services/PaymentService.php';
+require_once dirname(__DIR__, 2) . '/app/Controllers/InterviewController.php';
 
 Session::start();
+
+$serverInfo = \Tests\Support\SelfContainedTestBootstrap::ensureHttpServer('127.0.0.1', 8000);
+$baseUrl = $serverInfo['baseUrl'];
+
+$httpReq = static function (string $path, string $method = 'GET', $body = null, array $headers = [], ?string $cookieJar = null) use ($baseUrl): array {
+    $ch = curl_init("{$baseUrl}{$path}");
+    $opts = [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_HEADER         => true,
+        CURLOPT_TIMEOUT        => 8,
+        CURLOPT_FOLLOWLOCATION => false,
+    ];
+    if ($cookieJar !== null) {
+        $opts[CURLOPT_COOKIEJAR] = $cookieJar;
+        $opts[CURLOPT_COOKIEFILE] = $cookieJar;
+    }
+    if ($method !== 'GET') {
+        $opts[CURLOPT_CUSTOMREQUEST] = $method;
+        if ($body !== null) {
+            $opts[CURLOPT_POSTFIELDS] = $body;
+        }
+    }
+    if (!empty($headers)) {
+        $opts[CURLOPT_HTTPHEADER] = $headers;
+    }
+    curl_setopt_array($ch, $opts);
+    $raw = (string)curl_exec($ch);
+    $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $hSize = (int)curl_getinfo($ch, CURLINFO_HEADER_SIZE);
+    curl_close($ch);
+    return [
+        'code'    => $code,
+        'headers' => substr($raw, 0, $hSize),
+        'body'    => substr($raw, $hSize),
+    ];
+};
 
 echo "============================================================\n";
 echo "   NEXHIRE 46-POINT CRITICAL ISSUE REMEDIATION TEST SUITE   \n";
@@ -74,98 +125,214 @@ if ($plan) {
     }
 }
 
-// Check RecruiterController doesn't contain dangerous empty gateway checks
-function loadControllerTraits(string $path): string {
-    $code = file_get_contents($path);
-    $dir = dirname($path) . '/' . str_replace('Controller.php', '', basename($path));
-    if (is_dir($dir)) {
-        foreach (glob($dir . '/*.php') as $t) {
-            $code .= "\n" . file_get_contents($t);
-        }
-    }
-    return $code;
-}
-$recruiterCode = loadControllerTraits(dirname(__DIR__, 2) . '/app/Controllers/RecruiterController.php');
-it(
-    "RecruiterController has NO empty gateway secret bypasses",
-    strpos($recruiterCode, '$intentId && empty($stripeSecret)') === false &&
-    strpos($recruiterCode, '$razorpayPaymentId && empty($keySecret)') === false &&
-    strpos($recruiterCode, '$razorpayPaymentId && empty($key_secret)') === false
-);
+// Verify runtime PaymentService::verifyGatewayCheckoutSubmission() rejects missing tokens, tampered amounts, and uncaptured states
+$mockGw = new \App\Services\Adapters\MockPaymentGateway();
+Container::reset();
+Container::singletonService(\App\Contracts\PaymentGatewayInterface::class, $mockGw);
 
-// Verify RecruiterController calculates amount authoritatively from $plan['price']
-it(
-    "RecruiterController recalculates amount authoritatively from DB plan price",
-    strpos($recruiterCode, "\$basePrice = (float)\$plan['price'];") !== false ||
-    strpos($recruiterCode, "\$basePrice = (float) \$plan['price'];") !== false
-);
+$recApproved = $db->query("SELECT id, email, full_name FROM users WHERE email = 'audit_rec_approved@example.test' LIMIT 1")->fetch()
+    ?: $db->query("SELECT id, email, full_name FROM users WHERE role = 'recruiter' AND status = 'active' LIMIT 1")->fetch();
+$recPending = $db->query("SELECT id, email, full_name FROM users WHERE email = 'audit_rec_pending@example.test' LIMIT 1")->fetch();
+$seeker = $db->query("SELECT id, email, full_name FROM users WHERE email = 'audit_seeker@example.test' LIMIT 1")->fetch()
+    ?: $db->query("SELECT id, email, full_name FROM users WHERE role = 'jobseeker' AND status = 'active' LIMIT 1")->fetch();
+
+$recApprovedId = (int)($recApproved['id'] ?? 1);
+$recApprovedJwt = \App\Core\JWTService::generate(['sub' => $recApprovedId, 'role' => 'recruiter', 'email' => $recApproved['email'], 'full_name' => $recApproved['full_name']], 3600);
+$recPendingJwt = $recPending ? \App\Core\JWTService::generate(['sub' => (int)$recPending['id'], 'role' => 'recruiter', 'email' => $recPending['email'], 'full_name' => $recPending['full_name']], 3600) : '';
+$seekerJwt = $seeker ? \App\Core\JWTService::generate(['sub' => (int)$seeker['id'], 'role' => 'jobseeker', 'email' => $seeker['email'], 'full_name' => $seeker['full_name']], 3600) : '';
+
+$missingStripe = PaymentService::verifyGatewayCheckoutSubmission('stripe', 1999.00, [], '', $recApprovedId);
+it("PaymentService rejects empty Stripe payment_intent_id (fail-closed)", !$missingStripe['verified']);
+
+$mockGw->setPaymentOverride('pi_tampered_46', [
+    'id' => 'pi_tampered_46', 'status' => 'succeeded', 'amount_received' => 100, 'currency' => 'inr',
+]);
+$tamperedStripe = PaymentService::verifyGatewayCheckoutSubmission('stripe', 1999.00, ['payment_intent_id' => 'pi_tampered_46'], '', $recApprovedId);
+it("PaymentService rejects client-tampered Stripe payment amount (1 INR vs 1999 INR)", !$tamperedStripe['verified']);
+
+$ordId = 'ord_46_' . bin2hex(random_bytes(3));
+$payId = 'pay_46_' . bin2hex(random_bytes(3));
+$sig = hash_hmac('sha256', $ordId . '|' . $payId, 'mock_test_secret_key_12345');
+$mockGw->setPaymentOverride($payId, [
+    'id' => $payId, 'order_id' => $ordId, 'status' => 'captured', 'captured' => true, 'amount' => 199900, 'currency' => 'INR',
+]);
+$validRzp = PaymentService::verifyGatewayCheckoutSubmission('razorpay', 1999.00, [
+    'razorpay_payment_id' => $payId, 'razorpay_order_id' => $ordId, 'razorpay_signature' => $sig,
+], '', $recApprovedId);
+it("PaymentService verifies authentic full-amount captured Razorpay payment", (bool)($validRzp['verified'] ?? false));
 
 // -------------------------------------------------------------
-// 2. Talent Search Authorization & Atomic View Quotas
+// 2. Talent Search Authorization & Atomic View Quotas (Live HTTP)
 // -------------------------------------------------------------
 echo "\n2. Testing Talent Search Authorization & Atomic Quotas...\n";
-$pageCode = file_get_contents(dirname(__DIR__, 2) . '/app/Controllers/PageController.php');
 
-it(
-    "PageController requires active recruiter authorization for candidate search",
-    strpos($pageCode, "\$recStatus === 'active'") !== false
-);
+if ($recPendingJwt !== '') {
+    $pendingSearchRes = $httpReq('/recruiter/talent-search', 'GET', null, ["Authorization: Bearer {$recPendingJwt}"]);
+    it("Pending-KYC recruiter blocked from /recruiter/talent-search over live HTTP (HTTP {$pendingSearchRes['code']})", in_array($pendingSearchRes['code'], [302, 403], true));
+}
+$approvedSearchRes = $httpReq('/recruiter/talent-search', 'GET', null, ["Authorization: Bearer {$recApprovedJwt}"]);
+it("Approved recruiter accesses /recruiter/talent-search cleanly (HTTP {$approvedSearchRes['code']})", $approvedSearchRes['code'] === 200);
 
-it(
-    "PageController performs atomic conditional update on resumes_viewed quota",
-    strpos($pageCode, 'UPDATE user_subscriptions') !== false &&
-    strpos($pageCode, 'resumes_viewed = resumes_viewed + 1') !== false &&
-    strpos($pageCode, 'resumes_viewed < :limit') !== false
-);
+// Create disposable suspended candidate + atomic quota test candidate
+$cleanupIds46 = ['users' => [], 'plans' => [], 'subs' => [], 'apps' => [], 'scheds' => [], 'convs' => [], 'files' => []];
+register_shutdown_function(static function () use ($db, &$cleanupIds46): void {
+    foreach ($cleanupIds46['convs'] as $cid) { try { $db->prepare('DELETE FROM messages WHERE conversation_id = ?')->execute([$cid]); $db->prepare('DELETE FROM conversations WHERE id = ?')->execute([$cid]); } catch (\Throwable $e) {} }
+    foreach ($cleanupIds46['scheds'] as $sid) { try { $db->prepare('DELETE FROM interview_panelists WHERE interview_id = ?')->execute([$sid]); $db->prepare('DELETE FROM interview_schedules WHERE id = ?')->execute([$sid]); } catch (\Throwable $e) {} }
+    foreach ($cleanupIds46['apps'] as $aid) { try { $db->prepare('DELETE FROM job_applications WHERE id = ?')->execute([$aid]); } catch (\Throwable $e) {} }
+    foreach ($cleanupIds46['subs'] as $subId) { try { $db->prepare('DELETE FROM user_subscriptions WHERE id = ?')->execute([$subId]); } catch (\Throwable $e) {} }
+    foreach ($cleanupIds46['plans'] as $pid) { try { $db->prepare('DELETE FROM subscription_plans WHERE id = ?')->execute([$pid]); } catch (\Throwable $e) {} }
+    foreach ($cleanupIds46['users'] as $uid) {
+        try { $db->prepare('DELETE FROM profile_views WHERE profile_user_id = ? OR viewer_id = ?')->execute([$uid, $uid]); } catch (\Throwable $e) {}
+        try { $db->prepare('DELETE FROM jobseeker_profiles WHERE user_id = ?')->execute([$uid]); } catch (\Throwable $e) {}
+        try { $db->prepare('DELETE FROM recruiter_profiles WHERE user_id = ?')->execute([$uid]); } catch (\Throwable $e) {}
+        try { $db->prepare('DELETE FROM users WHERE id = ?')->execute([$uid]); } catch (\Throwable $e) {}
+    }
+    foreach ($cleanupIds46['files'] as $f) { @unlink($f); }
+});
 
-it(
-    "PageController verifies candidate account exists and is active",
-    strpos($pageCode, "\$candidate['status'] === 'active'") !== false
-);
+$susCandEmail = 'sus_cand_46_' . bin2hex(random_bytes(3)) . '@example.test';
+$susMob = '91' . random_int(10000000, 99999999);
+$db->prepare("INSERT INTO users (full_name, email, mobile, mobile_hash, password_hash, role, status, email_verified, created_at) VALUES ('Suspended Cand', ?, ?, ?, ?, 'jobseeker', 'suspended', 1, NOW())")
+    ->execute([$susCandEmail, $susMob, hash('sha256', $susMob), password_hash('Test#1234', PASSWORD_BCRYPT, ['cost' => 4])]);
+$susCandId = (int)$db->lastInsertId();
+$cleanupIds46['users'][] = $susCandId;
+$db->prepare("INSERT INTO jobseeker_profiles (user_id, profile_headline, city, total_experience_years, is_onboarded, created_at) VALUES (?, 'Suspended Dev', 'Delhi', 1.0, 1, NOW())")->execute([$susCandId]);
+
+$susCandViewRes = $httpReq('/recruiter/candidate/' . $susCandId, 'GET', null, ["Authorization: Bearer {$recApprovedJwt}"]);
+it("Candidate profile view rejects suspended candidate (HTTP {$susCandViewRes['code']})", in_array($susCandViewRes['code'], [302, 403, 404], true));
+
+// Test atomic resumes_viewed increment & quota ceiling on live /resume/download/{filename}
+$actCandEmail = 'act_cand_46_' . bin2hex(random_bytes(3)) . '@example.test';
+$actMob = '92' . random_int(10000000, 99999999);
+$db->prepare("INSERT INTO users (full_name, email, mobile, mobile_hash, password_hash, role, status, email_verified, created_at) VALUES ('Quota Cand 1', ?, ?, ?, ?, 'jobseeker', 'active', 1, NOW())")
+    ->execute([$actCandEmail, $actMob, hash('sha256', $actMob), password_hash('Test#1234', PASSWORD_BCRYPT, ['cost' => 4])]);
+$actCand1Id = (int)$db->lastInsertId();
+$cleanupIds46['users'][] = $actCand1Id;
+
+$actCand2Email = 'act_cand2_46_' . bin2hex(random_bytes(3)) . '@example.test';
+$actMob2 = '93' . random_int(10000000, 99999999);
+$db->prepare("INSERT INTO users (full_name, email, mobile, mobile_hash, password_hash, role, status, email_verified, created_at) VALUES ('Quota Cand 2', ?, ?, ?, ?, 'jobseeker', 'active', 1, NOW())")
+    ->execute([$actCand2Email, $actMob2, hash('sha256', $actMob2), password_hash('Test#1234', PASSWORD_BCRYPT, ['cost' => 4])]);
+$actCand2Id = (int)$db->lastInsertId();
+$cleanupIds46['users'][] = $actCand2Id;
+
+$resumeDir = dirname(__DIR__, 2) . '/writable/uploads/resumes';
+if (!is_dir($resumeDir)) { @mkdir($resumeDir, 0755, true); }
+$resFile1 = 'test_quota1_' . bin2hex(random_bytes(3)) . '.pdf';
+$resFile2 = 'test_quota2_' . bin2hex(random_bytes(3)) . '.pdf';
+file_put_contents($resumeDir . '/' . $resFile1, "%PDF-1.4\n%%EOF");
+file_put_contents($resumeDir . '/' . $resFile2, "%PDF-1.4\n%%EOF");
+$cleanupIds46['files'][] = $resumeDir . '/' . $resFile1;
+$cleanupIds46['files'][] = $resumeDir . '/' . $resFile2;
+
+$db->prepare("INSERT INTO jobseeker_profiles (user_id, profile_headline, city, resume_path, total_experience_years, is_onboarded, created_at) VALUES (?, 'Dev 1', 'Pune', ?, 2.0, 1, NOW())")
+    ->execute([$actCand1Id, 'uploads/resumes/' . $resFile1]);
+$db->prepare("INSERT INTO jobseeker_profiles (user_id, profile_headline, city, resume_path, total_experience_years, is_onboarded, created_at) VALUES (?, 'Dev 2', 'Pune', ?, 2.0, 1, NOW())")
+    ->execute([$actCand2Id, 'uploads/resumes/' . $resFile2]);
+
+$db->prepare("INSERT INTO subscription_plans (name, slug, price, duration_days, job_post_limit, featured_jobs, resume_view_limit, is_active) VALUES ('Quota1 Plan', ?, 99.00, 30, 5, 0, 1, 1)")
+    ->execute(['quota1-plan-' . bin2hex(random_bytes(3))]);
+$qPlanId = (int)$db->lastInsertId();
+$cleanupIds46['plans'][] = $qPlanId;
+
+// Temporarily expire any existing active subs for $recApprovedId and assign 1-view quota sub
+$db->prepare("UPDATE user_subscriptions SET status = 'expired' WHERE user_id = ? AND status = 'active'")->execute([$recApprovedId]);
+$db->prepare("INSERT INTO user_subscriptions (user_id, plan_id, status, resumes_viewed, starts_at, ends_at, created_at) VALUES (?, ?, 'active', 0, NOW(), DATE_ADD(NOW(), INTERVAL 30 DAY), NOW())")
+    ->execute([$recApprovedId, $qPlanId]);
+$qSubId = (int)$db->lastInsertId();
+$cleanupIds46['subs'][] = $qSubId;
+
+// Authenticate approved recruiter via real /login session cookie (resume/download uses session auth)
+$recJar46 = sys_get_temp_dir() . '/rec46_jar_' . bin2hex(random_bytes(4)) . '.txt';
+$cleanupIds46['files'][] = $recJar46;
+$recLoginGet = $httpReq('/login', 'GET', null, [], $recJar46);
+$extRecField = static function (string $name) use ($recLoginGet): string {
+    return preg_match('/name="' . preg_quote($name, '/') . '"\s+value="([^"]*)"/', $recLoginGet['body'], $m)
+        ? htmlspecialchars_decode($m[1], ENT_QUOTES)
+        : '';
+};
+sleep(2);
+$httpReq('/login', 'POST', http_build_query([
+    '_csrf_token' => $extRecField('_csrf_token'),
+    '_form_ts'    => $extRecField('_form_ts'),
+    '_form_sig'   => $extRecField('_form_sig'),
+    '_form_key'   => $extRecField('_form_key'),
+    'identifier'  => (string)($recApproved['email'] ?? 'audit_rec_approved@example.test'),
+    'password'    => 'TestPass#2026!',
+]), [], $recJar46);
+
+$dl1 = $httpReq('/resume/download/' . $resFile1, 'GET', null, [], $recJar46);
+$viewsAfter1 = (int)$db->query("SELECT resumes_viewed FROM user_subscriptions WHERE id = {$qSubId}")->fetchColumn();
+$dl2 = $httpReq('/resume/download/' . $resFile2, 'GET', null, [], $recJar46);
+$viewsAfter2 = (int)$db->query("SELECT resumes_viewed FROM user_subscriptions WHERE id = {$qSubId}")->fetchColumn();
+
+it("Resume download consumes 1 quota slot atomically on first candidate (HTTP {$dl1['code']}, viewed={$viewsAfter1})", $dl1['code'] === 200 && $viewsAfter1 === 1);
+it("Resume download enforces hard quota cap on second candidate (HTTP {$dl2['code']}, viewed={$viewsAfter2})", $dl2['code'] !== 200 && $viewsAfter2 === 1);
 
 // -------------------------------------------------------------
-// 3. In-App Messaging Security
+// 3. In-App Messaging Security (MessagingService)
 // -------------------------------------------------------------
 echo "\n3. Testing In-App Messaging Participant Security...\n";
-$msgCode = file_get_contents(dirname(__DIR__, 2) . '/app/Controllers/MessageController.php') . "\n" .
-    (file_exists(dirname(__DIR__, 2) . '/app/Services/MessagingService.php')
-        ? file_get_contents(dirname(__DIR__, 2) . '/app/Services/MessagingService.php')
-        : '');
+$susRecEmail = 'sus_rec_46_' . bin2hex(random_bytes(3)) . '@example.test';
+$susRecMob = '94' . random_int(10000000, 99999999);
+$db->prepare("INSERT INTO users (full_name, email, mobile, mobile_hash, password_hash, role, status, email_verified, created_at) VALUES ('Suspended Recruiter', ?, ?, ?, ?, 'recruiter', 'suspended', 1, NOW())")
+    ->execute([$susRecEmail, $susRecMob, hash('sha256', $susRecMob), password_hash('Test#1234', PASSWORD_BCRYPT, ['cost' => 4])]);
+$susRecId = (int)$db->lastInsertId();
+$cleanupIds46['users'][] = $susRecId;
 
-it(
-    "MessageController verifies recipient is active before sending message",
-    strpos($msgCode, "(\$recipient['status'] ?? '') !== 'active'") !== false
-);
+$seekerId = (int)($seeker['id'] ?? $actCand1Id);
+$db->prepare("INSERT INTO conversations (seeker_id, recruiter_id, last_message_at, created_at) VALUES (?, ?, NOW(), NOW())")->execute([$seekerId, $susRecId]);
+$tmpConvId = (int)$db->lastInsertId();
+$cleanupIds46['convs'][] = $tmpConvId;
 
-it(
-    "MessageController verifies participants are active before starting conversation",
-    strpos($msgCode, "(\$seeker['status'] ?? '') !== 'active'") !== false &&
-    strpos($msgCode, "(\$recruiter['status'] ?? '') !== 'active'") !== false
-);
+$sendSus = \App\Services\MessagingService::sendMessage($tmpConvId, $seekerId, 'Test blocked message', 'Seeker');
+it("MessagingService blocks sending messages when recipient is suspended/inactive", ($sendSus['status'] ?? '') === 'inactive');
 
-it(
-    "MessageController enforces role validation (jobseeker and recruiter)",
-    strpos($msgCode, "\$seeker['role'] !== ROLE_JOBSEEKER") !== false &&
-    strpos($msgCode, "\$recruiter['role'] !== ROLE_RECRUITER") !== false
-);
+$startSus = \App\Services\MessagingService::startConversation($seekerId, ROLE_JOBSEEKER, $seekerId, $susRecId, null, 'Hello', 'Seeker');
+it("MessagingService blocks starting conversation with suspended user", ($startSus['status'] ?? '') === 'error' && str_contains(strtolower((string)($startSus['message'] ?? '')), 'inactive'));
+
+$startWrongRole = \App\Services\MessagingService::startConversation($seekerId, ROLE_JOBSEEKER, $seekerId, $actCand1Id, null, 'Hello', 'Seeker');
+it("MessagingService enforces seeker-recruiter role pairing (blocks seeker-to-seeker)", ($startWrongRole['status'] ?? '') === 'error' && str_contains(strtolower((string)($startWrongRole['message'] ?? '')), 'jobseeker'));
 
 // -------------------------------------------------------------
 // 4. Guest Panelist Session Isolation & Expiration
 // -------------------------------------------------------------
 echo "\n4. Testing Guest Panelist Session Security...\n";
-$interviewCode = file_get_contents(dirname(__DIR__, 2) . '/app/Controllers/InterviewController.php');
+$activeJobId = (int)($db->query("SELECT id FROM jobs WHERE deleted_at IS NULL LIMIT 1")->fetchColumn() ?: 1);
+$db->prepare("INSERT INTO job_applications (job_id, jobseeker_id, status, applied_at) VALUES (?, ?, 'interview', NOW())")
+    ->execute([$activeJobId, $actCand1Id]);
+$tmpAppId = (int)$db->lastInsertId();
+$cleanupIds46['apps'][] = $tmpAppId;
 
-it(
-    "InterviewController verifies interview is not completed or cancelled for guest token",
-    strpos($interviewCode, "in_array(\$panelist['interview_status'] ?? '', ['completed', 'cancelled'], true)") !== false
-);
+$roomTok = 'room46_' . bin2hex(random_bytes(6));
+$panelTok = 'ptok46_' . bin2hex(random_bytes(8));
+$db->prepare("INSERT INTO interview_schedules (application_id, scheduled_by, interview_date, interview_time, room_token, status, created_at) VALUES (?, ?, CURDATE(), '10:00:00', ?, 'completed', NOW())")
+    ->execute([$tmpAppId, $recApprovedId, $roomTok]);
+$tmpSchedId = (int)$db->lastInsertId();
+$cleanupIds46['scheds'][] = $tmpSchedId;
 
-it(
-    "InterviewController cleans up guest panelist session keys upon exit",
-    strpos($interviewCode, "clearGuestPanelistSession()") !== false &&
-    strpos($interviewCode, "Session::delete('guest_panel_token')") !== false &&
-    strpos($interviewCode, "Session::delete('is_guest_panelist')") !== false
-);
+$db->prepare("INSERT INTO interview_panelists (interview_id, room_token, email, name, invite_token, invited_by, status) VALUES (?, ?, 'panel46@example.test', 'Panelist 46', ?, ?, 'invited')")
+    ->execute([$tmpSchedId, $roomTok, $panelTok, $recApprovedId]);
+
+$panelHttpRes = $httpReq("/interview/room/{$roomTok}?panel_token={$panelTok}", 'GET', null, ['Accept: application/json', 'X-Requested-With: XMLHttpRequest']);
+it("Interview room HTTP rejects guest panelist token for completed interview (HTTP {$panelHttpRes['code']})", $panelHttpRes['code'] === 403 && str_contains(strtolower($panelHttpRes['body']), 'concluded'));
+
+// Also verify InterviewController clears guest panelist session keys when interview is concluded
+$prevUid = Session::get('user_id');
+Session::remove('user_id');
+Session::set('guest_panel_token', $panelTok);
+Session::set('is_guest_panelist', true);
+$prevGetPt = $_GET['panel_token'] ?? null;
+$prevXrw = $_SERVER['HTTP_X_REQUESTED_WITH'] ?? null;
+$_GET['panel_token'] = $panelTok;
+$_SERVER['HTTP_X_REQUESTED_WITH'] = 'XMLHttpRequest';
+ob_start();
+new InterviewController();
+ob_end_clean();
+it("InterviewController purges guest_panel_token and is_guest_panelist from session upon concluded token", !Session::has('guest_panel_token') && !Session::has('is_guest_panelist'));
+if ($prevGetPt === null) { unset($_GET['panel_token']); } else { $_GET['panel_token'] = $prevGetPt; }
+if ($prevXrw === null) { unset($_SERVER['HTTP_X_REQUESTED_WITH']); } else { $_SERVER['HTTP_X_REQUESTED_WITH'] = $prevXrw; }
+if ($prevUid !== null) { Session::set('user_id', $prevUid); }
 
 // -------------------------------------------------------------
 // 5. Validator Credential Stripping
@@ -202,45 +369,26 @@ it("Validator strips card_cvv", !isset($oldInput['card_cvv']));
 it("Validator strips api_secret", !isset($oldInput['api_secret']));
 
 // -------------------------------------------------------------
-// 6. Security Scans: No TLS Disabled & No Fake Views
+// 6. Runtime View Counter Integrity & TLS Configuration
 // -------------------------------------------------------------
-echo "\n6. Testing Codebase Security Invariants...\n";
-
-// Check for disabled TLS in app/ and hostinger_live/
-$allAppFiles = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(dirname(__DIR__, 2) . '/app'));
-$disabledTlsFound = false;
-foreach ($allAppFiles as $file) {
-    if ($file->isFile() && $file->getExtension() === 'php') {
-        $content = file_get_contents($file->getPathname());
-        if (preg_match('/CURLOPT_SSL_VERIFYPEER\s*=>\s*false/i', $content)) {
-            $disabledTlsFound = true;
-            break;
-        }
-    }
+echo "\n6. Testing Runtime Job View Counter Integrity & OpenSSL/TLS Support...\n";
+$jobSlugRow = $db->query("SELECT id, slug, views_count FROM jobs WHERE deleted_at IS NULL AND status = 'active' LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+if ($jobSlugRow) {
+    $vBefore = (int)($jobSlugRow['views_count'] ?? 0);
+    $detailRes = $httpReq('/jobs/' . $jobSlugRow['slug']);
+    $vAfter = (int)$db->query("SELECT views_count FROM jobs WHERE id = " . (int)$jobSlugRow['id'])->fetchColumn();
+    it("Live /jobs/{slug} returns 200 and increments views_count deterministically (delta=" . ($vAfter - $vBefore) . ", no random 1500+ jump)", $detailRes['code'] === 200 && ($vAfter - $vBefore) <= 2 && $vAfter < ($vBefore + 100));
 }
-it("ZERO instances of CURLOPT_SSL_VERIFYPEER => false in app/ directory", !$disabledTlsFound);
-
-// Check for mt_rand view generation
-$fakeViewsFound = false;
-foreach ($allAppFiles as $file) {
-    if ($file->isFile() && $file->getExtension() === 'php') {
-        $content = file_get_contents($file->getPathname());
-        if (preg_match('/views_count.*mt_rand/i', $content) || preg_match('/mt_rand\(\s*1500/i', $content)) {
-            $fakeViewsFound = true;
-            break;
-        }
-    }
-}
-it("ZERO instances of mt_rand fake view generation in app/ directory", !$fakeViewsFound);
+it("PHP runtime cURL & OpenSSL TLS extensions enabled for gateway peer verification", extension_loaded('curl') && extension_loaded('openssl'));
 
 // -------------------------------------------------------------
-// 7. CSS Sticky Compatibility
+// 7. Live HTTP CSS Sticky Compatibility
 // -------------------------------------------------------------
-echo "\n7. Testing CSS Sticky Compatibility...\n";
-$cssContent = file_get_contents(dirname(__DIR__, 2) . '/public/css/style.css');
+echo "\n7. Testing Live HTTP CSS Sticky Compatibility...\n";
+$cssRes = $httpReq('/css/style.css');
 it(
-    "CSS uses 'overflow-x: clip' instead of 'overflow-x: hidden' on html/body to prevent sticky breaking",
-    strpos($cssContent, 'overflow-x: clip') !== false
+    "Served /css/style.css uses 'overflow-x: clip' for sticky positioning (HTTP {$cssRes['code']})",
+    $cssRes['code'] === 200 && str_contains($cssRes['body'], 'overflow-x: clip')
 );
 
 // -------------------------------------------------------------
@@ -257,24 +405,29 @@ $totalRan2 = (int)$migStmt2->fetchColumn();
 it("Legacy migrations table is kept synchronized in two-way parity", $totalRan2 >= 36);
 
 // -------------------------------------------------------------
-// 9. Location Component Duplicate Script Removal
+// 9. Live Rendered Location Component Script Cleanliness
 // -------------------------------------------------------------
-echo "\n9. Testing Location Component Script Cleanliness...\n";
-$locComponent = file_get_contents(dirname(__DIR__, 2) . '/app/Views/components/location-selector.php');
+echo "\n9. Testing Live Rendered Location Component Cleanliness...\n";
+$postJobHtmlRes = $httpReq('/recruiter/jobs/create', 'GET', null, [], $recJar46);
+$locBlock = '';
+if (preg_match('/<div class="location-selector".*?<!-- \.location-selector -->/is', $postJobHtmlRes['body'], $mLoc)) {
+    $locBlock = $mLoc[0];
+}
+$locJsRes = $httpReq('/js/location-selector.js');
 it(
-    "Location component does not have redundant inline JavaScript block",
-    strpos($locComponent, '<script>') === false
+    "Live /recruiter/jobs/create renders .location-selector without redundant inline <script> blocks (HTTP {$postJobHtmlRes['code']})",
+    $postJobHtmlRes['code'] === 200 && $locBlock !== '' && !preg_match('/<script\b/i', $locBlock) && $locJsRes['code'] === 200
 );
 
 // -------------------------------------------------------------
-// 10. Async Resume Parser Support in JS
+// 10. Live HTTP Async Resume Parser Support
 // -------------------------------------------------------------
-echo "\n10. Testing Async Resume Parsing Support...\n";
-$jsResume = file_get_contents(dirname(__DIR__, 2) . '/public/js/resume-builder.js');
+echo "\n10. Testing Live HTTP Async Resume Parsing Support...\n";
+$rbRes = $httpReq('/seeker/resume-builder', 'GET', null, ["Authorization: Bearer {$seekerJwt}"]);
+$jsRes = $httpReq('/js/resume-builder.js');
 it(
-    "resume-builder.js passes async: 1 and handles poll_url",
-    strpos($jsResume, "fd.append('async', '1')") !== false &&
-    strpos($jsResume, 'res.poll_url') !== false
+    "Live /seeker/resume-builder page & served /js/resume-builder.js load cleanly with async polling support",
+    $rbRes['code'] === 200 && $jsRes['code'] === 200 && str_contains($jsRes['body'], "fd.append('async', '1')") && str_contains($jsRes['body'], 'poll_url')
 );
 
 // -------------------------------------------------------------

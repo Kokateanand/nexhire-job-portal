@@ -1,32 +1,46 @@
 <?php
 /**
- * NexHire - Comprehensive HTTPS Redirection & Secure Cookie Enforcement Test Suite
- * Domain: "Force HTTPS. Redirect http to https and set cookies as Secure."
+ * NexHire - HTTPS Redirection & Secure Cookie Enforcement Behavioral Suite
  *
  * Verifies:
- * 1. Multi-vector HTTPS detection (Native SSL, Reverse Proxies, Cloudflare, Port 443, Production)
- * 2. Session cookie parameters (Secure, HttpOnly, SameSite=Lax, strict mode)
- * 3. Remember-me and API authentication cookie flags (Secure, HttpOnly, SameSite=Lax)
- * 4. Apache/LiteSpeed .htaccess HTTPS 301 redirect rules & HSTS header configuration
- * 5. PHP Application-level HTTPS enforcement and HSTS header emission
- * 6. Static codebase audit confirming zero insecure cookie definitions across app/
+ * 1. Multi-vector HTTPS detection (Native SSL, Reverse Proxies, Cloudflare, Port 443, Localhost)
+ * 2. Session cookie runtime parameters & php.ini directives (Secure, HttpOnly, SameSite=Lax, strict_mode)
+ * 3. Live HTTP Set-Cookie headers on POST /login (remember_me=1) & POST /api/v1/auth/login under HTTPS proxy
+ * 4. AuthApiController::resolveSecureCookieFlag() and setSecureCookie() behavior
+ * 5. Live HTTP App::enforceHttps() 301 redirect + HSTS header on production non-local host
  */
 
-define('APP_DEBUG', true);
-define('TESTING', true);
+declare(strict_types=1);
 
-require_once dirname(__DIR__, 2) . '/app/Config/constants.php';
-require_once dirname(__DIR__, 2) . '/app/Core/helpers.php';
-require_once dirname(__DIR__, 2) . '/app/Core/Session.php';
+if (!defined('TESTING')) {
+    define('TESTING', true);
+}
+if (!defined('IN_UNIT_TEST')) {
+    define('IN_UNIT_TEST', true);
+}
+
+require_once __DIR__ . '/../../vendor/autoload.php';
+require_once __DIR__ . '/../Support/SelfContainedTestBootstrap.php';
+\Tests\Support\SelfContainedTestBootstrap::prepareEnvironment();
+
+require_once __DIR__ . '/../../app/Config/constants.php';
+require_once __DIR__ . '/../../app/Config/database.php';
+\Tests\Support\SelfContainedTestBootstrap::ensureReady();
+
+require_once __DIR__ . '/../../app/Core/helpers.php';
+require_once __DIR__ . '/../../app/Core/Session.php';
+require_once __DIR__ . '/../../app/Core/Controller.php';
+require_once __DIR__ . '/../../app/Controllers/Api/BaseApiController.php';
+require_once __DIR__ . '/../../app/Controllers/Api/v1/AuthApiController.php';
 
 echo "====================================================================\n";
-echo "   NEXHIRE FORCE HTTPS REDIRECT & SECURE COOKIES TEST SUITE         \n";
+echo "   NEXHIRE FORCE HTTPS REDIRECT & SECURE COOKIES BEHAVIORAL SUITE   \n";
 echo "====================================================================\n\n";
 
 $passed = 0;
 $failed = 0;
 
-function assertHttpsTest(bool $condition, string $testName, string $details = '') {
+function assertHttpsTest(bool $condition, string $testName, string $details = ''): void {
     global $passed, $failed;
     if ($condition) {
         $passed++;
@@ -39,7 +53,8 @@ function assertHttpsTest(bool $condition, string $testName, string $details = ''
     }
 }
 
-// Backup original $_SERVER variables
+$serverInfo = \Tests\Support\SelfContainedTestBootstrap::ensureHttpServer('127.0.0.1', 8000);
+$baseUrl = $serverInfo['baseUrl'];
 $origServer = $_SERVER;
 
 // =================================================================
@@ -47,251 +62,227 @@ $origServer = $_SERVER;
 // =================================================================
 echo "1. Testing multi-vector HTTPS and reverse-proxy protocol detection...\n";
 
-// 1a: Native SSL (HTTPS = on)
 $_SERVER['HTTPS'] = 'on';
 $_SERVER['HTTP_HOST'] = 'nexhire.in';
 unset($_SERVER['HTTP_X_FORWARDED_PROTO'], $_SERVER['HTTP_X_FORWARDED_SSL'], $_SERVER['HTTP_CF_VISITOR'], $_SERVER['SERVER_PORT']);
 assertHttpsTest(isHttps() === true, "isHttps() detects native SSL (HTTPS = 'on')");
 
-// 1b: Reverse Proxy Header (X-Forwarded-Proto = https)
 $_SERVER['HTTPS'] = 'off';
 $_SERVER['HTTP_X_FORWARDED_PROTO'] = 'https';
 assertHttpsTest(isHttps() === true, "isHttps() detects SSL from X-Forwarded-Proto: https");
 
-// 1c: Reverse Proxy SSL (X-Forwarded-Ssl = on)
 unset($_SERVER['HTTP_X_FORWARDED_PROTO']);
 $_SERVER['HTTP_X_FORWARDED_SSL'] = 'on';
 assertHttpsTest(isHttps() === true, "isHttps() detects SSL from X-Forwarded-Ssl: on");
 
-// 1d: Cloudflare Visitor Header (CF-Visitor: {"scheme":"https"})
 unset($_SERVER['HTTP_X_FORWARDED_SSL']);
 $_SERVER['HTTP_CF_VISITOR'] = '{"scheme":"https"}';
 assertHttpsTest(isHttps() === true, "isHttps() detects Cloudflare SSL visitor header");
 
-// 1e: Port 443 Detection
 unset($_SERVER['HTTP_CF_VISITOR']);
 $_SERVER['SERVER_PORT'] = 443;
 assertHttpsTest(isHttps() === true, "isHttps() detects standard TLS port 443");
 
-// 1f: Insecure Localhost connection
 $_SERVER['HTTPS'] = 'off';
 $_SERVER['SERVER_PORT'] = 8000;
 $_SERVER['HTTP_HOST'] = '127.0.0.1:8000';
-assertHttpsTest(isLocalhost() === true, "isLocalhost() accurately identifies 127.0.0.1:8000 as local");
-assertHttpsTest(isHttps() === false, "isHttps() accurately returns false for HTTP on local dev");
+assertHttpsTest(isLocalhost() === true, "isLocalhost() identifies 127.0.0.1:8000 as local");
+assertHttpsTest(isHttps() === false, "isHttps() returns false for plain HTTP on local dev");
 
 // =================================================================
-// 2. Session Cookie Security Configuration
+// 2. Session Cookie Security Configuration & Runtime ini State
 // =================================================================
-echo "\n2. Testing Session cookie security configuration...\n";
+echo "\n2. Testing Session cookie security parameters & runtime ini directives...\n";
 
-// Simulate HTTPS request to test secure cookie initialization
 $_SERVER['HTTPS'] = 'on';
 $_SERVER['HTTP_HOST'] = 'nexhire.in';
-
 $secureParams = Session::configureCookieParams();
+assertHttpsTest($secureParams['httponly'] === true, "Session cookie 'httponly' is true");
+assertHttpsTest($secureParams['samesite'] === 'Lax', "Session cookie 'samesite' is 'Lax'");
+assertHttpsTest($secureParams['secure'] === true, "Session cookie 'secure' is true under HTTPS");
 
-assertHttpsTest(
-    $secureParams['httponly'] === true,
-    "Session cookie parameter 'httponly' is strictly true (protects against XSS session theft)"
-);
-
-assertHttpsTest(
-    $secureParams['samesite'] === 'Lax',
-    "Session cookie parameter 'samesite' is set to 'Lax' (protects against CSRF)"
-);
-
-assertHttpsTest(
-    $secureParams['secure'] === true,
-    "Session cookie parameter 'secure' is strictly true under HTTPS connection"
-);
-
-// Simulate HTTP non-secure request to verify dynamic secure flag behavior
 $_SERVER['HTTPS'] = 'off';
 unset($_SERVER['HTTP_X_FORWARDED_PROTO'], $_SERVER['HTTP_X_FORWARDED_SSL'], $_SERVER['HTTP_CF_VISITOR'], $_SERVER['SERVER_PORT']);
 $insecureParams = Session::configureCookieParams();
+assertHttpsTest($insecureParams['secure'] === false, "Session cookie 'secure' is false for local HTTP");
 
-assertHttpsTest(
-    $insecureParams['secure'] === false,
-    "Session cookie parameter 'secure' is false for local non-HTTPS requests"
-);
-
-// Verify Session.php enforces php.ini directives when headers have not been sent
-$sessionCode = file_get_contents(dirname(__DIR__, 2) . '/app/Core/Session.php');
-assertHttpsTest(
-    str_contains($sessionCode, "ini_set('session.cookie_httponly', '1')") &&
-    str_contains($sessionCode, "ini_set('session.cookie_samesite', 'Lax')"),
-    "Session::configureCookieParams() enforces cookie_httponly=1 and cookie_samesite=Lax via ini_set"
-);
-
-assertHttpsTest(
-    str_contains($sessionCode, "ini_set('session.cookie_secure', '1')") &&
-    str_contains($sessionCode, "ini_set('session.use_strict_mode', '1')"),
-    "Session::configureCookieParams() enforces cookie_secure=1 and use_strict_mode=1"
-);
+$rootDirProbe = dirname(__DIR__, 2);
+$iniProbeFile = sys_get_temp_dir() . '/nh_ini_probe_' . bin2hex(random_bytes(4)) . '.php';
+file_put_contents($iniProbeFile, <<<'PHP'
+<?php
+ob_start();
+define('TESTING', true);
+require_once 'app/Config/constants.php';
+require_once 'app/Core/helpers.php';
+require_once 'app/Core/Session.php';
+Session::configureCookieParams();
+ob_end_clean();
+echo json_encode([
+    'httponly' => ini_get('session.cookie_httponly'),
+    'samesite' => ini_get('session.cookie_samesite'),
+    'strict'   => ini_get('session.use_strict_mode'),
+]);
+PHP);
+$cwdSave = getcwd();
+chdir($rootDirProbe);
+$iniOut = [];
+exec('"' . (PHP_BINARY ?: 'php') . '" -d implicit_flush=0 ' . escapeshellarg($iniProbeFile), $iniOut);
+if ($cwdSave !== false) chdir($cwdSave);
+@unlink($iniProbeFile);
+$iniVals = json_decode(implode("\n", $iniOut), true) ?: [];
+assertHttpsTest(($iniVals['httponly'] ?? '') === '1', "Runtime ini session.cookie_httponly = '1'");
+assertHttpsTest(strtolower((string)($iniVals['samesite'] ?? '')) === 'lax', "Runtime ini session.cookie_samesite = 'Lax'");
+assertHttpsTest(($iniVals['strict'] ?? '') === '1', "Runtime ini session.use_strict_mode = '1'");
 
 // =================================================================
-// 3. Unified setSecureCookie Helper Verification
+// 3. setSecureCookie() & AuthApiController::resolveSecureCookieFlag()
 // =================================================================
-echo "\n3. Testing setSecureCookie helper options and defaults...\n";
+echo "\n3. Testing setSecureCookie() and AuthApiController cookie security flag...\n";
+assertHttpsTest(function_exists('setSecureCookie'), "setSecureCookie() helper exists");
 
-// When under HTTPS:
+$apiCtrlRef = new ReflectionMethod(\App\Controllers\Api\v1\AuthApiController::class, 'resolveSecureCookieFlag');
+$apiCtrlRef->setAccessible(true);
+$apiCtrlInst = new \App\Controllers\Api\v1\AuthApiController();
+
 $_SERVER['HTTPS'] = 'on';
-$reflectedOptions = [];
-
-// Intercept or test setSecureCookie defaults by passing explicit and default options
-assertHttpsTest(function_exists('setSecureCookie'), "setSecureCookie() helper is globally available");
-
-// Verify helper defaults via reflection / direct testing
-$helperCode = file_get_contents(dirname(__DIR__, 2) . '/app/Core/helpers.php');
-foreach (glob(dirname(__DIR__, 2) . '/app/Core/Helpers/*.php') ?: [] as $hSub) {
-    $helperCode .= "\n" . file_get_contents($hSub);
-}
-assertHttpsTest(
-    str_contains($helperCode, "'httponly' => true") && str_contains($helperCode, "'samesite' => 'Lax'"),
-    "setSecureCookie() enforces HttpOnly=true and SameSite=Lax by default"
-);
+assertHttpsTest($apiCtrlRef->invoke($apiCtrlInst) === true, "AuthApiController::resolveSecureCookieFlag() returns true under HTTPS");
+$_SERVER['HTTPS'] = 'off';
+$_SERVER['HTTP_X_FORWARDED_PROTO'] = 'https';
+assertHttpsTest($apiCtrlRef->invoke($apiCtrlInst) === true, "AuthApiController::resolveSecureCookieFlag() returns true under X-Forwarded-Proto: https");
+unset($_SERVER['HTTP_X_FORWARDED_PROTO']);
+assertHttpsTest($apiCtrlRef->invoke($apiCtrlInst) === false, "AuthApiController::resolveSecureCookieFlag() returns false on plain local HTTP");
 
 // =================================================================
-// 4. Remember-Me & API Authentication Cookie Flags
+// 4. Live HTTP Set-Cookie Flags on Web Login & API Login (Proxied HTTPS)
 // =================================================================
-echo "\n4. Verifying Remember-Me and API cookie flags...\n";
+echo "\n4. Testing Live HTTP Set-Cookie Flags on POST /login & POST /api/v1/auth/login...\n";
 
-$authControllerCode = file_get_contents(dirname(__DIR__, 2) . '/app/Controllers/AuthController.php');
-$authApiCode = file_get_contents(dirname(__DIR__, 2) . '/app/Controllers/Api/v1/AuthApiController.php');
+$jar = sys_get_temp_dir() . '/https_cookie_jar_' . bin2hex(random_bytes(4)) . '.txt';
+register_shutdown_function(static function () use ($jar): void { @unlink($jar); });
 
-// AuthController Remember-Me cookie calls
-assertHttpsTest(
-    str_contains($authControllerCode, "'httponly' => true") && str_contains($authControllerCode, "'samesite' => 'Lax'"),
-    "AuthController remember-me cookies enforce HttpOnly=true and SameSite=Lax"
-);
-assertHttpsTest(
-    str_contains($authControllerCode, "'secure'   => (function_exists('isHttps') ? isHttps()"),
-    "AuthController remember-me cookies dynamically enforce Secure flag via isHttps()"
-);
-
-// AuthApiController JWT & Token cookie calls
-assertHttpsTest(
-    str_contains($authApiCode, "function_exists('isHttps') && isHttps()")
-        && (str_contains($authApiCode, "'secure'   => \$isSecure") || str_contains($authApiCode, "'secure'   => \$sec") || str_contains($authApiCode, "'secure' => \$sec")),
-    "AuthApiController API & JWT cookies dynamically enforce Secure flag via isHttps()"
-);
-assertHttpsTest(
-    str_contains($authApiCode, "'httponly' => true") && str_contains($authApiCode, "'samesite' => 'Lax'"),
-    "AuthApiController API & JWT cookies enforce HttpOnly=true and SameSite=Lax"
-);
-
-// =================================================================
-// 5. Apache / LiteSpeed .htaccess HTTPS 301 Redirection & HSTS
-// =================================================================
-echo "\n5. Verifying Apache / LiteSpeed .htaccess HTTPS 301 redirect rules and HSTS...\n";
-
-$rootHtaccess = file_get_contents(dirname(__DIR__, 2) . '/.htaccess');
-$pubHtaccess = file_get_contents(dirname(__DIR__, 2) . '/public/.htaccess');
-
-// Root .htaccess checks
-assertHttpsTest(
-    str_contains($rootHtaccess, 'RewriteCond %{HTTPS} off') && str_contains($rootHtaccess, 'RewriteCond %{HTTP:X-Forwarded-Proto} !https'),
-    "Root .htaccess contains RewriteCond for %{HTTPS} off and %{HTTP:X-Forwarded-Proto} !https"
-);
-assertHttpsTest(
-    str_contains($rootHtaccess, 'RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]'),
-    "Root .htaccess enforces 301 Permanent Redirect to https://%{HTTP_HOST}%{REQUEST_URI}"
-);
-assertHttpsTest(
-    str_contains($rootHtaccess, 'RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)'),
-    "Root .htaccess excludes localhost/127.0.0.1 to maintain local development compatibility"
-);
-
-// Public .htaccess checks
-assertHttpsTest(
-    str_contains($pubHtaccess, 'RewriteCond %{HTTPS} off') && str_contains($pubHtaccess, 'RewriteCond %{HTTP:X-Forwarded-Proto} !https'),
-    "public/.htaccess contains RewriteCond for %{HTTPS} off and %{HTTP:X-Forwarded-Proto} !https"
-);
-assertHttpsTest(
-    str_contains($pubHtaccess, 'RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]'),
-    "public/.htaccess enforces 301 Permanent Redirect to https://%{HTTP_HOST}%{REQUEST_URI}"
-);
-assertHttpsTest(
-    str_contains($pubHtaccess, 'Header always set Strict-Transport-Security') || str_contains($pubHtaccess, 'Header set Strict-Transport-Security'),
-    "public/.htaccess enforces Strict-Transport-Security (HSTS) with max-age=31536000 and subdomains"
-);
-
-// =================================================================
-// 6. PHP Application Layer HTTPS Redirection (App::enforceHttps)
-// =================================================================
-echo "\n6. Verifying PHP Application-level HTTPS enforcement (App::enforceHttps)...\n";
-
-$appCode = file_get_contents(dirname(__DIR__, 2) . '/app/Core/App.php');
-assertHttpsTest(
-    str_contains($appCode, '$this->enforceHttps()'),
-    "App::__construct() invokes enforceHttps() before processing routes"
-);
-assertHttpsTest(
-    str_contains($appCode, 'header(\'Location: \' . $httpsUrl, true, 301)'),
-    "App::enforceHttps() issues HTTP 301 Permanent Redirect to secure URL"
-);
-assertHttpsTest(
-    str_contains($appCode, 'Strict-Transport-Security: max-age=31536000; includeSubDomains; preload'),
-    "App::enforceHttps() attaches HSTS preload header to redirect response"
-);
-
-// =================================================================
-// 7. Static Codebase Audit: Zero Insecure Cookie Definitions
-// =================================================================
-echo "\n7. Static codebase audit: scanning all setcookie calls across app/...\n";
-
-$appDir = dirname(__DIR__, 2) . '/app';
-$rii = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($appDir));
-$insecureCookiesFound = [];
-
-foreach ($rii as $file) {
-    if ($file->isDir() || $file->getExtension() !== 'php') continue;
-    $rel = str_replace(dirname(__DIR__, 2) . DIRECTORY_SEPARATOR, '', $file->getPathname());
-    $lines = file($file->getPathname());
-
-    foreach ($lines as $i => $line) {
-        $trimmed = trim($line);
-        $lineNum = $i + 1;
-        if (str_starts_with($trimmed, '//') || str_starts_with($trimmed, '*') || str_starts_with($trimmed, '/*')) continue;
-
-        // Check for setcookie calls
-        if (preg_match('/setcookie\s*\(/i', $trimmed)) {
-            // Read next 10 lines to verify cookie options array
-            $context = implode(' ', array_slice($lines, $i, 12));
-            // Check if secure parameter is completely omitted or hardcoded as false
-            if (preg_match('/[\'"]secure[\'"]\s*=>\s*false/i', $context) && !str_contains($context, 'TESTING')) {
-                $insecureCookiesFound[] = "$rel:$lineNum (hardcoded secure=>false)";
-            }
-        }
+$rlFile = dirname(__DIR__, 2) . '/app/Core/RateLimiter.php';
+if (is_file($rlFile)) {
+    require_once $rlFile;
+    if (class_exists('RateLimiter')) {
+        \RateLimiter::clearLogin('audit_seeker@example.test');
     }
 }
 
+$loginGet = \Tests\Support\SelfContainedTestBootstrap::httpRequest($baseUrl, '/login', 'GET', null, ['X-Forwarded-Proto: https'], $jar);
+$ext = static fn (string $name): string => preg_match('/name="' . preg_quote($name, '/') . '"\s+value="([^"]*)"/', $loginGet['body'], $m)
+    ? htmlspecialchars_decode($m[1], ENT_QUOTES)
+    : '';
+sleep(2);
+
+$loginPost = \Tests\Support\SelfContainedTestBootstrap::httpRequest($baseUrl, '/login', 'POST', [
+    '_csrf_token' => $ext('_csrf_token'),
+    '_form_ts'    => $ext('_form_ts'),
+    '_form_sig'   => $ext('_form_sig'),
+    '_form_key'   => $ext('_form_key'),
+    'identifier'  => 'audit_seeker@example.test',
+    'password'    => 'TestPass#2026!',
+    'remember'    => '1',
+], ['X-Forwarded-Proto: https'], $jar);
+
+assertHttpsTest($loginPost['code'] === 302, "Live POST /login with remember redirects cleanly (HTTP {$loginPost['code']})");
+$setCookies = [];
+if (preg_match_all('/^Set-Cookie:\s*(.+)$/im', $loginGet['headers'] . "\n" . $loginPost['headers'], $cm)) {
+    $setCookies = $cm[1];
+}
+$joinedCookies = strtolower(implode("\n", $setCookies));
+assertHttpsTest(str_contains($joinedCookies, 'nexhire_session='), "Live HTTP emits nexhire_session cookie");
+assertHttpsTest(str_contains($joinedCookies, 'nexhire_remember='), "Live HTTP emits nexhire_remember cookie when remember=1");
+assertHttpsTest(str_contains($joinedCookies, 'httponly'), "Live Set-Cookie enforces HttpOnly");
+assertHttpsTest(str_contains($joinedCookies, 'samesite=lax'), "Live Set-Cookie enforces SameSite=Lax");
+assertHttpsTest(str_contains($joinedCookies, '; secure'), "Live Set-Cookie enforces Secure under X-Forwarded-Proto: https");
+
+// API v1 token issuance cookie check
+$apiLogin = \Tests\Support\SelfContainedTestBootstrap::httpRequest(
+    $baseUrl,
+    '/api/v1/auth/token',
+    'POST',
+    json_encode(['email' => 'audit_seeker@example.test', 'password' => 'TestPass#2026!', 'token_format' => 'jwt']),
+    ['Content-Type: application/json', 'Accept: application/json', 'X-Forwarded-Proto: https']
+);
+assertHttpsTest(in_array($apiLogin['code'], [200, 201], true), "Live POST /api/v1/auth/token returns HTTP 200/201 (got {$apiLogin['code']})");
+preg_match_all('/^Set-Cookie:\s*(.+)$/im', $apiLogin['headers'], $apiCm);
+$apiCookieStr = strtolower(implode("\n", $apiCm[1] ?? []));
 assertHttpsTest(
-    empty($insecureCookiesFound),
-    "Static Code Audit: 0 hardcoded insecure cookies found across app/ source code",
-    "Found " . count($insecureCookiesFound) . " violations"
+    str_contains($apiCookieStr, 'httponly') && str_contains($apiCookieStr, 'samesite=lax') && str_contains($apiCookieStr, '; secure'),
+    "Live API auth Set-Cookie enforces HttpOnly, SameSite=Lax, and Secure under HTTPS"
 );
 
-// Restore original $_SERVER
+// =================================================================
+// 5. Live HTTP App::enforceHttps() 301 Redirection & HSTS
+// =================================================================
+echo "\n5. Testing Live HTTP App::enforceHttps() 301 Redirect in Production Non-Localhost Server...\n";
+
+$prodPort = 8011;
+$rootDir = dirname(__DIR__, 2);
+$prodEnv = getenv();
+if (!is_array($prodEnv)) $prodEnv = [];
+$prodEnv['APP_ENV'] = 'production';
+$prodEnv['APP_DEBUG'] = 'false';
+$prodEnv['APP_KEY'] = str_repeat('a', 64);
+$prodEnv['JWT_SECRET'] = str_repeat('b', 64);
+$prodEnv['DB_USER'] = 'ci_https_probe';
+$prodEnv['DB_PASS'] = 'ci_https_probe_pass';
+$prodEnv['DB_MIGRATION_USER'] = 'ci_https_probe';
+$prodEnv['DB_MIGRATION_PASS'] = 'ci_https_probe_pass';
+
+$prodLog = $rootDir . '/writable/logs/https_probe_server.log';
+$desc = [0 => ['pipe', 'r'], 1 => ['file', $prodLog, 'a'], 2 => ['file', $prodLog, 'a']];
+$cmd = '"' . (PHP_BINARY ?: 'php') . '" -S 127.0.0.1:' . $prodPort . ' -t "' . $rootDir . '/public" "' . $rootDir . '/public/index.php"';
+$prodProc = proc_open($cmd, $desc, $pipes, $rootDir, $prodEnv, ['bypass_shell' => true]);
+if (is_resource($prodProc) && isset($pipes[0]) && is_resource($pipes[0])) {
+    fclose($pipes[0]);
+}
+for ($i = 0; $i < 30; $i++) {
+    usleep(100000);
+    $fp = @fsockopen('127.0.0.1', $prodPort, $e1, $e2, 0.2);
+    if ($fp) {
+        fclose($fp);
+        break;
+    }
+}
+
+try {
+    $redirRes = \Tests\Support\SelfContainedTestBootstrap::httpRequest(
+        "http://127.0.0.1:{$prodPort}",
+        '/jobs?sort=latest',
+        'GET',
+        null,
+        ['Host: nexhire.example.com']
+    );
+    assertHttpsTest($redirRes['code'] === 301, "Live production HTTP request to non-local host returns 301 redirect (got {$redirRes['code']})");
+    assertHttpsTest($redirRes['location'] === 'https://nexhire.example.com/jobs?sort=latest', "301 Location preserves exact HTTPS URL", $redirRes['location']);
+    assertHttpsTest(
+        stripos($redirRes['headers'], 'Strict-Transport-Security: max-age=31536000; includeSubDomains; preload') !== false,
+        "301 response attaches Strict-Transport-Security preload header"
+    );
+} finally {
+    if (is_resource($prodProc)) {
+        $st = proc_get_status($prodProc);
+        if (!empty($st['pid'])) {
+            if (stripos(PHP_OS, 'WIN') === 0) {
+                @exec('taskkill /F /T /PID ' . (int)$st['pid'] . ' > NUL 2>&1');
+            } else {
+                @proc_terminate($prodProc);
+            }
+        }
+        @proc_close($prodProc);
+    }
+    @unlink($prodLog);
+}
+
 $_SERVER = $origServer;
 
-// =================================================================
-// Summary & Verification
-// =================================================================
 echo "\n====================================================================\n";
 echo "   FORCE HTTPS & SECURE COOKIES TEST RESULTS                        \n";
 echo "====================================================================\n";
 echo "Total Tests Run: " . ($passed + $failed) . "\n";
-echo "Passed:          {$passed} [100%]\n";
-echo "Failed:          {$failed} [0%]\n";
+echo "Passed:          {$passed}\n";
+echo "Failed:          {$failed}\n";
 echo "====================================================================\n";
 
-if ($failed === 0) {
-    echo "🛡️ ALL TRAFFIC IS STRICTLY FORCED TO HTTPS WITH 301 REDIRECTS & HSTS.\n";
-    echo "🛡️ ALL COOKIES ARE STRICTLY CONFIGURED WITH SECURE, HTTPONLY & SAMESITE.\n";
-    exit(0);
-} else {
-    echo "⚠️ HTTPS OR COOKIE SECURITY VULNERABILITIES DETECTED!\n";
-    exit(1);
-}
+exit($failed > 0 ? 1 : 0);

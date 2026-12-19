@@ -7,13 +7,14 @@
  * - Cloudflare Turnstile (Managed / Checkbox)
  *
  * Security guarantees:
- * - Strictly fail-closed on missing/empty/malformed/expired/reused tokens,
- *   hostname mismatches, invalid secrets, or provider timeouts/unreachable errors.
+ * - Fail-closed on missing/empty/malformed/expired/reused tokens, hostname mismatches,
+ *   invalid secrets, or provider timeouts/unreachable errors whenever active
+ *   (and strictly fail-closed on missing keys/disabled/localhost bypass in APP_ENV=production or emergency mode).
  * - Single-use token replay prevention via atomic cache + locked file store.
  * - Built-in honeypot + HMAC-signed minimum submission-time bot traps.
- * - Zero fake CAPTCHA or insecure math-puzzle fallbacks. When keys are unset,
- *   CAPTCHA is cleanly disabled (never locking out admins), while login endpoints
- *   fall back to strict DB lockout + rate limits and admin displays a warning banner.
+ * - No math-puzzle or fake CAPTCHA fallbacks. Outside production/emergency mode without
+ *   fail_closed_* options, unset keys cleanly skip verification while login endpoints
+ *   enforce DB lockout + rate limits and admin displays a warning banner.
  */
 
 class CaptchaService {
@@ -619,9 +620,11 @@ class CaptchaService {
     }
 
     /**
-     * Server-side fail-closed CAPTCHA token verification.
+     * Server-side CAPTCHA token verification.
      * Checks provider configuration, token presence, replay uniqueness, provider API response, and hostname match.
-     * In APP_ENV=production, missing keys, disabled CAPTCHA, or localhost bypass flags NEVER allow open access (strict fail-closed).
+     * Fail-closed when CAPTCHA is active; in APP_ENV=production or emergency mode, missing keys,
+     * disabled CAPTCHA, or localhost bypass flags never allow open access. Outside production without fail_closed_*
+     * options, unset keys or disabled states return ['success' => true, 'skipped' => true].
      */
     public static function verify(?string $token, ?string $ip = null, array $options = []): array {
         $isProd = self::isProductionEnv();

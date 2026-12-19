@@ -65,7 +65,7 @@ class SecurityAlertService {
      *
      * @param string $eventType Event identifier (e.g. auth.login_failed, security.access_denied_403)
      * @param string|null $ip Remote IP address
-     * @param array $details Context details (guaranteed secrets-redacted)
+     * @param array $details Context details (redacted in audit log when AuditService is loaded; callers should omit secrets)
      * @return array Status containing spiked, count, threshold, window
      */
     public static function recordEvent(string $eventType, ?string $ip = null, array $details = []): array {

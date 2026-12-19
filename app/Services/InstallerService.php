@@ -24,7 +24,7 @@ class InstallerService {
     }
 
     /**
-     * Determine whether NexHire is already installed (fail-closed guard locking /install).
+     * Determine whether NexHire is already installed via installed.lock or existing active admin account (returns false if DB lookup fails without lockfile).
      */
     public static function isInstalled(?string $rootPath = null, ?\PDO $overridePdo = null): bool {
         $root = self::resolveRootPath($rootPath);
@@ -525,7 +525,7 @@ class InstallerService {
                     : ' Setup succeeded, but test email failed: ' . ($mailRes['error'] ?? 'SMTP error');
             }
 
-            // 5. Write fail-closed installed.lock guard (no secrets stored inside)
+            // 5. Write installed.lock guard file (no secrets stored inside)
             $lockData = [
                 'installed_at'  => gmdate('Y-m-d\TH:i:s\Z'),
                 'app_url'       => $appUrl,

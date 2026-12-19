@@ -162,7 +162,7 @@ trait SeekerApplicationTrait {
                 error_log("SeekerApplicationTrait::applyJob - AI generation error (graceful fallback): " . $e->getMessage());
             }
 
-            // Deterministic local template fallback ensures Quick Apply never fails due to AI downtime
+            // Deterministic local template fallback ensures Quick Apply proceeds without external AI availability
             if (empty(trim($coverLetter ?? ''))) {
                 if ($job) {
                     $jobTitle = $job['title'] ?? 'Software Engineer';

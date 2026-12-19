@@ -33,7 +33,7 @@ class CandidateProfileService {
 
     /**
      * Calculate dynamic profile completeness score and section breakdown.
-     * Guaranteed 0-100% range, perfectly fair to both experienced candidates and freshers.
+     * Clamped to the 0-100% range using category weights across profile sections.
      *
      * @param int $userId
      * @param bool $forceRefresh

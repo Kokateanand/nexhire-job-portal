@@ -41,7 +41,7 @@ class AuthController extends Controller {
             return;
         }
 
-        // 2. Anti-bot CAPTCHA verification BEFORE any DB lookup or password verification (Strict Fail-Closed)
+        // 2. Anti-bot CAPTCHA verification BEFORE any DB lookup or password verification (fail-closed when active, or in production / emergency mode)
         $captchaToken = CaptchaService::extractTokenFromRequest();
         $verifyResult = CaptchaService::verify($captchaToken);
         if (!$verifyResult['success']) {
@@ -643,7 +643,7 @@ class AuthController extends Controller {
             return;
         }
 
-        // Anti-bot CAPTCHA verification BEFORE validation/DB checks (Fail-Closed)
+        // Anti-bot CAPTCHA verification BEFORE validation/DB checks (fail-closed when active, or in production / emergency mode)
         $captchaToken = CaptchaService::extractTokenFromRequest();
         $verifyResult = CaptchaService::verify($captchaToken);
         if (!$verifyResult['success']) {
@@ -1281,7 +1281,7 @@ class AuthController extends Controller {
             return;
         }
         
-        // 2. Anti-bot CAPTCHA verification BEFORE any DB lookup or password verification (Strict Fail-Closed)
+        // 2. Anti-bot CAPTCHA verification BEFORE any DB lookup or password verification (fail-closed when active, or in production / emergency mode)
         $captchaToken = CaptchaService::extractTokenFromRequest();
         $verifyResult = CaptchaService::verify($captchaToken);
         if (!$verifyResult['success']) {

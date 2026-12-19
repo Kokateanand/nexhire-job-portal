@@ -7,7 +7,7 @@ trait BackupMigrationStorageTrait {
 
     /**
      * Run all pending migrations programmatically (pure PHP PDO, no exec required)
-     * Automatically captures a pre-migration safety snapshot and rolls back cleanly if any migration fails.
+     * Attempts a pre-migration safety snapshot (when enabled) and restores it if captured and a migration fails.
      */
     public static function runPendingMigrations(bool $takeSafetySnapshot = true): array {
         $db = getDB();

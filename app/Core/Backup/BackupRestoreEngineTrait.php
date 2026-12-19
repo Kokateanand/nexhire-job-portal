@@ -64,7 +64,7 @@ trait BackupRestoreEngineTrait {
         $passphrase = trim((string)($options['passphrase'] ?? ''));
         $passphraseOrNull = $passphrase !== '' ? $passphrase : null;
 
-        // STEP 1: PRE-FLIGHT VALIDATION (ALWAYS verifies checksum + schema before restore)
+        // STEP 1: PRE-FLIGHT VALIDATION (verifies SHA-256 sidecar/archive checksums and zip manifest metadata before restore)
         $inspection = self::inspectBackup($cleanName, $passphraseOrNull);
         if (!$inspection['valid'] || empty($inspection['checksum_verified'])) {
             return [

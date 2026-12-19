@@ -10,9 +10,9 @@ namespace App\Services;
  * 
  * Security Directives Enforced:
  * 1. Constant-time comparison via hash_equals() to defeat timing side-channel attacks (CWE-208).
- * 2. Mandatory anti-replay timestamp verification (<= 300s tolerance window).
+ * 2. Anti-replay timestamp & webhook_events idempotency verification (STRIPE_SIGNATURE_TOLERANCE = 86400s).
  * 3. Raw payload binding before any JSON deserialization or property access.
- * 4. Detection and rejection of missing, short, or weak placeholder secrets (fail-closed HTTP 500).
+ * 4. Detection and rejection of missing, short, or weak placeholder secrets (returns valid=false, http_code=500).
  * 5. Zero state changes / zero database mutations on signature verification failure.
  */
 class WebhookSignatureValidator {

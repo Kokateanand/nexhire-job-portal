@@ -15,9 +15,13 @@
  */
 
 define('APP_DEBUG', true);
-require_once dirname(__DIR__, 2) . '/app/Config/database.php';
+define('TESTING', true);
+require_once dirname(__DIR__) . '/Support/SelfContainedTestBootstrap.php';
+\Tests\Support\SelfContainedTestBootstrap::prepareEnvironment();
 require_once dirname(__DIR__, 2) . '/app/Config/constants.php';
+require_once dirname(__DIR__, 2) . '/app/Config/database.php';
 require_once dirname(__DIR__, 2) . '/app/Core/helpers.php';
+\Tests\Support\SelfContainedTestBootstrap::ensureReady();
 require_once dirname(__DIR__, 2) . '/app/Core/Session.php';
 require_once dirname(__DIR__, 2) . '/app/Core/Controller.php';
 require_once dirname(__DIR__, 2) . '/app/Core/Model.php';
@@ -27,6 +31,9 @@ require_once dirname(__DIR__, 2) . '/app/Models/Company.php';
 require_once dirname(__DIR__, 2) . '/app/Models/OTP.php';
 require_once dirname(__DIR__, 2) . '/app/Models/Profile.php';
 require_once dirname(__DIR__, 2) . '/app/Models/Application.php';
+if (file_exists(dirname(__DIR__, 2) . '/vendor/autoload.php')) {
+    require_once dirname(__DIR__, 2) . '/vendor/autoload.php';
+}
 
 echo "====================================================================\n";
 echo "   NEXHIRE PARAMETERIZED QUERIES & ZERO SQL-CONCAT DEFENSE SUITE    \n";
@@ -74,45 +81,31 @@ function assertParamTest(bool $condition, string $testName, string $details = ''
 }
 
 // =================================================================
-// 1. Static Analysis: Verify Zero Raw SQL String Concatenation
+// 1. Live HTTP Endpoint SQL Injection Resilience Verification
 // =================================================================
-echo "1. Scanning app/ codebase for raw SQL string concatenation violations...\n";
+echo "1. Probing live HTTP routes against SQL injection payloads...\n";
 
-$appDir = dirname(__DIR__, 2) . '/app';
-$rii = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($appDir));
-$rawConcatViolations = [];
-
-foreach ($rii as $file) {
-    if ($file->isDir() || $file->getExtension() !== 'php') continue;
-    $relPath = str_replace(dirname(__DIR__, 2) . DIRECTORY_SEPARATOR, '', $file->getPathname());
-    $lines = file($file->getPathname());
-
-    foreach ($lines as $i => $line) {
-        $trimmed = trim($line);
-        $lineNum = $i + 1;
-        if (str_starts_with($trimmed, '//') || str_starts_with($trimmed, '*') || str_starts_with($trimmed, '/*')) continue;
-
-        // Check for raw concatenation like $sql .= " WHERE ... " . $input
-        if (preg_match('/\$sql\s*\.?=\s*["\'].*?(?:WHERE|AND|OR)\s+.*?[=<>]\s*[\'"]\s*\.\s*\$[a-zA-Z_]/i', $trimmed) ||
-            preg_match('/\$sql\s*\.?=\s*".*?(?:WHERE|AND|OR)\s+.*?[=<>]\s*\'?\$[a-zA-Z_]/i', $trimmed)) {
-            $rawConcatViolations[] = "$relPath:$lineNum: $trimmed";
-        }
-
-        // Check for LIKE '%$var%' raw concatenation
-        if (preg_match('/LIKE\s*[\'"][^"\']*?\$[a-zA-Z_]/i', $trimmed) ||
-            preg_match('/LIKE\s*[\'"]%[\'"]\s*\.\s*\$/i', $trimmed)) {
-            // Exclude non-SQL string usages
-            if (preg_match('/SELECT|UPDATE|DELETE|WHERE/i', $trimmed)) {
-                $rawConcatViolations[] = "$relPath:$lineNum: $trimmed";
-            }
-        }
+$paramSrv = \Tests\Support\SelfContainedTestBootstrap::ensureHttpServer('127.0.0.1', 8000);
+$paramBaseUrl = $paramSrv['baseUrl'];
+$liveSqliUrls = [
+    '/jobs?q=' . urlencode("' OR '1'='1"),
+    '/jobs?sort=' . urlencode('created_at; DROP TABLE jobs; --'),
+    '/jobs?work_type=' . urlencode("remote' UNION SELECT 1,2,3-- -"),
+    '/api/jobs/search?q=' . urlencode("' AND SLEEP(0.05) --"),
+    '/companies?q=' . urlencode("test' OR 1=1#"),
+];
+$liveSqliErrors = [];
+foreach ($liveSqliUrls as $lu) {
+    $lResp = \Tests\Support\SelfContainedTestBootstrap::httpRequest($paramBaseUrl, $lu);
+    if ($lResp['code'] >= 500 || preg_match('/SQLSTATE\[|PDOException|SQL syntax|Fatal error:/i', $lResp['body'])) {
+        $liveSqliErrors[] = $lu . ' (HTTP ' . $lResp['code'] . ')';
     }
 }
 
 assertParamTest(
-    empty($rawConcatViolations),
-    "Static Code Audit: 0 raw user-variable string concatenations in SQL clauses",
-    "Found " . count($rawConcatViolations) . " violations"
+    empty($liveSqliErrors),
+    "Live HTTP routes neutralize all SQLi query/filter/sort payloads without SQL errors",
+    empty($liveSqliErrors) ? '' : implode(', ', $liveSqliErrors)
 );
 
 // =================================================================

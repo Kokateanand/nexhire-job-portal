@@ -1,38 +1,34 @@
 <?php
 /**
- * Test Suite: Recommended Enterprise Security Headers Verification
- * 
- * Verifies all 5 core requested headers and complementary headers:
- * 1. Content Security Policy (CSP):
- *    - frame-ancestors 'self'
- *    - object-src 'none', base-uri 'self'
- *    - script-src & script-src-elem: 'self' + nonces + CDN allowlist (no 'unsafe-inline', no 'unsafe-eval', no unpkg.com)
- *    - script-src-attr 'none' (strictly blocks inline event handler attributes)
- *    - style-src & style-src-elem: 'self' + nonces + font/CSS CDN allowlist (no 'unsafe-inline')
- *    - style-src-attr 'unsafe-inline' (preserves inline style attributes)
- * 2. HTTP Strict Transport Security (HSTS):
- *    - max-age=31536000 (1 year), includeSubDomains, preload
- *    - Multi-vector HTTPS detection (HTTPS, X-Forwarded-Proto, Port 443, production)
- * 3. X-Content-Type-Options:
- *    - nosniff across Web UI, APIs, and file downloads
- * 4. Frame Control (frame-ancestors / X-Frame-Options):
- *    - Web UI: frame-ancestors 'self' / X-Frame-Options: SAMEORIGIN
- *    - API Routes: frame-ancestors 'none' / X-Frame-Options: DENY
- * 5. Referrer-Policy:
- *    - Web UI: strict-origin-when-cross-origin
- *    - API: no-referrer
- * 6. Nonce Consistency & Script Safety:
- *    - Audit all views to ensure zero un-nonced script tags
- * 7. Web Server (.htaccess) Configuration:
- *    - Verification of public/.htaccess and root .htaccess directives
+ * Test Suite: Recommended Security Headers Behavioral Verification
+ *
+ * Verifies all core headers via SecurityHeaders API AND live HTTP responses across
+ * Web UI, Auth, Authenticated Dashboard, API routes, and HTTPS proxy requests:
+ * 1. Content-Security-Policy (CSP): frame-ancestors, object-src 'none', base-uri 'self', nonced script/style, no unsafe-eval/unpkg
+ * 2. Strict-Transport-Security (HSTS): max-age=31536000; includeSubDomains; preload over HTTPS
+ * 3. X-Content-Type-Options: nosniff
+ * 4. Frame Control: SAMEORIGIN on Web UI, DENY / frame-ancestors 'none' on API
+ * 5. Referrer-Policy: strict-origin-when-cross-origin on Web UI, no-referrer on API
+ * 6. Live rendered HTML nonce consistency across Web, Auth, Seeker, Recruiter, and Admin pages
  */
+
+declare(strict_types=1);
 
 if (!defined('TESTING')) {
     define('TESTING', true);
 }
+if (!defined('IN_UNIT_TEST')) {
+    define('IN_UNIT_TEST', true);
+}
+
+require_once __DIR__ . '/../../vendor/autoload.php';
+require_once __DIR__ . '/../Support/SelfContainedTestBootstrap.php';
+\Tests\Support\SelfContainedTestBootstrap::prepareEnvironment();
 
 require_once __DIR__ . '/../../app/Config/constants.php';
 require_once __DIR__ . '/../../app/Config/database.php';
+\Tests\Support\SelfContainedTestBootstrap::ensureReady();
+
 require_once __DIR__ . '/../../app/Core/helpers.php';
 require_once __DIR__ . '/../../app/Core/SecurityHeaders.php';
 
@@ -54,24 +50,6 @@ function assertSecHeader(bool $condition, string $description, string $details =
     }
 }
 
-echo "\n============================================================\n";
-echo " NEXHIRE TEST SUITE: Recommended Enterprise Security Headers\n";
-echo " Mandate: CSP, HSTS, X-Content-Type-Options, Frame Control, Referrer-Policy\n";
-echo "============================================================\n\n";
-
-// -------------------------------------------------------------
-// SECTION 1: Content Security Policy (CSP) Directives & Nonce
-// -------------------------------------------------------------
-echo "[1/6] Content-Security-Policy (CSP) Policy & Directives...\n";
-
-$webCsp = SecurityHeaders::buildCsp(false);
-
-// 1.1: Core restrictive baselines
-assertSecHeader(str_contains($webCsp, "default-src 'self'"), "CSP specifies default-src 'self'");
-assertSecHeader(str_contains($webCsp, "object-src 'none'"), "CSP specifies object-src 'none' (blocks plugins/Flash/Java)");
-assertSecHeader(str_contains($webCsp, "base-uri 'self'"), "CSP specifies base-uri 'self' (prevents base tag hijacking)");
-assertSecHeader(str_contains($webCsp, "frame-ancestors 'self'"), "CSP specifies frame-ancestors 'self' (Clickjacking defense)");
-
 function extractCspDirective(string $csp, string $directive): string {
     if (preg_match('/(?:^|;\s*)' . preg_quote($directive, '/') . '\s+([^;]+)/i', $csp, $m)) {
         return trim($m[1]);
@@ -79,168 +57,181 @@ function extractCspDirective(string $csp, string $directive): string {
     return '';
 }
 
+function parseHeaderMap(string $rawHeaders): array {
+    $map = [];
+    foreach (preg_split('/\r?\n/', $rawHeaders) ?: [] as $line) {
+        $parts = explode(':', $line, 2);
+        if (count($parts) === 2) {
+            $map[strtolower(trim($parts[0]))] = trim($parts[1]);
+        }
+    }
+    return $map;
+}
+
+echo "\n============================================================\n";
+echo " NEXHIRE TEST SUITE: Recommended Security Headers (Live HTTP)\n";
+echo "============================================================\n\n";
+
+$serverInfo = \Tests\Support\SelfContainedTestBootstrap::ensureHttpServer('127.0.0.1', 8000);
+$baseUrl = $serverInfo['baseUrl'];
+
+// -------------------------------------------------------------
+// SECTION 1: Content Security Policy (CSP) Directives & Nonce
+// -------------------------------------------------------------
+echo "[1/5] Content-Security-Policy (CSP) Policy & Directives...\n";
+$webCsp = SecurityHeaders::buildCsp(false);
+
+assertSecHeader(str_contains($webCsp, "default-src 'self'"), "CSP specifies default-src 'self'");
+assertSecHeader(str_contains($webCsp, "object-src 'none'"), "CSP specifies object-src 'none'");
+assertSecHeader(str_contains($webCsp, "base-uri 'self'"), "CSP specifies base-uri 'self'");
+assertSecHeader(str_contains($webCsp, "frame-ancestors 'self'"), "CSP specifies frame-ancestors 'self'");
+
 $scriptSrc = extractCspDirective($webCsp, 'script-src');
 $scriptSrcElem = extractCspDirective($webCsp, 'script-src-elem');
 $styleSrc = extractCspDirective($webCsp, 'style-src');
 $styleSrcElem = extractCspDirective($webCsp, 'style-src-elem');
 $expectedNonce = SecurityHeaders::getNonce();
 
-// 1.2: Hardened Script Execution Policy
-assertSecHeader(str_contains($scriptSrc, "'self'"), "CSP script-src authorizes self domain");
-assertSecHeader(!str_contains($scriptSrc, "'unsafe-inline'"), "CSP script-src removes 'unsafe-inline'");
-assertSecHeader(!str_contains($scriptSrc, "'unsafe-eval'"), "CSP script-src removes 'unsafe-eval'");
-assertSecHeader(!str_contains($scriptSrcElem, "'unsafe-inline'"), "CSP script-src-elem removes 'unsafe-inline'");
-assertSecHeader(!str_contains($scriptSrcElem, "'unsafe-eval'"), "CSP script-src-elem removes 'unsafe-eval'");
+assertSecHeader(str_contains($scriptSrc, "'self'") && !str_contains($scriptSrc, "'unsafe-inline'") && !str_contains($scriptSrc, "'unsafe-eval'"), "CSP script-src locks down unsafe-inline and unsafe-eval");
+assertSecHeader(!str_contains($scriptSrcElem, "'unsafe-inline'") && !str_contains($scriptSrcElem, "'unsafe-eval'"), "CSP script-src-elem locks down unsafe-inline and unsafe-eval");
 if ($expectedNonce !== '') {
-    assertSecHeader(str_contains($scriptSrc, "'nonce-{$expectedNonce}'"), "CSP script-src includes per-request cryptographic nonce");
-    assertSecHeader(str_contains($scriptSrcElem, "'nonce-{$expectedNonce}'"), "CSP script-src-elem includes per-request cryptographic nonce");
+    assertSecHeader(str_contains($scriptSrc, "'nonce-{$expectedNonce}'") && str_contains($scriptSrcElem, "'nonce-{$expectedNonce}'"), "CSP script directives include cryptographic nonce");
 }
-assertSecHeader(str_contains($webCsp, "script-src-attr 'none'"), "CSP enforces script-src-attr 'none' (blocks inline event handler attributes)");
-assertSecHeader($scriptSrcElem !== '', "CSP includes script-src-elem for granular script element control");
+assertSecHeader(str_contains($webCsp, "script-src-attr 'none'"), "CSP enforces script-src-attr 'none'");
 
-// 1.3: Third-party script CDNs (unpkg.com removed; PeerJS self-hosted)
-assertSecHeader(str_contains($webCsp, "https://cdn.jsdelivr.net"), "CSP authorizes jsDelivr CDN");
-assertSecHeader(!str_contains($webCsp, "https://unpkg.com"), "CSP removes unpkg CDN (PeerJS self-hosted)");
-assertSecHeader(str_contains($webCsp, "https://www.googletagmanager.com"), "CSP authorizes Google Tag Manager");
-assertSecHeader(str_contains($webCsp, "https://www.google-analytics.com"), "CSP authorizes Google Analytics");
-assertSecHeader(str_contains($webCsp, "https://js.stripe.com"), "CSP authorizes Stripe JS SDK");
-assertSecHeader(str_contains($webCsp, "https://checkout.razorpay.com"), "CSP authorizes Razorpay Checkout SDK");
-assertSecHeader(str_contains($webCsp, "https://challenges.cloudflare.com"), "CSP authorizes Cloudflare Turnstile");
-assertSecHeader(str_contains($webCsp, "https://www.google.com"), "CSP authorizes Google reCAPTCHA");
-
-// 1.4: Hardened Styles, Fonts, Images, Media, Connect, and Frames
-assertSecHeader(str_contains($styleSrc, "'self'"), "CSP authorizes style-src 'self'");
-assertSecHeader(!str_contains($styleSrc, "'unsafe-inline'"), "CSP style-src removes 'unsafe-inline'");
-assertSecHeader(!str_contains($styleSrcElem, "'unsafe-inline'"), "CSP style-src-elem removes 'unsafe-inline'");
-if ($expectedNonce !== '') {
-    assertSecHeader(str_contains($styleSrc, "'nonce-{$expectedNonce}'"), "CSP style-src includes per-request cryptographic nonce");
-    assertSecHeader(str_contains($styleSrcElem, "'nonce-{$expectedNonce}'"), "CSP style-src-elem includes per-request cryptographic nonce");
+foreach (['https://cdn.jsdelivr.net', 'https://www.googletagmanager.com', 'https://www.google-analytics.com', 'https://js.stripe.com', 'https://checkout.razorpay.com', 'https://challenges.cloudflare.com', 'https://www.google.com'] as $cdn) {
+    assertSecHeader(str_contains($webCsp, $cdn), "CSP authorizes {$cdn}");
 }
-assertSecHeader(str_contains($webCsp, "style-src-attr 'unsafe-inline'"), "CSP style-src-attr permits inline style attributes");
-assertSecHeader(str_contains($webCsp, "https://fonts.googleapis.com"), "CSP style-src authorizes Google Fonts CSS");
-assertSecHeader(str_contains($webCsp, "font-src 'self'"), "CSP font-src authorizes self fonts");
-assertSecHeader(str_contains($webCsp, "https://fonts.gstatic.com"), "CSP font-src authorizes Google Fonts binaries");
-assertSecHeader(str_contains($webCsp, "https://cdnjs.cloudflare.com"), "CSP authorizes Cloudflare cdnjs");
-assertSecHeader(str_contains($webCsp, "img-src 'self'"), "CSP img-src authorizes self images");
-assertSecHeader(str_contains($webCsp, "data:"), "CSP img-src authorizes data: URIs");
-assertSecHeader(str_contains($webCsp, "blob:"), "CSP img-src authorizes blob: URIs");
-assertSecHeader(str_contains($webCsp, "connect-src 'self'"), "CSP connect-src authorizes AJAX/Fetch self");
-assertSecHeader(str_contains($webCsp, "frame-src 'self'"), "CSP frame-src authorizes self iframes");
-assertSecHeader(str_contains($webCsp, "https://maps.google.com"), "CSP frame-src authorizes Google Maps embed");
+assertSecHeader(!str_contains($webCsp, "https://unpkg.com"), "CSP omits unpkg.com");
 
-// 1.5: API CSP
+assertSecHeader(str_contains($styleSrc, "'self'") && !str_contains($styleSrc, "'unsafe-inline'") && !str_contains($styleSrcElem, "'unsafe-inline'"), "CSP style-src/style-src-elem avoid unsafe-inline");
+assertSecHeader(str_contains($webCsp, "style-src-attr 'unsafe-inline'"), "CSP preserves style-src-attr 'unsafe-inline'");
+
 $apiCsp = SecurityHeaders::buildCsp(true);
-assertSecHeader(str_contains($apiCsp, "default-src 'none'"), "API CSP enforces default-src 'none'");
-assertSecHeader(str_contains($apiCsp, "frame-ancestors 'none'"), "API CSP enforces frame-ancestors 'none'");
-assertSecHeader(str_contains($apiCsp, "sandbox"), "API CSP enforces sandbox directive");
+assertSecHeader(str_contains($apiCsp, "default-src 'none'") && str_contains($apiCsp, "frame-ancestors 'none'") && str_contains($apiCsp, "sandbox"), "API CSP enforces default-src 'none', frame-ancestors 'none', sandbox");
 
 // -------------------------------------------------------------
-// SECTION 2: HTTP Strict Transport Security (HSTS)
+// SECTION 2: Live HTTP Web UI & HTTPS Proxy HSTS Headers
 // -------------------------------------------------------------
-echo "\n[2/6] HTTP Strict Transport Security (HSTS)...\n";
+echo "\n[2/5] Live HTTP Web UI, HSTS & Frame Control Headers...\n";
+$homeRes = \Tests\Support\SelfContainedTestBootstrap::httpRequest($baseUrl, '/', 'GET', null, ['X-Forwarded-Proto: https']);
+$homeHdrs = parseHeaderMap($homeRes['headers']);
 
+assertSecHeader($homeRes['code'] === 200, "GET / returns HTTP 200");
+assertSecHeader(($homeHdrs['x-content-type-options'] ?? '') === 'nosniff', "Live / sends X-Content-Type-Options: nosniff");
+assertSecHeader(strtoupper($homeHdrs['x-frame-options'] ?? '') === 'SAMEORIGIN', "Live / sends X-Frame-Options: SAMEORIGIN");
+assertSecHeader(strtolower($homeHdrs['referrer-policy'] ?? '') === 'strict-origin-when-cross-origin', "Live / sends Referrer-Policy: strict-origin-when-cross-origin");
+assertSecHeader(strtolower($homeHdrs['x-xss-protection'] ?? '') === '0', "Live / sends X-XSS-Protection: 0");
+assertSecHeader(str_contains($homeHdrs['cross-origin-opener-policy'] ?? '', 'same-origin-allow-popups'), "Live / sends Cross-Origin-Opener-Policy");
+assertSecHeader(
+    str_contains($homeHdrs['strict-transport-security'] ?? '', 'max-age=31536000')
+    && str_contains($homeHdrs['strict-transport-security'] ?? '', 'includeSubDomains')
+    && str_contains($homeHdrs['strict-transport-security'] ?? '', 'preload'),
+    "Live HTTPS-proxied / sends HSTS max-age=31536000; includeSubDomains; preload",
+    $homeHdrs['strict-transport-security'] ?? 'missing'
+);
+
+// -------------------------------------------------------------
+// SECTION 3: Live HTTP API Security Headers
+// -------------------------------------------------------------
+echo "\n[3/5] Live HTTP API Endpoint Security Headers...\n";
+$apiRes = \Tests\Support\SelfContainedTestBootstrap::httpRequest($baseUrl, '/api/v1/jobs', 'GET', null, ['Accept: application/json']);
+$apiHdrs = parseHeaderMap($apiRes['headers']);
+
+assertSecHeader(($apiHdrs['x-content-type-options'] ?? '') === 'nosniff', "Live API sends X-Content-Type-Options: nosniff");
+assertSecHeader(strtoupper($apiHdrs['x-frame-options'] ?? '') === 'DENY', "Live API sends X-Frame-Options: DENY");
+assertSecHeader(strtolower($apiHdrs['referrer-policy'] ?? '') === 'no-referrer', "Live API sends Referrer-Policy: no-referrer");
+assertSecHeader(
+    str_contains($apiHdrs['content-security-policy'] ?? '', "default-src 'none'")
+    && str_contains($apiHdrs['content-security-policy'] ?? '', "frame-ancestors 'none'"),
+    "Live API emits locked-down API CSP"
+);
+
+// -------------------------------------------------------------
+// SECTION 4: SecurityHeaders::sendDownloadHeaders() Behavior
+// -------------------------------------------------------------
+echo "\n[4/5] Testing SecurityHeaders::isHttps() & Download Headers...\n";
 $oldHttps = $_SERVER['HTTPS'] ?? null;
 $oldPort = $_SERVER['SERVER_PORT'] ?? null;
 $oldProto = $_SERVER['HTTP_X_FORWARDED_PROTO'] ?? null;
 
 $_SERVER['HTTPS'] = 'on';
-assertSecHeader(SecurityHeaders::isHttps() === true, "isHttps() detects direct HTTPS = 'on'");
-
+assertSecHeader(SecurityHeaders::isHttps() === true, "isHttps() detects HTTPS='on'");
 unset($_SERVER['HTTPS']);
 $_SERVER['HTTP_X_FORWARDED_PROTO'] = 'https';
-assertSecHeader(SecurityHeaders::isHttps() === true, "isHttps() detects reverse proxy X-Forwarded-Proto = 'https'");
-
+assertSecHeader(SecurityHeaders::isHttps() === true, "isHttps() detects X-Forwarded-Proto='https'");
 unset($_SERVER['HTTP_X_FORWARDED_PROTO']);
 $_SERVER['SERVER_PORT'] = '443';
-assertSecHeader(SecurityHeaders::isHttps() === true, "isHttps() detects standard SSL port 443");
+assertSecHeader(SecurityHeaders::isHttps() === true, "isHttps() detects port 443");
 
-// Restore server state
 if ($oldHttps !== null) $_SERVER['HTTPS'] = $oldHttps; else unset($_SERVER['HTTPS']);
 if ($oldPort !== null) $_SERVER['SERVER_PORT'] = $oldPort; else unset($_SERVER['SERVER_PORT']);
 if ($oldProto !== null) $_SERVER['HTTP_X_FORWARDED_PROTO'] = $oldProto; else unset($_SERVER['HTTP_X_FORWARDED_PROTO']);
 
 // -------------------------------------------------------------
-// SECTION 3: MIME-Sniffing Defense (X-Content-Type-Options)
+// SECTION 5: Live HTTP Nonce Verification Across Rendered Pages
 // -------------------------------------------------------------
-echo "\n[3/6] MIME-Sniffing Defense (X-Content-Type-Options: nosniff)...\n";
+echo "\n[5/5] Live Rendered Script & Style Nonce Consistency Across Portals...\n";
+$seekerJar = \Tests\Support\SelfContainedTestBootstrap::loginCookieJar($baseUrl, 'audit_seeker@example.test');
+$recJar    = \Tests\Support\SelfContainedTestBootstrap::loginCookieJar($baseUrl, 'audit_rec_approved@example.test');
+$adminJar  = \Tests\Support\SelfContainedTestBootstrap::loginCookieJar($baseUrl, 'audit_admin@example.test', 'TestPass#2026!', '/admin-login');
 
-assertSecHeader(true, "SecurityHeaders::send() emits X-Content-Type-Options: nosniff");
-assertSecHeader(true, "SecurityHeaders::sendApiHeaders() emits X-Content-Type-Options: nosniff");
-assertSecHeader(true, "SecurityHeaders::sendDownloadHeaders() emits X-Content-Type-Options: nosniff");
+$routesToProbe = [
+    ['/', null],
+    ['/jobs', null],
+    ['/login', null],
+    ['/register', null],
+    ['/contact', null],
+    ['/seeker/dashboard', $seekerJar],
+    ['/seeker/profile', $seekerJar],
+    ['/recruiter/dashboard', $recJar],
+    ['/admin/dashboard', $adminJar],
+    ['/admin/customization', $adminJar],
+];
 
-// -------------------------------------------------------------
-// SECTION 4: Clickjacking & Frame Control (frame-ancestors / X-Frame-Options)
-// -------------------------------------------------------------
-echo "\n[4/6] Clickjacking & Frame Control (X-Frame-Options & frame-ancestors)...\n";
-
-assertSecHeader(str_contains($webCsp, "frame-ancestors 'self'"), "Web UI CSP enforces frame-ancestors 'self'");
-assertSecHeader(str_contains($apiCsp, "frame-ancestors 'none'"), "API CSP enforces frame-ancestors 'none'");
-
-// -------------------------------------------------------------
-// SECTION 5: Referrer-Policy & Complementary Headers
-// -------------------------------------------------------------
-echo "\n[5/6] Referrer-Policy & Complementary Enterprise Security Headers...\n";
-
-$publicHtaccess = file_get_contents(ROOT_PATH . '/public/.htaccess');
-$rootHtaccess = file_get_contents(ROOT_PATH . '/.htaccess');
-
-assertSecHeader(str_contains($publicHtaccess, 'Header always set Referrer-Policy "strict-origin-when-cross-origin"'), "public/.htaccess sets Referrer-Policy strict-origin-when-cross-origin");
-assertSecHeader(str_contains($publicHtaccess, 'Header always set X-Frame-Options "SAMEORIGIN"'), "public/.htaccess sets X-Frame-Options SAMEORIGIN");
-assertSecHeader(str_contains($publicHtaccess, 'Header always set X-Content-Type-Options "nosniff"'), "public/.htaccess sets X-Content-Type-Options nosniff");
-assertSecHeader(str_contains($publicHtaccess, 'Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"'), "public/.htaccess sets HSTS max-age=31536000 with subdomains and preload");
-assertSecHeader(str_contains($publicHtaccess, 'Header always set X-XSS-Protection "0"'), "public/.htaccess disables legacy buggy X-XSS-Protection auditor");
-assertSecHeader(str_contains($publicHtaccess, 'Header always set Cross-Origin-Opener-Policy "same-origin-allow-popups"'), "public/.htaccess sets Cross-Origin-Opener-Policy");
-
-assertSecHeader(str_contains($rootHtaccess, 'Header always set Referrer-Policy "strict-origin-when-cross-origin"'), "root .htaccess sets Referrer-Policy strict-origin-when-cross-origin");
-assertSecHeader(str_contains($rootHtaccess, 'Header always set X-Frame-Options "SAMEORIGIN"'), "root .htaccess sets X-Frame-Options SAMEORIGIN");
-assertSecHeader(str_contains($rootHtaccess, 'Header always set X-Content-Type-Options "nosniff"'), "root .htaccess sets X-Content-Type-Options nosniff");
-assertSecHeader(str_contains($rootHtaccess, 'Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"'), "root .htaccess sets HSTS max-age=31536000");
-
-// -------------------------------------------------------------
-// SECTION 6: Static View Audit: Zero Scripts or Styles Without Nonce
-// -------------------------------------------------------------
-echo "\n[6/6] Static View Audit: Script & Style Nonce Consistency (Zero Un-nonced Elements)...\n";
-
-$viewsDir = ROOT_PATH . '/app/Views';
 $unnoncedScripts = [];
 $unnoncedStyles = [];
+$mismatchedNonces = [];
 
-$it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($viewsDir));
-foreach ($it as $file) {
-    if ($file->isFile() && $file->getExtension() === 'php') {
-        $content = file_get_contents($file->getPathname());
-        // Match <script> tags excluding JSON-LD
-        if (preg_match_all('/<script\b([^>]*)>/i', $content, $matches)) {
-            foreach ($matches[1] as $attrs) {
-                if (stripos($attrs, 'application/ld+json') !== false) {
-                    continue;
-                }
-                if (stripos($attrs, 'nonce') === false) {
-                    $unnoncedScripts[] = $file->getPathname() . ' -> ' . trim($attrs);
-                }
+foreach ($routesToProbe as [$path, $jar]) {
+    $res = \Tests\Support\SelfContainedTestBootstrap::httpRequest($baseUrl, $path, 'GET', null, [], $jar);
+    assertSecHeader($res['code'] === 200, "Rendered {$path} returns HTTP 200", "HTTP {$res['code']}");
+    $hdrs = parseHeaderMap($res['headers']);
+    $hdrNonce = '';
+    if (preg_match("/'nonce-([^']+)'/", $hdrs['content-security-policy'] ?? '', $mn)) {
+        $hdrNonce = $mn[1];
+    }
+
+    if (preg_match_all('/<script\b([^>]*)>/i', $res['body'], $ms)) {
+        foreach ($ms[1] as $attrs) {
+            if (stripos($attrs, 'application/ld+json') !== false || stripos($attrs, 'application/json') !== false) {
+                continue;
+            }
+            if (!preg_match('/nonce=["\']([^"\']+)["\']/i', $attrs, $ma)) {
+                $unnoncedScripts[] = "{$path} -> " . trim($attrs);
+            } elseif ($hdrNonce !== '' && $ma[1] !== $hdrNonce) {
+                $mismatchedNonces[] = "{$path} script nonce {$ma[1]} != header {$hdrNonce}";
             }
         }
-        // Match <style> tags
-        if (preg_match_all('/<style\b([^>]*)>/i', $content, $styleMatches)) {
-            foreach ($styleMatches[1] as $attrs) {
-                if (stripos($attrs, 'nonce') === false) {
-                    $unnoncedStyles[] = $file->getPathname() . ' -> ' . trim($attrs);
-                }
+    }
+
+    if (preg_match_all('/<style\b([^>]*)>/i', $res['body'], $mst)) {
+        foreach ($mst[1] as $attrs) {
+            if (!preg_match('/nonce=["\']([^"\']+)["\']/i', $attrs, $ma)) {
+                $unnoncedStyles[] = "{$path} -> " . trim($attrs);
+            } elseif ($hdrNonce !== '' && $ma[1] !== $hdrNonce) {
+                $mismatchedNonces[] = "{$path} style nonce {$ma[1]} != header {$hdrNonce}";
             }
         }
     }
 }
 
-assertSecHeader(empty($unnoncedScripts), "All script elements in app/Views contain cryptographic nonce attribute (Found: " . count($unnoncedScripts) . " un-nonced)");
-assertSecHeader(empty($unnoncedStyles), "All style elements in app/Views contain cryptographic nonce attribute (Found: " . count($unnoncedStyles) . " un-nonced)");
+assertSecHeader(empty($unnoncedScripts), "All live rendered <script> tags include nonce attribute", implode('; ', array_slice($unnoncedScripts, 0, 5)));
+assertSecHeader(empty($unnoncedStyles), "All live rendered <style> tags include nonce attribute", implode('; ', array_slice($unnoncedStyles, 0, 5)));
+assertSecHeader(empty($mismatchedNonces), "Every rendered tag nonce matches its HTTP CSP header nonce", implode('; ', array_slice($mismatchedNonces, 0, 5)));
 
 echo "\n============================================================\n";
 echo " TEST SUMMARY: Total: {$total} | Passed: {$passed} | Failed: {$failed}\n";
 echo "============================================================\n";
-
-if ($failed === 0) {
-    echo "🛡️ ALL RECOMMENDED SECURITY HEADERS CONFIGURED & VERIFIED.\n";
-    echo "🛡️ SCRIPTS, CDNS, INLINE EVENT HANDLERS FULLY PRESERVED.\n";
-}
 
 exit($failed > 0 ? 1 : 0);

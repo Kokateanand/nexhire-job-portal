@@ -1,0 +1,42 @@
+[
+    {
+        "id": 432,
+        "name": "Alandur",
+        "parent_id": 526
+    },
+    {
+        "id": 431,
+        "name": "Ambattur",
+        "parent_id": 526
+    },
+    {
+        "id": 433,
+        "name": "Egmore",
+        "parent_id": 526
+    },
+    {
+        "id": 434,
+        "name": "Fort St. George",
+        "parent_id": 526
+    },
+    {
+        "id": 435,
+        "name": "Mambalam",
+        "parent_id": 526
+    },
+    {
+        "id": 436,
+        "name": "Perambur",
+        "parent_id": 526
+    },
+    {
+        "id": 437,
+        "name": "Sholinganallur",
+        "parent_id": 526
+    },
+    {
+        "id": 438,
+        "name": "Tondiarpet",
+        "parent_id": 526
+    }
+]

@@ -1,0 +1,47 @@
+[
+    {
+        "id": 456,
+        "name": "Attur",
+        "parent_id": 546
+    },
+    {
+        "id": 457,
+        "name": "Edapadi",
+        "parent_id": 546
+    },
+    {
+        "id": 458,
+        "name": "Gangavalli",
+        "parent_id": 546
+    },
+    {
+        "id": 459,
+        "name": "Mettur",
+        "parent_id": 546
+    },
+    {
+        "id": 460,
+        "name": "Omalur",
+        "parent_id": 546
+    },
+    {
+        "id": 461,
+        "name": "Salem",
+        "parent_id": 546
+    },
+    {
+        "id": 462,
+        "name": "Sankagiri",
+        "parent_id": 546
+    },
+    {
+        "id": 463,
+        "name": "Valapadi",
+        "parent_id": 546
+    },
+    {
+        "id": 464,
+        "name": "Yercaud",
+        "parent_id": 546
+    }
+]

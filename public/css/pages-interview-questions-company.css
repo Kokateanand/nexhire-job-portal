@@ -1,0 +1,30 @@
+/* Extracted from app/Views/pages/interview-questions-company.php */
+.q-accordion-item {
+    background: rgba(255,255,255,0.01);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    overflow: hidden;
+}
+.q-accordion-summary {
+    padding: 14px 16px;
+    font-weight: 700;
+    color: var(--text-primary);
+    cursor: pointer;
+    font-size: 13.5px;
+    user-select: none;
+    outline: none;
+    transition: 0.2s;
+}
+.q-accordion-summary:hover {
+    background: rgba(255,255,255,0.02);
+    color: var(--accent);
+}
+.q-accordion-content {
+    padding: 16px;
+    background: rgba(255,255,255,0.02);
+    border-top: 1px solid var(--border-color);
+    font-size: 13px;
+    color: var(--text-secondary);
+    line-height: 1.6;
+    white-space: pre-wrap;
+}

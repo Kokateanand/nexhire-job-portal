@@ -1,0 +1,32 @@
+[
+    {
+        "id": 709,
+        "name": "Jabalpur",
+        "parent_id": 312
+    },
+    {
+        "id": 710,
+        "name": "Kundam",
+        "parent_id": 312
+    },
+    {
+        "id": 712,
+        "name": "Panagar",
+        "parent_id": 312
+    },
+    {
+        "id": 711,
+        "name": "Patan",
+        "parent_id": 312
+    },
+    {
+        "id": 713,
+        "name": "Shahpura",
+        "parent_id": 312
+    },
+    {
+        "id": 714,
+        "name": "Sihora",
+        "parent_id": 312
+    }
+]

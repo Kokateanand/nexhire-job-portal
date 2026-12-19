@@ -1,0 +1,181 @@
+/* Customizer Modern Horizontal Tabs */
+.customizer-tabs-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+    margin-bottom: 24px;
+    width: 100%;
+}
+.customizer-tabs-scroll {
+    display: flex;
+    gap: 10px;
+    overflow-x: auto;
+    padding: 6px 4px 12px;
+    margin-bottom: 0;
+    border-bottom: 1px solid var(--border-color);
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+    scroll-behavior: smooth;
+    flex: 1;
+    min-width: 0;
+}
+.customizer-tabs-scroll::-webkit-scrollbar {
+    height: 5px;
+}
+.customizer-tabs-scroll::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.4);
+    border-radius: 4px;
+}
+.cust-horizontal-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 18px;
+    border-radius: 24px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    color: var(--text-secondary);
+    font-size: 13.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    flex-shrink: 0 !important;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+.cust-horizontal-btn i {
+    flex-shrink: 0 !important;
+    font-size: 14px !important;
+    margin-right: 8px !important;
+    display: inline-block !important;
+}
+.cust-tabs-arrow {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    border-radius: 50%;
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    color: var(--text-secondary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    transition: all 0.2s ease;
+    flex-shrink: 0;
+    margin: 0 4px 8px;
+}
+.cust-tabs-arrow:hover {
+    background: var(--primary);
+    color: #ffffff;
+    border-color: var(--primary);
+}
+@media (max-width: 768px) {
+    .cust-tabs-arrow {
+        display: none;
+    }
+}
+.cust-horizontal-btn:hover {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+    border-color: var(--primary);
+}
+.cust-horizontal-btn.active {
+    background: #4f46e5;
+    color: #ffffff !important;
+    border-color: #4f46e5;
+    box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3);
+}
+.cust-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    padding: 24px;
+    margin-bottom: 24px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.03);
+}
+.cust-card-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text-primary);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 18px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border-color);
+}
+.cust-input-label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-bottom: 6px;
+}
+.cust-hint {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 4px;
+    line-height: 1.4;
+}
+.cust-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+}
+.cust-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+}
+@media (max-width: 1100px) {
+    .cust-grid-3 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+@media (max-width: 900px) {
+    .cust-grid-2,
+    .cust-grid-3 {
+        grid-template-columns: 1fr;
+    }
+}
+.save-bar {
+    position: sticky;
+    bottom: 16px;
+    background: rgba(15, 23, 42, 0.95);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 14px;
+    padding: 14px 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+    z-index: 100;
+    margin-top: 20px;
+}
+@media (max-width: 768px) {
+    .save-bar {
+        bottom: calc(72px + env(safe-area-inset-bottom, 0px)) !important;
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 12px !important;
+        padding: 12px 16px !important;
+        text-align: center !important;
+    }
+    .save-bar button {
+        width: 100% !important;
+    }
+}
+
+
+.cust-hex-input {
+    min-width: min(100%, 120px);
+}
+.cust-hex-input--capped {
+    min-width: min(100%, 110px);
+    max-width: 160px;
+}

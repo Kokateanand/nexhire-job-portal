@@ -1,0 +1,47 @@
+[
+    {
+        "id": 625,
+        "name": "Arambag",
+        "parent_id": 697
+    },
+    {
+        "id": 626,
+        "name": "Chandannagar",
+        "parent_id": 697
+    },
+    {
+        "id": 627,
+        "name": "Goghat",
+        "parent_id": 697
+    },
+    {
+        "id": 628,
+        "name": "Haripal",
+        "parent_id": 697
+    },
+    {
+        "id": 629,
+        "name": "Khanakul",
+        "parent_id": 697
+    },
+    {
+        "id": 630,
+        "name": "Pursurah",
+        "parent_id": 697
+    },
+    {
+        "id": 631,
+        "name": "Serampore",
+        "parent_id": 697
+    },
+    {
+        "id": 632,
+        "name": "Singur",
+        "parent_id": 697
+    },
+    {
+        "id": 633,
+        "name": "Tarakeswar",
+        "parent_id": 697
+    }
+]

@@ -1,0 +1,72 @@
+[
+    {
+        "id": 1,
+        "name": "Akole",
+        "parent_id": 342
+    },
+    {
+        "id": 2,
+        "name": "Jamkhed",
+        "parent_id": 342
+    },
+    {
+        "id": 3,
+        "name": "Karjat",
+        "parent_id": 342
+    },
+    {
+        "id": 4,
+        "name": "Kopargaon",
+        "parent_id": 342
+    },
+    {
+        "id": 5,
+        "name": "Nagar",
+        "parent_id": 342
+    },
+    {
+        "id": 6,
+        "name": "Nevasa",
+        "parent_id": 342
+    },
+    {
+        "id": 7,
+        "name": "Parner",
+        "parent_id": 342
+    },
+    {
+        "id": 8,
+        "name": "Pathardi",
+        "parent_id": 342
+    },
+    {
+        "id": 9,
+        "name": "Rahata",
+        "parent_id": 342
+    },
+    {
+        "id": 10,
+        "name": "Rahuri",
+        "parent_id": 342
+    },
+    {
+        "id": 11,
+        "name": "Sangamner",
+        "parent_id": 342
+    },
+    {
+        "id": 12,
+        "name": "Shevgaon",
+        "parent_id": 342
+    },
+    {
+        "id": 13,
+        "name": "Shrigonda",
+        "parent_id": 342
+    },
+    {
+        "id": 14,
+        "name": "Shrirampur",
+        "parent_id": 342
+    }
+]

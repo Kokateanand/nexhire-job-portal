@@ -1,0 +1,12 @@
+[
+    {
+        "id": 153,
+        "name": "North Goa",
+        "parent_id": 6
+    },
+    {
+        "id": 154,
+        "name": "South Goa",
+        "parent_id": 6
+    }
+]

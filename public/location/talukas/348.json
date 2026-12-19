@@ -1,0 +1,67 @@
+[
+    {
+        "id": 62,
+        "name": "Buldana",
+        "parent_id": 348
+    },
+    {
+        "id": 63,
+        "name": "Chikhli",
+        "parent_id": 348
+    },
+    {
+        "id": 64,
+        "name": "Deolgaon Raja",
+        "parent_id": 348
+    },
+    {
+        "id": 65,
+        "name": "Jalgaon Jamod",
+        "parent_id": 348
+    },
+    {
+        "id": 66,
+        "name": "Khamgaon",
+        "parent_id": 348
+    },
+    {
+        "id": 67,
+        "name": "Lonar",
+        "parent_id": 348
+    },
+    {
+        "id": 68,
+        "name": "Malkapur",
+        "parent_id": 348
+    },
+    {
+        "id": 69,
+        "name": "Mehkar",
+        "parent_id": 348
+    },
+    {
+        "id": 70,
+        "name": "Motala",
+        "parent_id": 348
+    },
+    {
+        "id": 71,
+        "name": "Nandura",
+        "parent_id": 348
+    },
+    {
+        "id": 72,
+        "name": "Sangrampur",
+        "parent_id": 348
+    },
+    {
+        "id": 73,
+        "name": "Shegaon",
+        "parent_id": 348
+    },
+    {
+        "id": 74,
+        "name": "Sindkhed Raja",
+        "parent_id": 348
+    }
+]

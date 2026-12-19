@@ -1,0 +1,262 @@
+[
+    {
+        "id": 290,
+        "name": "Agar Malwa",
+        "parent_id": 13
+    },
+    {
+        "id": 291,
+        "name": "Alirajpur",
+        "parent_id": 13
+    },
+    {
+        "id": 292,
+        "name": "Anuppur",
+        "parent_id": 13
+    },
+    {
+        "id": 293,
+        "name": "Ashoknagar",
+        "parent_id": 13
+    },
+    {
+        "id": 294,
+        "name": "Balaghat",
+        "parent_id": 13
+    },
+    {
+        "id": 295,
+        "name": "Barwani",
+        "parent_id": 13
+    },
+    {
+        "id": 296,
+        "name": "Betul",
+        "parent_id": 13
+    },
+    {
+        "id": 297,
+        "name": "Bhind",
+        "parent_id": 13
+    },
+    {
+        "id": 298,
+        "name": "Bhopal",
+        "parent_id": 13
+    },
+    {
+        "id": 299,
+        "name": "Burhanpur",
+        "parent_id": 13
+    },
+    {
+        "id": 300,
+        "name": "Chhatarpur",
+        "parent_id": 13
+    },
+    {
+        "id": 301,
+        "name": "Chhindwara",
+        "parent_id": 13
+    },
+    {
+        "id": 302,
+        "name": "Damoh",
+        "parent_id": 13
+    },
+    {
+        "id": 303,
+        "name": "Datia",
+        "parent_id": 13
+    },
+    {
+        "id": 304,
+        "name": "Dewas",
+        "parent_id": 13
+    },
+    {
+        "id": 305,
+        "name": "Dhar",
+        "parent_id": 13
+    },
+    {
+        "id": 306,
+        "name": "Dindori",
+        "parent_id": 13
+    },
+    {
+        "id": 307,
+        "name": "Guna",
+        "parent_id": 13
+    },
+    {
+        "id": 308,
+        "name": "Gwalior",
+        "parent_id": 13
+    },
+    {
+        "id": 309,
+        "name": "Harda",
+        "parent_id": 13
+    },
+    {
+        "id": 311,
+        "name": "Indore",
+        "parent_id": 13
+    },
+    {
+        "id": 312,
+        "name": "Jabalpur",
+        "parent_id": 13
+    },
+    {
+        "id": 313,
+        "name": "Jhabua",
+        "parent_id": 13
+    },
+    {
+        "id": 314,
+        "name": "Katni",
+        "parent_id": 13
+    },
+    {
+        "id": 315,
+        "name": "Khandwa",
+        "parent_id": 13
+    },
+    {
+        "id": 316,
+        "name": "Khargone",
+        "parent_id": 13
+    },
+    {
+        "id": 317,
+        "name": "Mandla",
+        "parent_id": 13
+    },
+    {
+        "id": 318,
+        "name": "Mandsaur",
+        "parent_id": 13
+    },
+    {
+        "id": 319,
+        "name": "Morena",
+        "parent_id": 13
+    },
+    {
+        "id": 310,
+        "name": "Narmadapuram",
+        "parent_id": 13
+    },
+    {
+        "id": 320,
+        "name": "Narsinghpur",
+        "parent_id": 13
+    },
+    {
+        "id": 321,
+        "name": "Neemuch",
+        "parent_id": 13
+    },
+    {
+        "id": 322,
+        "name": "Niwari",
+        "parent_id": 13
+    },
+    {
+        "id": 323,
+        "name": "Panna",
+        "parent_id": 13
+    },
+    {
+        "id": 324,
+        "name": "Raisen",
+        "parent_id": 13
+    },
+    {
+        "id": 325,
+        "name": "Rajgarh",
+        "parent_id": 13
+    },
+    {
+        "id": 326,
+        "name": "Ratlam",
+        "parent_id": 13
+    },
+    {
+        "id": 327,
+        "name": "Rewa",
+        "parent_id": 13
+    },
+    {
+        "id": 328,
+        "name": "Sagar",
+        "parent_id": 13
+    },
+    {
+        "id": 329,
+        "name": "Satna",
+        "parent_id": 13
+    },
+    {
+        "id": 330,
+        "name": "Sehore",
+        "parent_id": 13
+    },
+    {
+        "id": 331,
+        "name": "Seoni",
+        "parent_id": 13
+    },
+    {
+        "id": 332,
+        "name": "Shahdol",
+        "parent_id": 13
+    },
+    {
+        "id": 333,
+        "name": "Shajapur",
+        "parent_id": 13
+    },
+    {
+        "id": 334,
+        "name": "Sheopur",
+        "parent_id": 13
+    },
+    {
+        "id": 335,
+        "name": "Shivpuri",
+        "parent_id": 13
+    },
+    {
+        "id": 336,
+        "name": "Sidhi",
+        "parent_id": 13
+    },
+    {
+        "id": 337,
+        "name": "Singrauli",
+        "parent_id": 13
+    },
+    {
+        "id": 338,
+        "name": "Tikamgarh",
+        "parent_id": 13
+    },
+    {
+        "id": 339,
+        "name": "Ujjain",
+        "parent_id": 13
+    },
+    {
+        "id": 340,
+        "name": "Umaria",
+        "parent_id": 13
+    },
+    {
+        "id": 341,
+        "name": "Vidisha",
+        "parent_id": 13
+    }
+]

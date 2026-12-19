@@ -1,0 +1,42 @@
+[
+    {
+        "id": 329,
+        "name": "Arvi",
+        "parent_id": 375
+    },
+    {
+        "id": 330,
+        "name": "Ashti",
+        "parent_id": 375
+    },
+    {
+        "id": 331,
+        "name": "Deoli",
+        "parent_id": 375
+    },
+    {
+        "id": 332,
+        "name": "Hinganghat",
+        "parent_id": 375
+    },
+    {
+        "id": 333,
+        "name": "Karanja",
+        "parent_id": 375
+    },
+    {
+        "id": 334,
+        "name": "Samudrapur",
+        "parent_id": 375
+    },
+    {
+        "id": 335,
+        "name": "Seloo",
+        "parent_id": 375
+    },
+    {
+        "id": 336,
+        "name": "Wardha",
+        "parent_id": 375
+    }
+]

@@ -1,0 +1,62 @@
+[
+    {
+        "id": 94,
+        "name": "Aheri",
+        "parent_id": 351
+    },
+    {
+        "id": 95,
+        "name": "Armori",
+        "parent_id": 351
+    },
+    {
+        "id": 96,
+        "name": "Bhamragad",
+        "parent_id": 351
+    },
+    {
+        "id": 97,
+        "name": "Chamorshi",
+        "parent_id": 351
+    },
+    {
+        "id": 98,
+        "name": "Desaiganj",
+        "parent_id": 351
+    },
+    {
+        "id": 99,
+        "name": "Dhanora",
+        "parent_id": 351
+    },
+    {
+        "id": 100,
+        "name": "Etapalli",
+        "parent_id": 351
+    },
+    {
+        "id": 101,
+        "name": "Gadchiroli",
+        "parent_id": 351
+    },
+    {
+        "id": 102,
+        "name": "Korchi",
+        "parent_id": 351
+    },
+    {
+        "id": 103,
+        "name": "Kurkheda",
+        "parent_id": 351
+    },
+    {
+        "id": 104,
+        "name": "Mulchera",
+        "parent_id": 351
+    },
+    {
+        "id": 105,
+        "name": "Sironcha",
+        "parent_id": 351
+    }
+]

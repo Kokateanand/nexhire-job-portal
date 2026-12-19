@@ -1,0 +1,162 @@
+[
+    {
+        "id": 121,
+        "name": "Balod",
+        "parent_id": 5
+    },
+    {
+        "id": 122,
+        "name": "Baloda Bazar",
+        "parent_id": 5
+    },
+    {
+        "id": 123,
+        "name": "Balrampur",
+        "parent_id": 5
+    },
+    {
+        "id": 124,
+        "name": "Bastar",
+        "parent_id": 5
+    },
+    {
+        "id": 125,
+        "name": "Bemetara",
+        "parent_id": 5
+    },
+    {
+        "id": 126,
+        "name": "Bijapur",
+        "parent_id": 5
+    },
+    {
+        "id": 127,
+        "name": "Bilaspur",
+        "parent_id": 5
+    },
+    {
+        "id": 128,
+        "name": "Dantewada",
+        "parent_id": 5
+    },
+    {
+        "id": 129,
+        "name": "Dhamtari",
+        "parent_id": 5
+    },
+    {
+        "id": 130,
+        "name": "Durg",
+        "parent_id": 5
+    },
+    {
+        "id": 131,
+        "name": "Gariaband",
+        "parent_id": 5
+    },
+    {
+        "id": 132,
+        "name": "Gaurela-Pendra-Marwahi",
+        "parent_id": 5
+    },
+    {
+        "id": 133,
+        "name": "Janjgir-Champa",
+        "parent_id": 5
+    },
+    {
+        "id": 134,
+        "name": "Jashpur",
+        "parent_id": 5
+    },
+    {
+        "id": 135,
+        "name": "Kabirdham",
+        "parent_id": 5
+    },
+    {
+        "id": 136,
+        "name": "Kanker",
+        "parent_id": 5
+    },
+    {
+        "id": 137,
+        "name": "Kondagaon",
+        "parent_id": 5
+    },
+    {
+        "id": 138,
+        "name": "Korba",
+        "parent_id": 5
+    },
+    {
+        "id": 139,
+        "name": "Koriya",
+        "parent_id": 5
+    },
+    {
+        "id": 140,
+        "name": "Mahasamund",
+        "parent_id": 5
+    },
+    {
+        "id": 141,
+        "name": "Manendragarh",
+        "parent_id": 5
+    },
+    {
+        "id": 142,
+        "name": "Mohla-Manpur",
+        "parent_id": 5
+    },
+    {
+        "id": 143,
+        "name": "Mungeli",
+        "parent_id": 5
+    },
+    {
+        "id": 144,
+        "name": "Narayanpur",
+        "parent_id": 5
+    },
+    {
+        "id": 145,
+        "name": "Raigarh",
+        "parent_id": 5
+    },
+    {
+        "id": 146,
+        "name": "Raipur",
+        "parent_id": 5
+    },
+    {
+        "id": 147,
+        "name": "Rajnandgaon",
+        "parent_id": 5
+    },
+    {
+        "id": 148,
+        "name": "Sakti",
+        "parent_id": 5
+    },
+    {
+        "id": 149,
+        "name": "Sarangarh-Bilaigarh",
+        "parent_id": 5
+    },
+    {
+        "id": 150,
+        "name": "Sukma",
+        "parent_id": 5
+    },
+    {
+        "id": 151,
+        "name": "Surajpur",
+        "parent_id": 5
+    },
+    {
+        "id": 152,
+        "name": "Surguja",
+        "parent_id": 5
+    }
+]

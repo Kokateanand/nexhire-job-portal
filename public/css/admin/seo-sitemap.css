@@ -1,0 +1,8 @@
+/* Extracted from app/Views/admin/seo/sitemap.php */
+.sitemap-mode-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 22px; }
+    .sitemap-mode-card { position: relative; display: block; border: 2px solid var(--border-color); border-radius: 14px; padding: 18px 20px; cursor: pointer; background: var(--bg-secondary); transition: all 0.2s ease; }
+    .sitemap-mode-card.is-selected { border-color: var(--primary); background: rgba(108, 99, 255, 0.06); box-shadow: 0 4px 16px rgba(108, 99, 255, 0.12); }
+    .sitemap-mod-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    @media (max-width: 900px) {
+        .sitemap-mode-grid, .sitemap-mod-grid { grid-template-columns: 1fr; }
+    }

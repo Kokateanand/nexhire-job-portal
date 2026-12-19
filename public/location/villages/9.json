@@ -1,0 +1,74 @@
+[
+    {
+        "id": 6,
+        "name": "Babhaleshwar",
+        "pincode": "",
+        "taluka_id": 9,
+        "district_id": 342,
+        "state_id": 14
+    },
+    {
+        "id": 3,
+        "name": "Kolhar Budruk",
+        "pincode": "",
+        "taluka_id": 9,
+        "district_id": 342,
+        "state_id": 14
+    },
+    {
+        "id": 4,
+        "name": "Kolhar Khurd",
+        "pincode": "",
+        "taluka_id": 9,
+        "district_id": 342,
+        "state_id": 14
+    },
+    {
+        "id": 2,
+        "name": "Loni Budruk",
+        "pincode": "",
+        "taluka_id": 9,
+        "district_id": 342,
+        "state_id": 14
+    },
+    {
+        "id": 1,
+        "name": "Loni Khurd",
+        "pincode": "413713",
+        "taluka_id": 9,
+        "district_id": 342,
+        "state_id": 14
+    },
+    {
+        "id": 8,
+        "name": "Pimpalgaon",
+        "pincode": "",
+        "taluka_id": 9,
+        "district_id": 342,
+        "state_id": 14
+    },
+    {
+        "id": 9,
+        "name": "Rahata City",
+        "pincode": "",
+        "taluka_id": 9,
+        "district_id": 342,
+        "state_id": 14
+    },
+    {
+        "id": 7,
+        "name": "Shirdi",
+        "pincode": "",
+        "taluka_id": 9,
+        "district_id": 342,
+        "state_id": 14
+    },
+    {
+        "id": 5,
+        "name": "Wakadi",
+        "pincode": "",
+        "taluka_id": 9,
+        "district_id": 342,
+        "state_id": 14
+    }
+]

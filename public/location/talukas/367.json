@@ -1,0 +1,67 @@
+[
+    {
+        "id": 244,
+        "name": "Ambegaon",
+        "parent_id": 367
+    },
+    {
+        "id": 245,
+        "name": "Baramati",
+        "parent_id": 367
+    },
+    {
+        "id": 246,
+        "name": "Bhor",
+        "parent_id": 367
+    },
+    {
+        "id": 247,
+        "name": "Daund",
+        "parent_id": 367
+    },
+    {
+        "id": 248,
+        "name": "Haveli",
+        "parent_id": 367
+    },
+    {
+        "id": 249,
+        "name": "Indapur",
+        "parent_id": 367
+    },
+    {
+        "id": 250,
+        "name": "Junnar",
+        "parent_id": 367
+    },
+    {
+        "id": 251,
+        "name": "Khed",
+        "parent_id": 367
+    },
+    {
+        "id": 252,
+        "name": "Maval",
+        "parent_id": 367
+    },
+    {
+        "id": 253,
+        "name": "Mulshi",
+        "parent_id": 367
+    },
+    {
+        "id": 254,
+        "name": "Purandar",
+        "parent_id": 367
+    },
+    {
+        "id": 255,
+        "name": "Shirur",
+        "parent_id": 367
+    },
+    {
+        "id": 256,
+        "name": "Velhe",
+        "parent_id": 367
+    }
+]

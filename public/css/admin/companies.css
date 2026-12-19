@@ -1,0 +1,239 @@
+/* Extracted from app/Views/admin/companies.php */
+.review-modal-close-btn {
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 22px;
+    transition: color 0.2s;
+}
+.review-modal-close-btn:hover {
+    color: #fff;
+}
+.adm-comp-title { font-family: var(--font-heading); font-size: 1.8rem; font-weight: 700; }
+.adm-comp-tabs-card {
+    margin-bottom: 16px;
+    padding: 12px;
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+}
+.adm-comp-types-card {
+    margin-bottom: 24px;
+    padding: 12px;
+    background: rgba(255, 255, 255, 0.01);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+}
+.adm-comp-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 18px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    color: var(--text-muted);
+    background: transparent;
+    border: 1px solid transparent;
+    transition: all 0.2s ease;
+}
+.adm-comp-tab.is-active {
+    color: var(--text-color);
+    background: rgba(255, 255, 255, 0.08);
+    border-color: var(--border-color);
+}
+.adm-comp-tab--all .adm-comp-tab-icon { color: var(--primary); }
+.adm-comp-tab--pending_approval .adm-comp-tab-icon { color: #f39c12; }
+.adm-comp-tab--pending_verification .adm-comp-tab-icon { color: #e67e22; }
+.adm-comp-tab--approved_accounts .adm-comp-tab-icon { color: #2ecc71; }
+.adm-comp-tab--verified_companies .adm-comp-tab-icon { color: #00d9a5; }
+.adm-comp-tab--rejected .adm-comp-tab-icon { color: #e74c3c; }
+.adm-comp-tab--changes_requested .adm-comp-tab-icon { color: #3498db; }
+.adm-comp-tab--log .adm-comp-tab-icon { color: #9b59b6; }
+.adm-comp-type-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+    color: var(--text-muted);
+    background: transparent;
+    border: 1px solid transparent;
+    transition: all 0.2s ease;
+}
+.adm-comp-type-tab.is-active {
+    color: var(--text-color);
+    background: rgba(255, 255, 255, 0.06);
+    border-color: var(--border-color);
+}
+.adm-comp-type-icon { color: var(--text-muted); }
+.adm-comp-type-tab--all.is-active .adm-comp-type-icon { color: var(--primary); }
+.adm-comp-type-tab--individual.is-active .adm-comp-type-icon { color: #3498db; }
+.adm-comp-type-tab--consultancy.is-active .adm-comp-type-icon { color: #9b59b6; }
+.adm-comp-type-tab--company.is-active .adm-comp-type-icon { color: #2ec571; }
+.adm-comp-empty-logs { padding: 40px 20px; text-align: center; color: var(--text-muted); }
+.adm-comp-empty-logs-icon { font-size: 24px; margin-bottom: 12px; opacity: 0.5; }
+.adm-comp-log-badge { background: var(--bg-secondary); font-size: 11px; padding: 2px 8px; }
+.adm-comp-log-badge--approved { color: #2ecc71; border: 1px solid #2ecc71; }
+.adm-comp-log-badge--rejected { color: #e74c3c; border: 1px solid #e74c3c; }
+.adm-comp-log-badge--info { color: #3498db; border: 1px solid #3498db; }
+.adm-comp-empty { padding: 60px 20px; text-align: center; }
+.adm-comp-empty-icon { font-size: 48px; color: var(--text-muted); margin-bottom: 16px; }
+.adm-comp-empty-title { font-size: 18px; font-weight: 600; color: var(--text-color); }
+.adm-comp-row { border-bottom: 1px solid var(--border-color); }
+.adm-comp-row:hover { background-color: rgba(255, 255, 255, 0.01); }
+.adm-comp-cell { padding: 16px; vertical-align: top; }
+.adm-comp-cell--loc { font-size: 13px; color: var(--text-color); }
+.adm-comp-cell--actions { text-align: right; }
+.adm-comp-entity-name { color: var(--text-color); font-size: 14px; }
+.adm-comp-role-badge { font-size: 10.5px; padding: 3px 8px; border-radius: 10px; }
+.adm-comp-role-badge--ind { background: rgba(52, 152, 219, 0.1); color: #1d4ed8; }
+.adm-comp-role-badge--cons { background: rgba(155, 89, 182, 0.1); color: #6d28d9; }
+.adm-comp-role-badge--comp { background: rgba(46, 204, 113, 0.1); color: #047857; }
+.adm-comp-status-pill { font-size: 11px; padding: 4px 8px; border-radius: 20px; }
+.adm-comp-status-pill--approved { background: rgba(46, 204, 113, 0.1); color: #047857; }
+.adm-comp-status-pill--verified { background: rgba(0, 217, 165, 0.1); color: #065f46; }
+.adm-comp-status-pill--pending { background: rgba(243, 156, 18, 0.1); color: #92400e; }
+.adm-comp-status-pill--rejected { background: rgba(231, 76, 60, 0.1); color: #b91c1c; }
+.adm-comp-status-pill--changes { background: rgba(52, 152, 219, 0.1); color: #1d4ed8; }
+.adm-comp-muted-italic { color: var(--text-muted); font-style: italic; font-size: 13px; }
+.adm-comp-doc-label { font-size: 11px; color: var(--text-muted); width: 80px; }
+.adm-comp-doc-none { font-size: 11px; color: var(--text-muted); font-style: italic; }
+.adm-comp-missing-badge { background: rgba(243, 156, 18, 0.12); color: #b45309; font-size: 11px; padding: 2px 8px; }
+.adm-comp-modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    align-items: center;
+    justify-content: center;
+}
+.adm-comp-modal-overlay--review {
+    background: rgba(0, 0, 0, 0.65);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+}
+.adm-comp-modal-overlay--edit {
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(5px);
+}
+.adm-comp-modal-card {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    padding: 24px;
+}
+.adm-comp-modal-card--review {
+    border-radius: 20px;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+    display: flex;
+    flex-direction: column;
+}
+.adm-comp-modal-card--edit { border-radius: 16px; box-shadow: var(--shadow-lg); }
+.adm-comp-modal-title { font-family: var(--font-heading); font-size: 1.3rem; font-weight: 700; color: #fff; }
+.adm-comp-review-split { display: flex; gap: 24px; flex: 1; min-height: 0; overflow: hidden; }
+.adm-comp-review-viewer-col { flex: 6; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.adm-comp-review-actions-col {
+    flex: 4;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    overflow-y: auto;
+    padding-right: 4px;
+}
+.adm-comp-preview-box {
+    flex: 1;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    overflow: hidden;
+    position: relative;
+    background: rgba(0, 0, 0, 0.3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.adm-comp-preview-iframe {
+    width: 100%;
+    height: 100%;
+    border: none;
+    transition: transform 0.3s ease;
+    transform-origin: center center;
+}
+.adm-comp-preview-missing {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 24px;
+    color: var(--text-muted);
+    gap: 10px;
+}
+.adm-comp-preview-missing-desc { font-size: 12.5px; }
+.adm-comp-hr { border: 0; border-top: 1px solid var(--border-color); margin: 4px 0; }
+.adm-comp-hr--lg { margin: 0 0 16px 0; }
+.adm-comp-review-label {
+    font-weight: 700;
+    font-size: 13px;
+    color: var(--text-color);
+    display: block;
+    margin-bottom: 6px;
+}
+.adm-comp-review-select {
+    width: 100%;
+    background: var(--bg-input);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    color: var(--text-color);
+    padding: 8px;
+}
+.adm-comp-review-textarea {
+    width: 100%;
+    background: var(--bg-input);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    color: var(--text-color);
+    padding: 10px;
+}
+.adm-comp-two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.adm-comp-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+.adm-comp-input {
+    background-color: var(--bg-input);
+    color: var(--text-color);
+    border: 1px solid var(--border-color);
+}
+.adm-comp-input--full { width: 100%; }
+.adm-comp-hidden { display: none; }
+.adm-comp-back-link { display: none; font-size: 11px; color: var(--primary); text-decoration: none; }
+.adm-comp-verify-wrap { margin-bottom: 0; display: flex; align-items: center; height: 100%; padding-top: 20px; }
+.adm-comp-live-banner {
+    margin-bottom: 16px;
+    padding: 12px 18px;
+    border-radius: 12px;
+    background: rgba(108, 99, 255, 0.10);
+    border: 1px solid rgba(108, 99, 255, 0.3);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+.adm-comp-live-text { font-size: 13.5px; font-weight: 600; color: var(--text-primary); }
+.adm-comp-live-icon { color: var(--primary); margin-right: 6px; }
+.adm-comp-rt-badge {
+    background: var(--bg-secondary);
+    font-size: 11px;
+    padding: 4px 8px;
+    border-radius: 20px;
+}
+.adm-comp-rt-badge--approved { color: #2ec571; border: 1px solid #2ec571; }
+.adm-comp-rt-badge--verified { color: #00d9a5; border: 1px solid #00d9a5; }
+.adm-comp-rt-badge--rejected { color: #e74c3c; border: 1px solid #e74c3c; }
+.adm-comp-rt-badge--changes { color: #3498db; border: 1px solid #3498db; }
+.adm-comp-rt-badge--muted { color: var(--text-muted); border: 1px solid var(--text-muted); }
+
+

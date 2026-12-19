@@ -1,0 +1,57 @@
+[
+    {
+        "id": 44,
+        "name": "Ambejogai",
+        "parent_id": 346
+    },
+    {
+        "id": 45,
+        "name": "Ashti",
+        "parent_id": 346
+    },
+    {
+        "id": 46,
+        "name": "Beed",
+        "parent_id": 346
+    },
+    {
+        "id": 47,
+        "name": "Dharur",
+        "parent_id": 346
+    },
+    {
+        "id": 48,
+        "name": "Georai",
+        "parent_id": 346
+    },
+    {
+        "id": 49,
+        "name": "Kaij",
+        "parent_id": 346
+    },
+    {
+        "id": 50,
+        "name": "Manjlegaon",
+        "parent_id": 346
+    },
+    {
+        "id": 51,
+        "name": "Parli",
+        "parent_id": 346
+    },
+    {
+        "id": 52,
+        "name": "Patoda",
+        "parent_id": 346
+    },
+    {
+        "id": 53,
+        "name": "Shirur Kasar",
+        "parent_id": 346
+    },
+    {
+        "id": 54,
+        "name": "Wadwani",
+        "parent_id": 346
+    }
+]

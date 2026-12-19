@@ -1,0 +1,245 @@
+/* Extracted from app/Views/jobseeker/resume-builder.php */
+
+/* Dashboard grid columns */
+.grid-12 {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    width: 100%;
+    max-width: 100%;
+}
+.grid-col-5 {
+    grid-column: span 5;
+    min-width: 0;
+    max-width: 100%;
+}
+.grid-col-7 {
+    grid-column: span 7;
+    min-width: 0;
+    max-width: 100%;
+}
+
+/* Template Picker visual styling */
+.template-picker-card {
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 8px;
+    background: var(--bg-card);
+    cursor: pointer;
+    text-align: center;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    transition: 0.2s;
+    border-top: 4px solid #718096;
+}
+.template-picker-card:hover {
+    border-color: var(--primary);
+    transform: translateY(-2px);
+}
+.template-picker-card.active {
+    border-color: var(--primary);
+    background: rgba(108, 99, 255, 0.05);
+    color: var(--primary-light);
+    box-shadow: 0 0 0 2px var(--primary-glow);
+}
+
+/* Editor Accordion experience items styles */
+.repeater-card {
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 12px;
+    background: var(--bg-glass);
+    position: relative;
+}
+.repeater-close {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    background: none;
+    border: none;
+    color: var(--danger);
+    cursor: pointer;
+    font-size: 14px;
+}
+
+/* Premium tags */
+.skill-tag-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--bg-glass-hover);
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    padding: 4px 10px;
+    font-size: 12px;
+    color: var(--text-primary);
+}
+.skill-tag-remove {
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 10px;
+    padding: 0;
+}
+.skill-tag-remove:hover {
+    color: var(--danger);
+}
+
+/* Default Preview layout properties */
+.resume-preview-workspace {
+    overflow-x: auto !important;
+    max-width: 100%;
+    box-sizing: border-box;
+    -webkit-overflow-scrolling: touch;
+}
+@media (max-width: 960px) {
+    .grid-12 {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .grid-col-5,
+    .grid-col-7 {
+        grid-column: 1 / -1;
+        min-width: 0;
+        max-width: 100%;
+    }
+    .grid-col-7 {
+        position: static !important;
+        height: auto !important;
+        padding-right: 0 !important;
+    }
+    .resume-preview-workspace {
+        justify-content: flex-start !important;
+        padding: 16px 12px !important;
+    }
+}
+.resume-sheet {
+    box-sizing: border-box;
+    width: 210mm; /* standard A4 */
+    max-width: none;
+    flex-shrink: 0;
+    min-height: 297mm;
+    margin: 0 auto;
+}
+
+/* Resume internal layouts default styling */
+.resume-section-head {
+    font-family: inherit;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    border-bottom: 1px solid #ddd;
+    padding-bottom: 4px;
+    margin-bottom: 8px;
+}
+
+/* ======================================================== */
+/* 20 Template Styling Definitions                          */
+/* ======================================================== */
+.resume-sheet.template-1 { font-family: 'Times New Roman', Times, serif; }
+.resume-sheet.template-2 { font-family: Georgia, serif; }
+.resume-sheet.template-3 { border-top: 12px solid #0f2c59; }
+.resume-sheet.template-4 { font-family: Georgia, serif; color: #000; }
+.resume-sheet.template-5 { font-family: Georgia, serif; background-color: #faf8f5; }
+.resume-sheet.template-6 { border-top: 6px solid #4f46e5; }
+.resume-sheet.template-7 { border-top: 6px solid #475569; }
+.resume-sheet.template-8 { border-top: 6px solid #059669; }
+.resume-sheet.template-9 { border-top: 6px solid #0d9488; }
+.resume-sheet.template-10 { font-family: 'Inter', sans-serif; color: #27272a; }
+.resume-sheet.template-11 { border-left: 8px solid #4f46e5; }
+.resume-sheet.template-12 { border-right: 8px solid #0f2c59; }
+.resume-sheet.template-13 .resume-header { background: #4f46e5; color: #fff; padding: 20px; border-radius: 4px; }
+.resume-sheet.template-14 { font-family: Georgia, serif; background-color: #fdfbf7; }
+.resume-sheet.template-15 { border-top: 10px solid #18181b; }
+.resume-sheet.template-16 { font-family: Calibri, Arial, sans-serif; }
+.resume-sheet.template-17 { font-family: Arial, Helvetica, sans-serif; }
+.resume-sheet.template-18 { font-family: 'Courier New', Courier, monospace; font-size: 12px; }
+.resume-sheet.template-19 .resume-section-head { background-color: #f4f4f5; padding: 4px 8px; border-radius: 4px; border: none; }
+.resume-sheet.template-20 { border-top: 5px solid #22c55e; }
+
+/* Printing overrides */
+@media print {
+    body, html {
+        background: white !important;
+        color: black !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        height: auto !important;
+        width: 100% !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+    .no-print, .navbar, .sidebar, .sidebar-toggle-btn, header, footer, .dashboard-header {
+        display: none !important;
+    }
+    .grid, .grid-col-7, .dashboard-layout, .dashboard-content, .resume-preview-workspace {
+        display: block !important;
+        position: static !important;
+        height: auto !important;
+        min-height: auto !important;
+        overflow: visible !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 100% !important;
+        max-width: none !important;
+        box-shadow: none !important;
+        border: none !important;
+        inset: auto !important;
+        transform: none !important;
+    }
+    .grid-col-5 {
+        display: none !important;
+    }
+    .resume-sheet {
+        box-shadow: none !important;
+        border: none !important;
+        margin: 0 auto !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        height: auto !important;
+        overflow: visible !important;
+        page-break-after: avoid;
+        page-break-inside: avoid;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+    /* Ensure background colors and text colors are printed exactly */
+    * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+    /* Avoid breaking section content across pages */
+    .resume-section, .repeater-card, p, li, h1, h2, h3, h4, h5, h6 {
+        page-break-inside: avoid !important;
+    }
+    /* Single-column overrides for Two-Column templates in print mode */
+    .t5-container, .t12-container {
+        display: block !important;
+        min-height: auto !important;
+    }
+    .t5-sidebar, .t12-sidebar {
+        width: 100% !important;
+        background: transparent !important;
+        border: none !important;
+        padding: 0 !important;
+        margin-bottom: 20px !important;
+        display: block !important;
+    }
+    .t5-main, .t12-main {
+        width: 100% !important;
+        padding: 0 !important;
+        display: block !important;
+    }
+    .t19-row {
+        display: block !important;
+    }
+    .t19-col-left, .t19-col-right {
+        width: 100% !important;
+        display: block !important;
+        margin-bottom: 5px !important;
+    }
+    .ats-checklist-item:hover {
+        background: var(--bg-glass-hover);
+        color: var(--text-primary) !important;
+    }
+}

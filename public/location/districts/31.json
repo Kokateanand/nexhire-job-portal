@@ -1,0 +1,17 @@
+[
+    {
+        "id": 718,
+        "name": "Dadra and Nagar Haveli",
+        "parent_id": 31
+    },
+    {
+        "id": 719,
+        "name": "Daman",
+        "parent_id": 31
+    },
+    {
+        "id": 720,
+        "name": "Diu",
+        "parent_id": 31
+    }
+]

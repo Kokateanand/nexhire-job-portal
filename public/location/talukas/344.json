@@ -1,0 +1,67 @@
+[
+    {
+        "id": 22,
+        "name": "Achalpur",
+        "parent_id": 344
+    },
+    {
+        "id": 23,
+        "name": "Amravati",
+        "parent_id": 344
+    },
+    {
+        "id": 24,
+        "name": "Anjangaon Surji",
+        "parent_id": 344
+    },
+    {
+        "id": 25,
+        "name": "Chandur Bazar",
+        "parent_id": 344
+    },
+    {
+        "id": 26,
+        "name": "Chandur Railway",
+        "parent_id": 344
+    },
+    {
+        "id": 27,
+        "name": "Chikhaldara",
+        "parent_id": 344
+    },
+    {
+        "id": 28,
+        "name": "Daryapur",
+        "parent_id": 344
+    },
+    {
+        "id": 29,
+        "name": "Dhamangaon Railway",
+        "parent_id": 344
+    },
+    {
+        "id": 30,
+        "name": "Dharni",
+        "parent_id": 344
+    },
+    {
+        "id": 31,
+        "name": "Morshi",
+        "parent_id": 344
+    },
+    {
+        "id": 32,
+        "name": "Nandgaon Khandeshwar",
+        "parent_id": 344
+    },
+    {
+        "id": 33,
+        "name": "Teosa",
+        "parent_id": 344
+    },
+    {
+        "id": 34,
+        "name": "Warud",
+        "parent_id": 344
+    }
+]

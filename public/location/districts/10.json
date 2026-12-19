@@ -1,0 +1,122 @@
+[
+    {
+        "id": 222,
+        "name": "Bokaro",
+        "parent_id": 10
+    },
+    {
+        "id": 223,
+        "name": "Chatra",
+        "parent_id": 10
+    },
+    {
+        "id": 224,
+        "name": "Deoghar",
+        "parent_id": 10
+    },
+    {
+        "id": 225,
+        "name": "Dhanbad",
+        "parent_id": 10
+    },
+    {
+        "id": 226,
+        "name": "Dumka",
+        "parent_id": 10
+    },
+    {
+        "id": 227,
+        "name": "East Singhbhum",
+        "parent_id": 10
+    },
+    {
+        "id": 228,
+        "name": "Garhwa",
+        "parent_id": 10
+    },
+    {
+        "id": 229,
+        "name": "Giridih",
+        "parent_id": 10
+    },
+    {
+        "id": 230,
+        "name": "Godda",
+        "parent_id": 10
+    },
+    {
+        "id": 231,
+        "name": "Gumla",
+        "parent_id": 10
+    },
+    {
+        "id": 232,
+        "name": "Hazaribagh",
+        "parent_id": 10
+    },
+    {
+        "id": 233,
+        "name": "Jamtara",
+        "parent_id": 10
+    },
+    {
+        "id": 234,
+        "name": "Khunti",
+        "parent_id": 10
+    },
+    {
+        "id": 235,
+        "name": "Koderma",
+        "parent_id": 10
+    },
+    {
+        "id": 236,
+        "name": "Latehar",
+        "parent_id": 10
+    },
+    {
+        "id": 237,
+        "name": "Lohardaga",
+        "parent_id": 10
+    },
+    {
+        "id": 238,
+        "name": "Pakur",
+        "parent_id": 10
+    },
+    {
+        "id": 239,
+        "name": "Palamu",
+        "parent_id": 10
+    },
+    {
+        "id": 240,
+        "name": "Ramgarh",
+        "parent_id": 10
+    },
+    {
+        "id": 241,
+        "name": "Ranchi",
+        "parent_id": 10
+    },
+    {
+        "id": 242,
+        "name": "Sahibganj",
+        "parent_id": 10
+    },
+    {
+        "id": 243,
+        "name": "Seraikela Kharsawan",
+        "parent_id": 10
+    },
+    {
+        "id": 244,
+        "name": "Simdega",
+        "parent_id": 10
+    },
+    {
+        "id": 245,
+        "name": "West Singhbhum",
+        "parent_id": 10
+    }
+]

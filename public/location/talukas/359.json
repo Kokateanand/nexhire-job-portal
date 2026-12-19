@@ -1,0 +1,17 @@
+[
+    {
+        "id": 165,
+        "name": "Andheri",
+        "parent_id": 359
+    },
+    {
+        "id": 166,
+        "name": "Borivali",
+        "parent_id": 359
+    },
+    {
+        "id": 167,
+        "name": "Kurla",
+        "parent_id": 359
+    }
+]

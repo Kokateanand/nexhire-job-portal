@@ -1,0 +1,37 @@
+[
+    {
+        "id": 720,
+        "name": "Badnagar",
+        "parent_id": 339
+    },
+    {
+        "id": 721,
+        "name": "Ghattia",
+        "parent_id": 339
+    },
+    {
+        "id": 722,
+        "name": "Khachrod",
+        "parent_id": 339
+    },
+    {
+        "id": 723,
+        "name": "Mahidpur",
+        "parent_id": 339
+    },
+    {
+        "id": 724,
+        "name": "Nagda",
+        "parent_id": 339
+    },
+    {
+        "id": 725,
+        "name": "Tarana",
+        "parent_id": 339
+    },
+    {
+        "id": 726,
+        "name": "Ujjain",
+        "parent_id": 339
+    }
+]

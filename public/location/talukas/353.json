@@ -1,0 +1,27 @@
+[
+    {
+        "id": 114,
+        "name": "Aundha Nagnath",
+        "parent_id": 353
+    },
+    {
+        "id": 115,
+        "name": "Basmath",
+        "parent_id": 353
+    },
+    {
+        "id": 116,
+        "name": "Hingoli",
+        "parent_id": 353
+    },
+    {
+        "id": 117,
+        "name": "Kalamnuri",
+        "parent_id": 353
+    },
+    {
+        "id": 118,
+        "name": "Sengaon",
+        "parent_id": 353
+    }
+]

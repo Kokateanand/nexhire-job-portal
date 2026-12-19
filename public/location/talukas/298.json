@@ -1,0 +1,22 @@
+[
+    {
+        "id": 702,
+        "name": "Berasia",
+        "parent_id": 298
+    },
+    {
+        "id": 701,
+        "name": "Bhopal",
+        "parent_id": 298
+    },
+    {
+        "id": 703,
+        "name": "Huzur",
+        "parent_id": 298
+    },
+    {
+        "id": 704,
+        "name": "Phanda",
+        "parent_id": 298
+    }
+]

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">
+  <defs>
+    <linearGradient id="nexhireGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6C63FF" />
+      <stop offset="50%" stop-color="#4F46E5" />
+      <stop offset="100%" stop-color="#00D2D3" />
+    </linearGradient>
+    <filter id="subtleShadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#000000" flood-opacity="0.25" />
+    </filter>
+  </defs>
+  <!-- Background Squircle -->
+  <rect x="16" y="16" width="480" height="480" rx="108" fill="url(#nexhireGrad)" />
+  <!-- Gloss overlay -->
+  <path d="M 16 124 C 16 64 64 16 124 16 L 388 16 C 448 16 496 64 496 124 L 496 220 C 400 240 100 280 16 220 Z" fill="#ffffff" opacity="0.08" />
+  <!-- NexHire Geometric 'N' Glyph with soft drop shadow -->
+  <g filter="url(#subtleShadow)">
+    <path d="M 132 124 L 204 124 L 316 298 L 316 124 L 380 124 L 380 388 L 308 388 L 196 214 L 196 388 L 132 388 Z" fill="#FFFFFF" />
+  </g>
+</svg>

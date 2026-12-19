@@ -1,0 +1,47 @@
+[
+    {
+        "id": 735,
+        "name": "Gangeo",
+        "parent_id": 327
+    },
+    {
+        "id": 736,
+        "name": "Gurh",
+        "parent_id": 327
+    },
+    {
+        "id": 737,
+        "name": "Hanumana",
+        "parent_id": 327
+    },
+    {
+        "id": 738,
+        "name": "Huzur",
+        "parent_id": 327
+    },
+    {
+        "id": 739,
+        "name": "Mauganj",
+        "parent_id": 327
+    },
+    {
+        "id": 740,
+        "name": "Rewa",
+        "parent_id": 327
+    },
+    {
+        "id": 741,
+        "name": "Sirmour",
+        "parent_id": 327
+    },
+    {
+        "id": 742,
+        "name": "Teonthar",
+        "parent_id": 327
+    },
+    {
+        "id": 743,
+        "name": "Tyonthar",
+        "parent_id": 327
+    }
+]

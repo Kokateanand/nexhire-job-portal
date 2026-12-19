@@ -1,0 +1,92 @@
+[
+    {
+        "id": 817,
+        "name": "Asika",
+        "parent_id": 443
+    },
+    {
+        "id": 819,
+        "name": "Berhampur",
+        "parent_id": 443
+    },
+    {
+        "id": 818,
+        "name": "Bhanjanagar",
+        "parent_id": 443
+    },
+    {
+        "id": 820,
+        "name": "Buguda",
+        "parent_id": 443
+    },
+    {
+        "id": 821,
+        "name": "Chhatrapur",
+        "parent_id": 443
+    },
+    {
+        "id": 822,
+        "name": "Chikiti",
+        "parent_id": 443
+    },
+    {
+        "id": 823,
+        "name": "Digapahandi",
+        "parent_id": 443
+    },
+    {
+        "id": 824,
+        "name": "Hinjili",
+        "parent_id": 443
+    },
+    {
+        "id": 825,
+        "name": "Jagannathprasad",
+        "parent_id": 443
+    },
+    {
+        "id": 826,
+        "name": "Kabisuryanagar",
+        "parent_id": 443
+    },
+    {
+        "id": 827,
+        "name": "Khalikote",
+        "parent_id": 443
+    },
+    {
+        "id": 828,
+        "name": "Kodala",
+        "parent_id": 443
+    },
+    {
+        "id": 829,
+        "name": "Kukudakhandi",
+        "parent_id": 443
+    },
+    {
+        "id": 830,
+        "name": "Patrapur",
+        "parent_id": 443
+    },
+    {
+        "id": 831,
+        "name": "Polasara",
+        "parent_id": 443
+    },
+    {
+        "id": 832,
+        "name": "Purusottampur",
+        "parent_id": 443
+    },
+    {
+        "id": 833,
+        "name": "Sanakhemundi",
+        "parent_id": 443
+    },
+    {
+        "id": 834,
+        "name": "Sorada",
+        "parent_id": 443
+    }
+]

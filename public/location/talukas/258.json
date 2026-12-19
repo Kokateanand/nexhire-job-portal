@@ -1,0 +1,27 @@
+[
+    {
+        "id": 426,
+        "name": "Dharwad",
+        "parent_id": 258
+    },
+    {
+        "id": 427,
+        "name": "Hubli",
+        "parent_id": 258
+    },
+    {
+        "id": 428,
+        "name": "Kalghatgi",
+        "parent_id": 258
+    },
+    {
+        "id": 430,
+        "name": "Kundgol",
+        "parent_id": 258
+    },
+    {
+        "id": 429,
+        "name": "Navalgund",
+        "parent_id": 258
+    }
+]

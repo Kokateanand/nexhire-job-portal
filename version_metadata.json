@@ -1,0 +1,36 @@
+{
+    "next_version": "2.2.8",
+    "changelog": "[UI/UX] Standardized universal modal close buttons across all 85 dialogs with high contrast 36px targets, backdrop dismissal, and ESC keyboard closure.\n[UI/UX] Fixed search modal input focus ring, removed blue border, and added dedicated close button.\n[UI/UX] Fixed tab button icon-text collisions across customizer and filter chips with explicit margins and text spans.\n[UI/UX] Removed misplaced floating contact widget from authenticated dashboard sidebar.\n[Fix] Fixed chatbot welcome message HTML rendering to prevent visible code tags.\n[Responsive] Minified CSS & JS assets and verified multi-device responsive test matrix.",
+    "versions": [
+        {
+            "version": "2.2.7",
+            "changelog": "[UI/UX] Standardized universal modal close buttons across all 85 dialogs with high contrast 36px targets, backdrop dismissal, and ESC keyboard closure.\n[UI/UX] Fixed search modal input focus ring, removed blue border, and added dedicated close button.\n[UI/UX] Fixed tab button icon-text collisions across customizer and filter chips with explicit margins and text spans.\n[UI/UX] Removed misplaced floating contact widget from authenticated dashboard sidebar.\n[Fix] Fixed chatbot welcome message HTML rendering to prevent visible code tags.\n[Responsive] Minified CSS & JS assets and verified multi-device responsive test matrix."
+        },
+        {
+            "version": "2.2.4",
+            "changelog": "[New] Admin-managed feature deactivation with prefix-aware url blocks.\n[Fix] Resolved Recruiter settings duplicate compilation error.\n[Fix] Fixed Admin Media upload MIME\/status keys parsing mismatch.\n[Security] Secured AJAX endpoints (upvotes, likes, and notification marking) with CSRF checks.\n[Security] Added strict Recruiter role enforcement on approval pathways."
+        },
+        {
+            "version": "2.2.3",
+            "changelog": "[New] High-quality visually lossless WebP conversion on image upload with aspect-ratio-locked scaling (1920px max dimension).\n[New] Administrative one-click bulk image optimizer in Media Library supporting AJAX-batched in-place compression of JPEG\/PNG\/WebP files without breaking database links."
+        },
+        {
+            "version": "2.2.2",
+            "changelog": "[New] Direct Admin Media Library Uploader and advanced placement & category client filters.\n[New] Moderation deletion audit logs dashboard tab and safety notifications.\n[New] Auto-backups and rollbacks safety mechanism during system updates.\n[New] Job Seeker profile photo upload and removal options on My Profile page.\n[New] Asynchronous profile photo changes and removals for job seekers and administrators without page reloads.\n[New] Maintenance dashboard update uploader progress bar displaying upload status and database migration stages.\n[Improve] Convergent intelligent image compression loop to target files under 150 KB.\n[Fix] Fixed unknown column photo_path SQL error in job seeker profiles queries."
+        },
+        {
+            "version": "2.2.0",
+            "changelog": "[New] Dynamic navigation menu manager in Admin Panel under System settings.\n[Improve] PJAX SPA routing for subdirectories and sidebar submenu items.\n[Fix] Resolved database index mismatch on company reviews table."
+        },
+        {
+            "version": "2.1.0",
+            "changelog": "[New] Active security checkups scan tool with automated vulnerability resolution.\n[Improve] Database migration logs and execution history console.\n[Fix] Compatibility with PHP 8.2 runtime warnings."
+        },
+        {
+            "version": "2.0.0",
+            "changelog": "[New] AI Career Suite containing ATS Resume Builder and automated Resume Tailor.\n[Improve] Job Scraper loops with template CSV bulk imports.\n[Fix] SMTP email campaign queuing latency issues."
+        }
+    ],
+    "version": "2.2.7",
+    "last_update": "2026-11-27 14:41:31"
+}

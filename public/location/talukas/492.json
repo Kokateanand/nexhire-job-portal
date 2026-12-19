@@ -1,0 +1,42 @@
+[
+    {
+        "id": 542,
+        "name": "Bikaner",
+        "parent_id": 492
+    },
+    {
+        "id": 543,
+        "name": "Chhatargarh",
+        "parent_id": 492
+    },
+    {
+        "id": 544,
+        "name": "Dungargarh",
+        "parent_id": 492
+    },
+    {
+        "id": 545,
+        "name": "Khajuwala",
+        "parent_id": 492
+    },
+    {
+        "id": 546,
+        "name": "Kolayat",
+        "parent_id": 492
+    },
+    {
+        "id": 547,
+        "name": "Loonkaransar",
+        "parent_id": 492
+    },
+    {
+        "id": 548,
+        "name": "Nokha",
+        "parent_id": 492
+    },
+    {
+        "id": 549,
+        "name": "Poogal",
+        "parent_id": 492
+    }
+]

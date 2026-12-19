@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/10.5/phpunit.xsd"
+         bootstrap="tests/bootstrap.php"
+         colors="true"
+         cacheDirectory="writable/cache/phpunit"
+         executionOrder="depends,defects"
+         beStrictAboutOutputDuringTests="false"
+         failOnRisky="false"
+         failOnWarning="false">
+    <testsuites>
+        <testsuite name="Unit">
+            <directory suffix="Test.php">tests/Unit</directory>
+        </testsuite>
+        <testsuite name="Feature">
+            <directory suffix="Test.php">tests/Feature</directory>
+        </testsuite>
+        <testsuite name="Backend">
+            <directory suffix=".php">tests/backend</directory>
+        </testsuite>
+    </testsuites>
+    <php>
+        <env name="APP_ENV" value="testing" force="true"/>
+        <env name="DB_NAME" value="nexhire_testing" force="true"/>
+        <env name="APP_DEBUG" value="true" force="true"/>
+        <env name="MAIL_MAILER" value="array" force="true"/>
+        <env name="PAYMENT_GATEWAY" value="mock" force="true"/>
+        <env name="AI_PROVIDER" value="mock" force="true"/>
+    </php>
+    <source>
+        <include>
+            <directory suffix=".php">app</directory>
+        </include>
+        <exclude>
+            <directory>app/Views</directory>
+        </exclude>
+    </source>
+</phpunit>

@@ -1,0 +1,124 @@
+# Security: Disable directory browsing
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    
+    # Security: Force HTTPS (301 Permanent Redirect) for all non-local hosts
+    RewriteCond %{HTTPS} off
+    RewriteCond %{HTTP:X-Forwarded-Proto} !https
+    RewriteCond %{HTTP:X-Forwarded-SSL} !on [NC]
+    RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:[0-9]+)?$ [NC]
+    RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+    
+    # Security: Block direct browser access to core application folders and sensitive data
+    RewriteRule ^(app|vendor|database|tests|writable|resources|node_modules|scratch|hostinger_live|version|vertion|bin|storage|production_release|cron|docs|scripts|playwright-report|test-results|qa-report)\b - [F,L]
+    
+    # Security: Block direct access to any source maps
+    RewriteRule \.(map|map\..*)$ - [F,L]
+    
+    # Security: Block direct execution of root maintenance, migration, and test scripts
+    RewriteRule ^(migrate_.*|test_.*|cron_.*|check_.*|process_bulk_.*|run_all_tests|build_.*|scratch_.*|hostinger_check)\.php$ - [F,L]
+
+    # Prevent rewrite loop by checking if request is not already in /public/
+    RewriteCond %{REQUEST_URI} !^/public/
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
+
+# LiteSpeed Web Server Server-Level Caching Rules (Hostinger LSCache Engine)
+<IfModule LiteSpeed>
+    CacheLookup on
+    # Bypass server cache for state-changing HTTP methods
+    RewriteCond %{REQUEST_METHOD} ^(POST|PUT|DELETE|PATCH)$ [OR]
+    # Bypass server cache for authenticated user sessions
+    RewriteCond %{HTTP_COOKIE} (nexhire_session|PHPSESSID|remember_token) [NC,OR]
+    # Bypass server cache for dynamic administrative and user application areas
+    RewriteCond %{REQUEST_URI} ^/(admin|recruiter|jobseeker|login|register|logout|api|webhooks|messages|notifications|interview) [NC]
+    RewriteRule .* - [E=Cache-Control:no-cache]
+</IfModule>
+
+# Security: Deny direct access to sensitive files and archives in the root folder
+<FilesMatch "(?i)(\.map|\.env.*|\.git.*|\.key|\.pem|\.cert|\.secret|\.ini|\.sql|\.dump|\.sqlite|\.db|\.bak|\.backup|\.old|\.orig|\.save|\.swp|\.zip|\.tar|\.gz|\.rar|\.7z|\.log|\.sh|\.bat|\.cmd|\.ps1|\.yml|\.yaml|\.conf|\.md|composer\.(json|lock)|package(-lock)?\.json|phpunit\.xml|DEPLOY_README\.txt|hostinger_env\.env|version_metadata\.json|\.csv)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order Allow,Deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+# Enable Brotli (mod_brotli) & Gzip (mod_deflate) Compression
+<IfModule mod_brotli.c>
+    AddOutputFilterByType BROTLI_COMPRESS text/html text/plain text/xml text/css application/javascript text/javascript application/x-javascript application/json application/manifest+json application/xml image/svg+xml font/ttf font/otf font/woff font/woff2
+</IfModule>
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/plain text/xml text/css application/javascript text/javascript application/x-javascript application/json application/manifest+json application/xml image/svg+xml font/ttf font/otf font/woff font/woff2
+</IfModule>
+
+# Production Security: Suppress all PHP error display and stack traces (CWE-209 / CWE-532)
+<IfModule mod_php.c>
+    php_flag display_errors Off
+    php_flag display_startup_errors Off
+    php_flag html_errors Off
+    php_flag log_errors On
+</IfModule>
+<IfModule mod_php7.c>
+    php_flag display_errors Off
+    php_flag display_startup_errors Off
+    php_flag html_errors Off
+    php_flag log_errors On
+</IfModule>
+<IfModule mod_php8.c>
+    php_flag display_errors Off
+    php_flag display_startup_errors Off
+    php_flag html_errors Off
+    php_flag log_errors On
+</IfModule>
+
+# Security Headers (Defense in Depth)
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+    Header setifempty Content-Security-Policy "default-src 'self' data: https:; script-src 'self' https:; script-src-attr 'none'; style-src 'self' https:; style-src-attr 'unsafe-inline'; frame-ancestors 'self'; object-src 'none'; base-uri 'self';"
+    Header always set X-XSS-Protection "0"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set Cross-Origin-Opener-Policy "same-origin-allow-popups"
+    Header always set Permissions-Policy "camera=(self), microphone=(self), display-capture=(self), geolocation=(self), payment=(), usb=(), magnetometer=(), gyroscope=(), accelerometer=()"
+    Header unset SourceMap
+    Header unset X-SourceMap
+</IfModule>
+
+# Static Asset Edge & Browser Caching Headers (1 Year Immutable)
+<FilesMatch "\.(ico|jpg|jpeg|png|gif|webp|svg|js|css)$">
+    <IfModule mod_headers.c>
+        Header set Cache-Control "public, max-age=31536000, s-maxage=31536000, immutable"
+    </IfModule>
+</FilesMatch>
+
+# Web Fonts Caching & Cross-Origin Font Loading (Strictly Fonts Only, Never Code or Endpoints)
+<FilesMatch "\.(woff|woff2|ttf|eot|otf)$">
+    <IfModule mod_headers.c>
+        Header set Cache-Control "public, max-age=31536000, s-maxage=31536000, immutable"
+        Header set Access-Control-Allow-Origin "*"
+    </IfModule>
+</FilesMatch>
+
+# Cache static assets
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType image/jpeg "access plus 1 year"
+    ExpiresByType image/png "access plus 1 year"
+    ExpiresByType image/webp "access plus 1 year"
+    ExpiresByType image/svg+xml "access plus 1 year"
+    ExpiresByType image/x-icon "access plus 1 year"
+    ExpiresByType font/woff2 "access plus 1 year"
+    ExpiresByType font/woff "access plus 1 year"
+    ExpiresByType font/ttf "access plus 1 year"
+    ExpiresByType font/otf "access plus 1 year"
+    ExpiresByType text/css "access plus 1 year"
+    ExpiresByType application/javascript "access plus 1 year"
+    ExpiresByType text/javascript "access plus 1 year"
+    ExpiresByType application/manifest+json "access plus 1 day"
+</IfModule>

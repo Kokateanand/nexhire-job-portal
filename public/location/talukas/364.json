@@ -1,0 +1,42 @@
+[
+    {
+        "id": 219,
+        "name": "Bhoom",
+        "parent_id": 364
+    },
+    {
+        "id": 220,
+        "name": "Kalamb",
+        "parent_id": 364
+    },
+    {
+        "id": 221,
+        "name": "Lohara",
+        "parent_id": 364
+    },
+    {
+        "id": 222,
+        "name": "Osmanabad",
+        "parent_id": 364
+    },
+    {
+        "id": 223,
+        "name": "Paranda",
+        "parent_id": 364
+    },
+    {
+        "id": 224,
+        "name": "Tuljapur",
+        "parent_id": 364
+    },
+    {
+        "id": 225,
+        "name": "Umarga",
+        "parent_id": 364
+    },
+    {
+        "id": 226,
+        "name": "Washi",
+        "parent_id": 364
+    }
+]

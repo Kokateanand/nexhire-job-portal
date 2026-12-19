@@ -1,0 +1,37 @@
+[
+    {
+        "id": 337,
+        "name": "Arni",
+        "parent_id": 376
+    },
+    {
+        "id": 338,
+        "name": "Karanja",
+        "parent_id": 376
+    },
+    {
+        "id": 339,
+        "name": "Malegaon",
+        "parent_id": 376
+    },
+    {
+        "id": 340,
+        "name": "Mangrulpir",
+        "parent_id": 376
+    },
+    {
+        "id": 341,
+        "name": "Manora",
+        "parent_id": 376
+    },
+    {
+        "id": 342,
+        "name": "Risod",
+        "parent_id": 376
+    },
+    {
+        "id": 343,
+        "name": "Washim",
+        "parent_id": 376
+    }
+]

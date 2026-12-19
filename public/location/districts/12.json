@@ -1,0 +1,72 @@
+[
+    {
+        "id": 276,
+        "name": "Alappuzha",
+        "parent_id": 12
+    },
+    {
+        "id": 277,
+        "name": "Ernakulam",
+        "parent_id": 12
+    },
+    {
+        "id": 278,
+        "name": "Idukki",
+        "parent_id": 12
+    },
+    {
+        "id": 279,
+        "name": "Kannur",
+        "parent_id": 12
+    },
+    {
+        "id": 280,
+        "name": "Kasaragod",
+        "parent_id": 12
+    },
+    {
+        "id": 281,
+        "name": "Kollam",
+        "parent_id": 12
+    },
+    {
+        "id": 282,
+        "name": "Kottayam",
+        "parent_id": 12
+    },
+    {
+        "id": 283,
+        "name": "Kozhikode",
+        "parent_id": 12
+    },
+    {
+        "id": 284,
+        "name": "Malappuram",
+        "parent_id": 12
+    },
+    {
+        "id": 285,
+        "name": "Palakkad",
+        "parent_id": 12
+    },
+    {
+        "id": 286,
+        "name": "Pathanamthitta",
+        "parent_id": 12
+    },
+    {
+        "id": 287,
+        "name": "Thiruvananthapuram",
+        "parent_id": 12
+    },
+    {
+        "id": 288,
+        "name": "Thrissur",
+        "parent_id": 12
+    },
+    {
+        "id": 289,
+        "name": "Wayanad",
+        "parent_id": 12
+    }
+]

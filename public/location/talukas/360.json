@@ -1,0 +1,72 @@
+[
+    {
+        "id": 168,
+        "name": "Bhiwapur",
+        "parent_id": 360
+    },
+    {
+        "id": 169,
+        "name": "Hingna",
+        "parent_id": 360
+    },
+    {
+        "id": 170,
+        "name": "Kalmeshwar",
+        "parent_id": 360
+    },
+    {
+        "id": 171,
+        "name": "Kamptee",
+        "parent_id": 360
+    },
+    {
+        "id": 172,
+        "name": "Katol",
+        "parent_id": 360
+    },
+    {
+        "id": 173,
+        "name": "Kuhi",
+        "parent_id": 360
+    },
+    {
+        "id": 174,
+        "name": "Mauda",
+        "parent_id": 360
+    },
+    {
+        "id": 175,
+        "name": "Nagpur Rural",
+        "parent_id": 360
+    },
+    {
+        "id": 176,
+        "name": "Nagpur Urban",
+        "parent_id": 360
+    },
+    {
+        "id": 177,
+        "name": "Narkhed",
+        "parent_id": 360
+    },
+    {
+        "id": 178,
+        "name": "Parseoni",
+        "parent_id": 360
+    },
+    {
+        "id": 179,
+        "name": "Ramtek",
+        "parent_id": 360
+    },
+    {
+        "id": 180,
+        "name": "Savner",
+        "parent_id": 360
+    },
+    {
+        "id": 181,
+        "name": "Umred",
+        "parent_id": 360
+    }
+]

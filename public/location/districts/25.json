@@ -1,0 +1,42 @@
+[
+    {
+        "id": 595,
+        "name": "Dhalai",
+        "parent_id": 25
+    },
+    {
+        "id": 596,
+        "name": "Gomati",
+        "parent_id": 25
+    },
+    {
+        "id": 597,
+        "name": "Khowai",
+        "parent_id": 25
+    },
+    {
+        "id": 598,
+        "name": "North Tripura",
+        "parent_id": 25
+    },
+    {
+        "id": 599,
+        "name": "Sepahijala",
+        "parent_id": 25
+    },
+    {
+        "id": 600,
+        "name": "South Tripura",
+        "parent_id": 25
+    },
+    {
+        "id": 601,
+        "name": "Unakoti",
+        "parent_id": 25
+    },
+    {
+        "id": 602,
+        "name": "West Tripura",
+        "parent_id": 25
+    }
+]

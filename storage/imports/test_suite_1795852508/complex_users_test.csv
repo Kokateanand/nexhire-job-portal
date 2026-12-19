@@ -1,0 +1,11 @@
+﻿full_name,email,mobile,role,status,job_title,bio,preferred_language
+"Rahul Sharma",RaHuL.sHaRmA@nexhire.test,9811122233,jobseeker,active,"Backend Lead","Loves PHP & MySQL",en
+"अमित पाटील (Amit Patil) 🚀",amit.patil@nexhire.test,9822233344,jobseeker,active,"सॉफ्टवेअर इंजिनिअर","वेब ॲप्लिकेशन्स डेव्हलपर",mr
+"DB Seeker 1 Clone",SUITE_TEST_EXISTING1@NEXHIRE.TEST,9833344455,jobseeker,active,"Updated Title","Updated Bio",en
+"DB Seeker 2 Clone",suite_test_existing2@nexhire.test,9844455566,jobseeker,active,"Staff Engineer","Staff Bio",en
+"Rahul Sharma InFile Duplicate",rahul.sharma@nexhire.test,9811122233,jobseeker,active,"Duplicate Lead","Dup Bio",en
+"सुप्रिया कदम (Supriya Kadam)",supriya.kadam@nexhire.test,9855566677,jobseeker,active,"UI/UX डिझायनर","उत्कृष्ट डिझाईन",hi
+"Broken Email User",broken-email-address,9866677788,jobseeker,active,Tester,"No valid email",en
+"Hacker Admin Attempt",hacker.admin@nexhire.test,9877788899,admin,active,"Root Access","Wants admin",en
+"Neha Joshi",neha.joshi@nexhire.test,9888899900,jobseeker,active,"Data Analyst","SQL & Python",en
+"Rohan Kulkarni",rohan.kulkarni@nexhire.test,9899900011,jobseeker,active,"Frontend Dev","React & Vue",en

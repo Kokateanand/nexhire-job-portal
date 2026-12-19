@@ -1,0 +1,65 @@
+<?php
+/**
+ * NexHire - English Auth Translations
+ */
+return [
+    'login_title'       => 'Welcome Back',
+    'login_subtitle'    => 'Sign in to your account',
+    'register_title'    => 'Create Account',
+    'register_subtitle' => 'Start your journey with :site_name',
+    'email_or_mobile'   => 'Email or Mobile Number',
+    'email'             => 'Email Address',
+    'mobile'            => 'Mobile Number',
+    'password'          => 'Password',
+    'confirm_password'  => 'Confirm Password',
+    'full_name'         => 'Full Name',
+    'remember_me'       => 'Remember Me',
+    'forgot_password'   => 'Forgot Password?',
+    'login_btn'         => 'Sign In',
+    'register_btn'      => 'Create Account',
+    'no_account'        => "Don't have an account?",
+    'have_account'      => 'Already have an account?',
+    'sign_up'           => 'Sign Up',
+    'sign_in'           => 'Sign In',
+    'or'                => 'or',
+    'login_with_otp'    => 'Login with OTP',
+    'select_role'       => 'I am a',
+    'role_jobseeker'    => 'Job Seeker',
+    'role_recruiter'    => 'Recruiter',
+
+    // OTP
+    'otp_title'         => 'Verify Your Email',
+    'otp_subtitle'      => 'Enter the 6-digit code sent to',
+    'otp_placeholder'   => 'Enter OTP',
+    'verify_btn'        => 'Verify',
+    'resend_otp'        => 'Resend OTP',
+    'resend_in'         => 'Resend in',
+    'otp_sent'          => 'OTP has been sent to your email.',
+    'otp_invalid'       => 'Invalid OTP. Please try again.',
+    'otp_expired'       => 'OTP has expired. Please request a new one.',
+
+    // Forgot Password
+    'forgot_title'      => 'Forgot Password',
+    'forgot_subtitle'   => 'Enter your registered email to receive a secure password reset link',
+    'send_otp_btn'      => 'Send Reset Link',
+    'send_reset_link_btn' => 'Send Reset Link',
+    'reset_title'       => 'Reset Password',
+    'reset_subtitle'    => 'Create a new password',
+    'new_password'      => 'New Password',
+    'reset_btn'         => 'Reset Password',
+    'password_changed'  => 'Password has been changed successfully.',
+    'back_to_login'     => 'Back to Login',
+
+    // Messages
+    'login_success'     => 'Welcome back, :name!',
+    'login_failed'      => 'Invalid email/mobile or password.',
+    'register_success'  => 'Account created! Please verify your email.',
+    'account_suspended' => 'Your account has been suspended. Contact support.',
+    'login_required'    => 'Please log in to continue.',
+    'access_denied'     => 'You do not have permission to access this page.',
+    'logout_success'    => 'You have been logged out successfully.',
+    'too_many_attempts' => 'Too many login attempts. Please try again after :minutes minutes.',
+    'account_activated' => 'Your account has been activated successfully!',
+    'email_exists'      => 'This email is already registered.',
+    'mobile_exists'     => 'This mobile number is already registered.',
+];

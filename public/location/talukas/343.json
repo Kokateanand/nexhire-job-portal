@@ -1,0 +1,37 @@
+[
+    {
+        "id": 15,
+        "name": "Akola",
+        "parent_id": 343
+    },
+    {
+        "id": 16,
+        "name": "Akot",
+        "parent_id": 343
+    },
+    {
+        "id": 17,
+        "name": "Balapur",
+        "parent_id": 343
+    },
+    {
+        "id": 18,
+        "name": "Barshitakli",
+        "parent_id": 343
+    },
+    {
+        "id": 19,
+        "name": "Murtijapur",
+        "parent_id": 343
+    },
+    {
+        "id": 20,
+        "name": "Patur",
+        "parent_id": 343
+    },
+    {
+        "id": 21,
+        "name": "Telhara",
+        "parent_id": 343
+    }
+]

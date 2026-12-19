@@ -1,0 +1,102 @@
+[
+    {
+        "id": 732,
+        "name": "Anantnag",
+        "parent_id": 33
+    },
+    {
+        "id": 733,
+        "name": "Bandipora",
+        "parent_id": 33
+    },
+    {
+        "id": 734,
+        "name": "Baramulla",
+        "parent_id": 33
+    },
+    {
+        "id": 735,
+        "name": "Budgam",
+        "parent_id": 33
+    },
+    {
+        "id": 736,
+        "name": "Doda",
+        "parent_id": 33
+    },
+    {
+        "id": 737,
+        "name": "Ganderbal",
+        "parent_id": 33
+    },
+    {
+        "id": 738,
+        "name": "Jammu",
+        "parent_id": 33
+    },
+    {
+        "id": 739,
+        "name": "Kathua",
+        "parent_id": 33
+    },
+    {
+        "id": 740,
+        "name": "Kishtwar",
+        "parent_id": 33
+    },
+    {
+        "id": 741,
+        "name": "Kulgam",
+        "parent_id": 33
+    },
+    {
+        "id": 742,
+        "name": "Kupwara",
+        "parent_id": 33
+    },
+    {
+        "id": 743,
+        "name": "Poonch",
+        "parent_id": 33
+    },
+    {
+        "id": 744,
+        "name": "Pulwama",
+        "parent_id": 33
+    },
+    {
+        "id": 745,
+        "name": "Rajouri",
+        "parent_id": 33
+    },
+    {
+        "id": 746,
+        "name": "Ramban",
+        "parent_id": 33
+    },
+    {
+        "id": 747,
+        "name": "Reasi",
+        "parent_id": 33
+    },
+    {
+        "id": 748,
+        "name": "Samba",
+        "parent_id": 33
+    },
+    {
+        "id": 749,
+        "name": "Shopian",
+        "parent_id": 33
+    },
+    {
+        "id": 750,
+        "name": "Srinagar",
+        "parent_id": 33
+    },
+    {
+        "id": 751,
+        "name": "Udhampur",
+        "parent_id": 33
+    }
+]

@@ -1,0 +1,67 @@
+[
+    {
+        "id": 760,
+        "name": "Angara",
+        "parent_id": 241
+    },
+    {
+        "id": 761,
+        "name": "Bero",
+        "parent_id": 241
+    },
+    {
+        "id": 762,
+        "name": "Bundu",
+        "parent_id": 241
+    },
+    {
+        "id": 763,
+        "name": "Chanho",
+        "parent_id": 241
+    },
+    {
+        "id": 764,
+        "name": "Kanke",
+        "parent_id": 241
+    },
+    {
+        "id": 765,
+        "name": "Lapung",
+        "parent_id": 241
+    },
+    {
+        "id": 766,
+        "name": "Mandar",
+        "parent_id": 241
+    },
+    {
+        "id": 767,
+        "name": "Namkum",
+        "parent_id": 241
+    },
+    {
+        "id": 768,
+        "name": "Ormanjhi",
+        "parent_id": 241
+    },
+    {
+        "id": 769,
+        "name": "Ratu",
+        "parent_id": 241
+    },
+    {
+        "id": 770,
+        "name": "Silli",
+        "parent_id": 241
+    },
+    {
+        "id": 771,
+        "name": "Sonahatu",
+        "parent_id": 241
+    },
+    {
+        "id": 772,
+        "name": "Tamar",
+        "parent_id": 241
+    }
+]

@@ -1,0 +1,77 @@
+[
+    {
+        "id": 257,
+        "name": "Alibag",
+        "parent_id": 368
+    },
+    {
+        "id": 258,
+        "name": "Karjat",
+        "parent_id": 368
+    },
+    {
+        "id": 259,
+        "name": "Khalapur",
+        "parent_id": 368
+    },
+    {
+        "id": 260,
+        "name": "Mahad",
+        "parent_id": 368
+    },
+    {
+        "id": 261,
+        "name": "Mangaon",
+        "parent_id": 368
+    },
+    {
+        "id": 262,
+        "name": "Mhasla",
+        "parent_id": 368
+    },
+    {
+        "id": 263,
+        "name": "Murud",
+        "parent_id": 368
+    },
+    {
+        "id": 264,
+        "name": "Panvel",
+        "parent_id": 368
+    },
+    {
+        "id": 265,
+        "name": "Pen",
+        "parent_id": 368
+    },
+    {
+        "id": 266,
+        "name": "Poladpur",
+        "parent_id": 368
+    },
+    {
+        "id": 267,
+        "name": "Roha",
+        "parent_id": 368
+    },
+    {
+        "id": 268,
+        "name": "Shrivardhan",
+        "parent_id": 368
+    },
+    {
+        "id": 269,
+        "name": "Sudhagad",
+        "parent_id": 368
+    },
+    {
+        "id": 270,
+        "name": "Tala",
+        "parent_id": 368
+    },
+    {
+        "id": 271,
+        "name": "Uran",
+        "parent_id": 368
+    }
+]

@@ -1,0 +1,67 @@
+[
+    {
+        "id": 660,
+        "name": "Aurai",
+        "parent_id": 105
+    },
+    {
+        "id": 661,
+        "name": "Bochahan",
+        "parent_id": 105
+    },
+    {
+        "id": 662,
+        "name": "Gaighat",
+        "parent_id": 105
+    },
+    {
+        "id": 663,
+        "name": "Kanti",
+        "parent_id": 105
+    },
+    {
+        "id": 664,
+        "name": "Kurhani",
+        "parent_id": 105
+    },
+    {
+        "id": 665,
+        "name": "Maniyari",
+        "parent_id": 105
+    },
+    {
+        "id": 671,
+        "name": "Minapur",
+        "parent_id": 105
+    },
+    {
+        "id": 666,
+        "name": "Motipur",
+        "parent_id": 105
+    },
+    {
+        "id": 672,
+        "name": "Muraul",
+        "parent_id": 105
+    },
+    {
+        "id": 667,
+        "name": "Mushari",
+        "parent_id": 105
+    },
+    {
+        "id": 668,
+        "name": "Paroo",
+        "parent_id": 105
+    },
+    {
+        "id": 669,
+        "name": "Sahebganj",
+        "parent_id": 105
+    },
+    {
+        "id": 670,
+        "name": "Saraiya",
+        "parent_id": 105
+    }
+]

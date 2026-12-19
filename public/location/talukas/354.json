@@ -1,0 +1,77 @@
+[
+    {
+        "id": 119,
+        "name": "Amalner",
+        "parent_id": 354
+    },
+    {
+        "id": 120,
+        "name": "Bhadgaon",
+        "parent_id": 354
+    },
+    {
+        "id": 121,
+        "name": "Bhusawal",
+        "parent_id": 354
+    },
+    {
+        "id": 122,
+        "name": "Bodwad",
+        "parent_id": 354
+    },
+    {
+        "id": 123,
+        "name": "Chalisgaon",
+        "parent_id": 354
+    },
+    {
+        "id": 124,
+        "name": "Chopda",
+        "parent_id": 354
+    },
+    {
+        "id": 125,
+        "name": "Dharangaon",
+        "parent_id": 354
+    },
+    {
+        "id": 126,
+        "name": "Erandol",
+        "parent_id": 354
+    },
+    {
+        "id": 127,
+        "name": "Jalgaon",
+        "parent_id": 354
+    },
+    {
+        "id": 128,
+        "name": "Jamner",
+        "parent_id": 354
+    },
+    {
+        "id": 129,
+        "name": "Muktainagar",
+        "parent_id": 354
+    },
+    {
+        "id": 130,
+        "name": "Pachora",
+        "parent_id": 354
+    },
+    {
+        "id": 131,
+        "name": "Parola",
+        "parent_id": 354
+    },
+    {
+        "id": 132,
+        "name": "Raver",
+        "parent_id": 354
+    },
+    {
+        "id": 133,
+        "name": "Yawal",
+        "parent_id": 354
+    }
+]

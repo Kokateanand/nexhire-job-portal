@@ -1,0 +1,629 @@
+<?php
+/**
+ * NexHire - Recruiter Job Management Trait
+ * Handles job listing, creation, editing, update, toggle and deletion.
+ */
+require_once dirname(__DIR__) . '/Shared/SharedJobActionsTrait.php';
+
+trait RecruiterJobTrait {
+    use SharedJobActionsTrait;
+
+    protected function prepareCreateJobFormContext(): ?array {
+        $this->requireRole(ROLE_RECRUITER);
+        if (!Session::isLoggedIn()) return null;
+        if (class_exists('TeamAccessService') && !TeamAccessService::hasPermission((int)Session::userId(), 'manage_jobs')) {
+            $this->flash('error', 'Your team role does not have permission to post or edit jobs.');
+            $this->redirect(url('/recruiter/jobs'));
+            return null;
+        }
+
+        $quota = $this->enforceJobPostingQuota();
+        if ($quota === null) {
+            return null;
+        }
+
+        $categories = (new Category())->getActive();
+        $company = (new Company())->getByRecruiterId(Session::userId());
+        if ($this->isCompanySuspendedOrInactive($company)) {
+            $this->flash('error', 'Your company profile is currently deactivated or suspended. Please contact support to post jobs.');
+            $this->redirect(url('/recruiter/dashboard'));
+            return null;
+        }
+        $userMobile = Session::get('user_mobile') ?: ((new User())->find(Session::userId())['mobile'] ?? '');
+        return [
+            'view'   => 'recruiter.post-job',
+            'layout' => 'dashboard',
+            'data'   => [
+                'pageTitle'  => 'Post a Job',
+                'categories' => $categories,
+                'company'    => $company,
+                'userMobile' => $userMobile,
+            ],
+        ];
+    }
+
+    protected function authorizeJobDeletion(int $jobId, Job $jobModel): ?array {
+        $this->requireRole(ROLE_RECRUITER);
+        if (!$this->validateCsrf()) return null;
+        if (!Session::isLoggedIn()) return null;
+
+        $job = $jobModel->findById($jobId);
+        if (!$job || !TeamAccessService::canAccessCompanyResource((int)Session::userId(), (int)$job['recruiter_id'], (int)($job['company_id'] ?? 0), 'manage_jobs')) {
+            $this->flash('error', 'Job not found or access denied.');
+            $this->redirect(url('/recruiter/jobs'));
+            return null;
+        }
+
+        return [
+            'job'           => $job,
+            'support_ajax'  => false,
+            'redirect'      => '/recruiter/jobs',
+            'msg_with_apps' => 'Job removed and archived. Existing candidate applications remain intact.',
+            'msg_empty'     => 'Job deleted successfully.',
+            'cascade'       => [
+                'invalidate_match'    => true,
+                'seo_target_full_job' => true,
+            ],
+        ];
+    }
+
+    public function manageJobs(): void {
+        $this->requireRole(ROLE_RECRUITER);
+        if (!Session::isLoggedIn()) return;
+        $page = max(1, min(1000000, (int) ($this->input('page') ?? 1)));
+        $jobs = (new Job())->getByRecruiter(Session::userId(), $page);
+        $this->view('recruiter.manage-jobs', ['pageTitle' => 'Manage Jobs', 'jobs' => $jobs], 'dashboard');
+    }
+
+    private function buildControllerJobPayload(array $locData, string $workType, string $jobType, ?string $clientCompanyName): array {
+        return JobMutationService::buildJobWritePayload(
+            fn(string $k, $d = null, bool $raw = false) => $this->input($k, $d, $raw),
+            fn($v, $min = null) => $this->sanitizeSalary($v, $min),
+            fn($v, $min = null) => $this->sanitizeExp($v, $min),
+            fn(string $u) => $this->sanitizeUrl($u),
+            $locData,
+            $workType,
+            $jobType,
+            $clientCompanyName
+        );
+    }
+
+    /**
+     * Authorize recruiter company access to an owned job for management/editing actions.
+     *
+     * @return array{model: Job, job: array<string, mixed>}|null
+     */
+    private function authorizeManagedJobAccess(int $jobId, bool $requireCsrf = true, string $notFoundMsg = 'Job not found or access denied.'): ?array {
+        $this->requireRole(ROLE_RECRUITER);
+        if ($requireCsrf && !$this->validateCsrf()) return null;
+        if (!Session::isLoggedIn()) return null;
+
+        $jobModel = new Job();
+        $job = $jobModel->findById($jobId);
+        if (!$job || !TeamAccessService::canAccessCompanyResource((int)Session::userId(), (int)$job['recruiter_id'], (int)($job['company_id'] ?? 0), 'manage_jobs')) {
+            $this->flash('error', $notFoundMsg);
+            $this->redirect(url('/recruiter/jobs'));
+            return null;
+        }
+        return ['model' => $jobModel, 'job' => $job];
+    }
+
+    /**
+     * Check active subscription posting quota; redirect with flash message if exceeded.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function enforceJobPostingQuota(): ?array {
+        $userId = (int)Session::userId();
+        if ($userId <= 0) {
+            $this->redirect(url('/login'));
+            return null;
+        }
+        $quota = $this->getSubscriptionQuota($userId);
+        if ($quota['limit_jobs'] !== null && $quota['used_jobs'] >= $quota['limit_jobs']) {
+            $this->flash('error', "Your current plan ({$quota['plan_name']}) limit is {$quota['limit_jobs']} job postings. You have already posted {$quota['used_jobs']} jobs. Please upgrade your plan to post more.");
+            $this->redirect(url('/recruiter/plans'));
+            return null;
+        }
+        return $quota;
+    }
+
+    private function isCompanySuspendedOrInactive(?array $company): bool {
+        return $company !== null && (
+            (isset($company['is_active']) && (int)$company['is_active'] === 0)
+            || in_array($company['status'] ?? '', ['inactive', 'suspended'], true)
+        );
+    }
+
+    /**
+     * Validate job POST fields and extract normalized form, location, and client-company values.
+     *
+     * @return array{form: array<string, mixed>, loc: array<string, mixed>, client_company_name: ?string}|null
+     */
+    private function parseJobMutationRequest(string $defaultWorkType, string $defaultJobType, string $errorRedirectUrl): ?array {
+        $validator = Validator::make($_POST)->required('title')->required('description')->required('category_id');
+        if ($validator->fails()) {
+            $validator->flashErrors();
+            $this->flash('error', $validator->allErrors()[0]);
+            $this->redirect(url($errorRedirectUrl));
+            return null;
+        }
+
+        $inputFn = fn(string $k, $d = null, bool $raw = false) => $this->input($k, $d, $raw);
+        $formCheck = JobMutationService::validateJobFormInputs($inputFn, [
+            'check_lengths'             => true,
+            'check_non_negative_salary' => true,
+            'validate_enums'            => true,
+            'default_work_type'         => $defaultWorkType,
+            'default_job_type'          => $defaultJobType,
+        ]);
+        if (!$formCheck['ok']) {
+            $this->flash('error', $formCheck['error']);
+            $this->redirect(url($errorRedirectUrl));
+            return null;
+        }
+
+        $locData = JobMutationService::extractLocationAndSkills($inputFn);
+        $clientCompanyName = trim(strip_tags((string)$this->input('client_company_name', '')));
+
+        return [
+            'form'                => $formCheck,
+            'loc'                 => $locData,
+            'client_company_name' => $clientCompanyName === '' ? null : $clientCompanyName,
+        ];
+    }
+
+    public function storeJob(): void {
+        $this->requireRole(ROLE_RECRUITER); if (!$this->validateCsrf()) return;
+        if (!Session::isLoggedIn()) return;
+        if (class_exists('TeamAccessService') && !TeamAccessService::hasPermission((int)Session::userId(), 'manage_jobs')) {
+            $this->flash('error', 'Your team role does not have permission to post or edit jobs.');
+            $this->redirect(url('/recruiter/jobs'));
+            return;
+        }
+        $db = getDB();
+
+        // Enforce subscription posting limits (scoped to active subscription period)
+        $quota = $this->enforceJobPostingQuota();
+        if ($quota === null) {
+            return;
+        }
+
+        $parsed = $this->parseJobMutationRequest('onsite', 'full_time', '/recruiter/jobs/create');
+        if ($parsed === null) {
+            return;
+        }
+        $workType = $parsed['form']['work_type'];
+        $jobType = $parsed['form']['job_type'];
+        $locData = $parsed['loc'];
+        $clientCompanyName = $parsed['client_company_name'];
+
+        $company = (new Company())->getByRecruiterId(Session::userId());
+        if (!$company) { $this->flash('error', 'Please set up your company profile first.'); $this->redirect(url('/recruiter/company')); return; }
+        if ($this->isCompanySuspendedOrInactive($company)) {
+            $this->flash('error', 'Your company profile is currently deactivated or suspended. You cannot post jobs.');
+            $this->redirect(url('/recruiter/dashboard'));
+            return;
+        }
+
+        $baseSlug = slugify($this->input('title'));
+        $slug = $baseSlug . '-' . uniqid();
+        $slugCheck = $db->prepare("SELECT 1 FROM jobs WHERE slug = ? LIMIT 1");
+        $slugCheck->execute([$slug]);
+        while ($slugCheck->fetch()) {
+            $slug = $baseSlug . '-' . bin2hex(random_bytes(4));
+            $slugCheck->execute([$slug]);
+        }
+
+        $initialStatus = 'pending_review';
+        if ($this->getKycStatus() !== 'approved') {
+            $initialStatus = 'draft';
+        } elseif ($this->input('action') === 'draft') {
+            $initialStatus = 'draft';
+        }
+
+        $db->beginTransaction();
+        try {
+            // Serialize concurrent job creation attempts for this user
+            $db->prepare("SELECT id FROM users WHERE id = :uid FOR UPDATE")->execute(['uid' => Session::userId()]);
+
+            // Guard against rapid duplicate double-click submissions:
+            // Check if this recruiter just posted a job with the exact same title within the last 10 seconds
+            $dupCheck = $db->prepare("
+                SELECT id FROM jobs 
+                WHERE recruiter_id = :uid AND title = :title AND created_at >= (NOW() - INTERVAL 10 SECOND)
+                LIMIT 1
+            ");
+            $dupCheck->execute(['uid' => Session::userId(), 'title' => $this->input('title')]);
+            $existingJobId = $dupCheck->fetchColumn();
+            if ($existingJobId) {
+                $db->commit();
+                $this->flash('warning', 'Your job posting has already been received.');
+                $this->redirect(url('/recruiter/jobs'));
+                return;
+            }
+
+            // Re-verify quota inside transaction with row-level locking to prevent mid-posting expiry or quota races
+            if (!empty($quota['has_active_sub']) && !empty($quota['sub']['id'])) {
+                $subLock = $db->prepare("SELECT id, jobs_posted, status, ends_at FROM user_subscriptions WHERE id = :id FOR UPDATE");
+                $subLock->execute(['id' => $quota['sub']['id']]);
+                $curSub = $subLock->fetch();
+                $subIsLive = $curSub && ($curSub['status'] ?? '') === 'active' && strtotime((string)($curSub['ends_at'] ?? '')) > time();
+                if (!$subIsLive) {
+                    $db->rollBack();
+                    $this->flash('error', 'Your subscription plan expired while completing the form. Your draft is saved locally—please renew a plan and submit again.');
+                    $this->redirect(url('/recruiter/plans'));
+                    return;
+                }
+                if ($quota['limit_jobs'] !== null && (int)$curSub['jobs_posted'] >= $quota['limit_jobs']) {
+                    $db->rollBack();
+                    $this->flash('error', "Your plan posting limit has been reached. Please upgrade to post more jobs.");
+                    $this->redirect(url('/recruiter/plans'));
+                    return;
+                }
+            } else {
+                // Free tier: re-verify active/published jobs count inside locked transaction
+                $freePlanStmt = $db->query("SELECT * FROM subscription_plans WHERE price = 0 AND is_active = 1 AND deleted_at IS NULL LIMIT 1");
+                $freePlan = $freePlanStmt->fetch();
+                $freeLimit = $freePlan ? (($freePlan['job_post_limit'] === null) ? null : (int)$freePlan['job_post_limit']) : 3;
+                if ($freeLimit !== null) {
+                    $freeCountStmt = $db->prepare("SELECT COUNT(*) as c FROM jobs WHERE recruiter_id = :uid AND status IN ('active', 'published')");
+                    $freeCountStmt->execute(['uid' => Session::userId()]);
+                    if ((int)$freeCountStmt->fetch()['c'] >= $freeLimit) {
+                        $db->rollBack();
+                        $this->flash('error', "Your free plan posting limit ({$freeLimit} jobs) has been reached. Please upgrade your plan to post more.");
+                        $this->redirect(url('/recruiter/plans'));
+                        return;
+                    }
+                }
+            }
+
+            $jobPayload = array_merge(
+                $this->buildControllerJobPayload($locData, $workType, $jobType, $clientCompanyName),
+                [
+                    'company_id'      => $company['id'],
+                    'client_verified' => 0,
+                    'recruiter_id'    => Session::userId(),
+                    'slug'            => $slug,
+                    'views_count'     => 0,
+                    'status'          => $initialStatus,
+                ]
+            );
+            $jobId = (new Job())->create($jobPayload);
+
+            // Auto-persist company details & recruiter contact if previously empty
+            $postedCompAddr = trim($this->input('company_address', ''));
+            if (!empty($postedCompAddr) && empty($company['address'])) {
+                $db->prepare("UPDATE companies SET address = :addr WHERE id = :cid")->execute([
+                    'addr' => \App\Core\Crypto::encryptField($postedCompAddr, 'companies.address', false),
+                    'cid'  => $company['id']
+                ]);
+            }
+            $postedCompPhone = trim($this->input('contact_phone', ''));
+            if (!empty($postedCompPhone)) {
+                $encRpPhone = \App\Core\Crypto::encryptField($postedCompPhone, 'recruiter_profiles.phone', false);
+                $db->prepare("UPDATE recruiter_profiles SET phone = COALESCE(NULLIF(phone, ''), :phone) WHERE user_id = :uid")->execute([
+                    'phone' => $encRpPhone,
+                    'uid'   => Session::userId()
+                ]);
+                $recUserRow = (new User())->findById((int)Session::userId());
+                if ($recUserRow && empty($recUserRow['mobile'])) {
+                    (new User())->update((int)Session::userId(), ['mobile' => $postedCompPhone]);
+                }
+            }
+            $questions = $_POST['questions'] ?? [];
+            if (!empty($questions) && is_array($questions) && $jobId) {
+                JobMutationService::syncScreeningQuestions($db, (int)$jobId, $questions, false);
+            }
+            
+            // Notify admins about new job posting
+            if ($jobId) {
+                $userName = Session::get('user_name', 'A recruiter');
+                (new Notification())->sendToAdmins(
+                    'New Job Posted',
+                    $userName . ' posted a new job: "' . $this->input('title') . '"',
+                    'new_job',
+                    url('/admin/jobs'),
+                    'fa-briefcase'
+                );
+            }
+            
+            // Increment active subscription jobs_posted counter with atomic boundary verification
+            if (!empty($quota['has_active_sub']) && !empty($quota['sub']['id'])) {
+                if ($quota['limit_jobs'] !== null) {
+                    $updSub = $db->prepare("UPDATE user_subscriptions SET jobs_posted = jobs_posted + 1 WHERE id = :id AND jobs_posted < :limit");
+                    $updSub->execute(['id' => $quota['sub']['id'], 'limit' => $quota['limit_jobs']]);
+                    if ($updSub->rowCount() === 0) {
+                        $db->rollBack();
+                        $this->flash('error', "Your plan posting limit has been reached. Please upgrade to post more jobs.");
+                        $this->redirect(url('/recruiter/plans'));
+                        return;
+                    }
+                } else {
+                    $db->prepare("UPDATE user_subscriptions SET jobs_posted = jobs_posted + 1 WHERE id = ?")->execute([$quota['sub']['id']]);
+                }
+            }
+
+            $db->commit();
+            if ($jobId && class_exists('CacheInvalidator')) {
+                CacheInvalidator::onJobMutated((int)$jobId);
+            }
+            if ($jobId && $this->getKycStatus() === 'approved' && getSetting('require_job_approval', '1') !== '1' && class_exists('JobAlertService')) {
+                JobAlertService::dispatchJobAlerts((int)$jobId);
+            }
+        } catch (\Throwable $e) {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+            error_log("Failed to create job: " . $e->getMessage());
+            $this->flash('error', 'An error occurred while posting the job. Please try again.');
+            $this->redirect(url('/recruiter/jobs/create'));
+            return;
+        }
+
+        JobMutationService::invalidateJobCaches((int) $jobId);
+        if (class_exists('SeoService')) {
+            try { \SeoService::onJobChanged((int)$jobId, 'create'); } catch (\Throwable $e) { error_log('[RecruiterJobTrait] SeoService::onJobChanged(create) failed for job #' . (int)$jobId . ': ' . $e->getMessage()); }
+        }
+
+        $isKycPending = $this->getKycStatus() !== 'approved';
+        logActivity('job_posted', "Job posted: " . $this->input('title'), 'job', $jobId);
+        if ($isKycPending) {
+            $this->flash('warning', 'Job saved as draft. Complete company KYC verification to submit it for admin review!');
+        } elseif ($initialStatus === 'draft') {
+            $this->flash('success', 'Job saved as draft.');
+        } else {
+            $this->flash('success', 'Job submitted for admin review! Once approved, it will become visible to candidates.');
+        }
+        $this->redirect(url('/recruiter/jobs'));
+    }
+    
+    public function editJob(string $id): void {
+        $ctx = $this->authorizeManagedJobAccess((int) $id, false, 'Job not found.');
+        if ($ctx === null) return;
+        $job = $ctx['job'];
+        
+        $db = getDB();
+        $qStmt = $db->prepare("SELECT * FROM screening_questions WHERE job_id = ? ORDER BY sort_order ASC, id ASC");
+        $qStmt->execute([(int) $id]);
+        $screeningQuestions = $qStmt->fetchAll();
+        
+        $userMobile = Session::get('user_mobile') ?: ((new User())->find(Session::userId())['mobile'] ?? '');
+        $this->view('recruiter.post-job', [
+            'pageTitle' => 'Edit Job', 'job' => $job, 'isEdit' => true,
+            'categories' => (new Category())->getActive(),
+            'screeningQuestions' => $screeningQuestions,
+            'company' => (new Company())->getByRecruiterId(Session::userId()),
+            'userMobile' => $userMobile
+        ], 'dashboard');
+    }
+    
+    public function updateJob(string $id): void {
+        $ctx = $this->authorizeManagedJobAccess((int) $id, true);
+        if ($ctx === null) return;
+        $jobModel = $ctx['model'];
+        $job = $ctx['job'];
+
+        $parsed = $this->parseJobMutationRequest(
+            (string)($job['work_type'] ?? 'onsite'),
+            (string)($job['job_type'] ?? 'full_time'),
+            '/recruiter/jobs/edit/' . $id
+        );
+        if ($parsed === null) {
+            return;
+        }
+        $updateWorkType = $parsed['form']['work_type'];
+        $updateJobType = $parsed['form']['job_type'];
+        $locData = $parsed['loc'];
+        $clientCompanyName = $parsed['client_company_name'];
+
+        $newStatus = $job['status'];
+        $isMajorEdit = false;
+        if ($this->getKycStatus() !== 'approved') {
+            $newStatus = 'draft';
+        } elseif ($job['status'] === 'active') {
+            $cleanOldTitle = trim(strip_tags($job['title'] ?? ''));
+            $cleanNewTitle = trim(strip_tags($this->input('title', '')));
+            $oldCatId = (int)($job['category_id'] ?? 0);
+            $newCatId = (int)($this->input('category_id') ?? 0);
+            $oldClient = trim($job['client_company_name'] ?? '');
+            $newClient = trim($clientCompanyName ?? '');
+
+            // Re-trigger review if core job details changed to prevent bait-and-switch
+            if ($cleanOldTitle !== $cleanNewTitle || $oldCatId !== $newCatId || $oldClient !== $newClient) {
+                $isMajorEdit = true;
+                $newStatus = 'pending_review';
+            }
+        }
+
+        $db = getDB();
+        $db->beginTransaction();
+        try {
+            $updatePayload = array_merge(
+                $this->buildControllerJobPayload($locData, $updateWorkType, $updateJobType, $clientCompanyName),
+                ['status' => $newStatus]
+            );
+            $jobModel->update((int) $id, $updatePayload);
+
+            // Preserve existing screening questions & candidate screening_answers unless the editor explicitly submitted the questions section
+            $questionsSubmitted = array_key_exists('questions_submitted', $_POST) || array_key_exists('questions', $_POST);
+            if ($questionsSubmitted) {
+                JobMutationService::syncScreeningQuestions($db, (int) $id, (array)($_POST['questions'] ?? []), true);
+            } else {
+                $cntStmt = $db->prepare("SELECT COUNT(*) FROM screening_questions WHERE job_id = ?");
+                $cntStmt->execute([(int) $id]);
+                $hasScreening = ((int)$cntStmt->fetchColumn()) > 0;
+                $db->prepare("UPDATE jobs SET has_screening = :hs WHERE id = :id")->execute(['hs' => $hasScreening ? 1 : 0, 'id' => (int) $id]);
+            }
+
+            $db->commit();
+            if ((int) $id > 0 && class_exists('CacheInvalidator')) {
+                CacheInvalidator::onJobMutated((int) $id);
+            }
+            if ((int) $id > 0 && $this->getKycStatus() === 'approved' && getSetting('require_job_approval', '1') !== '1' && class_exists('JobAlertService')) {
+                JobAlertService::dispatchJobAlerts((int) $id);
+            }
+        } catch (\Throwable $e) {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+            error_log("Failed to update job: " . $e->getMessage());
+            $this->flash('error', 'An error occurred while updating the job. Please try again.');
+            $this->redirect(url('/recruiter/jobs/edit/' . $id));
+            return;
+        }
+
+        JobMutationService::invalidateJobCaches((int) $id, $job['slug'] ?? null);
+        if (class_exists('JobMatchService')) {
+            JobMatchService::invalidateJob((int) $id);
+        }
+        if (class_exists('SeoService')) {
+            try { \SeoService::onJobChanged((int) $id, 'update'); } catch (\Throwable $e) { error_log('[RecruiterJobTrait] SeoService::onJobChanged(update) failed for job #' . (int)$id . ': ' . $e->getMessage()); }
+        }
+
+        if ($isMajorEdit) {
+            $this->flash('info', 'Job updated. Because major details were modified, the job has been resubmitted for admin review before republishing.');
+        } else {
+            $this->flash('success', 'Job updated successfully!');
+        }
+        $this->redirect(url('/recruiter/jobs'));
+    }
+
+    public function toggleJob(string $id): void {
+        $ctx = $this->authorizeManagedJobAccess((int) $id, true);
+        if ($ctx === null) return;
+        $jobModel = $ctx['model'];
+        $job = $ctx['job'];
+
+        if ($this->getKycStatus() !== 'approved') {
+            $this->flash('error', 'Please complete your company KYC verification to manage job visibility.');
+            $this->redirect(url('/recruiter/jobs'));
+            return;
+        }
+
+        // Strict state transitions: only active <-> paused allowed
+        if (in_array($job['status'], ['draft', 'pending_review', 'rejected', 'removed', 'expired'], true)) {
+            $statusLabels = [
+                'draft' => 'Draft jobs must be submitted and reviewed before they can be activated.',
+                'pending_review' => 'This job is currently pending admin review.',
+                'rejected' => 'This job was rejected by admin and cannot be published.',
+                'removed' => 'This job has been removed.',
+                'expired' => 'This job has expired. Please extend the application deadline first.'
+            ];
+            $this->flash('error', $statusLabels[$job['status']]);
+            $this->redirect(url('/recruiter/jobs'));
+            return;
+        }
+
+        $newStatus = $job['status'] === 'active' ? 'paused' : 'active';
+        $jobModel->update((int) $id, ['status' => $newStatus]);
+        if ($newStatus === 'active' && class_exists('JobAlertService')) {
+            JobAlertService::dispatchJobAlerts((int) $id);
+        }
+        AdMarketplaceService::cascadeJobStateChange((int)$id, $newStatus);
+        JobMutationService::invalidateJobCaches((int) $id, $job['slug'] ?? null);
+        if (class_exists('SeoService')) {
+            try { \SeoService::onJobChanged((int) $id, $newStatus === 'active' ? 'update' : 'delete'); } catch (\Throwable $e) { error_log('[RecruiterJobTrait] SeoService::onJobChanged(toggle) failed for job #' . (int)$id . ': ' . $e->getMessage()); }
+        }
+        $this->flash('success', "Job status changed to {$newStatus}.");
+        $this->redirect(url('/recruiter/jobs'));
+    }
+
+    /**
+     * Clone an existing job listing (including screening questions) into a safe draft copy.
+     */
+    public function duplicateJob(string $id): void {
+        $ctx = $this->authorizeManagedJobAccess((int) $id, true);
+        if ($ctx === null) return;
+        $jobModel = $ctx['model'];
+        $job = $ctx['job'];
+
+        $db = getDB();
+        $db->beginTransaction();
+        try {
+            $baseTitle = 'Copy of ' . trim((string)($job['title'] ?? 'Untitled Job'));
+            $copyTitle = mb_substr($baseTitle, 0, 190);
+            $newSlug = slugify($copyTitle) . '-' . bin2hex(random_bytes(3));
+            $deadline = !empty($job['deadline']) && strtotime((string)$job['deadline']) >= strtotime(date('Y-m-d'))
+                ? (string)$job['deadline']
+                : date('Y-m-d', strtotime('+30 days'));
+
+            $payload = [
+                'company_id'          => $job['company_id'],
+                'client_company_name' => $job['client_company_name'] ?? null,
+                'client_verified'     => 0,
+                'recruiter_id'        => (int)Session::userId(),
+                'title'               => $copyTitle,
+                'slug'                => $newSlug,
+                'description'         => $job['description'] ?? '',
+                'source_type'         => 'manual',
+                'requirements'        => $job['requirements'] ?? null,
+                'responsibilities'    => $job['responsibilities'] ?? null,
+                'category_id'         => $job['category_id'] ?? null,
+                'location_text'       => $job['location_text'] ?? null,
+                'city'                => $job['city'] ?? null,
+                'pincode'             => $job['pincode'] ?? null,
+                'state_id'            => $job['state_id'] ?? null,
+                'district_id'         => $job['district_id'] ?? null,
+                'taluka_id'           => $job['taluka_id'] ?? null,
+                'village_id'          => $job['village_id'] ?? null,
+                'salary_min'          => $job['salary_min'] ?? null,
+                'salary_max'          => $job['salary_max'] ?? null,
+                'salary_display'      => $job['salary_display'] ?? null,
+                'experience_min'      => $job['experience_min'] ?? null,
+                'experience_max'      => $job['experience_max'] ?? null,
+                'work_type'           => $job['work_type'] ?? 'onsite',
+                'job_type'            => $job['job_type'] ?? 'full_time',
+                'skills_required'     => $job['skills_required'] ?? null,
+                'qualification'       => $job['qualification'] ?? null,
+                'vacancies'           => $job['vacancies'] ?? 1,
+                'status'              => 'draft',
+                'is_featured'         => 0,
+                'is_urgent'           => (int)($job['is_urgent'] ?? 0),
+                'is_walk_in'          => (int)($job['is_walk_in'] ?? 0),
+                'has_screening'       => (int)($job['has_screening'] ?? 0),
+                'benefits'            => $job['benefits'] ?? null,
+                'whatsapp_number'     => $job['whatsapp_number'] ?? null,
+                'apply_url'           => $job['apply_url'] ?? null,
+                'deadline'            => $deadline,
+                'views_count'         => 0,
+                'applications_count'  => 0,
+            ];
+
+            $newJobId = $jobModel->create($payload);
+            if ($newJobId > 0) {
+                $sqStmt = $db->prepare("SELECT question_text, question_type, options, is_required, sort_order FROM screening_questions WHERE job_id = ? ORDER BY sort_order ASC, id ASC");
+                $sqStmt->execute([(int)$id]);
+                $sqRows = $sqStmt->fetchAll(\PDO::FETCH_ASSOC);
+                if (!empty($sqRows)) {
+                    $insSq = $db->prepare("INSERT INTO screening_questions (job_id, question_text, question_type, options, is_required, sort_order) VALUES (?, ?, ?, ?, ?, ?)");
+                    foreach ($sqRows as $sq) {
+                        $insSq->execute([
+                            $newJobId,
+                            $sq['question_text'],
+                            $sq['question_type'] ?? 'text',
+                            $sq['options'] ?? null,
+                            (int)($sq['is_required'] ?? 1),
+                            (int)($sq['sort_order'] ?? 0),
+                        ]);
+                    }
+                }
+            }
+            $db->commit();
+            if ($newJobId > 0) {
+                logActivity('job_duplicated', "Duplicated job #{$id} to draft #{$newJobId}", 'job', $newJobId);
+                $this->flash('success', 'Job duplicated as a draft! Review and publish when ready.');
+                $this->redirect(url('/recruiter/jobs/edit/' . $newJobId));
+                return;
+            }
+        } catch (\Throwable $e) {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+            error_log('RecruiterJobTrait::duplicateJob failed: ' . $e->getMessage());
+        }
+
+        $this->flash('error', 'Failed to duplicate job listing. Please try again.');
+        $this->redirect(url('/recruiter/jobs'));
+    }
+}

@@ -1,0 +1,26 @@
+[
+    {
+        "id": 36,
+        "name": "AutoPin Village",
+        "pincode": "413713",
+        "taluka_id": 846,
+        "district_id": 3,
+        "state_id": 1
+    },
+    {
+        "id": 37,
+        "name": "ManualPin Village",
+        "pincode": "",
+        "taluka_id": 846,
+        "district_id": 3,
+        "state_id": 1
+    },
+    {
+        "id": 31,
+        "name": "Test Village 101",
+        "pincode": "",
+        "taluka_id": 846,
+        "district_id": 3,
+        "state_id": 1
+    }
+]

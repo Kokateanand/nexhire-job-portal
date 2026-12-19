@@ -1,0 +1,57 @@
+[
+    {
+        "id": 835,
+        "name": "Astaranga",
+        "parent_id": 458
+    },
+    {
+        "id": 836,
+        "name": "Brahmagiri",
+        "parent_id": 458
+    },
+    {
+        "id": 837,
+        "name": "Delanga",
+        "parent_id": 458
+    },
+    {
+        "id": 838,
+        "name": "Gop",
+        "parent_id": 458
+    },
+    {
+        "id": 839,
+        "name": "Kakatpur",
+        "parent_id": 458
+    },
+    {
+        "id": 840,
+        "name": "Kanas",
+        "parent_id": 458
+    },
+    {
+        "id": 841,
+        "name": "Konark",
+        "parent_id": 458
+    },
+    {
+        "id": 842,
+        "name": "Krushnaprasad",
+        "parent_id": 458
+    },
+    {
+        "id": 843,
+        "name": "Nimapara",
+        "parent_id": 458
+    },
+    {
+        "id": 844,
+        "name": "Puri",
+        "parent_id": 458
+    },
+    {
+        "id": 845,
+        "name": "Satyabadi",
+        "parent_id": 458
+    }
+]

@@ -1,0 +1,37 @@
+[
+    {
+        "id": 404,
+        "name": "H.D. Kote",
+        "parent_id": 267
+    },
+    {
+        "id": 405,
+        "name": "Hunsur",
+        "parent_id": 267
+    },
+    {
+        "id": 406,
+        "name": "K.R. Nagar",
+        "parent_id": 267
+    },
+    {
+        "id": 407,
+        "name": "Mysuru",
+        "parent_id": 267
+    },
+    {
+        "id": 408,
+        "name": "Nanjangud",
+        "parent_id": 267
+    },
+    {
+        "id": 409,
+        "name": "Periyapatna",
+        "parent_id": 267
+    },
+    {
+        "id": 410,
+        "name": "T. Narasipur",
+        "parent_id": 267
+    }
+]

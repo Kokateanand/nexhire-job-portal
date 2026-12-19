@@ -1,0 +1,57 @@
+# Secrets & environment files
+.env
+.env.*
+!.env.example
+*.env
+hostinger_env.env
+*.key
+*.pem
+*.cert
+*.secret
+credentials.json
+service-account.json
+.keys/
+
+# Writable runtime state, logs, caches, sessions, and backups
+writable/*
+!writable/.htaccess
+!writable/index.html
+
+# Uploaded user files (keep only Apache .htaccess guards)
+public/uploads/*
+!public/uploads/.htaccess
+public/uploads/*/*
+!public/uploads/*/.htaccess
+
+# Dependencies & package artifacts
+vendor/
+node_modules/
+!composer.lock
+!package-lock.json
+
+# Generated build, deploy, test, and QA artifacts
+hostinger_live/
+deploy_output/
+playwright-report/
+test-results/
+qa-report/
+scratch/
+update_packages/
+scripts/update_baselines/
+public/sitemap*.xml
+public/llms.txt
+*.zip
+*.tar.gz
+*.sqlite
+*.db
+*.log
+*.sql.gz
+*.lock
+!composer.lock
+!package-lock.json
+
+# Editor / AI workspace metadata
+.gemini/
+.idea/
+.vscode/
+fetchColumn()

@@ -1,0 +1,47 @@
+[
+    {
+        "id": 272,
+        "name": "Chiplun",
+        "parent_id": 369
+    },
+    {
+        "id": 273,
+        "name": "Dapoli",
+        "parent_id": 369
+    },
+    {
+        "id": 274,
+        "name": "Guhagar",
+        "parent_id": 369
+    },
+    {
+        "id": 275,
+        "name": "Khed",
+        "parent_id": 369
+    },
+    {
+        "id": 276,
+        "name": "Lanja",
+        "parent_id": 369
+    },
+    {
+        "id": 277,
+        "name": "Mandangad",
+        "parent_id": 369
+    },
+    {
+        "id": 278,
+        "name": "Rajapur",
+        "parent_id": 369
+    },
+    {
+        "id": 279,
+        "name": "Ratnagiri",
+        "parent_id": 369
+    },
+    {
+        "id": 280,
+        "name": "Sangameshwar",
+        "parent_id": 369
+    }
+]

@@ -1,0 +1,57 @@
+[
+    {
+        "id": 505,
+        "name": "Amer",
+        "parent_id": 500
+    },
+    {
+        "id": 506,
+        "name": "Bassi",
+        "parent_id": 500
+    },
+    {
+        "id": 507,
+        "name": "Chaksu",
+        "parent_id": 500
+    },
+    {
+        "id": 508,
+        "name": "Jaipur North",
+        "parent_id": 500
+    },
+    {
+        "id": 509,
+        "name": "Jaipur South",
+        "parent_id": 500
+    },
+    {
+        "id": 510,
+        "name": "Kotputli",
+        "parent_id": 500
+    },
+    {
+        "id": 511,
+        "name": "Phagi",
+        "parent_id": 500
+    },
+    {
+        "id": 512,
+        "name": "Sambhar",
+        "parent_id": 500
+    },
+    {
+        "id": 513,
+        "name": "Sanganer",
+        "parent_id": 500
+    },
+    {
+        "id": 514,
+        "name": "Shahpura",
+        "parent_id": 500
+    },
+    {
+        "id": 515,
+        "name": "Viratnagar",
+        "parent_id": 500
+    }
+]

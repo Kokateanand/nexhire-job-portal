@@ -1,0 +1,262 @@
+/*! NexHire Job & Category Card Styles (Per-Page Bundle) */
+/* ============================================
+   Job Cards
+   ============================================ */
+.job-card {
+    background: var(--glass-bg);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    border: var(--glass-border);
+    border-radius: var(--radius-xl);
+    padding: 24px;
+    transition: all var(--transition-base);
+    position: relative;
+    overflow: hidden;
+}
+
+.job-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--primary), var(--accent));
+    opacity: 0;
+    transition: opacity var(--transition-base);
+}
+
+.job-card:hover {
+    background: var(--bg-glass-hover);
+    border-color: var(--border-light);
+    box-shadow: var(--shadow-glow);
+    transform: translateY(-4px);
+}
+
+.job-card:hover::before {
+    opacity: 1;
+}
+
+.job-card-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+    margin-bottom: 16px;
+}
+
+.job-card-logo {
+    width: 48px;
+    height: 48px;
+    border-radius: var(--radius-md);
+    background: var(--bg-glass);
+    border: 1px solid var(--border-color);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    color: var(--primary);
+    overflow: hidden;
+    flex-shrink: 0;
+}
+
+.job-card-logo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.job-card-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.job-card-title {
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-bottom: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.job-card-company {
+    font-size: 13px;
+    color: var(--text-secondary);
+}
+
+.job-card-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+}
+
+.job-tag {
+    padding: 4px 10px;
+    font-size: 12px;
+    font-weight: 500;
+    border-radius: 20px;
+    background: var(--bg-glass);
+    border: 1px solid var(--border-color);
+    color: var(--text-secondary);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.job-tag i {
+    font-size: 11px;
+}
+
+.job-card-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 16px;
+    border-top: 1px solid var(--border-color);
+}
+
+.job-card-salary {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--accent);
+}
+
+.job-card-date {
+    font-size: 12px;
+    color: var(--text-muted);
+}
+
+.job-card-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.job-save-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: var(--radius-full);
+    background: var(--bg-glass);
+    border: 1px solid var(--border-color);
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all var(--transition-fast);
+}
+
+.job-save-btn:hover,
+.job-save-btn.saved {
+    color: var(--danger);
+    border-color: var(--danger);
+    background: rgba(239, 68, 68, 0.1);
+}
+
+/* Featured, Urgent and Sponsored badges */
+.badge-featured,
+.badge-urgent,
+.sponsored-badge {
+    padding: 3px 9px;
+    font-size: 10px;
+    font-weight: 700;
+    border-radius: 20px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+    flex-shrink: 0;
+    line-height: 1.4;
+}
+
+.badge-featured {
+    background: linear-gradient(135deg, var(--warning), #E28A00);
+    color: white;
+}
+
+.badge-urgent {
+    background: linear-gradient(135deg, var(--danger), #DC2626);
+    color: white;
+}
+
+/* Fallback protection for legacy cards with direct child badge */
+.job-card>.badge-featured,
+.job-card>.badge-urgent,
+.job-card>.sponsored-badge {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+}
+
+.job-card:has(> .badge-featured, > .badge-urgent, > .sponsored-badge) .job-card-header {
+    padding-right: 90px;
+}
+
+.job-title-link {
+    color: var(--text-primary);
+    text-decoration: none;
+    transition: color var(--transition-fast);
+}
+
+.job-title-link:hover,
+.job-title-link:focus {
+    color: var(--primary);
+    text-decoration: underline;
+}
+
+/* ============================================
+   Category Cards
+   ============================================ */
+.category-card {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 20px;
+    background: var(--glass-bg);
+    border: var(--glass-border);
+    border-radius: var(--radius-lg);
+    transition: all var(--transition-base);
+    cursor: pointer;
+    text-decoration: none;
+}
+
+.category-card:hover {
+    background: var(--bg-glass-hover);
+    border-color: var(--primary);
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-glow);
+}
+
+.category-icon {
+    width: 50px;
+    height: 50px;
+    border-radius: var(--radius-md);
+    background: linear-gradient(135deg, rgba(108, 99, 255, 0.15), rgba(0, 217, 165, 0.1));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    color: var(--primary);
+    transition: all var(--transition-base);
+}
+
+.category-card:hover .category-icon {
+    background: linear-gradient(135deg, var(--primary), var(--accent));
+    color: white;
+}
+
+.category-name {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.category-count {
+    font-size: 13px;
+    color: var(--text-muted);
+}
+

@@ -1,0 +1,12 @@
+[
+    {
+        "id": 2,
+        "name": "Karnataka",
+        "parent_id": 1
+    },
+    {
+        "id": 1,
+        "name": "Maharashtra",
+        "parent_id": 1
+    }
+]

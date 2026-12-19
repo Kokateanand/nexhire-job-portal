@@ -1,0 +1,4 @@
+/* Extracted from app/Views/admin/cms/blogs_index.php */
+.table-row-hover:hover {
+    background: rgba(255,255,255,0.02);
+}

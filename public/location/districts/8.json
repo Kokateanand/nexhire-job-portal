@@ -1,0 +1,112 @@
+[
+    {
+        "id": 188,
+        "name": "Ambala",
+        "parent_id": 8
+    },
+    {
+        "id": 189,
+        "name": "Bhiwani",
+        "parent_id": 8
+    },
+    {
+        "id": 190,
+        "name": "Charkhi Dadri",
+        "parent_id": 8
+    },
+    {
+        "id": 191,
+        "name": "Faridabad",
+        "parent_id": 8
+    },
+    {
+        "id": 192,
+        "name": "Fatehabad",
+        "parent_id": 8
+    },
+    {
+        "id": 193,
+        "name": "Gurugram",
+        "parent_id": 8
+    },
+    {
+        "id": 194,
+        "name": "Hisar",
+        "parent_id": 8
+    },
+    {
+        "id": 195,
+        "name": "Jhajjar",
+        "parent_id": 8
+    },
+    {
+        "id": 196,
+        "name": "Jind",
+        "parent_id": 8
+    },
+    {
+        "id": 197,
+        "name": "Kaithal",
+        "parent_id": 8
+    },
+    {
+        "id": 198,
+        "name": "Karnal",
+        "parent_id": 8
+    },
+    {
+        "id": 199,
+        "name": "Kurukshetra",
+        "parent_id": 8
+    },
+    {
+        "id": 200,
+        "name": "Mahendragarh",
+        "parent_id": 8
+    },
+    {
+        "id": 201,
+        "name": "Nuh",
+        "parent_id": 8
+    },
+    {
+        "id": 202,
+        "name": "Palwal",
+        "parent_id": 8
+    },
+    {
+        "id": 203,
+        "name": "Panchkula",
+        "parent_id": 8
+    },
+    {
+        "id": 204,
+        "name": "Panipat",
+        "parent_id": 8
+    },
+    {
+        "id": 205,
+        "name": "Rewari",
+        "parent_id": 8
+    },
+    {
+        "id": 206,
+        "name": "Rohtak",
+        "parent_id": 8
+    },
+    {
+        "id": 207,
+        "name": "Sirsa",
+        "parent_id": 8
+    },
+    {
+        "id": 208,
+        "name": "Sonipat",
+        "parent_id": 8
+    },
+    {
+        "id": 209,
+        "name": "Yamunanagar",
+        "parent_id": 8
+    }
+]

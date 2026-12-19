@@ -1,0 +1,42 @@
+[
+    {
+        "id": 134,
+        "name": "Ambad",
+        "parent_id": 355
+    },
+    {
+        "id": 135,
+        "name": "Badnapur",
+        "parent_id": 355
+    },
+    {
+        "id": 136,
+        "name": "Bhokardan",
+        "parent_id": 355
+    },
+    {
+        "id": 137,
+        "name": "Ghansawangi",
+        "parent_id": 355
+    },
+    {
+        "id": 138,
+        "name": "Jafferabad",
+        "parent_id": 355
+    },
+    {
+        "id": 139,
+        "name": "Jalna",
+        "parent_id": 355
+    },
+    {
+        "id": 140,
+        "name": "Mantha",
+        "parent_id": 355
+    },
+    {
+        "id": 141,
+        "name": "Partur",
+        "parent_id": 355
+    }
+]

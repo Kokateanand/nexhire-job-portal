@@ -1,0 +1,42 @@
+[
+    {
+        "id": 106,
+        "name": "Amgaon",
+        "parent_id": 352
+    },
+    {
+        "id": 107,
+        "name": "Arjuni Morgaon",
+        "parent_id": 352
+    },
+    {
+        "id": 108,
+        "name": "Deori",
+        "parent_id": 352
+    },
+    {
+        "id": 109,
+        "name": "Gondia",
+        "parent_id": 352
+    },
+    {
+        "id": 110,
+        "name": "Goregaon",
+        "parent_id": 352
+    },
+    {
+        "id": 111,
+        "name": "Sadak Arjuni",
+        "parent_id": 352
+    },
+    {
+        "id": 112,
+        "name": "Salekasa",
+        "parent_id": 352
+    },
+    {
+        "id": 113,
+        "name": "Tirora",
+        "parent_id": 352
+    }
+]

@@ -1,0 +1,2 @@
+external_id,title,company_name,recruiter_email,location,city,state,category,salary_min,salary_max,work_type,job_type,status,description,requirements
+AUD-F9-001,Flow9 Batch Imported Engineer,Audit Approved Corp,audit_recruiter_approved@local.test,"Pune, Maharashtra",Pune,Maharashtra,Software Engineering,1000000,1500000,remote,full_time,active,Imported batch job test description for Flow 9 QA.,3+ years PHP

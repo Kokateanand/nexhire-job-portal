@@ -1,0 +1,62 @@
+[
+    {
+        "id": 210,
+        "name": "Bilaspur",
+        "parent_id": 9
+    },
+    {
+        "id": 211,
+        "name": "Chamba",
+        "parent_id": 9
+    },
+    {
+        "id": 212,
+        "name": "Hamirpur",
+        "parent_id": 9
+    },
+    {
+        "id": 213,
+        "name": "Kangra",
+        "parent_id": 9
+    },
+    {
+        "id": 214,
+        "name": "Kinnaur",
+        "parent_id": 9
+    },
+    {
+        "id": 215,
+        "name": "Kullu",
+        "parent_id": 9
+    },
+    {
+        "id": 216,
+        "name": "Lahaul and Spiti",
+        "parent_id": 9
+    },
+    {
+        "id": 217,
+        "name": "Mandi",
+        "parent_id": 9
+    },
+    {
+        "id": 218,
+        "name": "Shimla",
+        "parent_id": 9
+    },
+    {
+        "id": 219,
+        "name": "Sirmaur",
+        "parent_id": 9
+    },
+    {
+        "id": 220,
+        "name": "Solan",
+        "parent_id": 9
+    },
+    {
+        "id": 221,
+        "name": "Una",
+        "parent_id": 9
+    }
+]

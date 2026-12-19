@@ -1,0 +1,47 @@
+[
+    {
+        "id": 35,
+        "name": "Aurangabad",
+        "parent_id": 345
+    },
+    {
+        "id": 36,
+        "name": "Gangapur",
+        "parent_id": 345
+    },
+    {
+        "id": 37,
+        "name": "Kannad",
+        "parent_id": 345
+    },
+    {
+        "id": 38,
+        "name": "Khuldabad",
+        "parent_id": 345
+    },
+    {
+        "id": 39,
+        "name": "Paithan",
+        "parent_id": 345
+    },
+    {
+        "id": 40,
+        "name": "Phulambri",
+        "parent_id": 345
+    },
+    {
+        "id": 41,
+        "name": "Silod",
+        "parent_id": 345
+    },
+    {
+        "id": 42,
+        "name": "Soegaon",
+        "parent_id": 345
+    },
+    {
+        "id": 43,
+        "name": "Vaijapur",
+        "parent_id": 345
+    }
+]

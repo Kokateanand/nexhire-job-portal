@@ -1,0 +1,77 @@
+[
+    {
+        "id": 204,
+        "name": "Baglan",
+        "parent_id": 363
+    },
+    {
+        "id": 205,
+        "name": "Chandvad",
+        "parent_id": 363
+    },
+    {
+        "id": 206,
+        "name": "Deola",
+        "parent_id": 363
+    },
+    {
+        "id": 207,
+        "name": "Dindori",
+        "parent_id": 363
+    },
+    {
+        "id": 208,
+        "name": "Igatpuri",
+        "parent_id": 363
+    },
+    {
+        "id": 209,
+        "name": "Kalwan",
+        "parent_id": 363
+    },
+    {
+        "id": 210,
+        "name": "Malegaon",
+        "parent_id": 363
+    },
+    {
+        "id": 211,
+        "name": "Nandgaon",
+        "parent_id": 363
+    },
+    {
+        "id": 212,
+        "name": "Nashik",
+        "parent_id": 363
+    },
+    {
+        "id": 213,
+        "name": "Niphad",
+        "parent_id": 363
+    },
+    {
+        "id": 214,
+        "name": "Peint",
+        "parent_id": 363
+    },
+    {
+        "id": 215,
+        "name": "Sinnar",
+        "parent_id": 363
+    },
+    {
+        "id": 216,
+        "name": "Surgana",
+        "parent_id": 363
+    },
+    {
+        "id": 217,
+        "name": "Trimbakeshwar",
+        "parent_id": 363
+    },
+    {
+        "id": 218,
+        "name": "Yeola",
+        "parent_id": 363
+    }
+]

@@ -1,0 +1,37 @@
+[
+    {
+        "id": 481,
+        "name": "Jagraon",
+        "parent_id": 474
+    },
+    {
+        "id": 482,
+        "name": "Khanna",
+        "parent_id": 474
+    },
+    {
+        "id": 483,
+        "name": "Ludhiana East",
+        "parent_id": 474
+    },
+    {
+        "id": 484,
+        "name": "Ludhiana West",
+        "parent_id": 474
+    },
+    {
+        "id": 485,
+        "name": "Payal",
+        "parent_id": 474
+    },
+    {
+        "id": 486,
+        "name": "Raikot",
+        "parent_id": 474
+    },
+    {
+        "id": 487,
+        "name": "Samrala",
+        "parent_id": 474
+    }
+]

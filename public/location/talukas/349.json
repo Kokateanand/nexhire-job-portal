@@ -1,0 +1,77 @@
+[
+    {
+        "id": 75,
+        "name": "Ballarpur",
+        "parent_id": 349
+    },
+    {
+        "id": 76,
+        "name": "Bhadravati",
+        "parent_id": 349
+    },
+    {
+        "id": 77,
+        "name": "Brahmapuri",
+        "parent_id": 349
+    },
+    {
+        "id": 78,
+        "name": "Chandrapur",
+        "parent_id": 349
+    },
+    {
+        "id": 79,
+        "name": "Chimur",
+        "parent_id": 349
+    },
+    {
+        "id": 80,
+        "name": "Gondpipri",
+        "parent_id": 349
+    },
+    {
+        "id": 81,
+        "name": "Jiwati",
+        "parent_id": 349
+    },
+    {
+        "id": 82,
+        "name": "Korpana",
+        "parent_id": 349
+    },
+    {
+        "id": 83,
+        "name": "Mul",
+        "parent_id": 349
+    },
+    {
+        "id": 84,
+        "name": "Nagbhid",
+        "parent_id": 349
+    },
+    {
+        "id": 85,
+        "name": "Pombhurna",
+        "parent_id": 349
+    },
+    {
+        "id": 86,
+        "name": "Rajura",
+        "parent_id": 349
+    },
+    {
+        "id": 87,
+        "name": "Sawali",
+        "parent_id": 349
+    },
+    {
+        "id": 88,
+        "name": "Sindewahi",
+        "parent_id": 349
+    },
+    {
+        "id": 89,
+        "name": "Warora",
+        "parent_id": 349
+    }
+]

@@ -1,0 +1,52 @@
+[
+    {
+        "id": 446,
+        "name": "Kalligudi",
+        "parent_id": 537
+    },
+    {
+        "id": 447,
+        "name": "Madurai East",
+        "parent_id": 537
+    },
+    {
+        "id": 448,
+        "name": "Madurai North",
+        "parent_id": 537
+    },
+    {
+        "id": 449,
+        "name": "Madurai South",
+        "parent_id": 537
+    },
+    {
+        "id": 450,
+        "name": "Madurai West",
+        "parent_id": 537
+    },
+    {
+        "id": 451,
+        "name": "Melur",
+        "parent_id": 537
+    },
+    {
+        "id": 452,
+        "name": "Peraiyur",
+        "parent_id": 537
+    },
+    {
+        "id": 453,
+        "name": "Thiruppuvanam",
+        "parent_id": 537
+    },
+    {
+        "id": 454,
+        "name": "Usilampatti",
+        "parent_id": 537
+    },
+    {
+        "id": 455,
+        "name": "Vadipatti",
+        "parent_id": 537
+    }
+]

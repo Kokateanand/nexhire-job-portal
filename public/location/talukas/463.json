@@ -1,0 +1,42 @@
+[
+    {
+        "id": 473,
+        "name": "Ajnala",
+        "parent_id": 463
+    },
+    {
+        "id": 474,
+        "name": "Amritsar East",
+        "parent_id": 463
+    },
+    {
+        "id": 475,
+        "name": "Amritsar North",
+        "parent_id": 463
+    },
+    {
+        "id": 476,
+        "name": "Amritsar South",
+        "parent_id": 463
+    },
+    {
+        "id": 477,
+        "name": "Amritsar West",
+        "parent_id": 463
+    },
+    {
+        "id": 478,
+        "name": "Baba Bakala",
+        "parent_id": 463
+    },
+    {
+        "id": 479,
+        "name": "Majitha",
+        "parent_id": 463
+    },
+    {
+        "id": 480,
+        "name": "Tarn Taran",
+        "parent_id": 463
+    }
+]

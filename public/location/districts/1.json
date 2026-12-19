@@ -1,0 +1,112 @@
+[
+    {
+        "id": 1,
+        "name": "Alluri Sitharama Raju",
+        "parent_id": 1
+    },
+    {
+        "id": 2,
+        "name": "Anakapalli",
+        "parent_id": 1
+    },
+    {
+        "id": 3,
+        "name": "Anantapur",
+        "parent_id": 1
+    },
+    {
+        "id": 4,
+        "name": "Bapatla",
+        "parent_id": 1
+    },
+    {
+        "id": 5,
+        "name": "Chittoor",
+        "parent_id": 1
+    },
+    {
+        "id": 6,
+        "name": "East Godavari",
+        "parent_id": 1
+    },
+    {
+        "id": 7,
+        "name": "Eluru",
+        "parent_id": 1
+    },
+    {
+        "id": 8,
+        "name": "Guntur",
+        "parent_id": 1
+    },
+    {
+        "id": 9,
+        "name": "Kadapa",
+        "parent_id": 1
+    },
+    {
+        "id": 10,
+        "name": "Kakinada",
+        "parent_id": 1
+    },
+    {
+        "id": 11,
+        "name": "Krishna",
+        "parent_id": 1
+    },
+    {
+        "id": 12,
+        "name": "Kurnool",
+        "parent_id": 1
+    },
+    {
+        "id": 13,
+        "name": "Nandyal",
+        "parent_id": 1
+    },
+    {
+        "id": 14,
+        "name": "NTR",
+        "parent_id": 1
+    },
+    {
+        "id": 15,
+        "name": "Palnadu",
+        "parent_id": 1
+    },
+    {
+        "id": 16,
+        "name": "Prakasam",
+        "parent_id": 1
+    },
+    {
+        "id": 17,
+        "name": "Sri Sathya Sai",
+        "parent_id": 1
+    },
+    {
+        "id": 18,
+        "name": "Srikakulam",
+        "parent_id": 1
+    },
+    {
+        "id": 19,
+        "name": "Tirupati",
+        "parent_id": 1
+    },
+    {
+        "id": 20,
+        "name": "Visakhapatnam",
+        "parent_id": 1
+    },
+    {
+        "id": 21,
+        "name": "Vizianagaram",
+        "parent_id": 1
+    },
+    {
+        "id": 22,
+        "name": "West Godavari",
+        "parent_id": 1
+    }
+]

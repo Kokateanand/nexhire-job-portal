@@ -1,0 +1,12 @@
+[
+    {
+        "id": 2,
+        "name": "Mumbai",
+        "parent_id": 1
+    },
+    {
+        "id": 1,
+        "name": "Pune",
+        "parent_id": 1
+    }
+]

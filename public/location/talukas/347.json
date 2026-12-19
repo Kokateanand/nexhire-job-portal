@@ -1,0 +1,37 @@
+[
+    {
+        "id": 55,
+        "name": "Bhandara",
+        "parent_id": 347
+    },
+    {
+        "id": 56,
+        "name": "Lakhandur",
+        "parent_id": 347
+    },
+    {
+        "id": 57,
+        "name": "Lakhani",
+        "parent_id": 347
+    },
+    {
+        "id": 58,
+        "name": "Mohadi",
+        "parent_id": 347
+    },
+    {
+        "id": 59,
+        "name": "Pauni",
+        "parent_id": 347
+    },
+    {
+        "id": 60,
+        "name": "Sakoli",
+        "parent_id": 347
+    },
+    {
+        "id": 61,
+        "name": "Tumsar",
+        "parent_id": 347
+    }
+]

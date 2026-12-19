@@ -1,0 +1,187 @@
+[
+    {
+        "id": 29,
+        "name": "Andaman and Nicobar Islands",
+        "parent_id": 1
+    },
+    {
+        "id": 1,
+        "name": "Andhra Pradesh",
+        "parent_id": 1
+    },
+    {
+        "id": 2,
+        "name": "Arunachal Pradesh",
+        "parent_id": 1
+    },
+    {
+        "id": 3,
+        "name": "Assam",
+        "parent_id": 1
+    },
+    {
+        "id": 38,
+        "name": "Audit05dState_6e0",
+        "parent_id": 1
+    },
+    {
+        "id": 4,
+        "name": "Bihar",
+        "parent_id": 1
+    },
+    {
+        "id": 30,
+        "name": "Chandigarh",
+        "parent_id": 1
+    },
+    {
+        "id": 5,
+        "name": "Chhattisgarh",
+        "parent_id": 1
+    },
+    {
+        "id": 31,
+        "name": "Dadra and Nagar Haveli and Daman and Diu",
+        "parent_id": 1
+    },
+    {
+        "id": 32,
+        "name": "Delhi",
+        "parent_id": 1
+    },
+    {
+        "id": 6,
+        "name": "Goa",
+        "parent_id": 1
+    },
+    {
+        "id": 7,
+        "name": "Gujarat",
+        "parent_id": 1
+    },
+    {
+        "id": 8,
+        "name": "Haryana",
+        "parent_id": 1
+    },
+    {
+        "id": 9,
+        "name": "Himachal Pradesh",
+        "parent_id": 1
+    },
+    {
+        "id": 33,
+        "name": "Jammu and Kashmir",
+        "parent_id": 1
+    },
+    {
+        "id": 10,
+        "name": "Jharkhand",
+        "parent_id": 1
+    },
+    {
+        "id": 11,
+        "name": "Karnataka",
+        "parent_id": 1
+    },
+    {
+        "id": 12,
+        "name": "Kerala",
+        "parent_id": 1
+    },
+    {
+        "id": 34,
+        "name": "Ladakh",
+        "parent_id": 1
+    },
+    {
+        "id": 35,
+        "name": "Lakshadweep",
+        "parent_id": 1
+    },
+    {
+        "id": 13,
+        "name": "Madhya Pradesh",
+        "parent_id": 1
+    },
+    {
+        "id": 14,
+        "name": "Maharashtra",
+        "parent_id": 1
+    },
+    {
+        "id": 15,
+        "name": "Manipur",
+        "parent_id": 1
+    },
+    {
+        "id": 16,
+        "name": "Meghalaya",
+        "parent_id": 1
+    },
+    {
+        "id": 17,
+        "name": "Mizoram",
+        "parent_id": 1
+    },
+    {
+        "id": 18,
+        "name": "Nagaland",
+        "parent_id": 1
+    },
+    {
+        "id": 19,
+        "name": "Odisha",
+        "parent_id": 1
+    },
+    {
+        "id": 36,
+        "name": "Puducherry",
+        "parent_id": 1
+    },
+    {
+        "id": 20,
+        "name": "Punjab",
+        "parent_id": 1
+    },
+    {
+        "id": 21,
+        "name": "Rajasthan",
+        "parent_id": 1
+    },
+    {
+        "id": 22,
+        "name": "Sikkim",
+        "parent_id": 1
+    },
+    {
+        "id": 23,
+        "name": "Tamil Nadu",
+        "parent_id": 1
+    },
+    {
+        "id": 24,
+        "name": "Telangana",
+        "parent_id": 1
+    },
+    {
+        "id": 25,
+        "name": "Tripura",
+        "parent_id": 1
+    },
+    {
+        "id": 26,
+        "name": "Uttar Pradesh",
+        "parent_id": 1
+    },
+    {
+        "id": 27,
+        "name": "Uttarakhand",
+        "parent_id": 1
+    },
+    {
+        "id": 28,
+        "name": "West Bengal",
+        "parent_id": 1
+    }
+]

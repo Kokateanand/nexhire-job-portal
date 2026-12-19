@@ -1,0 +1,52 @@
+[
+    {
+        "id": 368,
+        "name": "Bardoli",
+        "parent_id": 183
+    },
+    {
+        "id": 369,
+        "name": "Choryasi",
+        "parent_id": 183
+    },
+    {
+        "id": 370,
+        "name": "Kamrej",
+        "parent_id": 183
+    },
+    {
+        "id": 371,
+        "name": "Mahuva",
+        "parent_id": 183
+    },
+    {
+        "id": 372,
+        "name": "Mandvi",
+        "parent_id": 183
+    },
+    {
+        "id": 373,
+        "name": "Mangrol",
+        "parent_id": 183
+    },
+    {
+        "id": 374,
+        "name": "Olpad",
+        "parent_id": 183
+    },
+    {
+        "id": 375,
+        "name": "Palsana",
+        "parent_id": 183
+    },
+    {
+        "id": 376,
+        "name": "Surat City",
+        "parent_id": 183
+    },
+    {
+        "id": 377,
+        "name": "Umarpada",
+        "parent_id": 183
+    }
+]

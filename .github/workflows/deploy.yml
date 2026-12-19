@@ -1,0 +1,63 @@
+name: Deploy to Hostinger Production
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    name: Build & Deploy Clean Release via FTPS
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Setup PHP 8.2
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, zip, pdo_mysql, openssl, curl, gd, sodium
+
+      - name: Install Runtime Composer Dependencies Only
+        run: composer install --no-dev --optimize-autoloader --no-interaction --no-progress
+
+      - name: Build & Audit Clean Production Package
+        run: |
+          set -euo pipefail
+          rm -rf deploy_output nexhire_deploy.zip hostinger_live
+          php build_hostinger_zip.php
+          mkdir -p deploy_output
+          unzip -q nexhire_deploy.zip -d deploy_output
+          test -f deploy_output/public/index.php
+          test -f deploy_output/app/Config/install_schema.php
+          if find deploy_output -maxdepth 6 \( -name ".env" -o -name ".env.testing" -o -name "hostinger_env.env" -o -name "HOSTINGER_GUIDE.md" -o -name "*.md" -o -name "*.markdown" -o -path "*/tests/*" -o -path "*/docs/*" -o -path "*/qa-report/*" -o -path "*/.agents/*" -o -path "*/node_modules/*" \) | grep -q .; then
+            echo "Forbidden development/secret/doc artifact found inside deploy_output!"
+            exit 1
+          fi
+          if find deploy_output -type f -name "*.sql" ! -path "deploy_output/database/migrations/*" | grep -q .; then
+            echo "Forbidden .sql file found inside deploy_output!"
+            exit 1
+          fi
+          if find deploy_output/public/uploads -type f ! -name ".htaccess" | grep -q .; then
+            echo "Local user upload files leaked into deploy_output/public/uploads!"
+            exit 1
+          fi
+
+      - name: Sync Clean Build Output to Hostinger
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.HOSTINGER_FTP_HOST }}
+          username: ${{ secrets.HOSTINGER_FTP_USER }}
+          password: ${{ secrets.HOSTINGER_FTP_PASS }}
+          protocol: ftps
+          local-dir: ./deploy_output/
+          server-dir: public_html/
+          exclude: |
+            **/.git*
+            .env
+            hostinger_env.env
+            writable/**
+            public/uploads/**

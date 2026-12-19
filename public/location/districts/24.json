@@ -1,0 +1,167 @@
+[
+    {
+        "id": 562,
+        "name": "Adilabad",
+        "parent_id": 24
+    },
+    {
+        "id": 563,
+        "name": "Bhadradri Kothagudem",
+        "parent_id": 24
+    },
+    {
+        "id": 564,
+        "name": "Hanumakonda",
+        "parent_id": 24
+    },
+    {
+        "id": 565,
+        "name": "Hyderabad",
+        "parent_id": 24
+    },
+    {
+        "id": 566,
+        "name": "Jagtial",
+        "parent_id": 24
+    },
+    {
+        "id": 567,
+        "name": "Jangaon",
+        "parent_id": 24
+    },
+    {
+        "id": 568,
+        "name": "Jayashankar Bhupalpally",
+        "parent_id": 24
+    },
+    {
+        "id": 569,
+        "name": "Jogulamba Gadwal",
+        "parent_id": 24
+    },
+    {
+        "id": 570,
+        "name": "Kamareddy",
+        "parent_id": 24
+    },
+    {
+        "id": 571,
+        "name": "Karimnagar",
+        "parent_id": 24
+    },
+    {
+        "id": 572,
+        "name": "Khammam",
+        "parent_id": 24
+    },
+    {
+        "id": 573,
+        "name": "Kumuram Bheem",
+        "parent_id": 24
+    },
+    {
+        "id": 574,
+        "name": "Mahabubabad",
+        "parent_id": 24
+    },
+    {
+        "id": 575,
+        "name": "Mahabubnagar",
+        "parent_id": 24
+    },
+    {
+        "id": 576,
+        "name": "Mancherial",
+        "parent_id": 24
+    },
+    {
+        "id": 577,
+        "name": "Medak",
+        "parent_id": 24
+    },
+    {
+        "id": 578,
+        "name": "Medchal-Malkajgiri",
+        "parent_id": 24
+    },
+    {
+        "id": 579,
+        "name": "Mulugu",
+        "parent_id": 24
+    },
+    {
+        "id": 580,
+        "name": "Nagarkurnool",
+        "parent_id": 24
+    },
+    {
+        "id": 581,
+        "name": "Nalgonda",
+        "parent_id": 24
+    },
+    {
+        "id": 582,
+        "name": "Narayanpet",
+        "parent_id": 24
+    },
+    {
+        "id": 583,
+        "name": "Nirmal",
+        "parent_id": 24
+    },
+    {
+        "id": 584,
+        "name": "Nizamabad",
+        "parent_id": 24
+    },
+    {
+        "id": 585,
+        "name": "Peddapalli",
+        "parent_id": 24
+    },
+    {
+        "id": 586,
+        "name": "Rajanna Sircilla",
+        "parent_id": 24
+    },
+    {
+        "id": 587,
+        "name": "Rangareddy",
+        "parent_id": 24
+    },
+    {
+        "id": 588,
+        "name": "Sangareddy",
+        "parent_id": 24
+    },
+    {
+        "id": 589,
+        "name": "Siddipet",
+        "parent_id": 24
+    },
+    {
+        "id": 590,
+        "name": "Suryapet",
+        "parent_id": 24
+    },
+    {
+        "id": 591,
+        "name": "Vikarabad",
+        "parent_id": 24
+    },
+    {
+        "id": 592,
+        "name": "Wanaparthy",
+        "parent_id": 24
+    },
+    {
+        "id": 593,
+        "name": "Warangal",
+        "parent_id": 24
+    },
+    {
+        "id": 594,
+        "name": "Yadadri Bhuvanagiri",
+        "parent_id": 24
+    }
+]

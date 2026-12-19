@@ -1,0 +1,22 @@
+[
+    {
+        "id": 759,
+        "name": "Kartala",
+        "parent_id": 138
+    },
+    {
+        "id": 756,
+        "name": "Katghora",
+        "parent_id": 138
+    },
+    {
+        "id": 757,
+        "name": "Korba",
+        "parent_id": 138
+    },
+    {
+        "id": 758,
+        "name": "Pali",
+        "parent_id": 138
+    }
+]

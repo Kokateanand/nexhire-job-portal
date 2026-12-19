@@ -1,0 +1,27 @@
+[
+    {
+        "id": 745,
+        "name": "Abhanpur",
+        "parent_id": 146
+    },
+    {
+        "id": 744,
+        "name": "Arang",
+        "parent_id": 146
+    },
+    {
+        "id": 746,
+        "name": "Baloda Bazar",
+        "parent_id": 146
+    },
+    {
+        "id": 747,
+        "name": "Dharsiwa",
+        "parent_id": 146
+    },
+    {
+        "id": 748,
+        "name": "Raipur",
+        "parent_id": 146
+    }
+]

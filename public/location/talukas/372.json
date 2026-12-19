@@ -1,0 +1,42 @@
+[
+    {
+        "id": 303,
+        "name": "Deogad",
+        "parent_id": 372
+    },
+    {
+        "id": 304,
+        "name": "Dodamarg",
+        "parent_id": 372
+    },
+    {
+        "id": 305,
+        "name": "Kankavli",
+        "parent_id": 372
+    },
+    {
+        "id": 306,
+        "name": "Kudal",
+        "parent_id": 372
+    },
+    {
+        "id": 307,
+        "name": "Malvan",
+        "parent_id": 372
+    },
+    {
+        "id": 308,
+        "name": "Sawantwadi",
+        "parent_id": 372
+    },
+    {
+        "id": 309,
+        "name": "Vaibhavwadi",
+        "parent_id": 372
+    },
+    {
+        "id": 310,
+        "name": "Vengurla",
+        "parent_id": 372
+    }
+]

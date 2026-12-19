@@ -1,0 +1,554 @@
+/**
+ * NexHire - Turbo Tab Engine & Dashboard Navigation Module
+ * Provides 0ms instant tab navigation, in-memory fragment caching, background prefetching,
+ * and keyboard accessible sidebar controls without inline script execution.
+ */
+
+// Standard component lifecycle triggered on Turbo/PJAX page transitions
+window.addEventListener('tab:loaded', function(e) {
+    const hasLocSelector = !!document.querySelector('.location-selector');
+    if (hasLocSelector && typeof window.initLocationSelector === 'function') {
+        document.querySelectorAll('.location-selector').forEach(window.initLocationSelector);
+    } else if (hasLocSelector && !document.querySelector('script[data-dynamic-loc-sel]')) {
+        const isMin = !!document.querySelector('script[src*="app.min.js"], script[src*="dashboard-tabs.min.js"]');
+        const s = document.createElement('script');
+        s.dataset.dynamicLocSel = '1';
+        const nonceEl = document.querySelector('script[nonce]');
+        if (nonceEl && nonceEl.nonce) s.nonce = nonceEl.nonce;
+        const dashSrc = (document.querySelector('script[src*="dashboard-tabs"]') || {}).src || '/js/modules/dashboard-tabs.js';
+        s.src = dashSrc.replace(/modules\/dashboard-tabs(\.min)?\.js.*$/, isMin ? 'location-selector.min.js' : 'location-selector.js');
+        s.onload = function() {
+            if (typeof window.initLocationSelector === 'function') {
+                document.querySelectorAll('.location-selector').forEach(window.initLocationSelector);
+            }
+        };
+        document.body.appendChild(s);
+    }
+    if (document.querySelector('select') && typeof window.upgradeAllSelects === 'function') {
+        window.upgradeAllSelects();
+    }
+    if (typeof window.initDashboard === 'function') {
+        try { window.initDashboard(); } catch (err) { console.error('Dashboard init error:', err); }
+    }
+});
+
+document.addEventListener('click', function(e) {
+    document.querySelectorAll('.dropdown.active').forEach(d => {
+        if (!d.contains(e.target)) d.classList.remove('active');
+    });
+});
+
+// Keyboard activation for accessible custom buttons
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter' || e.key === ' ') {
+        const userBtn = e.target.closest('.nav-user');
+        if (userBtn) {
+            e.preventDefault();
+            userBtn.parentElement.classList.toggle('active');
+            userBtn.setAttribute('aria-expanded', userBtn.parentElement.classList.contains('active') ? 'true' : 'false');
+            return;
+        }
+        const toggleBtn = e.target.closest('.nav-toggle');
+        if (toggleBtn) {
+            e.preventDefault();
+            document.querySelector('.sidebar')?.classList.toggle('active');
+            return;
+        }
+    }
+    if (e.key === 'Escape') {
+        document.querySelectorAll('.dropdown.active').forEach(d => d.classList.remove('active'));
+    }
+});
+
+window.toggleSidebarCollapse = function() {
+    const body = document.body;
+    body.classList.toggle('sidebar-collapsed');
+    const isCollapsed = body.classList.contains('sidebar-collapsed') ? '1' : '0';
+    localStorage.setItem('nexhire_sidebar_collapsed', isCollapsed);
+};
+
+// Global sidebar submenu toggle
+window.toggleSidebarSubmenu = function(el) {
+    if (!el) return;
+    el.classList.toggle('open');
+    const submenu = el.nextElementSibling;
+    if (submenu) {
+        const isOpen = submenu.style.display === 'block'
+            || (submenu.style.display === '' && (submenu.classList.contains('is-open') || window.getComputedStyle(submenu).display === 'block'));
+        submenu.style.display = isOpen ? 'none' : 'block';
+        submenu.classList.toggle('is-open', !isOpen);
+    }
+};
+if (window.NexHireActions) {
+    window.NexHireActions.register('toggleSidebarSubmenu', window.toggleSidebarSubmenu);
+}
+
+// =========================================================================
+// ULTRA-FAST INSTANT TAB ENGINE (Turbo Fragment + In-Memory Cache + Prefetch)
+// =========================================================================
+(function() {
+    window.__tabCache = window.__tabCache || new Map();
+    window.__tabPrefetching = window.__tabPrefetching || new Set();
+
+    let progressBarTimer = null;
+    let currentAbortController = null;
+
+    function getCleanUrlKey(rawUrl) {
+        try {
+            const u = new URL(rawUrl, window.location.origin);
+            return u.pathname + (u.search || '');
+        } catch (e) {
+            return rawUrl;
+        }
+    }
+
+    function getCleanPath(rawUrl) {
+        try {
+            const u = new URL(rawUrl, window.location.origin);
+            return u.pathname.replace(/\/$/, '') || '/';
+        } catch (e) {
+            return rawUrl.split('?')[0].replace(/\/$/, '') || '/';
+        }
+    }
+
+    function getBasePath() {
+        const brandLink = document.querySelector('.nav-brand');
+        if (brandLink) {
+            try {
+                const hrefAttr = brandLink.getAttribute('href');
+                const urlObj = new URL(hrefAttr, window.location.origin);
+                return urlObj.pathname.replace(/\/$/, '');
+            } catch (e) {
+                if (window.NEXHIRE_DEBUG || window.debugMode) { console.debug("Invalid base path URL:", e); }
+            }
+        }
+        return '';
+    }
+
+    const basePath = getBasePath();
+
+    function isEligibleTabUrl(href, linkElement) {
+        if (!href || href === '#' || href.startsWith('#') || href.startsWith('javascript:')) return false;
+        if (linkElement) {
+            if (linkElement.getAttribute('onclick') || 
+                linkElement.getAttribute('target') === '_blank' || 
+                linkElement.hasAttribute('download') || 
+                linkElement.classList.contains('no-pjax')) {
+                return false;
+            }
+        }
+
+        let targetPath = "";
+        try {
+            const targetUrl = new URL(href, window.location.origin);
+            if (targetUrl.origin !== window.location.origin) return false;
+            targetPath = targetUrl.pathname;
+        } catch (err) {
+            targetPath = href.split('?')[0];
+        }
+
+        let relativePath = targetPath;
+        if (basePath && relativePath.startsWith(basePath)) {
+            relativePath = relativePath.substring(basePath.length);
+        }
+        if (!relativePath.startsWith('/')) {
+            relativePath = '/' + relativePath;
+        }
+
+        const isDashboardUrl = relativePath.startsWith('/seeker') || 
+                               relativePath.startsWith('/recruiter') || 
+                               relativePath.startsWith('/admin') || 
+                               relativePath.startsWith('/messages') || 
+                               relativePath.startsWith('/notifications');
+
+        if (!isDashboardUrl) return false;
+
+        if (href.includes('logout') || href.includes('export') || href.includes('download')) {
+            return false;
+        }
+
+        return true;
+    }
+
+    // Top gradient progress line
+    function startProgress() {
+        clearTimeout(progressBarTimer);
+        progressBarTimer = setTimeout(() => {
+            const bar = document.getElementById('tab-progress-bar');
+            if (bar) {
+                bar.style.opacity = '1';
+                bar.style.width = '40%';
+                setTimeout(() => {
+                    if (bar.style.opacity === '1') bar.style.width = '75%';
+                }, 120);
+            }
+        }, 40);
+    }
+
+    function endProgress() {
+        clearTimeout(progressBarTimer);
+        const bar = document.getElementById('tab-progress-bar');
+        if (bar) {
+            bar.style.width = '100%';
+            setTimeout(() => {
+                bar.style.opacity = '0';
+                setTimeout(() => { bar.style.width = '0%'; }, 200);
+            }, 100);
+        }
+    }
+
+    // Background prefetch for instant navigation on click
+    function prefetchTab(url) {
+        if (!url) return;
+        const key = getCleanUrlKey(url);
+        if (window.__tabCache.has(key) || window.__tabPrefetching.has(key)) return;
+
+        window.__tabPrefetching.add(key);
+        fetch(url, {
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-PJAX': 'true',
+                'X-Fragment': '1'
+            },
+            credentials: 'same-origin'
+        })
+        .then(res => {
+            if (!res.ok || res.redirected) throw new Error('Prefetch error');
+            const contentType = res.headers.get('content-type') || '';
+            if (!contentType.includes('text/html')) throw new Error('Non-HTML');
+            const pjaxTitle = res.headers.get('X-PJAX-Title') || '';
+            return res.text().then(html => ({ html, title: pjaxTitle }));
+        })
+        .then(result => {
+            if (result && result.html) {
+                window.__tabCache.set(key, {
+                    html: result.html,
+                    title: result.title,
+                    cachedAt: Date.now()
+                });
+            }
+        })
+        .catch(() => {})
+        .finally(() => {
+            window.__tabPrefetching.delete(key);
+        });
+    }
+
+    // Parse document title
+    function extractTitle(html, fallbackTitle) {
+        if (fallbackTitle) return fallbackTitle;
+        const metaMatch = html.match(/id=["']pjax-meta["'][^>]*data-title=["']([^"']+)["']/i);
+        if (metaMatch && metaMatch[1]) return metaMatch[1];
+        const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
+        if (titleMatch && titleMatch[1]) return titleMatch[1];
+        return document.title;
+    }
+
+    // Parse fragment HTML or extract from full layout
+    function extractTabHtml(rawHtml, targetUrl) {
+        if (!rawHtml) return null;
+        
+        // If Turbo fragment response
+        if (rawHtml.includes('id="pjax-meta"') || (!rawHtml.includes('<!DOCTYPE') && !rawHtml.includes('<html'))) {
+            return rawHtml;
+        }
+
+        // Full HTML fallback
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(rawHtml, 'text/html');
+
+        const tabContent = doc.getElementById('dashboard-tab-content');
+        if (tabContent) return tabContent.innerHTML;
+
+        const mainContent = doc.querySelector('.dashboard-content');
+        if (mainContent) return mainContent.innerHTML;
+
+        return null;
+    }
+
+    // Execute inline and external scripts sequentially (preserving active CSP nonce)
+    function executeContentScripts(container, stagedScripts = null, activeNonce = '') {
+        if (!container) return;
+        const resolvedNonce = activeNonce || (document.querySelector('script[nonce]')?.nonce || '');
+
+        if (Array.isArray(stagedScripts) && stagedScripts.length > 0) {
+            stagedScripts.forEach(({ marker, oldScript, hasNonce }) => {
+                if (!marker || !marker.parentNode) return;
+                const newScript = document.createElement('script');
+                Array.from(oldScript.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value));
+                if (hasNonce && resolvedNonce) {
+                    newScript.nonce = resolvedNonce;
+                }
+                if (oldScript.src) {
+                    newScript.src = oldScript.src;
+                } else {
+                    newScript.textContent = oldScript.textContent;
+                }
+                marker.parentNode.replaceChild(newScript, marker);
+            });
+            return;
+        }
+
+        const scripts = Array.from(container.querySelectorAll('script'));
+        scripts.forEach(oldScript => {
+            const newScript = document.createElement('script');
+            const hadNonceAttr = oldScript.hasAttribute('nonce');
+            Array.from(oldScript.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value));
+            if (hadNonceAttr && resolvedNonce) {
+                newScript.nonce = resolvedNonce;
+            }
+            if (oldScript.src) {
+                newScript.src = oldScript.src;
+            } else {
+                newScript.textContent = oldScript.textContent;
+            }
+            oldScript.parentNode.replaceChild(newScript, oldScript);
+        });
+    }
+
+    // Update active state in sidebar navigation
+    function updateActiveSidebarLink(currentUrl) {
+        const currentPath = getCleanPath(currentUrl);
+        document.querySelectorAll('.sidebar-link, .sidebar-submenu-link').forEach(link => {
+            const href = link.getAttribute('href');
+            if (!href) return;
+            const linkPath = getCleanPath(href);
+            if (linkPath === currentPath) {
+                link.classList.add('active');
+            } else {
+                link.classList.remove('active');
+            }
+        });
+    }
+
+    // Render tab HTML into page
+    function renderTab(html, title, url, pushState = true) {
+        const container = document.getElementById('dashboard-tab-content') || document.querySelector('.dashboard-content');
+        if (!container) {
+            window.location.href = url;
+            return;
+        }
+
+        const tabHtml = extractTabHtml(html, url);
+        if (!tabHtml) {
+            window.location.href = url;
+            return;
+        }
+
+        // Teardown previous tab lifecycle listeners & components
+        if (window.__tabAbortController) {
+            try { window.__tabAbortController.abort(); } catch (e) {}
+        }
+        window.__tabAbortController = new AbortController();
+        document.dispatchEvent(new CustomEvent('tab:unload', { detail: { nextUrl: url } }));
+
+        // Smooth instant transition with CSP nonce harmonization on inert fragment
+        const activeNonce = document.querySelector('script[nonce]')?.nonce || '';
+        const tmpl = document.createElement('template');
+        tmpl.innerHTML = tabHtml;
+        const stagedScripts = [];
+        if (activeNonce) {
+            tmpl.content.querySelectorAll('style[nonce]').forEach(styleEl => {
+                if (styleEl.getAttribute('nonce') && styleEl.getAttribute('nonce').trim() !== '') {
+                    styleEl.setAttribute('nonce', activeNonce);
+                }
+            });
+        }
+        tmpl.content.querySelectorAll('script').forEach(oldScript => {
+            const hasNonce = Boolean(oldScript.getAttribute('nonce') && oldScript.getAttribute('nonce').trim() !== '');
+            const marker = document.createComment('pjax-script');
+            oldScript.parentNode.replaceChild(marker, oldScript);
+            stagedScripts.push({ marker, oldScript, hasNonce });
+        });
+
+        container.setAttribute('aria-busy', 'false');
+        container.style.opacity = '1';
+        container.style.pointerEvents = '';
+        container.replaceChildren(tmpl.content);
+
+        // Sync title
+        const resolvedTitle = extractTitle(html, title);
+        if (resolvedTitle) {
+            document.title = resolvedTitle;
+        }
+
+        // Sync history
+        if (pushState) {
+            history.pushState({ pjax: true, url }, '', url);
+        }
+
+        // Sync sidebar highlight
+        updateActiveSidebarLink(url);
+
+        // Re-execute scripts with active shell nonce
+        executeContentScripts(container, stagedScripts, activeNonce);
+
+        // Re-trigger DOM lifecycle events and reinitialize global components
+        setTimeout(() => {
+            try {
+                document.dispatchEvent(new CustomEvent('DOMContentLoaded', { bubbles: true }));
+                window.dispatchEvent(new CustomEvent('load', { bubbles: true }));
+            } catch (e) {}
+
+            if (typeof initDropdownsAndToasts === 'function') initDropdownsAndToasts();
+            if (typeof initCounters === 'function') initCounters();
+            if (typeof initScrollAnimations === 'function') initScrollAnimations();
+            if (typeof initFaqAccordions === 'function') initFaqAccordions();
+        }, 15);
+
+        // Auto-close mobile sidebar if open
+        const sidebar = document.querySelector('.sidebar');
+        if (sidebar && sidebar.classList.contains('active')) {
+            sidebar.classList.remove('active');
+        }
+
+        // Scroll to top
+        window.scrollTo({ top: 0, behavior: 'instant' });
+
+        // Dispatch global notification events on both document and window
+        const tabEvt = new CustomEvent('tab:loaded', { detail: { url } });
+        const pageEvt = new CustomEvent('page:updated', { detail: { url } });
+        document.dispatchEvent(tabEvt);
+        window.dispatchEvent(tabEvt);
+        document.dispatchEvent(pageEvt);
+        window.dispatchEvent(pageEvt);
+    }
+
+    // Navigate to tab
+    function navigateToTab(url, pushState = true) {
+        const key = getCleanUrlKey(url);
+
+        // 1. IN-MEMORY CACHE HIT: 0ms INSTANT NAVIGATION
+        if (window.__tabCache.has(key)) {
+            const cached = window.__tabCache.get(key);
+            renderTab(cached.html, cached.title, url, pushState);
+
+            // Non-blocking background revalidation if older than 20s
+            if (Date.now() - cached.cachedAt > 20000) {
+                fetchFreshTab(url, false);
+            }
+            return;
+        }
+
+        // 2. CACHE MISS: Fetch immediately
+        fetchFreshTab(url, pushState);
+    }
+
+    function fetchFreshTab(url, pushState = true) {
+        startProgress();
+
+        if (currentAbortController) {
+            currentAbortController.abort();
+        }
+        currentAbortController = new AbortController();
+
+        const key = getCleanUrlKey(url);
+
+        const tabContainer = document.getElementById('dashboard-tab-content') || document.querySelector('.dashboard-content');
+        if (tabContainer) {
+            tabContainer.setAttribute('aria-busy', 'true');
+            tabContainer.style.transition = 'opacity 0.12s ease';
+            tabContainer.style.opacity = '0.75';
+        }
+
+        fetch(url, {
+            signal: currentAbortController.signal,
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-PJAX': 'true',
+                'X-Fragment': '1'
+            },
+            credentials: 'same-origin'
+        })
+        .then(response => {
+            if (!response.ok) throw new Error('HTTP error ' + response.status);
+            if (response.redirected) {
+                window.location.href = response.url;
+                return;
+            }
+            const pjaxTitle = response.headers.get('X-PJAX-Title') || '';
+            return response.text().then(html => ({ html, title: pjaxTitle }));
+        })
+        .then(result => {
+            if (!result) return;
+            const { html, title } = result;
+
+            // Cache response
+            window.__tabCache.set(key, {
+                html,
+                title,
+                cachedAt: Date.now()
+            });
+
+            endProgress();
+            renderTab(html, title, url, pushState);
+        })
+        .catch(err => {
+            if (err.name === 'AbortError') return;
+            endProgress();
+            if (tabContainer) {
+                tabContainer.setAttribute('aria-busy', 'false');
+                tabContainer.style.opacity = '1';
+                tabContainer.style.pointerEvents = '';
+            }
+            if (window.NEXHIRE_DEBUG || window.debugMode) { console.warn('Tab navigation fallback:', err); }
+            window.location.href = url;
+        });
+    }
+
+    // Initialization on DOMContentLoaded
+    document.addEventListener('DOMContentLoaded', function() {
+        // Populate current active page in cache
+        const initialContainer = document.getElementById('dashboard-tab-content');
+        if (initialContainer) {
+            const currentKey = getCleanUrlKey(window.location.href);
+            window.__tabCache.set(currentKey, {
+                html: initialContainer.innerHTML,
+                title: document.title,
+                cachedAt: Date.now()
+            });
+        }
+
+        // Prefetch on hover (150ms-300ms before click completes)
+        document.addEventListener('mouseover', function(e) {
+            const link = e.target.closest('a');
+            if (link && isEligibleTabUrl(link.getAttribute('href'), link)) {
+                prefetchTab(link.href);
+            }
+        }, { passive: true });
+
+        // Prefetch on pointerdown/touchstart (early touch start)
+        document.addEventListener('pointerdown', function(e) {
+            const link = e.target.closest('a');
+            if (link && isEligibleTabUrl(link.getAttribute('href'), link)) {
+                prefetchTab(link.href);
+            }
+        }, { passive: true });
+
+        // Click handler
+        document.body.addEventListener('click', function(e) {
+            if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+                return;
+            }
+
+            const link = e.target.closest('a');
+            if (!link) return;
+
+            const href = link.getAttribute('href');
+            if (!isEligibleTabUrl(href, link)) return;
+
+            e.preventDefault();
+            navigateToTab(link.href, true);
+        });
+
+        // Browser back/forward
+        window.addEventListener('popstate', function() {
+            navigateToTab(window.location.href, false);
+        });
+
+        // Auto-hide static server toasts after 5 seconds
+        document.querySelectorAll('.toast').forEach(toast => {
+            setTimeout(() => { toast.classList.add('hiding'); setTimeout(() => toast.remove(), 300); }, 5000);
+        });
+    });
+})();

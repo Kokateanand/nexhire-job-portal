@@ -1,0 +1,27 @@
+[
+    {
+        "id": 500,
+        "name": "Bathinda",
+        "parent_id": 465
+    },
+    {
+        "id": 501,
+        "name": "Phul",
+        "parent_id": 465
+    },
+    {
+        "id": 502,
+        "name": "Rampura Phul",
+        "parent_id": 465
+    },
+    {
+        "id": 503,
+        "name": "Sangat",
+        "parent_id": 465
+    },
+    {
+        "id": 504,
+        "name": "Talwandi Sabo",
+        "parent_id": 465
+    }
+]

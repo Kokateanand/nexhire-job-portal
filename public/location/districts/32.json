@@ -1,0 +1,57 @@
+[
+    {
+        "id": 721,
+        "name": "Central Delhi",
+        "parent_id": 32
+    },
+    {
+        "id": 722,
+        "name": "East Delhi",
+        "parent_id": 32
+    },
+    {
+        "id": 723,
+        "name": "New Delhi",
+        "parent_id": 32
+    },
+    {
+        "id": 724,
+        "name": "North Delhi",
+        "parent_id": 32
+    },
+    {
+        "id": 725,
+        "name": "North East Delhi",
+        "parent_id": 32
+    },
+    {
+        "id": 726,
+        "name": "North West Delhi",
+        "parent_id": 32
+    },
+    {
+        "id": 727,
+        "name": "Shahdara",
+        "parent_id": 32
+    },
+    {
+        "id": 728,
+        "name": "South Delhi",
+        "parent_id": 32
+    },
+    {
+        "id": 729,
+        "name": "South East Delhi",
+        "parent_id": 32
+    },
+    {
+        "id": 730,
+        "name": "South West Delhi",
+        "parent_id": 32
+    },
+    {
+        "id": 731,
+        "name": "West Delhi",
+        "parent_id": 32
+    }
+]

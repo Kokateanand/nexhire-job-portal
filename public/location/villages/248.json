@@ -1,0 +1,66 @@
+[
+    {
+        "id": 21,
+        "name": "Fursungi",
+        "pincode": "",
+        "taluka_id": 248,
+        "district_id": 367,
+        "state_id": 14
+    },
+    {
+        "id": 18,
+        "name": "Hadapsar",
+        "pincode": "",
+        "taluka_id": 248,
+        "district_id": 367,
+        "state_id": 14
+    },
+    {
+        "id": 23,
+        "name": "Khadakwasla",
+        "pincode": "",
+        "taluka_id": 248,
+        "district_id": 367,
+        "state_id": 14
+    },
+    {
+        "id": 17,
+        "name": "Kothrud",
+        "pincode": "",
+        "taluka_id": 248,
+        "district_id": 367,
+        "state_id": 14
+    },
+    {
+        "id": 22,
+        "name": "Loni Kalbhor",
+        "pincode": "",
+        "taluka_id": 248,
+        "district_id": 367,
+        "state_id": 14
+    },
+    {
+        "id": 16,
+        "name": "Shivajinagar",
+        "pincode": "",
+        "taluka_id": 248,
+        "district_id": 367,
+        "state_id": 14
+    },
+    {
+        "id": 19,
+        "name": "Uruli Kanchan",
+        "pincode": "",
+        "taluka_id": 248,
+        "district_id": 367,
+        "state_id": 14
+    },
+    {
+        "id": 20,
+        "name": "Wagholi",
+        "pincode": "",
+        "taluka_id": 248,
+        "district_id": 367,
+        "state_id": 14
+    }
+]

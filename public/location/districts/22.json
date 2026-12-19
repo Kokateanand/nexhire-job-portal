@@ -1,0 +1,32 @@
+[
+    {
+        "id": 518,
+        "name": "East Sikkim",
+        "parent_id": 22
+    },
+    {
+        "id": 519,
+        "name": "North Sikkim",
+        "parent_id": 22
+    },
+    {
+        "id": 520,
+        "name": "Pakyong",
+        "parent_id": 22
+    },
+    {
+        "id": 521,
+        "name": "Soreng",
+        "parent_id": 22
+    },
+    {
+        "id": 522,
+        "name": "South Sikkim",
+        "parent_id": 22
+    },
+    {
+        "id": 523,
+        "name": "West Sikkim",
+        "parent_id": 22
+    }
+]

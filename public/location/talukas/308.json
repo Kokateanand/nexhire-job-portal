@@ -1,0 +1,27 @@
+[
+    {
+        "id": 715,
+        "name": "Bhitarwar",
+        "parent_id": 308
+    },
+    {
+        "id": 716,
+        "name": "Dabra",
+        "parent_id": 308
+    },
+    {
+        "id": 717,
+        "name": "Gwalior",
+        "parent_id": 308
+    },
+    {
+        "id": 718,
+        "name": "Morar",
+        "parent_id": 308
+    },
+    {
+        "id": 719,
+        "name": "Pichhore",
+        "parent_id": 308
+    }
+]

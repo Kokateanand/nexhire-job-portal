@@ -1,0 +1,22 @@
+[
+    {
+        "id": 755,
+        "name": "Karaikal",
+        "parent_id": 36
+    },
+    {
+        "id": 756,
+        "name": "Mahe",
+        "parent_id": 36
+    },
+    {
+        "id": 757,
+        "name": "Puducherry",
+        "parent_id": 36
+    },
+    {
+        "id": 758,
+        "name": "Yanam",
+        "parent_id": 36
+    }
+]

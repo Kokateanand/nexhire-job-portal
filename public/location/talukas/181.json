@@ -1,0 +1,52 @@
+[
+    {
+        "id": 378,
+        "name": "Dhoraji",
+        "parent_id": 181
+    },
+    {
+        "id": 379,
+        "name": "Gondal",
+        "parent_id": 181
+    },
+    {
+        "id": 380,
+        "name": "Jasdan",
+        "parent_id": 181
+    },
+    {
+        "id": 381,
+        "name": "Jetpur",
+        "parent_id": 181
+    },
+    {
+        "id": 382,
+        "name": "Kotda Sangani",
+        "parent_id": 181
+    },
+    {
+        "id": 383,
+        "name": "Lodhika",
+        "parent_id": 181
+    },
+    {
+        "id": 384,
+        "name": "Paddhari",
+        "parent_id": 181
+    },
+    {
+        "id": 385,
+        "name": "Rajkot",
+        "parent_id": 181
+    },
+    {
+        "id": 386,
+        "name": "Upleta",
+        "parent_id": 181
+    },
+    {
+        "id": 387,
+        "name": "Vinchhiya",
+        "parent_id": 181
+    }
+]

@@ -1,0 +1,192 @@
+[
+    {
+        "id": 83,
+        "name": "Araria",
+        "parent_id": 4
+    },
+    {
+        "id": 84,
+        "name": "Arwal",
+        "parent_id": 4
+    },
+    {
+        "id": 85,
+        "name": "Aurangabad",
+        "parent_id": 4
+    },
+    {
+        "id": 86,
+        "name": "Banka",
+        "parent_id": 4
+    },
+    {
+        "id": 87,
+        "name": "Begusarai",
+        "parent_id": 4
+    },
+    {
+        "id": 88,
+        "name": "Bhagalpur",
+        "parent_id": 4
+    },
+    {
+        "id": 89,
+        "name": "Bhojpur",
+        "parent_id": 4
+    },
+    {
+        "id": 90,
+        "name": "Buxar",
+        "parent_id": 4
+    },
+    {
+        "id": 91,
+        "name": "Darbhanga",
+        "parent_id": 4
+    },
+    {
+        "id": 92,
+        "name": "East Champaran",
+        "parent_id": 4
+    },
+    {
+        "id": 93,
+        "name": "Gaya",
+        "parent_id": 4
+    },
+    {
+        "id": 94,
+        "name": "Gopalganj",
+        "parent_id": 4
+    },
+    {
+        "id": 95,
+        "name": "Jamui",
+        "parent_id": 4
+    },
+    {
+        "id": 96,
+        "name": "Jehanabad",
+        "parent_id": 4
+    },
+    {
+        "id": 97,
+        "name": "Kaimur",
+        "parent_id": 4
+    },
+    {
+        "id": 98,
+        "name": "Katihar",
+        "parent_id": 4
+    },
+    {
+        "id": 99,
+        "name": "Khagaria",
+        "parent_id": 4
+    },
+    {
+        "id": 100,
+        "name": "Kishanganj",
+        "parent_id": 4
+    },
+    {
+        "id": 101,
+        "name": "Lakhisarai",
+        "parent_id": 4
+    },
+    {
+        "id": 102,
+        "name": "Madhepura",
+        "parent_id": 4
+    },
+    {
+        "id": 103,
+        "name": "Madhubani",
+        "parent_id": 4
+    },
+    {
+        "id": 104,
+        "name": "Munger",
+        "parent_id": 4
+    },
+    {
+        "id": 105,
+        "name": "Muzaffarpur",
+        "parent_id": 4
+    },
+    {
+        "id": 106,
+        "name": "Nalanda",
+        "parent_id": 4
+    },
+    {
+        "id": 107,
+        "name": "Nawada",
+        "parent_id": 4
+    },
+    {
+        "id": 108,
+        "name": "Patna",
+        "parent_id": 4
+    },
+    {
+        "id": 109,
+        "name": "Purnia",
+        "parent_id": 4
+    },
+    {
+        "id": 110,
+        "name": "Rohtas",
+        "parent_id": 4
+    },
+    {
+        "id": 111,
+        "name": "Saharsa",
+        "parent_id": 4
+    },
+    {
+        "id": 112,
+        "name": "Samastipur",
+        "parent_id": 4
+    },
+    {
+        "id": 113,
+        "name": "Saran",
+        "parent_id": 4
+    },
+    {
+        "id": 114,
+        "name": "Sheikhpura",
+        "parent_id": 4
+    },
+    {
+        "id": 115,
+        "name": "Sheohar",
+        "parent_id": 4
+    },
+    {
+        "id": 116,
+        "name": "Sitamarhi",
+        "parent_id": 4
+    },
+    {
+        "id": 117,
+        "name": "Siwan",
+        "parent_id": 4
+    },
+    {
+        "id": 118,
+        "name": "Supaul",
+        "parent_id": 4
+    },
+    {
+        "id": 119,
+        "name": "Vaishali",
+        "parent_id": 4
+    },
+    {
+        "id": 120,
+        "name": "West Champaran",
+        "parent_id": 4
+    }
+]

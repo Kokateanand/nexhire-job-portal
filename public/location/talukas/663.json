@@ -1,0 +1,42 @@
+[
+    {
+        "id": 571,
+        "name": "Allahabad",
+        "parent_id": 663
+    },
+    {
+        "id": 572,
+        "name": "Bara",
+        "parent_id": 663
+    },
+    {
+        "id": 573,
+        "name": "Handia",
+        "parent_id": 663
+    },
+    {
+        "id": 574,
+        "name": "Karchana",
+        "parent_id": 663
+    },
+    {
+        "id": 575,
+        "name": "Koraon",
+        "parent_id": 663
+    },
+    {
+        "id": 576,
+        "name": "Meja",
+        "parent_id": 663
+    },
+    {
+        "id": 577,
+        "name": "Phulpur",
+        "parent_id": 663
+    },
+    {
+        "id": 578,
+        "name": "Soraon",
+        "parent_id": 663
+    }
+]

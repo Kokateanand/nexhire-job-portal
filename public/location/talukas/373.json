@@ -1,0 +1,57 @@
+[
+    {
+        "id": 311,
+        "name": "Akkalkot",
+        "parent_id": 373
+    },
+    {
+        "id": 312,
+        "name": "Barshi",
+        "parent_id": 373
+    },
+    {
+        "id": 313,
+        "name": "Karmala",
+        "parent_id": 373
+    },
+    {
+        "id": 314,
+        "name": "Madha",
+        "parent_id": 373
+    },
+    {
+        "id": 315,
+        "name": "Malshiras",
+        "parent_id": 373
+    },
+    {
+        "id": 316,
+        "name": "Mangalvedha",
+        "parent_id": 373
+    },
+    {
+        "id": 317,
+        "name": "Mohol",
+        "parent_id": 373
+    },
+    {
+        "id": 318,
+        "name": "Pandharpur",
+        "parent_id": 373
+    },
+    {
+        "id": 319,
+        "name": "Sangole",
+        "parent_id": 373
+    },
+    {
+        "id": 320,
+        "name": "Solapur North",
+        "parent_id": 373
+    },
+    {
+        "id": 321,
+        "name": "Solapur South",
+        "parent_id": 373
+    }
+]

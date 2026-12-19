@@ -1,0 +1,47 @@
+[
+    {
+        "id": 525,
+        "name": "Girwa",
+        "parent_id": 517
+    },
+    {
+        "id": 526,
+        "name": "Gogunda",
+        "parent_id": 517
+    },
+    {
+        "id": 527,
+        "name": "Jhadol",
+        "parent_id": 517
+    },
+    {
+        "id": 528,
+        "name": "Kherwara",
+        "parent_id": 517
+    },
+    {
+        "id": 529,
+        "name": "Kotra",
+        "parent_id": 517
+    },
+    {
+        "id": 530,
+        "name": "Lasadiya",
+        "parent_id": 517
+    },
+    {
+        "id": 531,
+        "name": "Mavli",
+        "parent_id": 517
+    },
+    {
+        "id": 532,
+        "name": "Sarada",
+        "parent_id": 517
+    },
+    {
+        "id": 533,
+        "name": "Vallabhnagar",
+        "parent_id": 517
+    }
+]

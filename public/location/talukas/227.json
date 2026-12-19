@@ -1,0 +1,37 @@
+[
+    {
+        "id": 787,
+        "name": "Baharagora",
+        "parent_id": 227
+    },
+    {
+        "id": 788,
+        "name": "Boram",
+        "parent_id": 227
+    },
+    {
+        "id": 789,
+        "name": "Chaibasa",
+        "parent_id": 227
+    },
+    {
+        "id": 790,
+        "name": "Dhalbhumgarh",
+        "parent_id": 227
+    },
+    {
+        "id": 791,
+        "name": "Ghatsila",
+        "parent_id": 227
+    },
+    {
+        "id": 792,
+        "name": "Jamshedpur",
+        "parent_id": 227
+    },
+    {
+        "id": 793,
+        "name": "Patamda",
+        "parent_id": 227
+    }
+]

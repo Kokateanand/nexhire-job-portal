@@ -1,0 +1,27 @@
+[
+    {
+        "id": 579,
+        "name": "Hapur",
+        "parent_id": 657
+    },
+    {
+        "id": 581,
+        "name": "Mawana",
+        "parent_id": 657
+    },
+    {
+        "id": 580,
+        "name": "Meerut",
+        "parent_id": 657
+    },
+    {
+        "id": 583,
+        "name": "Modinagar",
+        "parent_id": 657
+    },
+    {
+        "id": 582,
+        "name": "Sardhana",
+        "parent_id": 657
+    }
+]

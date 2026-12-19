@@ -1,0 +1,377 @@
+[
+    {
+        "id": 603,
+        "name": "Agra",
+        "parent_id": 26
+    },
+    {
+        "id": 604,
+        "name": "Aligarh",
+        "parent_id": 26
+    },
+    {
+        "id": 605,
+        "name": "Ambedkar Nagar",
+        "parent_id": 26
+    },
+    {
+        "id": 606,
+        "name": "Amethi",
+        "parent_id": 26
+    },
+    {
+        "id": 607,
+        "name": "Amroha",
+        "parent_id": 26
+    },
+    {
+        "id": 608,
+        "name": "Auraiya",
+        "parent_id": 26
+    },
+    {
+        "id": 609,
+        "name": "Ayodhya",
+        "parent_id": 26
+    },
+    {
+        "id": 610,
+        "name": "Azamgarh",
+        "parent_id": 26
+    },
+    {
+        "id": 611,
+        "name": "Baghpat",
+        "parent_id": 26
+    },
+    {
+        "id": 612,
+        "name": "Bahraich",
+        "parent_id": 26
+    },
+    {
+        "id": 613,
+        "name": "Ballia",
+        "parent_id": 26
+    },
+    {
+        "id": 614,
+        "name": "Balrampur",
+        "parent_id": 26
+    },
+    {
+        "id": 615,
+        "name": "Banda",
+        "parent_id": 26
+    },
+    {
+        "id": 616,
+        "name": "Barabanki",
+        "parent_id": 26
+    },
+    {
+        "id": 617,
+        "name": "Bareilly",
+        "parent_id": 26
+    },
+    {
+        "id": 618,
+        "name": "Basti",
+        "parent_id": 26
+    },
+    {
+        "id": 619,
+        "name": "Bhadohi",
+        "parent_id": 26
+    },
+    {
+        "id": 620,
+        "name": "Bijnor",
+        "parent_id": 26
+    },
+    {
+        "id": 621,
+        "name": "Budaun",
+        "parent_id": 26
+    },
+    {
+        "id": 622,
+        "name": "Bulandshahr",
+        "parent_id": 26
+    },
+    {
+        "id": 623,
+        "name": "Chandauli",
+        "parent_id": 26
+    },
+    {
+        "id": 624,
+        "name": "Chitrakoot",
+        "parent_id": 26
+    },
+    {
+        "id": 625,
+        "name": "Deoria",
+        "parent_id": 26
+    },
+    {
+        "id": 626,
+        "name": "Etah",
+        "parent_id": 26
+    },
+    {
+        "id": 627,
+        "name": "Etawah",
+        "parent_id": 26
+    },
+    {
+        "id": 628,
+        "name": "Farrukhabad",
+        "parent_id": 26
+    },
+    {
+        "id": 629,
+        "name": "Fatehpur",
+        "parent_id": 26
+    },
+    {
+        "id": 630,
+        "name": "Firozabad",
+        "parent_id": 26
+    },
+    {
+        "id": 631,
+        "name": "Gautam Buddha Nagar",
+        "parent_id": 26
+    },
+    {
+        "id": 632,
+        "name": "Ghaziabad",
+        "parent_id": 26
+    },
+    {
+        "id": 633,
+        "name": "Ghazipur",
+        "parent_id": 26
+    },
+    {
+        "id": 634,
+        "name": "Gonda",
+        "parent_id": 26
+    },
+    {
+        "id": 635,
+        "name": "Gorakhpur",
+        "parent_id": 26
+    },
+    {
+        "id": 636,
+        "name": "Hamirpur",
+        "parent_id": 26
+    },
+    {
+        "id": 637,
+        "name": "Hapur",
+        "parent_id": 26
+    },
+    {
+        "id": 638,
+        "name": "Hardoi",
+        "parent_id": 26
+    },
+    {
+        "id": 639,
+        "name": "Hathras",
+        "parent_id": 26
+    },
+    {
+        "id": 640,
+        "name": "Jalaun",
+        "parent_id": 26
+    },
+    {
+        "id": 641,
+        "name": "Jaunpur",
+        "parent_id": 26
+    },
+    {
+        "id": 642,
+        "name": "Jhansi",
+        "parent_id": 26
+    },
+    {
+        "id": 643,
+        "name": "Kannauj",
+        "parent_id": 26
+    },
+    {
+        "id": 644,
+        "name": "Kanpur Dehat",
+        "parent_id": 26
+    },
+    {
+        "id": 645,
+        "name": "Kanpur Nagar",
+        "parent_id": 26
+    },
+    {
+        "id": 646,
+        "name": "Kasganj",
+        "parent_id": 26
+    },
+    {
+        "id": 647,
+        "name": "Kaushambi",
+        "parent_id": 26
+    },
+    {
+        "id": 648,
+        "name": "Kheri",
+        "parent_id": 26
+    },
+    {
+        "id": 649,
+        "name": "Kushinagar",
+        "parent_id": 26
+    },
+    {
+        "id": 650,
+        "name": "Lalitpur",
+        "parent_id": 26
+    },
+    {
+        "id": 651,
+        "name": "Lucknow",
+        "parent_id": 26
+    },
+    {
+        "id": 652,
+        "name": "Maharajganj",
+        "parent_id": 26
+    },
+    {
+        "id": 653,
+        "name": "Mahoba",
+        "parent_id": 26
+    },
+    {
+        "id": 654,
+        "name": "Mainpuri",
+        "parent_id": 26
+    },
+    {
+        "id": 655,
+        "name": "Mathura",
+        "parent_id": 26
+    },
+    {
+        "id": 656,
+        "name": "Mau",
+        "parent_id": 26
+    },
+    {
+        "id": 657,
+        "name": "Meerut",
+        "parent_id": 26
+    },
+    {
+        "id": 658,
+        "name": "Mirzapur",
+        "parent_id": 26
+    },
+    {
+        "id": 659,
+        "name": "Moradabad",
+        "parent_id": 26
+    },
+    {
+        "id": 660,
+        "name": "Muzaffarnagar",
+        "parent_id": 26
+    },
+    {
+        "id": 661,
+        "name": "Pilibhit",
+        "parent_id": 26
+    },
+    {
+        "id": 662,
+        "name": "Pratapgarh",
+        "parent_id": 26
+    },
+    {
+        "id": 663,
+        "name": "Prayagraj",
+        "parent_id": 26
+    },
+    {
+        "id": 664,
+        "name": "Raebareli",
+        "parent_id": 26
+    },
+    {
+        "id": 665,
+        "name": "Rampur",
+        "parent_id": 26
+    },
+    {
+        "id": 666,
+        "name": "Saharanpur",
+        "parent_id": 26
+    },
+    {
+        "id": 667,
+        "name": "Sambhal",
+        "parent_id": 26
+    },
+    {
+        "id": 668,
+        "name": "Sant Kabir Nagar",
+        "parent_id": 26
+    },
+    {
+        "id": 669,
+        "name": "Shahjahanpur",
+        "parent_id": 26
+    },
+    {
+        "id": 670,
+        "name": "Shamli",
+        "parent_id": 26
+    },
+    {
+        "id": 671,
+        "name": "Shravasti",
+        "parent_id": 26
+    },
+    {
+        "id": 672,
+        "name": "Siddharthnagar",
+        "parent_id": 26
+    },
+    {
+        "id": 673,
+        "name": "Sitapur",
+        "parent_id": 26
+    },
+    {
+        "id": 674,
+        "name": "Sonbhadra",
+        "parent_id": 26
+    },
+    {
+        "id": 675,
+        "name": "Sultanpur",
+        "parent_id": 26
+    },
+    {
+        "id": 676,
+        "name": "Unnao",
+        "parent_id": 26
+    },
+    {
+        "id": 677,
+        "name": "Varanasi",
+        "parent_id": 26
+    }
+]

@@ -1,0 +1,264 @@
+/* Standalone Error Views (419 CSRF Expired, 429 Rate Limit Exceeded) */
+
+/* --- 419 Page Expired --- */
+body.nh-err-419 {
+    --primary: #2563eb;
+    --primary-hover: #1d4ed8;
+    --text-primary: #0f172a;
+    --text-secondary: #64748b;
+    --bg-page: #f8fafc;
+    --bg-card: #ffffff;
+    --border-color: #e2e8f0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg-page);
+    color: var(--text-primary);
+    margin: 0;
+    padding: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+body.nh-err-419 .error-card {
+    max-width: 620px;
+    width: 90%;
+    margin: 40px auto;
+    padding: 40px 36px;
+    background: var(--bg-card);
+    border-radius: 20px;
+    border: 1px solid var(--border-color);
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.06);
+    text-align: center;
+}
+body.nh-err-419 .icon-wrapper {
+    position: relative;
+    display: inline-block;
+    margin-bottom: 24px;
+}
+body.nh-err-419 .icon-circle {
+    width: 90px;
+    height: 90px;
+    border-radius: 50%;
+    background: rgba(245, 158, 11, 0.12);
+    border: 2px solid rgba(245, 158, 11, 0.3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto;
+}
+body.nh-err-419 .icon-circle i {
+    font-size: 2.8rem;
+    color: #d97706;
+}
+body.nh-err-419 .code-badge {
+    position: absolute;
+    bottom: -4px;
+    right: -4px;
+    background: #d97706;
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 800;
+    padding: 4px 10px;
+    border-radius: 12px;
+    letter-spacing: 0.5px;
+}
+body.nh-err-419 h1 {
+    font-size: 1.85rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    margin: 0 0 12px;
+}
+body.nh-err-419 p {
+    font-size: 15px;
+    color: var(--text-secondary);
+    line-height: 1.6;
+    margin: 0 0 28px;
+}
+body.nh-err-419 .btn-group {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    flex-wrap: wrap;
+}
+body.nh-err-419 .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 24px;
+    border-radius: 10px;
+    font-weight: 700;
+    font-size: 14px;
+    text-decoration: none;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+body.nh-err-419 .btn-primary {
+    background: var(--primary);
+    color: #ffffff;
+    border: none;
+}
+body.nh-err-419 .btn-primary:hover {
+    background: var(--primary-hover);
+    transform: translateY(-1px);
+}
+body.nh-err-419 .btn-outline {
+    background: transparent;
+    color: var(--text-primary);
+    border: 1.5px solid var(--border-color);
+}
+body.nh-err-419 .btn-outline:hover {
+    background: #f1f5f9;
+}
+body.nh-err-419 .security-note {
+    margin-top: 32px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border-color);
+    font-size: 12px;
+    color: var(--text-secondary);
+}
+
+/* --- 429 Too Many Requests --- */
+body.nh-err-429 {
+    --bg-color: #0f172a;
+    --card-bg: #1e293b;
+    --border-color: #334155;
+    --text-primary: #f8fafc;
+    --text-secondary: #94a3b8;
+    --accent-red: #ef4444;
+    --accent-amber: #f59e0b;
+    --accent-blue: #1d4ed8;
+    --accent-cyan: #38bdf8;
+    margin: 0;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+    background-color: var(--bg-color);
+    color: var(--text-primary);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+}
+body.nh-err-429 * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+body.nh-err-429 .rate-limit-card {
+    background-color: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 1.25rem;
+    max-width: 540px;
+    width: 100%;
+    padding: 2.75rem 2rem;
+    text-align: center;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+    animation: err429FadeIn 0.3s ease-out;
+}
+@keyframes err429FadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+body.nh-err-429 .icon-wrap {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    background: rgba(239, 68, 68, 0.12);
+    border: 2px solid rgba(239, 68, 68, 0.3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 1.5rem;
+    font-size: 2.25rem;
+    color: var(--accent-red);
+}
+body.nh-err-429 .badge-429 {
+    display: inline-block;
+    padding: 0.35rem 0.85rem;
+    background: rgba(245, 158, 11, 0.15);
+    border: 1px solid rgba(245, 158, 11, 0.3);
+    color: var(--accent-amber);
+    border-radius: 9999px;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    margin-bottom: 1rem;
+}
+body.nh-err-429 h1 {
+    font-size: 1.875rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    margin-bottom: 0.75rem;
+    line-height: 1.2;
+}
+body.nh-err-429 p.subtitle {
+    color: var(--text-secondary);
+    font-size: 1rem;
+    line-height: 1.6;
+    margin-bottom: 2rem;
+}
+body.nh-err-429 .timer-box {
+    background: rgba(15, 23, 42, 0.6);
+    border: 1px solid var(--border-color);
+    border-radius: 0.75rem;
+    padding: 1.25rem;
+    margin-bottom: 2rem;
+}
+body.nh-err-429 .timer-title {
+    font-size: 0.8125rem;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.35rem;
+}
+body.nh-err-429 .timer-count {
+    font-size: 2.25rem;
+    font-weight: 800;
+    color: var(--accent-cyan);
+    font-variant-numeric: tabular-nums;
+}
+body.nh-err-429 .timer-unit {
+    font-size: 0.875rem;
+    color: var(--text-secondary);
+}
+body.nh-err-429 .actions {
+    display: flex;
+    gap: 0.75rem;
+    justify-content: center;
+    flex-wrap: wrap;
+}
+body.nh-err-429 .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.75rem 1.5rem;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    border-radius: 0.5rem;
+    text-decoration: none;
+    transition: all 0.2s;
+    cursor: pointer;
+    border: none;
+}
+body.nh-err-429 .btn-primary {
+    background: var(--accent-blue);
+    color: #ffffff;
+}
+body.nh-err-429 .btn-primary:hover {
+    background: #1e40af;
+    transform: translateY(-1px);
+}
+body.nh-err-429 .btn-outline {
+    background: transparent;
+    color: var(--text-secondary);
+    border: 1px solid var(--border-color);
+}
+body.nh-err-429 .btn-outline:hover {
+    color: var(--text-primary);
+    border-color: #64748b;
+}
+body.nh-err-429 .footnote {
+    margin-top: 1.75rem;
+    font-size: 0.75rem;
+    color: #64748b;
+}

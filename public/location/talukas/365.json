@@ -1,0 +1,42 @@
+[
+    {
+        "id": 227,
+        "name": "Dahanu",
+        "parent_id": 365
+    },
+    {
+        "id": 228,
+        "name": "Jawhar",
+        "parent_id": 365
+    },
+    {
+        "id": 229,
+        "name": "Mokhada",
+        "parent_id": 365
+    },
+    {
+        "id": 230,
+        "name": "Palghar",
+        "parent_id": 365
+    },
+    {
+        "id": 231,
+        "name": "Talasari",
+        "parent_id": 365
+    },
+    {
+        "id": 232,
+        "name": "Vasai",
+        "parent_id": 365
+    },
+    {
+        "id": 233,
+        "name": "Vikramgad",
+        "parent_id": 365
+    },
+    {
+        "id": 234,
+        "name": "Wada",
+        "parent_id": 365
+    }
+]

@@ -1,0 +1,33 @@
+/* Extracted from app/Views/admin/cms/faqs_index.php */
+/* Quill Editor custom formatting to match dashboard cards */
+.faq-edit-editor-box .ql-container {
+    background-color: var(--bg-secondary) !important;
+    border: 1px solid var(--border-color) !important;
+    color: var(--text-primary) !important;
+    border-bottom-left-radius: var(--radius-md);
+    border-bottom-right-radius: var(--radius-md);
+    font-family: var(--font-body), sans-serif !important;
+    font-size: 13.5px !important;
+    min-height: 120px;
+}
+
+.faq-edit-editor-box .ql-toolbar {
+    background-color: var(--bg-input) !important;
+    border: 1px solid var(--border-color) !important;
+    border-bottom: none !important;
+    border-top-left-radius: var(--radius-md);
+    border-top-right-radius: var(--radius-md);
+    padding: 6px !important;
+}
+
+.faq-edit-editor-box .ql-editor {
+    min-height: 120px;
+}
+
+.ql-snow .ql-stroke { stroke: var(--text-primary) !important; }
+.ql-snow .ql-fill { fill: var(--text-primary) !important; }
+.ql-snow .ql-picker { color: var(--text-primary) !important; }
+.ql-snow .ql-picker-options {
+    background-color: var(--bg-card) !important;
+    border-color: var(--border-color) !important;
+}

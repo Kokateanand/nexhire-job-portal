@@ -1,0 +1,43 @@
+# Secure Uploads Directory Configuration
+# Block direct HTTP access to private storage subdirectories
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(resumes|documents|kyc|reports|screenshots)(/.*)?$ - [F,L,NC]
+</IfModule>
+
+# Block execution of scripts and executable binaries (Apache 2.2 & 2.4 compatible)
+<FilesMatch "(?i)\.(php|php[0-9]?|phtml|phar|pht|phps|pl|py|jsp|jspx|sh|cgi|asp|aspx|exe|bat|cmd|html|htm|js|svg|svgz|shtml|htaccess|htpasswd|ini|env|config|conf|inc|bak)$">
+    <IfModule !mod_authz_core.c>
+        Order Deny,Allow
+        Deny from all
+    </IfModule>
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+</FilesMatch>
+
+# Turn off PHP engine for Apache modules if supported
+<IfModule mod_php.c>
+    php_flag engine off
+</IfModule>
+<IfModule mod_php7.c>
+    php_flag engine off
+</IfModule>
+<IfModule mod_php8.c>
+    php_flag engine off
+</IfModule>
+
+# Remove script handlers and types (FastCGI / PHP-FPM hardening)
+<IfModule mod_mime.c>
+    RemoveHandler .php .phtml .php3 .php4 .php5 .php7 .php8 .phar .cgi .pl .py .sh
+    RemoveType .php .phtml .php3 .php4 .php5 .php7 .php8 .phar .cgi .pl .py .sh
+</IfModule>
+
+# Prevent MIME sniffing and force nosniff, disallow search engine indexing of private assets
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Robots-Tag "noindex, nofollow, noarchive"
+</IfModule>
+
+# Force download of any potentially hazardous files
+Options -ExecCGI -Indexes

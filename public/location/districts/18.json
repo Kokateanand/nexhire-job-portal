@@ -1,0 +1,82 @@
+[
+    {
+        "id": 417,
+        "name": "Chumoukedima",
+        "parent_id": 18
+    },
+    {
+        "id": 418,
+        "name": "Dimapur",
+        "parent_id": 18
+    },
+    {
+        "id": 419,
+        "name": "Kiphire",
+        "parent_id": 18
+    },
+    {
+        "id": 420,
+        "name": "Kohima",
+        "parent_id": 18
+    },
+    {
+        "id": 421,
+        "name": "Longleng",
+        "parent_id": 18
+    },
+    {
+        "id": 422,
+        "name": "Mokokchung",
+        "parent_id": 18
+    },
+    {
+        "id": 423,
+        "name": "Mon",
+        "parent_id": 18
+    },
+    {
+        "id": 424,
+        "name": "Niuland",
+        "parent_id": 18
+    },
+    {
+        "id": 425,
+        "name": "Noklak",
+        "parent_id": 18
+    },
+    {
+        "id": 426,
+        "name": "Peren",
+        "parent_id": 18
+    },
+    {
+        "id": 427,
+        "name": "Phek",
+        "parent_id": 18
+    },
+    {
+        "id": 428,
+        "name": "Shamator",
+        "parent_id": 18
+    },
+    {
+        "id": 429,
+        "name": "Tseminyu",
+        "parent_id": 18
+    },
+    {
+        "id": 430,
+        "name": "Tuensang",
+        "parent_id": 18
+    },
+    {
+        "id": 431,
+        "name": "Wokha",
+        "parent_id": 18
+    },
+    {
+        "id": 432,
+        "name": "Zunheboto",
+        "parent_id": 18
+    }
+]

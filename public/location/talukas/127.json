@@ -1,0 +1,22 @@
+[
+    {
+        "id": 752,
+        "name": "Bilaspur",
+        "parent_id": 127
+    },
+    {
+        "id": 753,
+        "name": "Kotba",
+        "parent_id": 127
+    },
+    {
+        "id": 754,
+        "name": "Mungeli",
+        "parent_id": 127
+    },
+    {
+        "id": 755,
+        "name": "Takhatpur",
+        "parent_id": 127
+    }
+]

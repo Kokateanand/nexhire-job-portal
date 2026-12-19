@@ -1,0 +1,57 @@
+[
+    {
+        "id": 292,
+        "name": "Jaoli",
+        "parent_id": 371
+    },
+    {
+        "id": 293,
+        "name": "Karad",
+        "parent_id": 371
+    },
+    {
+        "id": 294,
+        "name": "Khandala",
+        "parent_id": 371
+    },
+    {
+        "id": 295,
+        "name": "Khatav",
+        "parent_id": 371
+    },
+    {
+        "id": 296,
+        "name": "Koregaon",
+        "parent_id": 371
+    },
+    {
+        "id": 297,
+        "name": "Mahabaleshwar",
+        "parent_id": 371
+    },
+    {
+        "id": 298,
+        "name": "Man",
+        "parent_id": 371
+    },
+    {
+        "id": 299,
+        "name": "Patan",
+        "parent_id": 371
+    },
+    {
+        "id": 300,
+        "name": "Phaltan",
+        "parent_id": 371
+    },
+    {
+        "id": 301,
+        "name": "Satara",
+        "parent_id": 371
+    },
+    {
+        "id": 302,
+        "name": "Wai",
+        "parent_id": 371
+    }
+]

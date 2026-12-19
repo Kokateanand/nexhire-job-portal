@@ -1,0 +1,50 @@
+[
+    {
+        "id": 15,
+        "name": "Ashwi Budruk",
+        "pincode": "",
+        "taluka_id": 11,
+        "district_id": 342,
+        "state_id": 14
+    },
+    {
+        "id": 14,
+        "name": "Ashwi Khurd",
+        "pincode": "",
+        "taluka_id": 11,
+        "district_id": 342,
+        "state_id": 14
+    },
+    {
+        "id": 12,
+        "name": "Chandanapuri",
+        "pincode": "",
+        "taluka_id": 11,
+        "district_id": 342,
+        "state_id": 14
+    },
+    {
+        "id": 11,
+        "name": "Ghulewadi",
+        "pincode": "",
+        "taluka_id": 11,
+        "district_id": 342,
+        "state_id": 14
+    },
+    {
+        "id": 13,
+        "name": "Rajapur",
+        "pincode": "",
+        "taluka_id": 11,
+        "district_id": 342,
+        "state_id": 14
+    },
+    {
+        "id": 10,
+        "name": "Sangamner City",
+        "pincode": "",
+        "taluka_id": 11,
+        "district_id": 342,
+        "state_id": 14
+    }
+]

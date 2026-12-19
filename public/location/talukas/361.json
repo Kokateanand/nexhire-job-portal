@@ -1,0 +1,82 @@
+[
+    {
+        "id": 182,
+        "name": "Ardhapur",
+        "parent_id": 361
+    },
+    {
+        "id": 184,
+        "name": "Bhokar",
+        "parent_id": 361
+    },
+    {
+        "id": 183,
+        "name": "Biloli",
+        "parent_id": 361
+    },
+    {
+        "id": 185,
+        "name": "Deglur",
+        "parent_id": 361
+    },
+    {
+        "id": 186,
+        "name": "Dharmabad",
+        "parent_id": 361
+    },
+    {
+        "id": 187,
+        "name": "Hadgaon",
+        "parent_id": 361
+    },
+    {
+        "id": 188,
+        "name": "Himayatnagar",
+        "parent_id": 361
+    },
+    {
+        "id": 189,
+        "name": "Kandhar",
+        "parent_id": 361
+    },
+    {
+        "id": 190,
+        "name": "Kinwat",
+        "parent_id": 361
+    },
+    {
+        "id": 191,
+        "name": "Loha",
+        "parent_id": 361
+    },
+    {
+        "id": 192,
+        "name": "Mahoor",
+        "parent_id": 361
+    },
+    {
+        "id": 193,
+        "name": "Mudkhed",
+        "parent_id": 361
+    },
+    {
+        "id": 194,
+        "name": "Mukhed",
+        "parent_id": 361
+    },
+    {
+        "id": 195,
+        "name": "Naigaon",
+        "parent_id": 361
+    },
+    {
+        "id": 196,
+        "name": "Nanded",
+        "parent_id": 361
+    },
+    {
+        "id": 197,
+        "name": "Umri",
+        "parent_id": 361
+    }
+]

@@ -1,0 +1,20 @@
+{
+  "name": "aajobportal",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "playwright test",
+    "test:a11y": "playwright test tests/a11y",
+    "test:e2e": "playwright test tests/e2e",
+    "test:visual": "playwright test tests/visual"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "@axe-core/playwright": "^4.12.1",
+    "@playwright/test": "^1.61.1"
+  }
+}

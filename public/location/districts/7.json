@@ -1,0 +1,167 @@
+[
+    {
+        "id": 155,
+        "name": "Ahmedabad",
+        "parent_id": 7
+    },
+    {
+        "id": 156,
+        "name": "Amreli",
+        "parent_id": 7
+    },
+    {
+        "id": 157,
+        "name": "Anand",
+        "parent_id": 7
+    },
+    {
+        "id": 158,
+        "name": "Aravalli",
+        "parent_id": 7
+    },
+    {
+        "id": 159,
+        "name": "Banaskantha",
+        "parent_id": 7
+    },
+    {
+        "id": 160,
+        "name": "Bharuch",
+        "parent_id": 7
+    },
+    {
+        "id": 161,
+        "name": "Bhavnagar",
+        "parent_id": 7
+    },
+    {
+        "id": 162,
+        "name": "Botad",
+        "parent_id": 7
+    },
+    {
+        "id": 163,
+        "name": "Chhota Udaipur",
+        "parent_id": 7
+    },
+    {
+        "id": 164,
+        "name": "Dahod",
+        "parent_id": 7
+    },
+    {
+        "id": 165,
+        "name": "Dang",
+        "parent_id": 7
+    },
+    {
+        "id": 166,
+        "name": "Devbhoomi Dwarka",
+        "parent_id": 7
+    },
+    {
+        "id": 167,
+        "name": "Gandhinagar",
+        "parent_id": 7
+    },
+    {
+        "id": 168,
+        "name": "Gir Somnath",
+        "parent_id": 7
+    },
+    {
+        "id": 169,
+        "name": "Jamnagar",
+        "parent_id": 7
+    },
+    {
+        "id": 170,
+        "name": "Junagadh",
+        "parent_id": 7
+    },
+    {
+        "id": 171,
+        "name": "Kheda",
+        "parent_id": 7
+    },
+    {
+        "id": 172,
+        "name": "Kutch",
+        "parent_id": 7
+    },
+    {
+        "id": 173,
+        "name": "Mahisagar",
+        "parent_id": 7
+    },
+    {
+        "id": 174,
+        "name": "Mehsana",
+        "parent_id": 7
+    },
+    {
+        "id": 175,
+        "name": "Morbi",
+        "parent_id": 7
+    },
+    {
+        "id": 176,
+        "name": "Narmada",
+        "parent_id": 7
+    },
+    {
+        "id": 177,
+        "name": "Navsari",
+        "parent_id": 7
+    },
+    {
+        "id": 178,
+        "name": "Panchmahal",
+        "parent_id": 7
+    },
+    {
+        "id": 179,
+        "name": "Patan",
+        "parent_id": 7
+    },
+    {
+        "id": 180,
+        "name": "Porbandar",
+        "parent_id": 7
+    },
+    {
+        "id": 181,
+        "name": "Rajkot",
+        "parent_id": 7
+    },
+    {
+        "id": 182,
+        "name": "Sabarkantha",
+        "parent_id": 7
+    },
+    {
+        "id": 183,
+        "name": "Surat",
+        "parent_id": 7
+    },
+    {
+        "id": 184,
+        "name": "Surendranagar",
+        "parent_id": 7
+    },
+    {
+        "id": 185,
+        "name": "Tapi",
+        "parent_id": 7
+    },
+    {
+        "id": 186,
+        "name": "Vadodara",
+        "parent_id": 7
+    },
+    {
+        "id": 187,
+        "name": "Valsad",
+        "parent_id": 7
+    }
+]

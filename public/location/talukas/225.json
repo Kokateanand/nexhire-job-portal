@@ -1,0 +1,32 @@
+[
+    {
+        "id": 773,
+        "name": "Baghmara",
+        "parent_id": 225
+    },
+    {
+        "id": 774,
+        "name": "Baliapur",
+        "parent_id": 225
+    },
+    {
+        "id": 775,
+        "name": "Dhanbad",
+        "parent_id": 225
+    },
+    {
+        "id": 776,
+        "name": "Jharia",
+        "parent_id": 225
+    },
+    {
+        "id": 777,
+        "name": "Nirsa",
+        "parent_id": 225
+    },
+    {
+        "id": 778,
+        "name": "Topchanchi",
+        "parent_id": 225
+    }
+]

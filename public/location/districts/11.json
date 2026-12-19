@@ -1,0 +1,152 @@
+[
+    {
+        "id": 246,
+        "name": "Bagalkot",
+        "parent_id": 11
+    },
+    {
+        "id": 247,
+        "name": "Ballari",
+        "parent_id": 11
+    },
+    {
+        "id": 248,
+        "name": "Belagavi",
+        "parent_id": 11
+    },
+    {
+        "id": 249,
+        "name": "Bengaluru Rural",
+        "parent_id": 11
+    },
+    {
+        "id": 250,
+        "name": "Bengaluru Urban",
+        "parent_id": 11
+    },
+    {
+        "id": 251,
+        "name": "Bidar",
+        "parent_id": 11
+    },
+    {
+        "id": 252,
+        "name": "Chamarajanagar",
+        "parent_id": 11
+    },
+    {
+        "id": 253,
+        "name": "Chikkaballapur",
+        "parent_id": 11
+    },
+    {
+        "id": 254,
+        "name": "Chikkamagaluru",
+        "parent_id": 11
+    },
+    {
+        "id": 255,
+        "name": "Chitradurga",
+        "parent_id": 11
+    },
+    {
+        "id": 256,
+        "name": "Dakshina Kannada",
+        "parent_id": 11
+    },
+    {
+        "id": 257,
+        "name": "Davanagere",
+        "parent_id": 11
+    },
+    {
+        "id": 258,
+        "name": "Dharwad",
+        "parent_id": 11
+    },
+    {
+        "id": 259,
+        "name": "Gadag",
+        "parent_id": 11
+    },
+    {
+        "id": 260,
+        "name": "Hassan",
+        "parent_id": 11
+    },
+    {
+        "id": 261,
+        "name": "Haveri",
+        "parent_id": 11
+    },
+    {
+        "id": 262,
+        "name": "Kalaburagi",
+        "parent_id": 11
+    },
+    {
+        "id": 263,
+        "name": "Kodagu",
+        "parent_id": 11
+    },
+    {
+        "id": 264,
+        "name": "Kolar",
+        "parent_id": 11
+    },
+    {
+        "id": 265,
+        "name": "Koppal",
+        "parent_id": 11
+    },
+    {
+        "id": 266,
+        "name": "Mandya",
+        "parent_id": 11
+    },
+    {
+        "id": 267,
+        "name": "Mysuru",
+        "parent_id": 11
+    },
+    {
+        "id": 268,
+        "name": "Raichur",
+        "parent_id": 11
+    },
+    {
+        "id": 269,
+        "name": "Ramanagara",
+        "parent_id": 11
+    },
+    {
+        "id": 270,
+        "name": "Shivamogga",
+        "parent_id": 11
+    },
+    {
+        "id": 271,
+        "name": "Tumakuru",
+        "parent_id": 11
+    },
+    {
+        "id": 272,
+        "name": "Udupi",
+        "parent_id": 11
+    },
+    {
+        "id": 273,
+        "name": "Uttara Kannada",
+        "parent_id": 11
+    },
+    {
+        "id": 274,
+        "name": "Vijayapura",
+        "parent_id": 11
+    },
+    {
+        "id": 275,
+        "name": "Yadgir",
+        "parent_id": 11
+    }
+]

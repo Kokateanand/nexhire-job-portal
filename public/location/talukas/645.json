@@ -1,0 +1,27 @@
+[
+    {
+        "id": 562,
+        "name": "Bilhaur",
+        "parent_id": 645
+    },
+    {
+        "id": 563,
+        "name": "Ghatampur",
+        "parent_id": 645
+    },
+    {
+        "id": 565,
+        "name": "Kalyanpur",
+        "parent_id": 645
+    },
+    {
+        "id": 564,
+        "name": "Kanpur",
+        "parent_id": 645
+    },
+    {
+        "id": 566,
+        "name": "Rsikesh",
+        "parent_id": 645
+    }
+]

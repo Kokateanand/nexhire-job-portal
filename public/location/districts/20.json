@@ -1,0 +1,112 @@
+[
+    {
+        "id": 463,
+        "name": "Amritsar",
+        "parent_id": 20
+    },
+    {
+        "id": 464,
+        "name": "Barnala",
+        "parent_id": 20
+    },
+    {
+        "id": 465,
+        "name": "Bathinda",
+        "parent_id": 20
+    },
+    {
+        "id": 466,
+        "name": "Faridkot",
+        "parent_id": 20
+    },
+    {
+        "id": 467,
+        "name": "Fatehgarh Sahib",
+        "parent_id": 20
+    },
+    {
+        "id": 468,
+        "name": "Fazilka",
+        "parent_id": 20
+    },
+    {
+        "id": 469,
+        "name": "Ferozepur",
+        "parent_id": 20
+    },
+    {
+        "id": 470,
+        "name": "Gurdaspur",
+        "parent_id": 20
+    },
+    {
+        "id": 471,
+        "name": "Hoshiarpur",
+        "parent_id": 20
+    },
+    {
+        "id": 472,
+        "name": "Jalandhar",
+        "parent_id": 20
+    },
+    {
+        "id": 473,
+        "name": "Kapurthala",
+        "parent_id": 20
+    },
+    {
+        "id": 474,
+        "name": "Ludhiana",
+        "parent_id": 20
+    },
+    {
+        "id": 475,
+        "name": "Mansa",
+        "parent_id": 20
+    },
+    {
+        "id": 476,
+        "name": "Moga",
+        "parent_id": 20
+    },
+    {
+        "id": 478,
+        "name": "Nawanshahr",
+        "parent_id": 20
+    },
+    {
+        "id": 479,
+        "name": "Pathankot",
+        "parent_id": 20
+    },
+    {
+        "id": 480,
+        "name": "Patiala",
+        "parent_id": 20
+    },
+    {
+        "id": 481,
+        "name": "Rupnagar",
+        "parent_id": 20
+    },
+    {
+        "id": 482,
+        "name": "Sahibzada Ajit Singh Nagar",
+        "parent_id": 20
+    },
+    {
+        "id": 483,
+        "name": "Sangrur",
+        "parent_id": 20
+    },
+    {
+        "id": 477,
+        "name": "Sri Muktsar Sahib",
+        "parent_id": 20
+    },
+    {
+        "id": 484,
+        "name": "Tarn Taran",
+        "parent_id": 20
+    }
+]

@@ -1,0 +1,52 @@
+[
+    {
+        "id": 634,
+        "name": "Belda",
+        "parent_id": 708
+    },
+    {
+        "id": 635,
+        "name": "Dantan",
+        "parent_id": 708
+    },
+    {
+        "id": 636,
+        "name": "Debra",
+        "parent_id": 708
+    },
+    {
+        "id": 637,
+        "name": "Ghatal",
+        "parent_id": 708
+    },
+    {
+        "id": 638,
+        "name": "Keshpur",
+        "parent_id": 708
+    },
+    {
+        "id": 639,
+        "name": "Medinipur",
+        "parent_id": 708
+    },
+    {
+        "id": 640,
+        "name": "Narayangarh",
+        "parent_id": 708
+    },
+    {
+        "id": 641,
+        "name": "Pingla",
+        "parent_id": 708
+    },
+    {
+        "id": 642,
+        "name": "Sabang",
+        "parent_id": 708
+    },
+    {
+        "id": 643,
+        "name": "Salbani",
+        "parent_id": 708
+    }
+]

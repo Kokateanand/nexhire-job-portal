@@ -1,0 +1,42 @@
+[
+    {
+        "id": 617,
+        "name": "Amta",
+        "parent_id": 698
+    },
+    {
+        "id": 618,
+        "name": "Bagnan",
+        "parent_id": 698
+    },
+    {
+        "id": 619,
+        "name": "Bally-Jagachha",
+        "parent_id": 698
+    },
+    {
+        "id": 620,
+        "name": "Domjur",
+        "parent_id": 698
+    },
+    {
+        "id": 621,
+        "name": "Jagatballavpur",
+        "parent_id": 698
+    },
+    {
+        "id": 622,
+        "name": "Panchla",
+        "parent_id": 698
+    },
+    {
+        "id": 623,
+        "name": "Sankrail",
+        "parent_id": 698
+    },
+    {
+        "id": 624,
+        "name": "Uluberia",
+        "parent_id": 698
+    }
+]

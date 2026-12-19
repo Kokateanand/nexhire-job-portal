@@ -1,0 +1,57 @@
+[
+    {
+        "id": 595,
+        "name": "Barasat",
+        "parent_id": 706
+    },
+    {
+        "id": 596,
+        "name": "Barrackpore",
+        "parent_id": 706
+    },
+    {
+        "id": 597,
+        "name": "Basirhat",
+        "parent_id": 706
+    },
+    {
+        "id": 598,
+        "name": "Bongaon",
+        "parent_id": 706
+    },
+    {
+        "id": 599,
+        "name": "Deganga",
+        "parent_id": 706
+    },
+    {
+        "id": 600,
+        "name": "Gaighata",
+        "parent_id": 706
+    },
+    {
+        "id": 601,
+        "name": "Habra",
+        "parent_id": 706
+    },
+    {
+        "id": 602,
+        "name": "Haroa",
+        "parent_id": 706
+    },
+    {
+        "id": 603,
+        "name": "Hingalganj",
+        "parent_id": 706
+    },
+    {
+        "id": 604,
+        "name": "Rajarhat",
+        "parent_id": 706
+    },
+    {
+        "id": 605,
+        "name": "Sandeshkhali",
+        "parent_id": 706
+    }
+]

@@ -1,0 +1,42 @@
+[
+    {
+        "id": 779,
+        "name": "Bokaro",
+        "parent_id": 222
+    },
+    {
+        "id": 781,
+        "name": "Chandankiyari",
+        "parent_id": 222
+    },
+    {
+        "id": 780,
+        "name": "Chas",
+        "parent_id": 222
+    },
+    {
+        "id": 782,
+        "name": "Gomia",
+        "parent_id": 222
+    },
+    {
+        "id": 783,
+        "name": "Jaridih",
+        "parent_id": 222
+    },
+    {
+        "id": 784,
+        "name": "Kasmar",
+        "parent_id": 222
+    },
+    {
+        "id": 785,
+        "name": "Nawadih",
+        "parent_id": 222
+    },
+    {
+        "id": 786,
+        "name": "Peterbar",
+        "parent_id": 222
+    }
+]

@@ -1,0 +1,27 @@
+[
+    {
+        "id": 421,
+        "name": "Basavana Bagewadi",
+        "parent_id": 274
+    },
+    {
+        "id": 422,
+        "name": "Bijapur",
+        "parent_id": 274
+    },
+    {
+        "id": 423,
+        "name": "Indi",
+        "parent_id": 274
+    },
+    {
+        "id": 424,
+        "name": "Muddebihal",
+        "parent_id": 274
+    },
+    {
+        "id": 425,
+        "name": "Sindagi",
+        "parent_id": 274
+    }
+]

@@ -1,0 +1,57 @@
+[
+    {
+        "id": 606,
+        "name": "Baruipur",
+        "parent_id": 712
+    },
+    {
+        "id": 607,
+        "name": "Bishnupur",
+        "parent_id": 712
+    },
+    {
+        "id": 608,
+        "name": "Canning",
+        "parent_id": 712
+    },
+    {
+        "id": 609,
+        "name": "Diamond Harbour",
+        "parent_id": 712
+    },
+    {
+        "id": 610,
+        "name": "Gosaba",
+        "parent_id": 712
+    },
+    {
+        "id": 611,
+        "name": "Jaynagar",
+        "parent_id": 712
+    },
+    {
+        "id": 612,
+        "name": "Kakdwip",
+        "parent_id": 712
+    },
+    {
+        "id": 613,
+        "name": "Kulpi",
+        "parent_id": 712
+    },
+    {
+        "id": 614,
+        "name": "Mathurapur",
+        "parent_id": 712
+    },
+    {
+        "id": 615,
+        "name": "Namkhana",
+        "parent_id": 712
+    },
+    {
+        "id": 616,
+        "name": "Patharpratima",
+        "parent_id": 712
+    }
+]

@@ -1,0 +1,36 @@
+/* Extracted from app/Views/pages/tools/image-compress.php */
+.preset-chip {
+    border: 1px solid var(--border-color);
+    background: var(--bg-card);
+    color: var(--text-primary);
+    padding: 5px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.preset-chip:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+}
+.preset-chip.active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+}
+.img-result-card {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    padding: 16px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    transition: all 0.2s;
+}
+.img-result-card:hover {
+    border-color: rgba(52,152,219,0.5);
+    box-shadow: var(--shadow-md);
+}

@@ -1,0 +1,52 @@
+[
+    {
+        "id": 411,
+        "name": "Athani",
+        "parent_id": 248
+    },
+    {
+        "id": 412,
+        "name": "Bailhongal",
+        "parent_id": 248
+    },
+    {
+        "id": 413,
+        "name": "Belagavi",
+        "parent_id": 248
+    },
+    {
+        "id": 414,
+        "name": "Chikodi",
+        "parent_id": 248
+    },
+    {
+        "id": 415,
+        "name": "Gokak",
+        "parent_id": 248
+    },
+    {
+        "id": 416,
+        "name": "Hukkeri",
+        "parent_id": 248
+    },
+    {
+        "id": 417,
+        "name": "Khanapur",
+        "parent_id": 248
+    },
+    {
+        "id": 418,
+        "name": "Raibag",
+        "parent_id": 248
+    },
+    {
+        "id": 419,
+        "name": "Ramdurg",
+        "parent_id": 248
+    },
+    {
+        "id": 420,
+        "name": "Savadatti",
+        "parent_id": 248
+    }
+]

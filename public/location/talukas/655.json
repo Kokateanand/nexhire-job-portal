@@ -1,0 +1,32 @@
+[
+    {
+        "id": 588,
+        "name": "Chhata",
+        "parent_id": 655
+    },
+    {
+        "id": 589,
+        "name": "Govardhan",
+        "parent_id": 655
+    },
+    {
+        "id": 591,
+        "name": "Mant",
+        "parent_id": 655
+    },
+    {
+        "id": 590,
+        "name": "Mathura",
+        "parent_id": 655
+    },
+    {
+        "id": 592,
+        "name": "Nandgaon",
+        "parent_id": 655
+    },
+    {
+        "id": 593,
+        "name": "Vrindavan",
+        "parent_id": 655
+    }
+]

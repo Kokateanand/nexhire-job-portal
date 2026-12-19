@@ -1,0 +1,31 @@
+# Gitleaks Configuration for NexHire
+title = "NexHire Secret Detection Rules"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Global allowlists for safe sample docs, test fixtures, and non-secret route/setting identifiers"
+paths = [
+    '''tests/.*''',
+    '''\.env\.example$''',
+    '''composer\.lock$''',
+    '''package-lock\.json$''',
+    '''scratch/.*''',
+    '''docs/audits/FULL_PROJECT_AUDIT_2\.0\.md$''',
+    '''docs/audits/FULL_PROJECT_CRITICAL_AUDIT\.md$''',
+    '''docs/API_ARCHITECTURE\.md$''',
+    '''SEO_REPORT\.md$''',
+]
+regexes = [
+    '''AIzaSy[A-Za-z0-9_-]{0,20}TestKey.*''',
+    '''rzp_test_[a-zA-Z0-9]+''',
+    '''sk_test_[a-zA-Z0-9]+''',
+    '''pk_test_[a-zA-Z0-9]+''',
+    '''\[REDACTED\]''',
+    '''dummy_.*''',
+    '''placeholder_.*''',
+    '''api\.v1\.categories''',
+    '''footer_col[123]_enabled''',
+    '''-----BEGIN EC PRIVATE KEY-----\\n" \. chunk_split\(base64_encode\(\$der\)''',
+]

@@ -1,0 +1,37 @@
+[
+    {
+        "id": 488,
+        "name": "Jalandhar Central",
+        "parent_id": 472
+    },
+    {
+        "id": 489,
+        "name": "Jalandhar East",
+        "parent_id": 472
+    },
+    {
+        "id": 490,
+        "name": "Jalandhar North",
+        "parent_id": 472
+    },
+    {
+        "id": 491,
+        "name": "Jalandhar West",
+        "parent_id": 472
+    },
+    {
+        "id": 492,
+        "name": "Nakodar",
+        "parent_id": 472
+    },
+    {
+        "id": 493,
+        "name": "Phillaur",
+        "parent_id": 472
+    },
+    {
+        "id": 494,
+        "name": "Shahkot",
+        "parent_id": 472
+    }
+]

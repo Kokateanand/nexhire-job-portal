@@ -1,0 +1,62 @@
+[
+    {
+        "id": 142,
+        "name": "Ajara",
+        "parent_id": 356
+    },
+    {
+        "id": 143,
+        "name": "Bavada",
+        "parent_id": 356
+    },
+    {
+        "id": 144,
+        "name": "Bhudargad",
+        "parent_id": 356
+    },
+    {
+        "id": 145,
+        "name": "Chandgad",
+        "parent_id": 356
+    },
+    {
+        "id": 146,
+        "name": "Gadhinglaj",
+        "parent_id": 356
+    },
+    {
+        "id": 147,
+        "name": "Hatkanangle",
+        "parent_id": 356
+    },
+    {
+        "id": 148,
+        "name": "Kagal",
+        "parent_id": 356
+    },
+    {
+        "id": 149,
+        "name": "Karvir",
+        "parent_id": 356
+    },
+    {
+        "id": 150,
+        "name": "Panhala",
+        "parent_id": 356
+    },
+    {
+        "id": 151,
+        "name": "Radhanagari",
+        "parent_id": 356
+    },
+    {
+        "id": 152,
+        "name": "Shahuwadi",
+        "parent_id": 356
+    },
+    {
+        "id": 153,
+        "name": "Shirol",
+        "parent_id": 356
+    }
+]

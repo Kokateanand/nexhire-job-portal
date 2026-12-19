@@ -1,0 +1,42 @@
+[
+    {
+        "id": 727,
+        "name": "Banda",
+        "parent_id": 328
+    },
+    {
+        "id": 728,
+        "name": "Bina",
+        "parent_id": 328
+    },
+    {
+        "id": 729,
+        "name": "Deori",
+        "parent_id": 328
+    },
+    {
+        "id": 730,
+        "name": "Kesli",
+        "parent_id": 328
+    },
+    {
+        "id": 731,
+        "name": "Khurai",
+        "parent_id": 328
+    },
+    {
+        "id": 732,
+        "name": "Rahatgarh",
+        "parent_id": 328
+    },
+    {
+        "id": 733,
+        "name": "Rehli",
+        "parent_id": 328
+    },
+    {
+        "id": 734,
+        "name": "Sagar",
+        "parent_id": 328
+    }
+]

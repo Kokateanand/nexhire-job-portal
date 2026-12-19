@@ -1,0 +1,42 @@
+[
+    {
+        "id": 360,
+        "name": "Ahmedabad City",
+        "parent_id": 155
+    },
+    {
+        "id": 361,
+        "name": "Bavla",
+        "parent_id": 155
+    },
+    {
+        "id": 362,
+        "name": "Detroj-Rampura",
+        "parent_id": 155
+    },
+    {
+        "id": 364,
+        "name": "Dhandhuka",
+        "parent_id": 155
+    },
+    {
+        "id": 363,
+        "name": "Dholka",
+        "parent_id": 155
+    },
+    {
+        "id": 365,
+        "name": "Mandal",
+        "parent_id": 155
+    },
+    {
+        "id": 366,
+        "name": "Sanand",
+        "parent_id": 155
+    },
+    {
+        "id": 367,
+        "name": "Viramgam",
+        "parent_id": 155
+    }
+]

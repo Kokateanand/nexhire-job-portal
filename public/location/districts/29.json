@@ -1,0 +1,17 @@
+[
+    {
+        "id": 714,
+        "name": "Nicobar",
+        "parent_id": 29
+    },
+    {
+        "id": 715,
+        "name": "North and Middle Andaman",
+        "parent_id": 29
+    },
+    {
+        "id": 716,
+        "name": "South Andaman",
+        "parent_id": 29
+    }
+]

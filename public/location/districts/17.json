@@ -1,0 +1,57 @@
+[
+    {
+        "id": 406,
+        "name": "Aizawl",
+        "parent_id": 17
+    },
+    {
+        "id": 407,
+        "name": "Champhai",
+        "parent_id": 17
+    },
+    {
+        "id": 408,
+        "name": "Hnahthial",
+        "parent_id": 17
+    },
+    {
+        "id": 409,
+        "name": "Khawzawl",
+        "parent_id": 17
+    },
+    {
+        "id": 410,
+        "name": "Kolasib",
+        "parent_id": 17
+    },
+    {
+        "id": 411,
+        "name": "Lawngtlai",
+        "parent_id": 17
+    },
+    {
+        "id": 412,
+        "name": "Lunglei",
+        "parent_id": 17
+    },
+    {
+        "id": 413,
+        "name": "Mamit",
+        "parent_id": 17
+    },
+    {
+        "id": 414,
+        "name": "Saiha",
+        "parent_id": 17
+    },
+    {
+        "id": 415,
+        "name": "Saitual",
+        "parent_id": 17
+    },
+    {
+        "id": 416,
+        "name": "Serchhip",
+        "parent_id": 17
+    }
+]

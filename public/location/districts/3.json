@@ -1,0 +1,177 @@
+[
+    {
+        "id": 48,
+        "name": "Bajali",
+        "parent_id": 3
+    },
+    {
+        "id": 49,
+        "name": "Baksa",
+        "parent_id": 3
+    },
+    {
+        "id": 50,
+        "name": "Barpeta",
+        "parent_id": 3
+    },
+    {
+        "id": 51,
+        "name": "Biswanath",
+        "parent_id": 3
+    },
+    {
+        "id": 52,
+        "name": "Bongaigaon",
+        "parent_id": 3
+    },
+    {
+        "id": 53,
+        "name": "Cachar",
+        "parent_id": 3
+    },
+    {
+        "id": 54,
+        "name": "Charaideo",
+        "parent_id": 3
+    },
+    {
+        "id": 55,
+        "name": "Chirang",
+        "parent_id": 3
+    },
+    {
+        "id": 56,
+        "name": "Darrang",
+        "parent_id": 3
+    },
+    {
+        "id": 57,
+        "name": "Dhemaji",
+        "parent_id": 3
+    },
+    {
+        "id": 58,
+        "name": "Dhubri",
+        "parent_id": 3
+    },
+    {
+        "id": 59,
+        "name": "Dibrugarh",
+        "parent_id": 3
+    },
+    {
+        "id": 60,
+        "name": "Dima Hasao",
+        "parent_id": 3
+    },
+    {
+        "id": 61,
+        "name": "Goalpara",
+        "parent_id": 3
+    },
+    {
+        "id": 62,
+        "name": "Golaghat",
+        "parent_id": 3
+    },
+    {
+        "id": 63,
+        "name": "Hailakandi",
+        "parent_id": 3
+    },
+    {
+        "id": 64,
+        "name": "Hojai",
+        "parent_id": 3
+    },
+    {
+        "id": 65,
+        "name": "Jorhat",
+        "parent_id": 3
+    },
+    {
+        "id": 66,
+        "name": "Kamrup",
+        "parent_id": 3
+    },
+    {
+        "id": 67,
+        "name": "Kamrup Metropolitan",
+        "parent_id": 3
+    },
+    {
+        "id": 68,
+        "name": "Karbi Anglong",
+        "parent_id": 3
+    },
+    {
+        "id": 69,
+        "name": "Karimganj",
+        "parent_id": 3
+    },
+    {
+        "id": 70,
+        "name": "Kokrajhar",
+        "parent_id": 3
+    },
+    {
+        "id": 71,
+        "name": "Lakhimpur",
+        "parent_id": 3
+    },
+    {
+        "id": 72,
+        "name": "Majuli",
+        "parent_id": 3
+    },
+    {
+        "id": 73,
+        "name": "Morigaon",
+        "parent_id": 3
+    },
+    {
+        "id": 74,
+        "name": "Nagaon",
+        "parent_id": 3
+    },
+    {
+        "id": 75,
+        "name": "Nalbari",
+        "parent_id": 3
+    },
+    {
+        "id": 76,
+        "name": "Sivasagar",
+        "parent_id": 3
+    },
+    {
+        "id": 77,
+        "name": "Sonitpur",
+        "parent_id": 3
+    },
+    {
+        "id": 78,
+        "name": "South Salmara-Mankachar",
+        "parent_id": 3
+    },
+    {
+        "id": 79,
+        "name": "Tamulpur",
+        "parent_id": 3
+    },
+    {
+        "id": 80,
+        "name": "Tinsukia",
+        "parent_id": 3
+    },
+    {
+        "id": 81,
+        "name": "Udalguri",
+        "parent_id": 3
+    },
+    {
+        "id": 82,
+        "name": "West Karbi Anglong",
+        "parent_id": 3
+    }
+]

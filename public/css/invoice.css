@@ -1,0 +1,52 @@
+/* Extracted from app/Views/recruiter/ads/invoice.php */
+.invoice-card {
+    background: #ffffff;
+    color: #1f2937;
+    border-radius: 16px;
+    border: 1px solid #e5e7eb;
+    padding: 48px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+    font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif);
+    max-width: 100%;
+    overflow-x: hidden;
+}
+.invoice-head-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 16px;
+    border-bottom: 2px solid #f3f4f6;
+    padding-bottom: 28px;
+    margin-bottom: 32px;
+}
+.invoice-meta-col,
+.invoice-sign-col {
+    text-align: right;
+}
+.invoice-party-grid {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    gap: 32px;
+    margin-bottom: 36px;
+}
+.invoice-foot-row {
+    border-top: 1px solid #e5e7eb;
+    padding-top: 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 20px;
+}
+@media (max-width: 640px) {
+    .invoice-card { padding: 20px; border-radius: 12px; }
+    .invoice-party-grid { grid-template-columns: 1fr; gap: 18px; margin-bottom: 24px; }
+    .invoice-meta-col, .invoice-sign-col { text-align: left; }
+}
+@media print {
+    body { background: #ffffff !important; margin: 0; padding: 0; }
+    .no-print, .site-header, .site-footer, .dashboard-sidebar { display: none !important; }
+    .dashboard-container { max-width: 100% !important; margin: 0 !important; padding: 0 !important; }
+    .invoice-box { border: none !important; box-shadow: none !important; padding: 12px !important; }
+}

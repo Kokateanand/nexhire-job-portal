@@ -1,0 +1,22 @@
+[
+    {
+        "id": 568,
+        "name": "Pindra",
+        "parent_id": 677
+    },
+    {
+        "id": 569,
+        "name": "Rajatalab",
+        "parent_id": 677
+    },
+    {
+        "id": 570,
+        "name": "Sewapuri",
+        "parent_id": 677
+    },
+    {
+        "id": 567,
+        "name": "Varanasi",
+        "parent_id": 677
+    }
+]

@@ -1,0 +1,82 @@
+[
+    {
+        "id": 378,
+        "name": "Bishnupur",
+        "parent_id": 15
+    },
+    {
+        "id": 379,
+        "name": "Chandel",
+        "parent_id": 15
+    },
+    {
+        "id": 380,
+        "name": "Churachandpur",
+        "parent_id": 15
+    },
+    {
+        "id": 381,
+        "name": "Imphal East",
+        "parent_id": 15
+    },
+    {
+        "id": 382,
+        "name": "Imphal West",
+        "parent_id": 15
+    },
+    {
+        "id": 383,
+        "name": "Jiribam",
+        "parent_id": 15
+    },
+    {
+        "id": 384,
+        "name": "Kakching",
+        "parent_id": 15
+    },
+    {
+        "id": 385,
+        "name": "Kamjong",
+        "parent_id": 15
+    },
+    {
+        "id": 386,
+        "name": "Kangpokpi",
+        "parent_id": 15
+    },
+    {
+        "id": 387,
+        "name": "Noney",
+        "parent_id": 15
+    },
+    {
+        "id": 388,
+        "name": "Pherzawl",
+        "parent_id": 15
+    },
+    {
+        "id": 389,
+        "name": "Senapati",
+        "parent_id": 15
+    },
+    {
+        "id": 390,
+        "name": "Tamenglong",
+        "parent_id": 15
+    },
+    {
+        "id": 391,
+        "name": "Tengnoupal",
+        "parent_id": 15
+    },
+    {
+        "id": 392,
+        "name": "Thoubal",
+        "parent_id": 15
+    },
+    {
+        "id": 393,
+        "name": "Ukhrul",
+        "parent_id": 15
+    }
+]

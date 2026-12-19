@@ -1,0 +1,58 @@
+[
+    {
+        "id": 26,
+        "name": "Bhugaon",
+        "pincode": "",
+        "taluka_id": 253,
+        "district_id": 367,
+        "state_id": 14
+    },
+    {
+        "id": 24,
+        "name": "Hinjawadi",
+        "pincode": "",
+        "taluka_id": 253,
+        "district_id": 367,
+        "state_id": 14
+    },
+    {
+        "id": 27,
+        "name": "Lavasa",
+        "pincode": "",
+        "taluka_id": 253,
+        "district_id": 367,
+        "state_id": 14
+    },
+    {
+        "id": 29,
+        "name": "M मान (Maan)",
+        "pincode": "",
+        "taluka_id": 253,
+        "district_id": 367,
+        "state_id": 14
+    },
+    {
+        "id": 30,
+        "name": "Nande",
+        "pincode": "",
+        "taluka_id": 253,
+        "district_id": 367,
+        "state_id": 14
+    },
+    {
+        "id": 28,
+        "name": "Paud",
+        "pincode": "",
+        "taluka_id": 253,
+        "district_id": 367,
+        "state_id": 14
+    },
+    {
+        "id": 25,
+        "name": "Pirangut",
+        "pincode": "",
+        "taluka_id": 253,
+        "district_id": 367,
+        "state_id": 14
+    }
+]

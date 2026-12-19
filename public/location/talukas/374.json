@@ -1,0 +1,37 @@
+[
+    {
+        "id": 322,
+        "name": "Ambarnath",
+        "parent_id": 374
+    },
+    {
+        "id": 323,
+        "name": "Bhiwandi",
+        "parent_id": 374
+    },
+    {
+        "id": 324,
+        "name": "Kalyan",
+        "parent_id": 374
+    },
+    {
+        "id": 325,
+        "name": "Murbad",
+        "parent_id": 374
+    },
+    {
+        "id": 326,
+        "name": "Shahapur",
+        "parent_id": 374
+    },
+    {
+        "id": 327,
+        "name": "Thane",
+        "parent_id": 374
+    },
+    {
+        "id": 328,
+        "name": "Ulhasnagar",
+        "parent_id": 374
+    }
+]

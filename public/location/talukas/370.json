@@ -1,0 +1,57 @@
+[
+    {
+        "id": 281,
+        "name": "Atpadi",
+        "parent_id": 370
+    },
+    {
+        "id": 282,
+        "name": "Jat",
+        "parent_id": 370
+    },
+    {
+        "id": 283,
+        "name": "Kadegaon",
+        "parent_id": 370
+    },
+    {
+        "id": 284,
+        "name": "Kavathemahankal",
+        "parent_id": 370
+    },
+    {
+        "id": 285,
+        "name": "Khanapur",
+        "parent_id": 370
+    },
+    {
+        "id": 286,
+        "name": "Miraj",
+        "parent_id": 370
+    },
+    {
+        "id": 287,
+        "name": "Palus",
+        "parent_id": 370
+    },
+    {
+        "id": 288,
+        "name": "Shirala",
+        "parent_id": 370
+    },
+    {
+        "id": 289,
+        "name": "Tasgaon",
+        "parent_id": 370
+    },
+    {
+        "id": 290,
+        "name": "Valva",
+        "parent_id": 370
+    },
+    {
+        "id": 291,
+        "name": "Walwa",
+        "parent_id": 370
+    }
+]

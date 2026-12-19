@@ -1,0 +1,27 @@
+[
+    {
+        "id": 553,
+        "name": "Bakshi Ka Talab",
+        "parent_id": 651
+    },
+    {
+        "id": 550,
+        "name": "Lucknow",
+        "parent_id": 651
+    },
+    {
+        "id": 551,
+        "name": "Malihabad",
+        "parent_id": 651
+    },
+    {
+        "id": 552,
+        "name": "Mohanlalganj",
+        "parent_id": 651
+    },
+    {
+        "id": 554,
+        "name": "Sarojininagar",
+        "parent_id": 651
+    }
+]

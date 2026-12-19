@@ -1,0 +1,32 @@
+[
+    {
+        "id": 198,
+        "name": "Akkalkuwa",
+        "parent_id": 362
+    },
+    {
+        "id": 199,
+        "name": "Akrani",
+        "parent_id": 362
+    },
+    {
+        "id": 200,
+        "name": "Nandurbar",
+        "parent_id": 362
+    },
+    {
+        "id": 201,
+        "name": "Nawapur",
+        "parent_id": 362
+    },
+    {
+        "id": 202,
+        "name": "Shahada",
+        "parent_id": 362
+    },
+    {
+        "id": 203,
+        "name": "Taloda",
+        "parent_id": 362
+    }
+]

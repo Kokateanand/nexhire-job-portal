@@ -1,0 +1,182 @@
+[
+    {
+        "id": 342,
+        "name": "Ahmednagar",
+        "parent_id": 14
+    },
+    {
+        "id": 343,
+        "name": "Akola",
+        "parent_id": 14
+    },
+    {
+        "id": 344,
+        "name": "Amravati",
+        "parent_id": 14
+    },
+    {
+        "id": 345,
+        "name": "Aurangabad (Chhatrapati Sambhajinagar)",
+        "parent_id": 14
+    },
+    {
+        "id": 346,
+        "name": "Beed",
+        "parent_id": 14
+    },
+    {
+        "id": 347,
+        "name": "Bhandara",
+        "parent_id": 14
+    },
+    {
+        "id": 348,
+        "name": "Buldhana",
+        "parent_id": 14
+    },
+    {
+        "id": 349,
+        "name": "Chandrapur",
+        "parent_id": 14
+    },
+    {
+        "id": 350,
+        "name": "Dhule",
+        "parent_id": 14
+    },
+    {
+        "id": 351,
+        "name": "Gadchiroli",
+        "parent_id": 14
+    },
+    {
+        "id": 352,
+        "name": "Gondia",
+        "parent_id": 14
+    },
+    {
+        "id": 353,
+        "name": "Hingoli",
+        "parent_id": 14
+    },
+    {
+        "id": 354,
+        "name": "Jalgaon",
+        "parent_id": 14
+    },
+    {
+        "id": 355,
+        "name": "Jalna",
+        "parent_id": 14
+    },
+    {
+        "id": 356,
+        "name": "Kolhapur",
+        "parent_id": 14
+    },
+    {
+        "id": 357,
+        "name": "Latur",
+        "parent_id": 14
+    },
+    {
+        "id": 358,
+        "name": "Mumbai City",
+        "parent_id": 14
+    },
+    {
+        "id": 359,
+        "name": "Mumbai Suburban",
+        "parent_id": 14
+    },
+    {
+        "id": 360,
+        "name": "Nagpur",
+        "parent_id": 14
+    },
+    {
+        "id": 361,
+        "name": "Nanded",
+        "parent_id": 14
+    },
+    {
+        "id": 362,
+        "name": "Nandurbar",
+        "parent_id": 14
+    },
+    {
+        "id": 363,
+        "name": "Nashik",
+        "parent_id": 14
+    },
+    {
+        "id": 364,
+        "name": "Osmanabad (Dharashiv)",
+        "parent_id": 14
+    },
+    {
+        "id": 365,
+        "name": "Palghar",
+        "parent_id": 14
+    },
+    {
+        "id": 366,
+        "name": "Parbhani",
+        "parent_id": 14
+    },
+    {
+        "id": 367,
+        "name": "Pune",
+        "parent_id": 14
+    },
+    {
+        "id": 368,
+        "name": "Raigad",
+        "parent_id": 14
+    },
+    {
+        "id": 369,
+        "name": "Ratnagiri",
+        "parent_id": 14
+    },
+    {
+        "id": 370,
+        "name": "Sangli",
+        "parent_id": 14
+    },
+    {
+        "id": 371,
+        "name": "Satara",
+        "parent_id": 14
+    },
+    {
+        "id": 372,
+        "name": "Sindhudurg",
+        "parent_id": 14
+    },
+    {
+        "id": 373,
+        "name": "Solapur",
+        "parent_id": 14
+    },
+    {
+        "id": 374,
+        "name": "Thane",
+        "parent_id": 14
+    },
+    {
+        "id": 375,
+        "name": "Wardha",
+        "parent_id": 14
+    },
+    {
+        "id": 376,
+        "name": "Washim",
+        "parent_id": 14
+    },
+    {
+        "id": 377,
+        "name": "Yavatmal",
+        "parent_id": 14
+    }
+]

@@ -1,0 +1,52 @@
+[
+    {
+        "id": 154,
+        "name": "Ahmadpur",
+        "parent_id": 357
+    },
+    {
+        "id": 155,
+        "name": "Ausa",
+        "parent_id": 357
+    },
+    {
+        "id": 156,
+        "name": "Chakur",
+        "parent_id": 357
+    },
+    {
+        "id": 157,
+        "name": "Deoni",
+        "parent_id": 357
+    },
+    {
+        "id": 158,
+        "name": "Jalkot",
+        "parent_id": 357
+    },
+    {
+        "id": 159,
+        "name": "Latur",
+        "parent_id": 357
+    },
+    {
+        "id": 160,
+        "name": "Nilanga",
+        "parent_id": 357
+    },
+    {
+        "id": 161,
+        "name": "Renapur",
+        "parent_id": 357
+    },
+    {
+        "id": 162,
+        "name": "Shirur Anantpal",
+        "parent_id": 357
+    },
+    {
+        "id": 163,
+        "name": "Udgir",
+        "parent_id": 357
+    }
+]

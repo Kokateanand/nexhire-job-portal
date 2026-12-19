@@ -1,0 +1,82 @@
+[
+    {
+        "id": 344,
+        "name": "Arni",
+        "parent_id": 377
+    },
+    {
+        "id": 345,
+        "name": "Babulgaon",
+        "parent_id": 377
+    },
+    {
+        "id": 346,
+        "name": "Darwha",
+        "parent_id": 377
+    },
+    {
+        "id": 347,
+        "name": "Digras",
+        "parent_id": 377
+    },
+    {
+        "id": 348,
+        "name": "Ghatanji",
+        "parent_id": 377
+    },
+    {
+        "id": 349,
+        "name": "Kalamb",
+        "parent_id": 377
+    },
+    {
+        "id": 350,
+        "name": "Kelapur",
+        "parent_id": 377
+    },
+    {
+        "id": 351,
+        "name": "Mahagaon",
+        "parent_id": 377
+    },
+    {
+        "id": 352,
+        "name": "Maregaon",
+        "parent_id": 377
+    },
+    {
+        "id": 353,
+        "name": "Ner",
+        "parent_id": 377
+    },
+    {
+        "id": 354,
+        "name": "Pusad",
+        "parent_id": 377
+    },
+    {
+        "id": 355,
+        "name": "Ralegaon",
+        "parent_id": 377
+    },
+    {
+        "id": 356,
+        "name": "Umarkhed",
+        "parent_id": 377
+    },
+    {
+        "id": 357,
+        "name": "Wani",
+        "parent_id": 377
+    },
+    {
+        "id": 358,
+        "name": "Yavatmal",
+        "parent_id": 377
+    },
+    {
+        "id": 359,
+        "name": "Zari Jamani",
+        "parent_id": 377
+    }
+]

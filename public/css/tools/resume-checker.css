@@ -1,0 +1,57 @@
+/* Extracted from app/Views/pages/tools/resume-checker.php */
+.resume-checker-layout {
+    display: grid;
+    grid-template-columns: 420px 1fr;
+    gap: 28px;
+    align-items: start;
+}
+@media (max-width: 991px) {
+    .resume-checker-layout {
+        grid-template-columns: 1fr;
+        gap: 20px;
+    }
+}
+
+@media print {
+    body * {
+        visibility: hidden;
+    }
+    #resultsWrapper, #resultsWrapper * {
+        visibility: visible;
+    }
+    #resultsWrapper {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        background: #ffffff !important;
+        color: #000000 !important;
+    }
+    .glass-card {
+        background: #ffffff !important;
+        border: 1px solid #dddddd !important;
+        color: #000000 !important;
+        box-shadow: none !important;
+    }
+    h1, h2, h3, h4, p, div, span, i {
+        color: #000000 !important;
+        text-shadow: none !important;
+    }
+    button, a.btn, input, form, #emptyState, #loadingState, #pasteToggle {
+        display: none !important;
+    }
+    svg circle {
+        stroke: #333333 !important;
+    }
+    #gaugeProgress {
+        stroke: #00d9a5 !important;
+    }
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+.loading-spinner {
+    border-radius: 50%;
+}

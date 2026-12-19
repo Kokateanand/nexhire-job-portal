@@ -1,0 +1,42 @@
+[
+    {
+        "id": 534,
+        "name": "Digod",
+        "parent_id": 507
+    },
+    {
+        "id": 535,
+        "name": "Itawa",
+        "parent_id": 507
+    },
+    {
+        "id": 536,
+        "name": "Kanwas",
+        "parent_id": 507
+    },
+    {
+        "id": 537,
+        "name": "Kota North",
+        "parent_id": 507
+    },
+    {
+        "id": 538,
+        "name": "Kota South",
+        "parent_id": 507
+    },
+    {
+        "id": 539,
+        "name": "Ladpura",
+        "parent_id": 507
+    },
+    {
+        "id": 540,
+        "name": "Pipalda",
+        "parent_id": 507
+    },
+    {
+        "id": 541,
+        "name": "Sangod",
+        "parent_id": 507
+    }
+]

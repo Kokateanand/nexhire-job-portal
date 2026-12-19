@@ -1,0 +1,47 @@
+[
+    {
+        "id": 235,
+        "name": "Gangakhed",
+        "parent_id": 366
+    },
+    {
+        "id": 236,
+        "name": "Jintur",
+        "parent_id": 366
+    },
+    {
+        "id": 237,
+        "name": "Manwath",
+        "parent_id": 366
+    },
+    {
+        "id": 238,
+        "name": "Palam",
+        "parent_id": 366
+    },
+    {
+        "id": 239,
+        "name": "Parbhani",
+        "parent_id": 366
+    },
+    {
+        "id": 240,
+        "name": "Pathri",
+        "parent_id": 366
+    },
+    {
+        "id": 241,
+        "name": "Purna",
+        "parent_id": 366
+    },
+    {
+        "id": 242,
+        "name": "Sailu",
+        "parent_id": 366
+    },
+    {
+        "id": 243,
+        "name": "Sonpeth",
+        "parent_id": 366
+    }
+]

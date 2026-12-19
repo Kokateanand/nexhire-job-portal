@@ -1,0 +1,87 @@
+[
+    {
+        "id": 673,
+        "name": "Amas",
+        "parent_id": 93
+    },
+    {
+        "id": 674,
+        "name": "Atri",
+        "parent_id": 93
+    },
+    {
+        "id": 675,
+        "name": "Barachatti",
+        "parent_id": 93
+    },
+    {
+        "id": 676,
+        "name": "Belaganj",
+        "parent_id": 93
+    },
+    {
+        "id": 677,
+        "name": "Bodh Gaya",
+        "parent_id": 93
+    },
+    {
+        "id": 678,
+        "name": "Dobhi",
+        "parent_id": 93
+    },
+    {
+        "id": 680,
+        "name": "Gaya",
+        "parent_id": 93
+    },
+    {
+        "id": 679,
+        "name": "Gurua",
+        "parent_id": 93
+    },
+    {
+        "id": 681,
+        "name": "Imamganj",
+        "parent_id": 93
+    },
+    {
+        "id": 682,
+        "name": "Khizarsarai",
+        "parent_id": 93
+    },
+    {
+        "id": 683,
+        "name": "Konch",
+        "parent_id": 93
+    },
+    {
+        "id": 684,
+        "name": "Manpur",
+        "parent_id": 93
+    },
+    {
+        "id": 685,
+        "name": "Mohanpur",
+        "parent_id": 93
+    },
+    {
+        "id": 686,
+        "name": "Paraiya",
+        "parent_id": 93
+    },
+    {
+        "id": 687,
+        "name": "Sherghati",
+        "parent_id": 93
+    },
+    {
+        "id": 688,
+        "name": "Tekari",
+        "parent_id": 93
+    },
+    {
+        "id": 689,
+        "name": "Wazirganj",
+        "parent_id": 93
+    }
+]

@@ -1,0 +1,22 @@
+[
+    {
+        "id": 584,
+        "name": "Ghaziabad",
+        "parent_id": 632
+    },
+    {
+        "id": 585,
+        "name": "Loni",
+        "parent_id": 632
+    },
+    {
+        "id": 586,
+        "name": "Modinagar",
+        "parent_id": 632
+    },
+    {
+        "id": 587,
+        "name": "Muradnagar",
+        "parent_id": 632
+    }
+]

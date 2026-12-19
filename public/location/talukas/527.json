@@ -1,0 +1,37 @@
+[
+    {
+        "id": 439,
+        "name": "Annur",
+        "parent_id": 527
+    },
+    {
+        "id": 440,
+        "name": "Coimbatore North",
+        "parent_id": 527
+    },
+    {
+        "id": 441,
+        "name": "Coimbatore South",
+        "parent_id": 527
+    },
+    {
+        "id": 442,
+        "name": "Mettupalayam",
+        "parent_id": 527
+    },
+    {
+        "id": 443,
+        "name": "Pollachi",
+        "parent_id": 527
+    },
+    {
+        "id": 444,
+        "name": "Sulur",
+        "parent_id": 527
+    },
+    {
+        "id": 445,
+        "name": "Valparai",
+        "parent_id": 527
+    }
+]

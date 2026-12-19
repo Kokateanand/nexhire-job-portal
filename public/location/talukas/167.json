@@ -1,0 +1,22 @@
+[
+    {
+        "id": 395,
+        "name": "Dahegam",
+        "parent_id": 167
+    },
+    {
+        "id": 396,
+        "name": "Gandhinagar",
+        "parent_id": 167
+    },
+    {
+        "id": 397,
+        "name": "Kalol",
+        "parent_id": 167
+    },
+    {
+        "id": 398,
+        "name": "Mansa",
+        "parent_id": 167
+    }
+]

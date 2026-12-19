@@ -1,0 +1,27 @@
+[
+    {
+        "id": 495,
+        "name": "Nabha",
+        "parent_id": 480
+    },
+    {
+        "id": 496,
+        "name": "Patiala",
+        "parent_id": 480
+    },
+    {
+        "id": 497,
+        "name": "Rajpura",
+        "parent_id": 480
+    },
+    {
+        "id": 498,
+        "name": "Samana",
+        "parent_id": 480
+    },
+    {
+        "id": 499,
+        "name": "Sanaur",
+        "parent_id": 480
+    }
+]

@@ -1,0 +1,127 @@
+[
+    {
+        "id": 23,
+        "name": "Anjaw",
+        "parent_id": 2
+    },
+    {
+        "id": 24,
+        "name": "Changlang",
+        "parent_id": 2
+    },
+    {
+        "id": 25,
+        "name": "Dibang Valley",
+        "parent_id": 2
+    },
+    {
+        "id": 26,
+        "name": "East Kameng",
+        "parent_id": 2
+    },
+    {
+        "id": 27,
+        "name": "East Siang",
+        "parent_id": 2
+    },
+    {
+        "id": 28,
+        "name": "Kamle",
+        "parent_id": 2
+    },
+    {
+        "id": 29,
+        "name": "Kra Daadi",
+        "parent_id": 2
+    },
+    {
+        "id": 30,
+        "name": "Kurung Kumey",
+        "parent_id": 2
+    },
+    {
+        "id": 31,
+        "name": "Lepa Rada",
+        "parent_id": 2
+    },
+    {
+        "id": 32,
+        "name": "Lohit",
+        "parent_id": 2
+    },
+    {
+        "id": 33,
+        "name": "Longding",
+        "parent_id": 2
+    },
+    {
+        "id": 34,
+        "name": "Lower Dibang Valley",
+        "parent_id": 2
+    },
+    {
+        "id": 35,
+        "name": "Lower Siang",
+        "parent_id": 2
+    },
+    {
+        "id": 36,
+        "name": "Lower Subansiri",
+        "parent_id": 2
+    },
+    {
+        "id": 37,
+        "name": "Namsai",
+        "parent_id": 2
+    },
+    {
+        "id": 38,
+        "name": "Pakke Kessang",
+        "parent_id": 2
+    },
+    {
+        "id": 39,
+        "name": "Papum Pare",
+        "parent_id": 2
+    },
+    {
+        "id": 40,
+        "name": "Shi Yomi",
+        "parent_id": 2
+    },
+    {
+        "id": 41,
+        "name": "Siang",
+        "parent_id": 2
+    },
+    {
+        "id": 42,
+        "name": "Tawang",
+        "parent_id": 2
+    },
+    {
+        "id": 43,
+        "name": "Tirap",
+        "parent_id": 2
+    },
+    {
+        "id": 44,
+        "name": "Upper Siang",
+        "parent_id": 2
+    },
+    {
+        "id": 45,
+        "name": "Upper Subansiri",
+        "parent_id": 2
+    },
+    {
+        "id": 46,
+        "name": "West Kameng",
+        "parent_id": 2
+    },
+    {
+        "id": 47,
+        "name": "West Siang",
+        "parent_id": 2
+    }
+]

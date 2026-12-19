@@ -1,0 +1,82 @@
+[
+    {
+        "id": 644,
+        "name": "Athmalgola",
+        "parent_id": 108
+    },
+    {
+        "id": 645,
+        "name": "Bakhtiyarpur",
+        "parent_id": 108
+    },
+    {
+        "id": 646,
+        "name": "Barh",
+        "parent_id": 108
+    },
+    {
+        "id": 647,
+        "name": "Bihta",
+        "parent_id": 108
+    },
+    {
+        "id": 648,
+        "name": "Danapur",
+        "parent_id": 108
+    },
+    {
+        "id": 649,
+        "name": "Dulhin Bazar",
+        "parent_id": 108
+    },
+    {
+        "id": 650,
+        "name": "Fatwah",
+        "parent_id": 108
+    },
+    {
+        "id": 651,
+        "name": "Ghoswari",
+        "parent_id": 108
+    },
+    {
+        "id": 652,
+        "name": "Khusrupur",
+        "parent_id": 108
+    },
+    {
+        "id": 653,
+        "name": "Maner",
+        "parent_id": 108
+    },
+    {
+        "id": 654,
+        "name": "Masaurhi",
+        "parent_id": 108
+    },
+    {
+        "id": 655,
+        "name": "Naubatpur",
+        "parent_id": 108
+    },
+    {
+        "id": 656,
+        "name": "Paliganj",
+        "parent_id": 108
+    },
+    {
+        "id": 657,
+        "name": "Patna Sahib",
+        "parent_id": 108
+    },
+    {
+        "id": 658,
+        "name": "Phulwari",
+        "parent_id": 108
+    },
+    {
+        "id": 659,
+        "name": "Sampatchak",
+        "parent_id": 108
+    }
+]

@@ -1,0 +1,67 @@
+[
+    {
+        "id": 678,
+        "name": "Almora",
+        "parent_id": 27
+    },
+    {
+        "id": 679,
+        "name": "Bageshwar",
+        "parent_id": 27
+    },
+    {
+        "id": 680,
+        "name": "Chamoli",
+        "parent_id": 27
+    },
+    {
+        "id": 681,
+        "name": "Champawat",
+        "parent_id": 27
+    },
+    {
+        "id": 682,
+        "name": "Dehradun",
+        "parent_id": 27
+    },
+    {
+        "id": 683,
+        "name": "Haridwar",
+        "parent_id": 27
+    },
+    {
+        "id": 684,
+        "name": "Nainital",
+        "parent_id": 27
+    },
+    {
+        "id": 685,
+        "name": "Pauri Garhwal",
+        "parent_id": 27
+    },
+    {
+        "id": 686,
+        "name": "Pithoragarh",
+        "parent_id": 27
+    },
+    {
+        "id": 687,
+        "name": "Rudraprayag",
+        "parent_id": 27
+    },
+    {
+        "id": 688,
+        "name": "Tehri Garhwal",
+        "parent_id": 27
+    },
+    {
+        "id": 689,
+        "name": "Udham Singh Nagar",
+        "parent_id": 27
+    },
+    {
+        "id": 690,
+        "name": "Uttarkashi",
+        "parent_id": 27
+    }
+]

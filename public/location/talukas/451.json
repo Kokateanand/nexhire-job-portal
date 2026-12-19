@@ -1,0 +1,47 @@
+[
+    {
+        "id": 794,
+        "name": "Balianta",
+        "parent_id": 451
+    },
+    {
+        "id": 795,
+        "name": "Balipatna",
+        "parent_id": 451
+    },
+    {
+        "id": 796,
+        "name": "Bhubaneswar",
+        "parent_id": 451
+    },
+    {
+        "id": 797,
+        "name": "Bolagarh",
+        "parent_id": 451
+    },
+    {
+        "id": 798,
+        "name": "Chilika",
+        "parent_id": 451
+    },
+    {
+        "id": 799,
+        "name": "Jatni",
+        "parent_id": 451
+    },
+    {
+        "id": 800,
+        "name": "Khordha",
+        "parent_id": 451
+    },
+    {
+        "id": 801,
+        "name": "Kujang",
+        "parent_id": 451
+    },
+    {
+        "id": 802,
+        "name": "Tangi-Chhatia",
+        "parent_id": 451
+    }
+]

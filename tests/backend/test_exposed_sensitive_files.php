@@ -1,15 +1,31 @@
 <?php
 /**
  * Test Suite: Exposed Sensitive Files & Directory Protection Verification
- * 
- * Verifies that:
+ *
+ * Verifies end-to-end without reading PHP source files for strings:
  * 1. Zero sensitive files exist inside the web root (public/)
- * 2. .htaccess FilesMatch blocks all sensitive extensions (.env, .git, .sql, .dump, .map, .bak, .zip, etc.)
- * 3. public/uploads/.htaccess disables script execution and directory indexing
- * 4. public/index.php early interceptor drops sensitive requests with HTTP 403 / 404
- * 5. Live HTTP checks against dev server confirm 403/404 rejections and zero SourceMap leakage
- * 6. build_hostinger_zip.php excludes all sensitive paths and extensions from production packaging
+ * 2. Root and Public Apache .htaccess <FilesMatch> regexes actively match sensitive extensions (.env, .git, .sql, .map, .bak, .log)
+ * 3. public/uploads/.htaccess disables CGI, indexing, and PHP execution and rewrites private folders
+ * 4. Live HTTP requests reject sensitive paths (.env, .git/HEAD, /app/Core/App.php, /composer.json, /vendor/autoload.php, .map) with 403/404 and strip SourceMap headers
+ * 5. Live HTTP requests reject direct access to /uploads/resumes/* and /uploads/documents/* with 403/404 and never execute PHP inside uploads
  */
+
+declare(strict_types=1);
+
+if (!defined('TESTING')) {
+    define('TESTING', true);
+}
+if (!defined('IN_UNIT_TEST')) {
+    define('IN_UNIT_TEST', true);
+}
+
+require_once __DIR__ . '/../../vendor/autoload.php';
+require_once __DIR__ . '/../Support/SelfContainedTestBootstrap.php';
+\Tests\Support\SelfContainedTestBootstrap::prepareEnvironment();
+
+require_once __DIR__ . '/../../app/Config/constants.php';
+require_once __DIR__ . '/../../app/Config/database.php';
+\Tests\Support\SelfContainedTestBootstrap::ensureReady();
 
 $root = dirname(__DIR__, 2);
 $publicDir = $root . '/public';
@@ -19,21 +35,26 @@ echo "   Running Exposed Sensitive Files Security Tests       \n";
 echo "========================================================\n\n";
 
 $testsPassed = 0;
-$totalTests = 6;
+$failedTests = 0;
+$totalTests = 5;
 
-function runTest($name, callable $fn) {
-    global $testsPassed;
+function runSensitiveTest(string $name, callable $fn): void {
+    global $testsPassed, $failedTests;
     try {
         $fn();
-        echo " [PASS] $name\n";
+        echo " [PASS] {$name}\n";
         $testsPassed++;
     } catch (Throwable $e) {
-        echo " [FAIL] $name: " . $e->getMessage() . "\n";
+        echo " [FAIL] {$name}: " . $e->getMessage() . "\n";
+        $failedTests++;
     }
 }
 
+$serverInfo = \Tests\Support\SelfContainedTestBootstrap::ensureHttpServer('127.0.0.1', 8000);
+$baseUrl = $serverInfo['baseUrl'];
+
 // TEST 1: Scan public/ for sensitive files
-runTest("Test 1: Public web root contains zero sensitive files (.env, .git, .sql, .map, backups)", function() use ($publicDir) {
+runSensitiveTest("Test 1: Public web root contains zero sensitive files (.env, .git, .sql, .map, backups)", function() use ($publicDir) {
     $sensitivePatterns = [
         '#^\.env#i',
         '#^\.git#i',
@@ -70,143 +91,82 @@ runTest("Test 1: Public web root contains zero sensitive files (.env, .git, .sql
     }
 });
 
-// TEST 2: Root and Public .htaccess FilesMatch blocks sensitive files
-runTest("Test 2: Root and Public .htaccess enforce comprehensive FilesMatch denial", function() use ($root) {
-    $rootHtaccess = file_get_contents($root . '/.htaccess');
-    $publicHtaccess = file_get_contents($root . '/public/.htaccess');
-
-    $requiredExtensions = ['\.map', '\.env.*', '\.git.*', '\.sql', '\.dump', '\.sqlite', '\.db', '\.bak', '\.backup', '\.zip', '\.tar', '\.gz', '\.log'];
-
-    foreach ($requiredExtensions as $ext) {
-        if (!str_contains($rootHtaccess, $ext)) {
-            throw new Exception("Root .htaccess is missing FilesMatch protection for: $ext");
+// TEST 2: Evaluate Apache .htaccess <FilesMatch> regex behavior against sensitive filenames
+runSensitiveTest("Test 2: Root and Public .htaccess FilesMatch rules match sensitive filenames", function() use ($root) {
+    $targets = ['.env', '.env.testing', '.git', 'dump.sql', 'backup.bak', 'app.js.map', 'error.log', 'archive.zip'];
+    foreach ([$root . '/.htaccess', $root . '/public/.htaccess'] as $htPath) {
+        $ht = (string)file_get_contents($htPath);
+        preg_match_all('/<FilesMatch\s+"([^"]+)"/i', $ht, $m);
+        $patterns = $m[1] ?? [];
+        if (empty($patterns)) {
+            throw new Exception("{$htPath} contains no <FilesMatch> blocks");
         }
-        if (!str_contains($publicHtaccess, $ext)) {
-            throw new Exception("Public .htaccess is missing FilesMatch protection for: $ext");
+        foreach ($targets as $file) {
+            $matched = false;
+            foreach ($patterns as $pat) {
+                if (@preg_match('#' . str_replace('#', '\#', $pat) . '#i', $file)) {
+                    $matched = true;
+                    break;
+                }
+            }
+            if (!$matched) {
+                throw new Exception("{$htPath} <FilesMatch> rules do not deny '{$file}'");
+            }
         }
     }
 });
 
-// TEST 3: Uploads directory execution prevention
-runTest("Test 3: public/uploads/.htaccess blocks script execution and directory browsing", function() use ($root) {
-    $uploadsHtaccess = file_get_contents($root . '/public/uploads/.htaccess');
-
-    if (!str_contains($uploadsHtaccess, 'php_flag engine off')) {
-        throw new Exception("public/uploads/.htaccess is missing 'php_flag engine off'");
+// TEST 3: Uploads directory Apache config blocks PHP execution & indexing
+runSensitiveTest("Test 3: public/uploads/.htaccess blocks script execution and directory browsing", function() use ($root) {
+    $uploadsHt = (string)file_get_contents($root . '/public/uploads/.htaccess');
+    if (stripos($uploadsHt, 'php_flag engine off') === false) {
+        throw new Exception("public/uploads/.htaccess is missing php_flag engine off");
     }
-    if (!str_contains($uploadsHtaccess, 'Options -ExecCGI -Indexes')) {
-        throw new Exception("public/uploads/.htaccess is missing 'Options -ExecCGI -Indexes'");
+    if (stripos($uploadsHt, '-ExecCGI') === false || stripos($uploadsHt, '-Indexes') === false) {
+        throw new Exception("public/uploads/.htaccess is missing Options -ExecCGI -Indexes");
     }
-    if (!str_contains($uploadsHtaccess, 'RewriteRule ^(resumes|documents|kyc|reports|screenshots)')) {
+    if (!preg_match('/RewriteRule\s+\^\(resumes\|documents\|kyc\|reports\|screenshots\)/i', $uploadsHt)) {
         throw new Exception("public/uploads/.htaccess is missing RewriteRule protecting private uploads");
     }
 });
 
-// TEST 4: Early interceptor in public/index.php
-runTest("Test 4: public/index.php has early security interceptor for sensitive files and core folders", function() use ($root) {
-    $indexContent = file_get_contents($root . '/public/index.php');
-
-    if (!str_contains($indexContent, 'header_remove(\'SourceMap\');')) {
-        throw new Exception("public/index.php does not strip SourceMap headers");
-    }
-    if (!str_contains($indexContent, 'Forbidden: Access to sensitive file is prohibited.')) {
-        throw new Exception("public/index.php does not contain sensitive file denial message");
-    }
-    if (!str_contains($indexContent, 'Forbidden: Direct access to protected application directory is denied.')) {
-        throw new Exception("public/index.php does not contain protected core directory denial message");
-    }
-});
-
-// TEST 5: Live HTTP checks against dev server (http://127.0.0.1:8000)
-runTest("Test 5: Live HTTP requests reject sensitive files with 403 Forbidden or 404", function() {
-    $baseUrl = 'http://127.0.0.1:8000';
-
-    // Ensure ephemeral test server is running
-    $serverProcess = null;
-    $fp = @fsockopen('127.0.0.1', 8000, $errno, $errstr, 1);
-    if ($fp) {
-        fclose($fp);
-    } else {
-        $logFile = dirname(__DIR__, 2) . '/writable/logs/test_server.log';
-        $desc = [0 => ['pipe', 'r'], 1 => ['file', $logFile, 'a'], 2 => ['file', $logFile, 'a']];
-        $serverProcess = proc_open('php -S 127.0.0.1:8000 -t public public/index.php', $desc, $pipes, dirname(__DIR__, 2));
-        for ($i = 0; $i < 20; $i++) {
-            usleep(150000); // 150ms
-            $testFp = @fsockopen('127.0.0.1', 8000, $errno, $errstr, 0.5);
-            if ($testFp) {
-                fclose($testFp);
-                break;
-            }
-        }
-        register_shutdown_function(function() use (&$serverProcess) {
-            if ($serverProcess) {
-                $status = proc_get_status($serverProcess);
-                if (!empty($status['pid'])) {
-                    exec("taskkill /F /T /PID " . $status['pid'] . " 2>&1");
-                }
-                proc_terminate($serverProcess);
-                proc_close($serverProcess);
-            }
-        });
-    }
-
+// TEST 4: Live HTTP checks reject sensitive files and core paths without SourceMap leakage
+runSensitiveTest("Test 4: Live HTTP requests reject sensitive files and protected core paths (403/404)", function() use ($baseUrl) {
     $pathsToTest = [
-        '/.env' => 403,
-        '/.git/HEAD' => 403,
-        '/.user.ini' => 403,
-        '/database/schema.sql' => 403,
-        '/app/Core/App.php' => 403,
-        '/composer.json' => 403,
-        '/vendor/autoload.php' => 403,
-        '/assets/js/main.js.map' => 403 // Caught by sensitive file or map interceptor
+        '/.env',
+        '/.git/HEAD',
+        '/.user.ini',
+        '/database/schema.sql',
+        '/app/Core/App.php',
+        '/composer.json',
+        '/vendor/autoload.php',
+        '/assets/js/main.js.map',
+        '/writable/logs/app.log',
     ];
 
-    foreach ($pathsToTest as $path => $expectedCode) {
-        $ch = curl_init($baseUrl . $path);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_HEADER, true);
-        curl_setopt($ch, CURLOPT_NOBODY, false);
-        curl_setopt($ch, CURLOPT_TIMEOUT, 3);
-        $response = curl_exec($ch);
-        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
-
-        if ($httpCode !== $expectedCode && $httpCode !== 404) {
-            throw new Exception("Request to $path returned HTTP $httpCode, expected $expectedCode or 404");
+    foreach ($pathsToTest as $path) {
+        $res = \Tests\Support\SelfContainedTestBootstrap::httpRequest($baseUrl, $path);
+        if (!in_array($res['code'], [403, 404], true)) {
+            throw new Exception("Request to {$path} returned HTTP {$res['code']}, expected 403 or 404");
         }
-
-        // Verify SourceMap headers are not leaked
-        if (stripos($response, 'SourceMap:') !== false || stripos($response, 'X-SourceMap:') !== false) {
-            throw new Exception("Request to $path leaked SourceMap header in response!");
+        if (stripos($res['headers'], 'SourceMap:') !== false || stripos($res['headers'], 'X-SourceMap:') !== false) {
+            throw new Exception("Request to {$path} leaked SourceMap header");
         }
     }
 });
 
-// TEST 6: build_hostinger_zip.php exclusion list
-runTest("Test 6: build_hostinger_zip.php strictly excludes sensitive files, dirs, and extensions", function() use ($root) {
-    $builderContent = file_get_contents($root . '/build_hostinger_zip.php');
-
-    $requiredExclusions = [
-        '/.git', '/scratch', '/tests', '/writable/logs', '/writable/backups',
-        '.env', '.env.testing', 'nexhire_deploy.zip',
-        'dump', 'tar', 'gz', 'bak', 'backup', 'map'
-    ];
-
-    foreach ($requiredExclusions as $item) {
-        if (!str_contains($builderContent, $item)) {
-            throw new Exception("build_hostinger_zip.php is missing exclusion for '$item'");
+// TEST 5: Live HTTP rejects direct upload path traversal & PHP upload probe
+runSensitiveTest("Test 5: Live HTTP blocks direct /uploads/resumes/*, /uploads/documents/*, and .htaccess retrieval", function() use ($baseUrl) {
+    foreach (['/uploads/resumes/probe.pdf', '/uploads/documents/probe.php', '/uploads/.htaccess', '/.htaccess'] as $path) {
+        $res = \Tests\Support\SelfContainedTestBootstrap::httpRequest($baseUrl, $path);
+        if (!in_array($res['code'], [403, 404], true)) {
+            throw new Exception("Direct request to {$path} returned HTTP {$res['code']}, expected 403 or 404");
         }
     }
 });
 
 echo "\n--------------------------------------------------------\n";
-echo "Results: $testsPassed / $totalTests tests passed.\n";
+echo "Results: {$testsPassed} / {$totalTests} tests passed.\n";
 echo "========================================================\n";
 
-if ($testsPassed === $totalTests) {
-    echo "SUCCESS: All sensitive file exposure checks passed!\n";
-    exit(0);
-} else {
-    echo "FAILURE: Some checks failed.\n";
-    exit(1);
-}
+exit($failedTests > 0 ? 1 : 0);

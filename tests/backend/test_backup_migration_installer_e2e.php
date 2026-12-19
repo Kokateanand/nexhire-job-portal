@@ -6,13 +6,19 @@ declare(strict_types=1);
 
 define('NEXHIRE_TEST_MODE', true);
 
+require_once dirname(__DIR__) . '/Support/SelfContainedTestBootstrap.php';
+\Tests\Support\SelfContainedTestBootstrap::prepareEnvironment();
 require_once dirname(__DIR__, 2) . '/app/Config/constants.php';
 require_once dirname(__DIR__, 2) . '/app/Config/database.php';
 require_once dirname(__DIR__, 2) . '/app/Core/helpers.php';
+\Tests\Support\SelfContainedTestBootstrap::ensureReady();
 require_once dirname(__DIR__, 2) . '/app/Core/Cache.php';
 require_once dirname(__DIR__, 2) . '/app/Core/BackupManager.php';
 require_once dirname(__DIR__, 2) . '/app/Services/RemoteBackupStorageService.php';
 require_once dirname(__DIR__, 2) . '/app/Services/InstallerService.php';
+if (file_exists(dirname(__DIR__, 2) . '/vendor/autoload.php')) {
+    require_once dirname(__DIR__, 2) . '/vendor/autoload.php';
+}
 
 $passed = 0;
 $failed = 0;
@@ -339,14 +345,18 @@ try {
     }
     @rmdir($tmpRoot);
 
-    // Maintenance view check: Default Demo Credentials card & admin123/recruiter123/seeker123 removed
-    $maintView = (string)file_get_contents(ROOT_PATH . '/app/Views/admin/maintenance.php');
+    // Live HTTP /admin/maintenance view check: Default Demo Credentials card & admin123/recruiter123/seeker123 removed
+    $srvBkp = \Tests\Support\SelfContainedTestBootstrap::ensureHttpServer('127.0.0.1', 8000);
+    $admBkpJar = \Tests\Support\SelfContainedTestBootstrap::loginCookieJar($srvBkp['baseUrl'], 'audit_admin@example.test', 'TestPass#2026!', '/admin-login');
+    $maintResp = \Tests\Support\SelfContainedTestBootstrap::httpRequest($srvBkp['baseUrl'], '/admin/maintenance', 'GET', null, [], $admBkpJar);
+    $maintBody = (string)($maintResp['body'] ?? '');
     assertBkp(
-        !str_contains($maintView, 'Default Demo Credentials')
-        && !str_contains($maintView, 'admin123')
-        && !str_contains($maintView, 'recruiter123')
-        && !str_contains($maintView, 'seeker123'),
-        'Admin maintenance view removes Default Demo Credentials card and all demo passwords'
+        $maintResp['code'] === 200
+        && !str_contains($maintBody, 'Default Demo Credentials')
+        && !str_contains($maintBody, 'admin123')
+        && !str_contains($maintBody, 'recruiter123')
+        && !str_contains($maintBody, 'seeker123'),
+        "Live HTTP GET /admin/maintenance (HTTP {$maintResp['code']}) contains no Default Demo Credentials card or demo passwords"
     );
 
 } finally {

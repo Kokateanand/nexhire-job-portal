@@ -1,22 +1,29 @@
 <?php
 /**
- * NexHire - Open Graph & Social Sharing Protocol Test Suite
- * 
- * Verifies standard-compliant Open Graph (ogp.me) and Twitter Card metadata:
- * 1. Required core Open Graph tags: og:site_name, og:type, og:locale, og:url, og:title, og:description, og:image
- * 2. High-DPI image dimension tags: og:image:secure_url, og:image:width (1200), og:image:height (630), og:image:type, og:image:alt
- * 3. Article schema extensions: article:published_time, article:modified_time, article:author, article:section, article:tag
- * 4. Twitter Card tags: twitter:card, twitter:title, twitter:description, twitter:image, twitter:image:alt
- * 5. Layout coverage across main.php, auth.php, and dashboard.php
- * 6. SeoService metadata resolution with og:title and og:description custom overrides
+ * NexHire - Open Graph & Social Sharing Protocol Behavioral Test Suite
+ *
+ * Verifies rendered Open Graph (ogp.me) and Twitter Card metadata over live HTTP
+ * across public, blog article, auth, and authenticated dashboard pages, plus
+ * SeoService::computeHeadTags() metadata resolution.
  */
 
-putenv('APP_ENV=testing');
-putenv('NEXHIRE_TEST_MODE=1');
-$_ENV['APP_ENV'] = 'testing';
-$_ENV['NEXHIRE_TEST_MODE'] = '1';
+declare(strict_types=1);
+
+if (!defined('TESTING')) {
+    define('TESTING', true);
+}
+if (!defined('IN_UNIT_TEST')) {
+    define('IN_UNIT_TEST', true);
+}
+
+require_once __DIR__ . '/../../vendor/autoload.php';
+require_once __DIR__ . '/../Support/SelfContainedTestBootstrap.php';
+\Tests\Support\SelfContainedTestBootstrap::prepareEnvironment();
 
 require_once __DIR__ . '/../../app/Config/constants.php';
+require_once __DIR__ . '/../../app/Config/database.php';
+\Tests\Support\SelfContainedTestBootstrap::ensureReady();
+
 require_once __DIR__ . '/../../app/Core/helpers.php';
 require_once __DIR__ . '/../../app/Core/SeoService.php';
 
@@ -37,65 +44,78 @@ function assertOgTest(bool $condition, string $description, string $detail = '')
 }
 
 echo "====================================================================\n";
-echo " NexHire Open Graph & Social Sharing Metadata Test Suite\n";
+echo " NexHire Open Graph & Social Sharing Metadata Behavioral Test Suite\n";
 echo "====================================================================\n\n";
 
-// -------------------------------------------------------------
-// 1. Auditing main.php Layout for Comprehensive Open Graph Tags
-// -------------------------------------------------------------
-echo "1. Auditing main.php Layout for Open Graph Tags...\n";
-$mainLayout = file_get_contents(__DIR__ . '/../../app/Views/layouts/main.php');
+$serverInfo = \Tests\Support\SelfContainedTestBootstrap::ensureHttpServer('127.0.0.1', 8000);
+$baseUrl = $serverInfo['baseUrl'];
+$db = getDB();
 
-assertOgTest(str_contains($mainLayout, '<meta property="og:site_name"'), "main.php contains og:site_name meta tag");
-assertOgTest(str_contains($mainLayout, '<meta property="og:type"'), "main.php contains og:type meta tag");
-assertOgTest(str_contains($mainLayout, '<meta property="og:locale"'), "main.php contains og:locale meta tag");
-assertOgTest(str_contains($mainLayout, '<meta property="og:url"'), "main.php contains og:url meta tag");
-assertOgTest(str_contains($mainLayout, '<meta property="og:title"'), "main.php contains og:title meta tag");
-assertOgTest(str_contains($mainLayout, '<meta property="og:description"'), "main.php contains og:description meta tag");
-assertOgTest(str_contains($mainLayout, '<meta property="og:image"'), "main.php contains og:image meta tag");
-assertOgTest(str_contains($mainLayout, '<meta property="og:image:secure_url"'), "main.php contains og:image:secure_url meta tag");
-assertOgTest(str_contains($mainLayout, '<meta property="og:image:width" content="1200">'), "main.php specifies 1200px og:image:width");
-assertOgTest(str_contains($mainLayout, '<meta property="og:image:height" content="630">'), "main.php specifies 630px og:image:height");
-assertOgTest(str_contains($mainLayout, '<meta property="og:image:type"'), "main.php contains og:image:type meta tag");
-assertOgTest(str_contains($mainLayout, '<meta property="og:image:alt"'), "main.php contains og:image:alt meta tag");
+// Seed a temporary published blog post to verify live article:* Open Graph tags
+$adminId = (int)($db->query("SELECT id FROM users WHERE role = 'admin' LIMIT 1")->fetchColumn() ?: 1);
+$blogCatId = (int)($db->query("SELECT id FROM blog_categories LIMIT 1")->fetchColumn() ?: 1);
+$blogSlug = 'og-test-career-guide-' . bin2hex(random_bytes(4));
+$db->prepare("INSERT INTO blogs (author_id, category_id, title, slug, excerpt, content, tags, status, created_at, updated_at) VALUES (?, ?, 'OG Test Career Guide', ?, 'Helpful social preview guide.', '<p>Detailed guide content.</p>', 'careers,interviews', 'published', NOW(), NOW())")
+    ->execute([$adminId, $blogCatId, $blogSlug]);
+$tmpBlogId = (int)$db->lastInsertId();
+register_shutdown_function(static function () use ($db, $tmpBlogId): void {
+    if ($tmpBlogId > 0) {
+        try { $db->prepare("DELETE FROM blogs WHERE id = ?")->execute([$tmpBlogId]); } catch (\Throwable $e) {}
+    }
+});
 
 // -------------------------------------------------------------
-// 2. Auditing Article Extensions & Twitter Cards in main.php
+// 1. Live HTTP Open Graph & Twitter Cards on Homepage (main.php)
 // -------------------------------------------------------------
-echo "\n2. Auditing Article Extensions & Twitter Cards in main.php...\n";
-assertOgTest(str_contains($mainLayout, '<meta property="article:published_time"'), "main.php supports article:published_time for blogs");
-assertOgTest(str_contains($mainLayout, '<meta property="article:modified_time"'), "main.php supports article:modified_time for blogs");
-assertOgTest(str_contains($mainLayout, '<meta property="article:author"'), "main.php supports article:author for blogs");
-assertOgTest(str_contains($mainLayout, '<meta property="article:section"'), "main.php supports article:section for blogs");
-assertOgTest(str_contains($mainLayout, '<meta property="article:tag"'), "main.php supports article:tag for blogs");
+echo "1. Testing Live Rendered Open Graph & Twitter Tags on /...\n";
+$homeRes = \Tests\Support\SelfContainedTestBootstrap::httpRequest($baseUrl, '/');
+assertOgTest($homeRes['code'] === 200, "GET / returns HTTP 200", "HTTP {$homeRes['code']}");
+$homeHtml = $homeRes['body'];
 
-assertOgTest(str_contains($mainLayout, '<meta name="twitter:card" content="summary_large_image">'), "main.php enforces summary_large_image Twitter card");
-assertOgTest(str_contains($mainLayout, '<meta name="twitter:url"'), "main.php contains twitter:url meta tag");
-assertOgTest(str_contains($mainLayout, '<meta name="twitter:title"'), "main.php contains twitter:title meta tag");
-assertOgTest(str_contains($mainLayout, '<meta name="twitter:description"'), "main.php contains twitter:description meta tag");
-assertOgTest(str_contains($mainLayout, '<meta name="twitter:image"'), "main.php contains twitter:image meta tag");
-assertOgTest(str_contains($mainLayout, '<meta name="twitter:image:alt"'), "main.php contains twitter:image:alt meta tag");
+foreach (['og:site_name', 'og:type', 'og:locale', 'og:url', 'og:title', 'og:description', 'og:image', 'og:image:secure_url', 'og:image:type', 'og:image:alt'] as $prop) {
+    assertOgTest((bool)preg_match('/<meta\s+property="' . preg_quote($prop, '/') . '"\s+content="[^"]+"/i', $homeHtml), "Live / emits {$prop}");
+}
+assertOgTest(str_contains($homeHtml, '<meta property="og:image:width" content="1200">'), "Live / specifies 1200px og:image:width");
+assertOgTest(str_contains($homeHtml, '<meta property="og:image:height" content="630">'), "Live / specifies 630px og:image:height");
+assertOgTest(str_contains($homeHtml, '<meta name="twitter:card" content="summary_large_image">'), "Live / enforces summary_large_image Twitter card");
+foreach (['twitter:url', 'twitter:title', 'twitter:description', 'twitter:image', 'twitter:image:alt'] as $twName) {
+    assertOgTest((bool)preg_match('/<meta\s+name="' . preg_quote($twName, '/') . '"\s+content="[^"]+"/i', $homeHtml), "Live / emits {$twName}");
+}
 
 // -------------------------------------------------------------
-// 3. Auditing auth.php and dashboard.php Layouts
+// 2. Live HTTP Article Extensions on /blogs/{slug}
 // -------------------------------------------------------------
-echo "\n3. Auditing auth.php and dashboard.php Layouts...\n";
-$authLayout = file_get_contents(__DIR__ . '/../../app/Views/layouts/auth.php');
-$dashLayout = file_get_contents(__DIR__ . '/../../app/Views/layouts/dashboard.php');
+echo "\n2. Testing Live Article Extensions on /blogs/{$blogSlug}...\n";
+$blogRes = \Tests\Support\SelfContainedTestBootstrap::httpRequest($baseUrl, '/blogs/' . $blogSlug);
+assertOgTest($blogRes['code'] === 200, "GET /blogs/{$blogSlug} returns HTTP 200", "HTTP {$blogRes['code']}");
+$blogHtml = $blogRes['body'];
+assertOgTest(str_contains($blogHtml, '<meta property="og:type" content="article">'), "Blog detail emits og:type=article");
+foreach (['article:published_time', 'article:modified_time', 'article:author', 'article:section', 'article:tag'] as $artProp) {
+    assertOgTest((bool)preg_match('/<meta\s+property="' . preg_quote($artProp, '/') . '"\s+content="[^"]+"/i', $blogHtml), "Live blog detail emits {$artProp}");
+}
 
-assertOgTest(str_contains($authLayout, '<meta property="og:site_name"'), "auth.php contains og:site_name meta tag");
-assertOgTest(str_contains($authLayout, '<meta property="og:type" content="website">'), "auth.php contains og:type website meta tag");
-assertOgTest(str_contains($authLayout, '<meta property="og:title"'), "auth.php contains og:title meta tag");
-assertOgTest(str_contains($authLayout, '<meta property="og:description"'), "auth.php contains og:description meta tag");
-assertOgTest(str_contains($authLayout, '<meta property="og:image"'), "auth.php contains og:image meta tag");
-assertOgTest(str_contains($authLayout, '<meta property="og:image:width" content="1200">'), "auth.php specifies 1200px og:image:width");
-assertOgTest(str_contains($authLayout, '<meta name="twitter:card" content="summary_large_image">'), "auth.php specifies summary_large_image Twitter card");
+// -------------------------------------------------------------
+// 3. Live HTTP Open Graph Tags on Auth (/login) & Dashboard (/seeker/dashboard)
+// -------------------------------------------------------------
+echo "\n3. Testing Live Auth & Dashboard Open Graph Tags...\n";
+$loginRes = \Tests\Support\SelfContainedTestBootstrap::httpRequest($baseUrl, '/login');
+assertOgTest($loginRes['code'] === 200, "GET /login returns HTTP 200", "HTTP {$loginRes['code']}");
+$loginHtml = $loginRes['body'];
+foreach (['og:site_name', 'og:title', 'og:description', 'og:image'] as $prop) {
+    assertOgTest((bool)preg_match('/<meta\s+property="' . preg_quote($prop, '/') . '"\s+content="[^"]+"/i', $loginHtml), "Live /login emits {$prop}");
+}
+assertOgTest(str_contains($loginHtml, '<meta property="og:type" content="website">'), "Live /login emits og:type=website");
+assertOgTest(str_contains($loginHtml, '<meta property="og:image:width" content="1200">'), "Live /login specifies 1200px og:image:width");
+assertOgTest(str_contains($loginHtml, '<meta name="twitter:card" content="summary_large_image">'), "Live /login specifies summary_large_image Twitter card");
 
-assertOgTest(str_contains($dashLayout, '<meta property="og:site_name"'), "dashboard.php contains og:site_name meta tag");
-assertOgTest(str_contains($dashLayout, '<meta property="og:type" content="website">'), "dashboard.php contains og:type website meta tag");
-assertOgTest(str_contains($dashLayout, '<meta property="og:title"'), "dashboard.php contains og:title meta tag");
-assertOgTest(str_contains($dashLayout, '<meta property="og:description"'), "dashboard.php contains og:description meta tag");
-assertOgTest(str_contains($dashLayout, '<meta property="og:image"'), "dashboard.php contains og:image meta tag");
+$seekerJar = \Tests\Support\SelfContainedTestBootstrap::loginCookieJar($baseUrl, 'audit_seeker@example.test');
+$dashRes = \Tests\Support\SelfContainedTestBootstrap::httpRequest($baseUrl, '/seeker/dashboard', 'GET', null, [], $seekerJar);
+assertOgTest($dashRes['code'] === 200, "GET /seeker/dashboard returns HTTP 200", "HTTP {$dashRes['code']}");
+$dashHtml = $dashRes['body'];
+foreach (['og:site_name', 'og:title', 'og:description', 'og:image'] as $prop) {
+    assertOgTest((bool)preg_match('/<meta\s+property="' . preg_quote($prop, '/') . '"\s+content="[^"]+"/i', $dashHtml), "Live /seeker/dashboard emits {$prop}");
+}
+assertOgTest(str_contains($dashHtml, '<meta property="og:type" content="website">'), "Live /seeker/dashboard emits og:type=website");
 
 // -------------------------------------------------------------
 // 4. Testing SeoService Open Graph Overrides

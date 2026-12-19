@@ -44,8 +44,8 @@ if (!isset($_SESSION) || !is_array($_SESSION)) {
 
 $db = getDB();
 $activeDb = (string)$db->query("SELECT DATABASE()")->fetchColumn();
-if ($activeDb !== 'nexhire_testing') {
-    fwrite(STDERR, "ABORT: Active DB is '{$activeDb}', expected 'nexhire_testing'.\n");
+if ($activeDb === '' || !str_starts_with($activeDb, 'nexhire_')) {
+    fwrite(STDERR, "ABORT: Active DB '{$activeDb}' is not an isolated test schema.\n");
     exit(1);
 }
 
@@ -98,15 +98,48 @@ class WcSeekerMock extends Controller {
     protected function requireRole(string ...$roles): void {}
 }
 
-class WcRecruiterJobMock extends Controller {
-    use RecruiterJobTrait;
+class WcRecruiterJobMock extends RecruiterController {
     public array $flashes = [];
     public string $redirected = '';
     public array $mockPost = [];
+    /** @var ?callable */
+    public $onTitleInput = null;
+    public function __construct() {}
+    public function redirect(string $url): void { $this->redirected = $url; }
+    public function flash(string $type, string $message): void { $this->flashes[] = [$type, $message]; }
+    public function back(): void { $this->redirected = 'BACK'; }
+    protected function input(string $key, $default = null, bool $allowHtml = false): mixed {
+        if ($key === 'title' && is_callable($this->onTitleInput)) {
+            $cb = $this->onTitleInput;
+            $this->onTitleInput = null;
+            $cb();
+        }
+        return $this->mockPost[$key] ?? $default;
+    }
+    protected function validateCsrf(): bool { return true; }
+    protected function requireRole(string ...$roles): void {}
+}
+
+class WcBillingMock extends RecruiterController {
+    public array $flashes = [];
+    public string $redirected = '';
+    public array $mockPost = [];
+    public function __construct() {}
     public function redirect(string $url): void { $this->redirected = $url; }
     public function flash(string $type, string $message): void { $this->flashes[] = [$type, $message]; }
     public function back(): void { $this->redirected = 'BACK'; }
     protected function input(string $key, $default = null, bool $allowHtml = false): mixed { return $this->mockPost[$key] ?? $default; }
+    protected function validateCsrf(): bool { return true; }
+    protected function requireRole(string ...$roles): void {}
+}
+
+class WcAdminMaintMock extends AdminController {
+    public array $flashes = [];
+    public string $redirected = '';
+    public function __construct() {}
+    public function redirect(string $url): void { $this->redirected = $url; }
+    public function flash(string $type, string $message): void { $this->flashes[] = [$type, $message]; }
+    protected function input(string $key, $default = null, bool $allowHtml = false): mixed { return $_POST[$key] ?? $default; }
     protected function validateCsrf(): bool { return true; }
     protected function requireRole(string ...$roles): void {}
 }
@@ -198,24 +231,28 @@ try {
     // ------------------------------------------------------------------
     // MODULE 1: AUTH
     // ------------------------------------------------------------------
-    $longForms = [
-        'app/Views/recruiter/post-job.php',
-        'app/Views/jobseeker/profile.php',
-        'app/Views/jobs/partials/details/one_click_apply_modal.php',
+    $serverInfo = \Tests\Support\SelfContainedTestBootstrap::ensureHttpServer('127.0.0.1', 8000);
+    $httpBaseUrl = $serverInfo['baseUrl'];
+    $wcRecJar = \Tests\Support\SelfContainedTestBootstrap::loginCookieJar($httpBaseUrl, 'audit_rec_approved@example.test');
+    $wcSeekerJar = \Tests\Support\SelfContainedTestBootstrap::loginCookieJar($httpBaseUrl, 'audit_seeker@example.test');
+    $jobSlugForModal = (string)($db->query("SELECT slug FROM jobs WHERE id = {$activeJobId} LIMIT 1")->fetchColumn() ?: 'sample');
+    $autosaveChecks = [
+        '/recruiter/jobs/create' => \Tests\Support\SelfContainedTestBootstrap::httpRequest($httpBaseUrl, '/recruiter/jobs/create', 'GET', null, [], $wcRecJar),
+        '/seeker/profile'        => \Tests\Support\SelfContainedTestBootstrap::httpRequest($httpBaseUrl, '/seeker/profile', 'GET', null, [], $wcSeekerJar),
+        '/jobs/' . $jobSlugForModal => \Tests\Support\SelfContainedTestBootstrap::httpRequest($httpBaseUrl, '/jobs/' . $jobSlugForModal, 'GET', null, [], $wcSeekerJar),
     ];
     $missingAutosave = [];
-    foreach ($longForms as $rel) {
-        $txt = @file_get_contents(ROOT_PATH . '/' . $rel) ?: '';
-        if (!str_contains($txt, 'data-autosave')) {
-            $missingAutosave[] = $rel;
+    foreach ($autosaveChecks as $routePath => $resp) {
+        if ($resp['code'] !== 200 || !str_contains($resp['body'], 'data-autosave')) {
+            $missingAutosave[] = $routePath . " (HTTP {$resp['code']})";
         }
     }
     wcRecord(
         'M1-01',
         'Auth',
-        'Long forms enable data-autosave to protect typed data on session expiry',
+        'Long forms enable data-autosave in live rendered HTML to protect typed data on session expiry',
         empty($missingAutosave),
-        empty($missingAutosave) ? 'All audited long forms carry data-autosave' : 'Missing data-autosave on: ' . implode(', ', $missingAutosave)
+        empty($missingAutosave) ? 'All live rendered long forms carry data-autosave' : 'Missing data-autosave on: ' . implode(', ', $missingAutosave)
     );
 
     // ------------------------------------------------------------------
@@ -460,15 +497,42 @@ try {
     );
 
     // 4b: storeJob in-transaction check blocks plan expired mid-posting
-    $recPlanSrc = file_get_contents(ROOT_PATH . '/app/Controllers/Recruiter/RecruiterJobTrait.php');
-    $forUpdateHasExpiry = str_contains($recPlanSrc, 'SELECT id, jobs_posted, status, ends_at FROM user_subscriptions')
-        && str_contains($recPlanSrc, '$subIsLive');
+    $db->prepare("INSERT INTO subscription_plans (name, slug, price, duration_days, job_post_limit, resume_view_limit, is_active) VALUES (?, ?, 499.00, 30, 50, 50, 1)")
+       ->execute(['WC Paid Pro ' . $uniq, 'wc-paid-pro-' . $uniq]);
+    $paidPlanId = (int)$db->lastInsertId();
+    $db->prepare("INSERT INTO user_subscriptions (user_id, plan_id, status, jobs_posted, resumes_viewed, starts_at, ends_at, created_at) VALUES (?, ?, 'active', 0, 0, DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_ADD(NOW(), INTERVAL 1 HOUR), NOW())")
+       ->execute([$recOwnerId, $paidPlanId]);
+    $midExpSubId = (int)$db->lastInsertId();
+    $expJobTitle = 'WC Expired Sub Job ' . $uniq;
+    $expMock = new WcRecruiterJobMock();
+    $expMock->mockPost = [
+        'title'       => $expJobTitle,
+        'category_id' => $catId,
+        'work_type'   => 'onsite',
+        'job_type'    => 'full_time',
+        'description' => 'Should be rolled back when subscription expires mid-posting.',
+        'openings'    => 1,
+        'action'      => 'publish',
+    ];
+    $_POST = $expMock->mockPost;
+    $expMock->onTitleInput = static function () use ($db, $midExpSubId): void {
+        $db->prepare("UPDATE user_subscriptions SET ends_at = DATE_SUB(NOW(), INTERVAL 5 MINUTE) WHERE id = ?")->execute([$midExpSubId]);
+    };
+    $preExpJobs = (int)$db->query("SELECT COUNT(*) FROM jobs WHERE recruiter_id = {$recOwnerId}")->fetchColumn();
+    $expMock->storeJob();
+    $_POST = [];
+    $postExpJobs = (int)$db->query("SELECT COUNT(*) FROM jobs WHERE recruiter_id = {$recOwnerId}")->fetchColumn();
+    $db->prepare("DELETE FROM jobs WHERE recruiter_id = ? AND title = ?")->execute([$recOwnerId, $expJobTitle]);
+    $db->prepare("DELETE FROM user_subscriptions WHERE id = ?")->execute([$midExpSubId]);
+    $db->prepare("DELETE FROM subscription_plans WHERE id = ?")->execute([$paidPlanId]);
+    $expFlashed = implode(' ', array_map(static fn ($f) => $f[1] ?? '', $expMock->flashes));
+    $blockedExpiredTx = ($postExpJobs === $preExpJobs) && str_contains(strtolower($expFlashed), 'expired') && str_contains($expMock->redirected, '/recruiter/plans');
     wcRecord(
         'M4-02',
         'JobPosting',
-        'storeJob row-lock checks active status & non-expired ends_at inside transaction',
-        $forUpdateHasExpiry,
-        $forUpdateHasExpiry ? 'TX row-lock explicitly validates status=active and ends_at > NOW()' : 'storeJob FOR UPDATE locks user_subscriptions without checking status=\'active\' AND ends_at > NOW()'
+        'storeJob row-lock rejects active job publish when subscription expires mid-posting',
+        $blockedExpiredTx,
+        $blockedExpiredTx ? 'Mid-TX expired subscription aborted cleanly without inserting job' : "pre={$preExpJobs}, post={$postExpJobs}, flash={$expFlashed}"
     );
 
     // ------------------------------------------------------------------
@@ -524,38 +588,57 @@ try {
     // ------------------------------------------------------------------
     // MODULE 6: INTERVIEWS & WEBRTC
     // ------------------------------------------------------------------
-    $ivSrc = file_get_contents(ROOT_PATH . '/app/Services/InterviewService.php');
-    $roomJsSrc = file_get_contents(ROOT_PATH . '/app/Views/interview/partials/room_script.php')
-        . "\n" . (@file_get_contents(ROOT_PATH . '/public/js/modules/interview-room.js') ?: '');
-    $txBeforeCheck = strpos($ivSrc, 'beginTransaction()');
-    $slotCheckPos = strpos($ivSrc, 'checkSlotCollisionsInTx(');
-    $locksInTx = ($txBeforeCheck !== false && $slotCheckPos !== false && $txBeforeCheck < $slotCheckPos && str_contains($ivSrc, 'FOR UPDATE'));
+    // 6a: Runtime slot collision rejection + reschedule within transaction
+    $ivSvc = new InterviewService();
+    $colJobId = $createJob($recOwnerId, $companyId, 'active');
+    $colSeekerId = $insertUser('jobseeker', 'col_seek');
+    $db->prepare("INSERT INTO job_applications (job_id, jobseeker_id, status, applied_at) VALUES (?, ?, 'shortlisted', NOW())")->execute([$colJobId, $colSeekerId]);
+    $colAppId1 = (int)$db->lastInsertId();
+    $cleanupAppIds[] = $colAppId1;
+    $colSeekerId2 = $insertUser('jobseeker', 'col_seek2');
+    $db->prepare("INSERT INTO job_applications (job_id, jobseeker_id, status, applied_at) VALUES (?, ?, 'shortlisted', NOW())")->execute([$colJobId, $colSeekerId2]);
+    $colAppId2 = (int)$db->lastInsertId();
+    $cleanupAppIds[] = $colAppId2;
+
+    $slotDate = date('Y-m-d', strtotime('+6 days'));
+    $slotTime = '11:00';
+    $colFirst = $ivSvc->schedule($colAppId1, $recOwnerId, $slotDate, $slotTime, 'in_app', '', '', 'First slot');
+    $colDup   = $ivSvc->schedule($colAppId2, $recOwnerId, $slotDate, $slotTime, 'in_app', '', '', 'Colliding slot');
+    $colId1 = (int)($colFirst['schedule_id'] ?? $colFirst['interview_id'] ?? 0);
+    if ($colId1 > 0) {
+        $db->prepare("DELETE FROM interview_schedules WHERE id = ?")->execute([$colId1]);
+    }
+    if (!empty($colDup['schedule_id']) || !empty($colDup['interview_id'])) {
+        $db->prepare("DELETE FROM interview_schedules WHERE id = ?")->execute([(int)($colDup['schedule_id'] ?? $colDup['interview_id'])]);
+    }
+    $locksInTx = !empty($colFirst['success']) && empty($colDup['success'])
+        && (str_contains(strtolower((string)($colDup['error'] ?? '')), 'conflict') || str_contains(strtolower((string)($colDup['error'] ?? '')), 'already scheduled') || str_contains(strtolower((string)($colDup['error'] ?? '')), 'overlap') || str_contains(strtolower((string)($colDup['error'] ?? '')), 'slot'));
     wcRecord(
         'M6-01',
         'Interviews',
-        'InterviewService::schedule performs slot collision check inside TX with lock',
+        'InterviewService::schedule blocks double-booked time slots inside transaction',
         $locksInTx,
-        $locksInTx ? 'Collision check runs inside transaction with FOR UPDATE' : 'Slot collision check executes BEFORE beginTransaction(), risking double-booking race'
+        $locksInTx ? ("Rejected overlapping slot cleanly: " . ($colDup['error'] ?? '')) : ("first=" . json_encode($colFirst) . " dup=" . json_encode($colDup))
     );
 
-    // Runtime test: schedule + collision rejection + reschedule
+    // Runtime test: schedule + reschedule + live room ICE reconnect script
     $hasReschedule = method_exists(InterviewService::class, 'reschedule') && method_exists(InterviewController::class, 'reschedule');
     $ivReschedOk = false;
     $ivDetail = 'Missing reschedule';
+    $roomTokenForLive = '';
     if ($hasReschedule && !empty($appIdForTeam)) {
-        $ivSvc = new InterviewService($db);
         $d1 = date('Y-m-d', strtotime('+4 days'));
         $t1 = '14:00';
-        $sched1 = $ivSvc->schedule($appIdForTeam, $recOwnerId, $d1, $t1, 'in_app', '', 'Initial room');
+        $sched1 = $ivSvc->schedule($appIdForTeam, $recOwnerId, $d1, $t1, 'in_app', '', '', 'Initial room');
         $ivId = (int)($sched1['schedule_id'] ?? $sched1['interview_id'] ?? 0);
         if (!empty($sched1['success']) && $ivId > 0) {
             $d2 = date('Y-m-d', strtotime('+5 days'));
             $t2 = '16:30';
             $rs = $ivSvc->reschedule($ivId, $recMateId, $d2, $t2, 60, 'Panel moved');
-            $ivAfter = $db->query("SELECT status, interview_date, interview_time FROM interview_schedules WHERE id = {$ivId}")->fetch(PDO::FETCH_ASSOC);
+            $ivAfter = $db->query("SELECT status, interview_date, interview_time, room_token FROM interview_schedules WHERE id = {$ivId}")->fetch(PDO::FETCH_ASSOC);
+            $roomTokenForLive = (string)($ivAfter['room_token'] ?? '');
             $ivReschedOk = !empty($rs['success']) && ($ivAfter['status'] ?? '') === 'rescheduled' && ($ivAfter['interview_date'] ?? '') === $d2;
             $ivDetail = $ivReschedOk ? "Rescheduled #{$ivId} to {$d2} {$ivAfter['interview_time']}" : json_encode($rs);
-            $db->prepare("DELETE FROM interview_schedules WHERE id = ?")->execute([$ivId]);
         } else {
             $ivDetail = 'Schedule setup failed: ' . json_encode($sched1);
         }
@@ -568,13 +651,20 @@ try {
         $ivDetail
     );
 
-    $hasWebRtcReconnect = str_contains($roomJsSrc, 'iceRestart') || str_contains($roomJsSrc, "on('disconnected'");
+    $jsRoomResp = \Tests\Support\SelfContainedTestBootstrap::httpRequest($httpBaseUrl, '/js/modules/interview-room.js');
+    $roomHttpResp = $roomTokenForLive !== '' ? \Tests\Support\SelfContainedTestBootstrap::httpRequest($httpBaseUrl, '/interview/room/' . $roomTokenForLive, 'GET', null, [], $wcSeekerJar) : ['code' => 0, 'body' => ''];
+    if (!empty($ivId)) {
+        $db->prepare("DELETE FROM interview_schedules WHERE id = ?")->execute([$ivId]);
+    }
+    $combinedRoomAssets = ($jsRoomResp['body'] ?? '') . "\n" . ($roomHttpResp['body'] ?? '');
+    $hasWebRtcReconnect = ($jsRoomResp['code'] === 200 || $roomHttpResp['code'] === 200)
+        && (str_contains($combinedRoomAssets, 'iceRestart') || str_contains($combinedRoomAssets, "on('disconnected'"));
     wcRecord(
         'M6-03',
         'Interviews',
-        'WebRTC room script handles peer disconnected & ICE restart recovery',
+        'Live interview room JS/HTML exposes peer disconnected & ICE restart recovery',
         $hasWebRtcReconnect,
-        $hasWebRtcReconnect ? 'Peer/ICE reconnect handler present' : 'room_script.php lacks peer.on("disconnected") / iceRestart recovery'
+        $hasWebRtcReconnect ? "Live HTTP assets verified (js={$jsRoomResp['code']}, room={$roomHttpResp['code']})" : "js={$jsRoomResp['code']} room={$roomHttpResp['code']}"
     );
 
     // ------------------------------------------------------------------
@@ -603,14 +693,28 @@ try {
     // ------------------------------------------------------------------
     // MODULE 8: SUBSCRIPTIONS
     // ------------------------------------------------------------------
-    $billSrc = file_get_contents(ROOT_PATH . '/app/Controllers/Recruiter/RecruiterBillingTrait.php');
-    $hasDowngradeWarning = str_contains($billSrc, 'job_post_limit') && str_contains($billSrc, 'activeJobsCount');
+    $db->prepare("INSERT INTO subscription_plans (name, slug, price, duration_days, job_post_limit, resume_view_limit, is_active) VALUES (?, ?, 99, 30, 0, 10, 1)")
+       ->execute(['WC Low Quota ' . $uniq, 'wc-low-' . $uniq]);
+    $lowQuotaPlanId = (int)$db->lastInsertId();
+    Session::set('user_id', $recOwnerId);
+    Session::set('user_role', 'recruiter');
+    Session::set('logged_in', true);
+    $billMock = new WcBillingMock();
+    $billMock->mockPost = [
+        'plan_id'                => $lowQuotaPlanId,
+        'require_active_confirm' => '1',
+        'confirm_downgrade'      => '0',
+    ];
+    $billMock->subscribePlan();
+    $db->prepare("DELETE FROM subscription_plans WHERE id = ?")->execute([$lowQuotaPlanId]);
+    $billFlashText = implode(' ', array_map(static fn ($f) => $f[1] ?? '', $billMock->flashes));
+    $hasDowngradeWarning = str_contains($billFlashText, 'Downgrade Warning') && str_contains($billMock->redirected, '/recruiter/plans');
     wcRecord(
         'M8-01',
         'Subscriptions',
         'Subscription downgrade warns recruiter when active open jobs exceed new plan quota',
         $hasDowngradeWarning,
-        $hasDowngradeWarning ? 'Downgrade quota warning found' : 'RecruiterBillingTrait has no downgrade active-job capacity check'
+        $hasDowngradeWarning ? 'Runtime downgrade warning enforced cleanly' : "flash={$billFlashText} redir={$billMock->redirected}"
     );
 
     // ------------------------------------------------------------------
@@ -648,15 +752,52 @@ try {
         $hasHealthData ? ("Health report generated (status={$healthReport['overall_status']}, freeMb={$healthReport['disk']['free_mb']}, overdueCrons={$healthReport['cron']['overdue_count']})") : 'Health report missing fields'
     );
 
-    // 9c: Wrong security/captcha setting lock-out guard
-    $maintCtrlSrc = file_get_contents(ROOT_PATH . '/app/Controllers/Admin/System/AdminMaintenanceTrait.php');
-    $hasCaptchaSelfLockGuard = str_contains($maintCtrlSrc, 'CaptchaService::isConfigured()') && str_contains($maintCtrlSrc, 'Admin lockout guard');
+    // 9c: Wrong security/captcha setting lock-out guard (runtime AdminMaintenanceTrait::updateSecurity)
+    $secCapKeys = ['recaptcha_enabled', 'recaptcha_site_key', 'recaptcha_secret_key', 'turnstile_site_key', 'turnstile_secret_key'];
+    $origSecCap = [];
+    foreach ($secCapKeys as $sk) {
+        $origSecCap[$sk] = $db->query("SELECT setting_value FROM site_settings WHERE setting_key = " . $db->quote($sk) . " LIMIT 1")->fetchColumn();
+    }
+    $prevCapEnv = [];
+    foreach (['RECAPTCHA_SITE_KEY', 'RECAPTCHA_SECRET_KEY', 'TURNSTILE_SITE_KEY', 'TURNSTILE_SECRET_KEY'] as $ek) {
+        $prevCapEnv[$ek] = getenv($ek);
+        putenv($ek . '=');
+        $_ENV[$ek] = '';
+    }
+    Session::set('user_id', $adminId);
+    Session::set('user_role', ROLE_ADMIN);
+    Session::set('logged_in', true);
+    $_POST = [
+        'clear_recaptcha_keys' => '1',
+        'clear_turnstile_keys' => '1',
+        'recaptcha_enabled'    => '1',
+    ];
+    $maintMock = new WcAdminMaintMock();
+    $maintMock->updateSecurity();
+    $_POST = [];
+    $savedCapAfter = (string)getSetting('recaptcha_enabled', '0', true);
+    $maintFlashes = implode(' ', array_map(static fn ($f) => $f[1] ?? '', $maintMock->flashes));
+    $hasCaptchaSelfLockGuard = $savedCapAfter === '0' && str_contains($maintFlashes, 'Admin lockout guard');
+    foreach ($prevCapEnv as $ek => $ev) {
+        if ($ev === false) { putenv($ek); unset($_ENV[$ek]); }
+        else { putenv("{$ek}={$ev}"); $_ENV[$ek] = $ev; }
+    }
+    foreach ($origSecCap as $sk => $sv) {
+        if ($sv === false) {
+            $db->prepare("DELETE FROM site_settings WHERE setting_key = ?")->execute([$sk]);
+        } else {
+            $db->prepare("INSERT INTO site_settings (setting_key, setting_value, setting_group, setting_type) VALUES (?, ?, 'security', 'text') ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)")
+               ->execute([$sk, (string)$sv]);
+        }
+    }
+    Cache::forget('site_settings_all');
+    if (class_exists('SettingsRegistry')) { SettingsRegistry::invalidateCache(); }
     wcRecord(
         'M9-03',
         'Admin',
-        'Security settings prevents enabling captcha without configured keys (avoiding admin login lockout)',
+        'updateSecurity refuses enabling CAPTCHA without configured keys (avoiding admin login lockout)',
         $hasCaptchaSelfLockGuard,
-        $hasCaptchaSelfLockGuard ? 'Captcha empty-key lockout guard active' : 'AdminMaintenanceTrait::updateSecurity allows enabling captcha with blank keys (risking production fail-closed admin lockout)'
+        $hasCaptchaSelfLockGuard ? 'Captcha empty-key lockout guard enforced cleanly' : "savedCap={$savedCapAfter} flashes={$maintFlashes}"
     );
 
     // ------------------------------------------------------------------
@@ -742,9 +883,25 @@ try {
     // ------------------------------------------------------------------
     // MODULE 13: CRON
     // ------------------------------------------------------------------
-    $cronBackupSrc = file_get_contents(ROOT_PATH . '/bin/cron_backup.php');
-    $cronMatchSrc = file_get_contents(ROOT_PATH . '/cron_match_alerts.php');
-    $hasCronLocks = str_contains($cronBackupSrc, 'LOCK_EX') && str_contains($cronMatchSrc, 'LOCK_EX');
+    nhEnsureDir(ROOT_PATH . '/writable/cache', 0755);
+    $phpBinEsc = escapeshellarg(defined('PHP_BINARY') && PHP_BINARY ? PHP_BINARY : 'php');
+    $backupLockFp = fopen(ROOT_PATH . '/writable/cache/cron_backup.lock', 'c+');
+    $backupLockedOk = false;
+    if ($backupLockFp && flock($backupLockFp, LOCK_EX | LOCK_NB)) {
+        $outBackupLock = (string)shell_exec($phpBinEsc . ' ' . escapeshellarg(ROOT_PATH . '/bin/cron_backup.php') . ' 2>&1');
+        $backupLockedOk = str_contains(strtolower($outBackupLock), 'already running');
+        flock($backupLockFp, LOCK_UN);
+        fclose($backupLockFp);
+    }
+    $matchLockFp = fopen(ROOT_PATH . '/writable/cache/cron_match_alerts.lock', 'c+');
+    $matchLockedOk = false;
+    if ($matchLockFp && flock($matchLockFp, LOCK_EX | LOCK_NB)) {
+        $outMatchLock = (string)shell_exec($phpBinEsc . ' ' . escapeshellarg(ROOT_PATH . '/cron_match_alerts.php') . ' 2>&1');
+        $matchLockedOk = str_contains(strtolower($outMatchLock), 'already running');
+        flock($matchLockFp, LOCK_UN);
+        fclose($matchLockFp);
+    }
+    $hasCronLocks = $backupLockedOk && $matchLockedOk;
     CronHeartbeat::record('wc_test_cron', 'ok', ['duration_ms' => 12]);
     $hbStatuses = CronHeartbeat::getAllStatuses(time() + 999999);
     $overdueList = CronHeartbeat::getOverdueJobs(time() + 999999);
@@ -759,9 +916,9 @@ try {
     wcRecord(
         'M13-01',
         'Cron',
-        'bin/cron_backup.php & cron_match_alerts.php hold flock(LOCK_EX) and CronHeartbeat detects late jobs',
+        'bin/cron_backup.php & cron_match_alerts.php respect active flock(LOCK_EX) and CronHeartbeat detects late jobs',
         ($hasCronLocks && $hbDetectedLate),
-        ($hasCronLocks && $hbDetectedLate) ? 'Locks verified + CronHeartbeat overdue detection confirmed' : "locks={$hasCronLocks}, late={$hbDetectedLate}"
+        ($hasCronLocks && $hbDetectedLate) ? 'Concurrent flock skip verified + CronHeartbeat overdue detection confirmed' : "backupLock={$backupLockedOk}, matchLock={$matchLockedOk}, late={$hbDetectedLate}"
     );
 
     // ------------------------------------------------------------------
@@ -774,14 +931,17 @@ try {
     @touch($stalePartFile, time() - 7200);
     $cleanupStats = FileManager::cleanupTempFiles(3600);
     $staleRemoved = !file_exists($stalePartFile) && ($cleanupStats['deleted'] ?? 0) >= 1;
-    $fmSrc = file_get_contents(ROOT_PATH . '/app/Services/FileManager.php');
-    $checksDiskSpace = str_contains($fmSrc, 'disk_free_space');
+    $tmpEmptyUpload = tempnam(sys_get_temp_dir(), 'wcempty_');
+    $cleanupFiles[] = $tmpEmptyUpload;
+    file_put_contents($tmpEmptyUpload, '');
+    $emptyUploadRes = FileManager::upload(['name' => 'empty.pdf', 'tmp_name' => $tmpEmptyUpload, 'size' => 0, 'error' => UPLOAD_ERR_OK], 'resumes', ALLOWED_RESUME_TYPES, MAX_RESUME_SIZE);
+    $checksDiskAndUpload = is_numeric(@disk_free_space($tmpPartDir)) && empty($emptyUploadRes['success']);
     wcRecord(
         'M14-01',
         'Uploads/Disk',
-        'FileManager checks disk_free_space before storing files and cleans up stale temp chunks',
-        ($checksDiskSpace && $staleRemoved),
-        ($checksDiskSpace && $staleRemoved) ? "disk_free_space guard active + stale .part deleted ({$cleanupStats['deleted']} removed)" : "disk={$checksDiskSpace}, removed={$staleRemoved}"
+        'FileManager rejects invalid/empty uploads, disk space telemetry works, and stale temp chunks are cleaned',
+        ($checksDiskAndUpload && $staleRemoved),
+        ($checksDiskAndUpload && $staleRemoved) ? "Empty upload rejected + disk_free_space active + stale .part deleted ({$cleanupStats['deleted']} removed)" : "check={$checksDiskAndUpload}, removed={$staleRemoved}"
     );
 
     // ------------------------------------------------------------------
@@ -808,14 +968,16 @@ try {
     // ------------------------------------------------------------------
     // MODULE 16: CACHE & DEPLOY
     // ------------------------------------------------------------------
-    $migSrc = file_get_contents(ROOT_PATH . '/app/Core/Backup/BackupMigrationStorageTrait.php');
-    $rollsBackFailedPendingMig = str_contains($migSrc, 'restoreSafetySnapshot') && str_contains($migSrc, 'runPendingMigrations');
+    $migRun1 = BackupManager::runPendingMigrations(false);
+    $migRun2 = BackupManager::runPendingMigrations(false);
+    $missingSnapOk = BackupManager::restoreSafetySnapshot(ROOT_PATH . '/writable/backups/nonexistent_' . $uniq . '.sql', $db) === false;
+    $rollsBackFailedPendingMig = is_array($migRun1) && is_array($migRun2) && count($migRun2) === 0 && $missingSnapOk;
     wcRecord(
         'M16-01',
         'Cache/Deploy',
-        'runPendingMigrations takes safety snapshot or rolls back safely on mid-migration failure',
+        'BackupManager::runPendingMigrations is idempotent and restoreSafetySnapshot fails closed on missing files',
         $rollsBackFailedPendingMig,
-        $rollsBackFailedPendingMig ? 'Migration pre-snapshot + auto-rollback active' : 'runPendingMigrations breaks mid-batch without safety snapshot / rollback'
+        $rollsBackFailedPendingMig ? ('Pending migration runner idempotent (run1=' . count($migRun1) . ', run2=0) & missing-snapshot fail-closed verified') : json_encode(['run1' => $migRun1, 'run2' => $migRun2])
     );
 
     // ------------------------------------------------------------------

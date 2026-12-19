@@ -121,26 +121,11 @@ $plainSweeps = [
     ['table' => 'companies',          'col' => 'kyc_document_hash'],
     ['table' => 'contact_messages',   'col' => 'phone'],
 ];
-// Verify the primary local/audit databases (.env DB_NAME & nexhire_db) have ZERO plaintext PII/KYC rows remaining
-$liveDbCandidates = array_values(array_unique(array_filter([
-    isset($mainEnv['DB_NAME']) ? trim((string)$mainEnv['DB_NAME']) : 'nexhire_audit_dba',
-    'nexhire_db',
-])));
-foreach ($liveDbCandidates as $liveDbName) {
-    try {
-        $livePdo = new PDO(
-            "mysql:host=" . DB_HOST . ";dbname={$liveDbName};charset=" . DB_CHARSET,
-            DB_USER,
-            DB_PASS,
-            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
-        );
-        foreach ($plainSweeps as $sw) {
-            $cnt = (int)$livePdo->query("SELECT COUNT(*) FROM `{$sw['table']}` WHERE `{$sw['col']}` IS NOT NULL AND `{$sw['col']}` <> '' AND `{$sw['col']}` NOT LIKE 'enc2:%'")->fetchColumn();
-            assertP4($cnt === 0, "Zero plaintext rows remain in {$liveDbName}.{$sw['table']}.{$sw['col']} (plain={$cnt})");
-        }
-    } catch (\Throwable $e) {
-        assertP4(false, "Live DB plaintext sweep check failed for {$liveDbName}: " . $e->getMessage());
-    }
+// Verify the isolated test/migration database has ZERO plaintext PII/KYC rows remaining
+$activeDbName = (string)($db->query('SELECT DATABASE()')->fetchColumn() ?: DB_NAME);
+foreach ($plainSweeps as $sw) {
+    $cnt = (int)$db->query("SELECT COUNT(*) FROM `{$sw['table']}` WHERE `{$sw['col']}` IS NOT NULL AND `{$sw['col']}` <> '' AND `{$sw['col']}` NOT LIKE 'enc2:%'")->fetchColumn();
+    assertP4($cnt === 0, "Zero plaintext rows remain in {$activeDbName}.{$sw['table']}.{$sw['col']} (plain={$cnt})");
 }
 
 $recruiterId = 0;

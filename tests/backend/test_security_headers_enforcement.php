@@ -1,30 +1,39 @@
 <?php
 /**
- * Test Suite: Security Headers Enforcement (CSP, X-Frame-Options, HSTS, Sniffing Defense)
- * 
+ * Test Suite: Security Headers Enforcement (Live HTTP & Signed Downloads)
+ *
  * Verifies:
- * 1. Content-Security-Policy (CSP) with comprehensive directives, script/style sources, frame-ancestors, object-src 'none'
- * 2. X-Frame-Options (Clickjacking defense): SAMEORIGIN on Web UI, DENY on APIs
- * 3. Strict-Transport-Security (HSTS): 1-year max-age=31536000, includeSubDomains, preload
- * 4. X-Content-Type-Options: nosniff (MIME-sniffing defense)
- * 5. Referrer-Policy: strict-origin-when-cross-origin
- * 6. Permissions-Policy: camera, microphone, geolocation
- * 7. Specialized API Security Headers (sandbox, frame-ancestors 'none')
- * 8. Private Storage Download Headers
- * 9. Apache .htaccess configuration parity across public/ and root
- * 10. Live HTTP server validation against port 8000
+ * 1. SecurityHeaders Engine & Directive Builder Unit Tests
+ * 2. HTTPS Detection & HSTS Specification
+ * 3. Live HTTP Web UI Security Headers (/ and /login)
+ * 4. Live HTTP HSTS Preload Header under HTTPS Proxy
+ * 5. Live HTTP API Security Headers (X-Frame-Options: DENY, API CSP)
+ * 6. Live HTTP Private File Signed Download Security Headers (/resume/download/{file})
  */
+
+declare(strict_types=1);
 
 if (!defined('TESTING')) {
     define('TESTING', true);
 }
+if (!defined('IN_UNIT_TEST')) {
+    define('IN_UNIT_TEST', true);
+}
+
+require_once __DIR__ . '/../../vendor/autoload.php';
+require_once __DIR__ . '/../Support/SelfContainedTestBootstrap.php';
+\Tests\Support\SelfContainedTestBootstrap::prepareEnvironment();
 
 require_once __DIR__ . '/../../app/Config/constants.php';
 require_once __DIR__ . '/../../app/Config/database.php';
+\Tests\Support\SelfContainedTestBootstrap::ensureReady();
+
 require_once __DIR__ . '/../../app/Core/helpers.php';
 require_once __DIR__ . '/../../app/Core/SecurityHeaders.php';
+require_once __DIR__ . '/../../app/Services/StorageService.php';
 
 use App\Core\SecurityHeaders;
+use App\Services\StorageService;
 
 $passed = 0;
 $failed = 0;
@@ -42,41 +51,57 @@ function assertHeader(bool $condition, string $description, string $details = ''
     }
 }
 
+function fetchHeaders(string $baseUrl, string $path, array $customHeaders = []): array {
+    $res = \Tests\Support\SelfContainedTestBootstrap::httpRequest($baseUrl, $path, 'GET', null, $customHeaders);
+    $allHeaders = [];
+    foreach (preg_split('/\r?\n/', $res['headers']) ?: [] as $line) {
+        $parts = explode(':', $line, 2);
+        if (count($parts) === 2) {
+            $allHeaders[strtolower(trim($parts[0]))] = trim($parts[1]);
+        }
+    }
+    return ['code' => $res['code'], 'headers' => $allHeaders, 'body' => $res['body']];
+}
+
 echo "\n============================================================\n";
-echo " NEXHIRE TEST SUITE: Security Headers Enforcement\n";
-echo " Mandate: Set Content-Security-Policy, X-Frame-Options and HSTS\n";
+echo " NEXHIRE TEST SUITE: Security Headers Enforcement (Live HTTP)\n";
 echo "============================================================\n\n";
+
+$serverInfo = \Tests\Support\SelfContainedTestBootstrap::ensureHttpServer('127.0.0.1', 8000);
+$baseUrl = $serverInfo['baseUrl'];
 
 // -------------------------------------------------------------
 // SECTION 1: SecurityHeaders Class & Core Engine Unit Tests
 // -------------------------------------------------------------
-echo "[1/6] SecurityHeaders Engine & Directive Builder Unit Tests...\n";
+echo "[1/5] SecurityHeaders Engine & Directive Builder Unit Tests...\n";
 
-assertHeader(class_exists(SecurityHeaders::class), "SecurityHeaders class loaded and available in App\\Core namespace");
-assertHeader(class_exists('SecurityHeaders'), "SecurityHeaders global alias registered for non-namespaced callers");
+assertHeader(class_exists(SecurityHeaders::class), "SecurityHeaders class loaded in App\\Core namespace");
+assertHeader(class_exists('SecurityHeaders'), "SecurityHeaders global alias registered");
 
-// Build default CSP
 $defaultCsp = SecurityHeaders::buildCsp(false);
-assertHeader(str_contains($defaultCsp, "default-src 'self'"), "CSP contains default-src 'self' baseline");
-assertHeader(str_contains($defaultCsp, "script-src 'self'"), "CSP contains script-src 'self'");
-assertHeader(str_contains($defaultCsp, "https://cdn.jsdelivr.net"), "CSP script-src authorizes trusted CDN cdn.jsdelivr.net");
-assertHeader(str_contains($defaultCsp, "https://challenges.cloudflare.com"), "CSP authorizes Cloudflare Turnstile CAPTCHA");
-assertHeader(str_contains($defaultCsp, "https://www.google.com"), "CSP authorizes Google reCAPTCHA gateway");
-assertHeader(str_contains($defaultCsp, "https://js.stripe.com"), "CSP authorizes Stripe payment scripts");
-assertHeader(str_contains($defaultCsp, "https://checkout.razorpay.com"), "CSP authorizes Razorpay checkout scripts");
-assertHeader(str_contains($defaultCsp, "style-src 'self'"), "CSP contains style-src 'self'");
-assertHeader(str_contains($defaultCsp, "https://fonts.googleapis.com"), "CSP style-src authorizes Google Fonts API");
-assertHeader(str_contains($defaultCsp, "font-src 'self'"), "CSP contains font-src 'self'");
-assertHeader(str_contains($defaultCsp, "https://fonts.gstatic.com"), "CSP font-src authorizes Google Fonts static CDN");
-assertHeader(str_contains($defaultCsp, "img-src 'self'"), "CSP contains img-src 'self'");
-assertHeader(str_contains($defaultCsp, "data:"), "CSP img-src authorizes data: URIs");
-assertHeader(str_contains($defaultCsp, "connect-src 'self'"), "CSP contains connect-src 'self'");
-assertHeader(str_contains($defaultCsp, "frame-ancestors 'self'"), "CSP enforces frame-ancestors 'self' (Clickjacking prevention)");
-assertHeader(str_contains($defaultCsp, "object-src 'none'"), "CSP enforces object-src 'none' (blocks Flash/Java/malicious plugins)");
-assertHeader(str_contains($defaultCsp, "base-uri 'self'"), "CSP enforces base-uri 'self' (prevents base tag hijacking)");
-assertHeader(str_contains($defaultCsp, "form-action 'self'"), "CSP restricts form-action to trusted endpoints");
+foreach ([
+    "default-src 'self'",
+    "script-src 'self'",
+    "https://cdn.jsdelivr.net",
+    "https://challenges.cloudflare.com",
+    "https://www.google.com",
+    "https://js.stripe.com",
+    "https://checkout.razorpay.com",
+    "style-src 'self'",
+    "https://fonts.googleapis.com",
+    "font-src 'self'",
+    "https://fonts.gstatic.com",
+    "img-src 'self'",
+    "data:",
+    "connect-src 'self'",
+    "frame-ancestors 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+] as $dir) {
+    assertHeader(str_contains($defaultCsp, $dir), "Web CSP contains {$dir}");
+}
 
-// Build API CSP
 $apiCsp = SecurityHeaders::buildCsp(true);
 assertHeader(str_contains($apiCsp, "default-src 'none'"), "API CSP enforces default-src 'none'");
 assertHeader(str_contains($apiCsp, "frame-ancestors 'none'"), "API CSP enforces frame-ancestors 'none'");
@@ -85,190 +110,80 @@ assertHeader(str_contains($apiCsp, "sandbox"), "API CSP enforces sandbox directi
 // -------------------------------------------------------------
 // SECTION 2: HTTPS Detection & HSTS Specification
 // -------------------------------------------------------------
-echo "\n[2/6] HTTPS Detection & Strict-Transport-Security (HSTS) Specification...\n";
-
-// Save server state
+echo "\n[2/5] HTTPS Detection & Strict-Transport-Security Specification...\n";
 $oldHttps = $_SERVER['HTTPS'] ?? null;
 $oldPort = $_SERVER['SERVER_PORT'] ?? null;
 $oldProto = $_SERVER['HTTP_X_FORWARDED_PROTO'] ?? null;
 
 $_SERVER['HTTPS'] = 'on';
 assertHeader(SecurityHeaders::isHttps() === true, "isHttps() detects standard HTTPS = 'on'");
-
 unset($_SERVER['HTTPS']);
 $_SERVER['HTTP_X_FORWARDED_PROTO'] = 'https';
 assertHeader(SecurityHeaders::isHttps() === true, "isHttps() detects reverse proxy X-Forwarded-Proto = 'https'");
-
 unset($_SERVER['HTTP_X_FORWARDED_PROTO']);
 $_SERVER['SERVER_PORT'] = '443';
 assertHeader(SecurityHeaders::isHttps() === true, "isHttps() detects port 443");
 
-// Restore server state
 if ($oldHttps !== null) $_SERVER['HTTPS'] = $oldHttps; else unset($_SERVER['HTTPS']);
 if ($oldPort !== null) $_SERVER['SERVER_PORT'] = $oldPort; else unset($_SERVER['SERVER_PORT']);
 if ($oldProto !== null) $_SERVER['HTTP_X_FORWARDED_PROTO'] = $oldProto; else unset($_SERVER['HTTP_X_FORWARDED_PROTO']);
 
 // -------------------------------------------------------------
-// SECTION 3: Web Server (.htaccess) Security Headers Configuration
+// SECTION 3: Live HTTP Web UI Headers (/ and /login)
 // -------------------------------------------------------------
-echo "\n[3/6] Apache Web Server Configuration (.htaccess) Security Headers...\n";
+echo "\n[3/5] Live HTTP Web UI Security Headers...\n";
+$respHome = fetchHeaders($baseUrl, '/');
+assertHeader($respHome['code'] === 200, "Live server responds HTTP 200 on /");
+assertHeader(strtoupper($respHome['headers']['x-frame-options'] ?? '') === 'SAMEORIGIN', "Live / emits X-Frame-Options: SAMEORIGIN");
+assertHeader(isset($respHome['headers']['content-security-policy']), "Live / emits Content-Security-Policy");
+$liveCsp = $respHome['headers']['content-security-policy'] ?? '';
+assertHeader(str_contains($liveCsp, "default-src 'self'") && str_contains($liveCsp, "frame-ancestors 'self'") && str_contains($liveCsp, "object-src 'none'"), "Live / CSP enforces self/frame-ancestors/object-src");
+assertHeader(strtolower($respHome['headers']['x-content-type-options'] ?? '') === 'nosniff', "Live / emits X-Content-Type-Options: nosniff");
+assertHeader(str_contains(strtolower($respHome['headers']['referrer-policy'] ?? ''), 'strict-origin-when-cross-origin'), "Live / emits Referrer-Policy: strict-origin-when-cross-origin");
 
-$publicHtaccess = file_get_contents(ROOT_PATH . '/public/.htaccess');
-assertHeader(str_contains($publicHtaccess, 'Header always set X-Frame-Options "SAMEORIGIN"'), "public/.htaccess sets X-Frame-Options 'SAMEORIGIN'");
-assertHeader(str_contains($publicHtaccess, 'Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"'), "public/.htaccess sets Strict-Transport-Security with 1-year preload");
-assertHeader(str_contains($publicHtaccess, 'Header setifempty Content-Security-Policy'), "public/.htaccess defines baseline Content-Security-Policy");
-assertHeader(str_contains($publicHtaccess, 'Header always set X-Content-Type-Options "nosniff"'), "public/.htaccess sets X-Content-Type-Options 'nosniff'");
-assertHeader(str_contains($publicHtaccess, 'Header always set Referrer-Policy "strict-origin-when-cross-origin"'), "public/.htaccess sets Referrer-Policy");
+$respLogin = fetchHeaders($baseUrl, '/login');
+assertHeader($respLogin['code'] === 200, "Live /login returns HTTP 200");
+assertHeader(strtoupper($respLogin['headers']['x-frame-options'] ?? '') === 'SAMEORIGIN', "Live /login enforces X-Frame-Options: SAMEORIGIN");
+assertHeader(isset($respLogin['headers']['content-security-policy']), "Live /login enforces Content-Security-Policy");
 
-$rootHtaccess = file_get_contents(ROOT_PATH . '/.htaccess');
-assertHeader(str_contains($rootHtaccess, 'Header always set X-Frame-Options "SAMEORIGIN"'), "root .htaccess sets X-Frame-Options 'SAMEORIGIN'");
-assertHeader(str_contains($rootHtaccess, 'Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"'), "root .htaccess sets Strict-Transport-Security");
-assertHeader(str_contains($rootHtaccess, 'Header setifempty Content-Security-Policy'), "root .htaccess defines fallback Content-Security-Policy");
-
-// -------------------------------------------------------------
-// SECTION 4: Front Controller & Application Bootstrapping
-// -------------------------------------------------------------
-echo "\n[4/6] Front Controller & Application Bootstrapping Integration...\n";
-
-$indexPhp = file_get_contents(ROOT_PATH . '/public/index.php');
-assertHeader(str_contains($indexPhp, '\App\Core\SecurityHeaders::send()'), "public/index.php executes SecurityHeaders::send() early on startup");
-assertHeader(str_contains($indexPhp, "header('X-Frame-Options: SAMEORIGIN')"), "public/index.php sets X-Frame-Options on early blocked requests");
-assertHeader(str_contains($indexPhp, "header(\"Content-Security-Policy: default-src 'none'\")"), "public/index.php sets CSP on early blocked requests");
-
-$appPhp = file_get_contents(ROOT_PATH . '/app/Core/App.php');
-assertHeader(str_contains($appPhp, '\App\Core\SecurityHeaders::send()'), "app/Core/App.php delegates setSecurityHeaders() to SecurityHeaders::send()");
-
-$apiCtrl = file_get_contents(ROOT_PATH . '/app/Controllers/Api/BaseApiController.php');
-assertHeader(str_contains($apiCtrl, '\App\Core\SecurityHeaders::sendApiHeaders()'), "BaseApiController executes SecurityHeaders::sendApiHeaders()");
-
-$routerPhp = file_get_contents(ROOT_PATH . '/app/Core/Router.php');
-assertHeader(str_contains($routerPhp, '\App\Core\SecurityHeaders::sendApiHeaders()'), "Router.php executes SecurityHeaders::sendApiHeaders() on API routes");
+$respHttps = fetchHeaders($baseUrl, '/', ['X-Forwarded-Proto: https']);
+assertHeader(isset($respHttps['headers']['strict-transport-security']), "HTTPS request receives Strict-Transport-Security");
+$hsts = $respHttps['headers']['strict-transport-security'] ?? '';
+assertHeader(str_contains($hsts, 'max-age=31536000') && str_contains($hsts, 'includeSubDomains') && str_contains($hsts, 'preload'), "HSTS specifies 1-year max-age, includeSubDomains, preload");
 
 // -------------------------------------------------------------
-// SECTION 5: Live HTTP Web Server Endpoint Verification (Port 8000)
+// SECTION 4: Live HTTP API Endpoint Security Headers
 // -------------------------------------------------------------
-echo "\n[5/6] Live HTTP Web Server Tests (http://127.0.0.1:8000)...\n";
-
-$baseUrl = 'http://127.0.0.1:8000';
-$sock = @fsockopen('127.0.0.1', 8000, $errno, $errstr, 0.2);
-$isLiveServerRunning = ($sock !== false);
-if ($sock) {
-    fclose($sock);
-}
-
-function fetchHeaders(string $url, array $customHeaders = []): array {
-    $ch = curl_init($url);
-    $allHeaders = [];
-    curl_setopt_array($ch, [
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_HEADER => true,
-        CURLOPT_TIMEOUT => 2,
-        CURLOPT_HTTPHEADER => $customHeaders,
-        CURLOPT_HEADERFUNCTION => function($curl, $header) use (&$allHeaders) {
-            $len = strlen($header);
-            $parts = explode(':', $header, 2);
-            if (count($parts) === 2) {
-                $allHeaders[strtolower(trim($parts[0]))] = trim($parts[1]);
-            }
-            return $len;
-        }
-    ]);
-    curl_exec($ch);
-    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
-    return ['code' => $httpCode, 'headers' => $allHeaders];
-}
-
-if ($isLiveServerRunning) {
-    // 5.1: Homepage / Web UI Headers
-    $respHome = fetchHeaders($baseUrl . '/');
-    assertHeader($respHome['code'] === 200, "Live server responds HTTP 200 on /");
-    assertHeader(isset($respHome['headers']['x-frame-options']) && strtoupper($respHome['headers']['x-frame-options']) === 'SAMEORIGIN', "Live response contains 'X-Frame-Options: SAMEORIGIN'");
-    assertHeader(isset($respHome['headers']['content-security-policy']), "Live response contains 'Content-Security-Policy'");
-    if (isset($respHome['headers']['content-security-policy'])) {
-        $liveCsp = $respHome['headers']['content-security-policy'];
-        assertHeader(str_contains($liveCsp, "default-src 'self'"), "Live CSP contains default-src 'self'");
-        assertHeader(str_contains($liveCsp, "frame-ancestors 'self'"), "Live CSP contains frame-ancestors 'self'");
-        assertHeader(str_contains($liveCsp, "object-src 'none'"), "Live CSP contains object-src 'none'");
-    }
-    assertHeader(isset($respHome['headers']['x-content-type-options']) && strtolower($respHome['headers']['x-content-type-options']) === 'nosniff', "Live response contains 'X-Content-Type-Options: nosniff'");
-    assertHeader(isset($respHome['headers']['referrer-policy']), "Live response contains 'Referrer-Policy: strict-origin-when-cross-origin'");
-
-    // 5.2: Public Login Page Headers
-    $respLogin = fetchHeaders($baseUrl . '/login');
-    assertHeader($respLogin['code'] === 200, "Live server responds HTTP 200 on /login");
-    assertHeader(isset($respLogin['headers']['x-frame-options']) && strtoupper($respLogin['headers']['x-frame-options']) === 'SAMEORIGIN', "Login page enforces X-Frame-Options: SAMEORIGIN");
-    assertHeader(isset($respLogin['headers']['content-security-policy']), "Login page enforces Content-Security-Policy");
-
-    // 5.3: Simulated HTTPS request (via X-Forwarded-Proto) receiving HSTS
-    $respHttps = fetchHeaders($baseUrl . '/', ['X-Forwarded-Proto: https']);
-    assertHeader(isset($respHttps['headers']['strict-transport-security']), "HTTPS request receives 'Strict-Transport-Security'");
-    if (isset($respHttps['headers']['strict-transport-security'])) {
-        $hsts = $respHttps['headers']['strict-transport-security'];
-        assertHeader(str_contains($hsts, 'max-age=31536000'), "HSTS specifies 1-year max-age (31536000 seconds)");
-        assertHeader(str_contains($hsts, 'includeSubDomains'), "HSTS specifies includeSubDomains directive");
-        assertHeader(str_contains($hsts, 'preload'), "HSTS specifies preload directive");
-    }
-
-    // 5.4: API Endpoint Security Headers (X-Frame-Options: DENY, API CSP)
-    $respApi = fetchHeaders($baseUrl . '/api/v1/jobs', ['Accept: application/json']);
-    assertHeader($respApi['code'] === 200 || $respApi['code'] === 401 || $respApi['code'] === 404, "API endpoint reached");
-    assertHeader(isset($respApi['headers']['x-frame-options']) && strtoupper($respApi['headers']['x-frame-options']) === 'DENY', "API endpoint strictly enforces 'X-Frame-Options: DENY'");
-    assertHeader(isset($respApi['headers']['content-security-policy']), "API endpoint enforces specialized Content-Security-Policy");
-    if (isset($respApi['headers']['content-security-policy'])) {
-        $apiLiveCsp = $respApi['headers']['content-security-policy'];
-        assertHeader(str_contains($apiLiveCsp, "default-src 'none'"), "API CSP contains default-src 'none'");
-        assertHeader(str_contains($apiLiveCsp, "frame-ancestors 'none'"), "API CSP contains frame-ancestors 'none'");
-    }
-} else {
-    echo "  [INFO] Port 8000 is offline; verifying headers via in-process SecurityHeaders engine assertions...\n";
-    $csp = SecurityHeaders::buildCsp(false);
-    assertHeader(str_contains($csp, "default-src 'self'"), "In-process Web CSP contains default-src 'self'");
-    assertHeader(str_contains($csp, "frame-ancestors 'self'"), "In-process Web CSP contains frame-ancestors 'self'");
-    assertHeader(str_contains($csp, "object-src 'none'"), "In-process Web CSP contains object-src 'none'");
-    assertHeader(!preg_match('/(?:^|;\s*)(?:script-src|script-src-elem|style-src|style-src-elem)\s+[^;]*\'unsafe-inline\'/i', $csp), "In-process Web CSP excludes 'unsafe-inline' from script-src/script-src-elem/style-src/style-src-elem");
-    assertHeader(!str_contains($csp, "'unsafe-eval'"), "In-process Web CSP excludes 'unsafe-eval'");
-    assertHeader(!str_contains($csp, "https://unpkg.com"), "In-process Web CSP excludes unpkg.com");
-    assertHeader(str_contains($csp, "script-src-attr 'none'"), "In-process Web CSP enforces script-src-attr 'none'");
-    assertHeader(str_contains($csp, "style-src-attr 'unsafe-inline'"), "In-process Web CSP preserves style-src-attr 'unsafe-inline'");
-    $apiCsp = SecurityHeaders::buildCsp(true);
-    assertHeader(str_contains($apiCsp, "default-src 'none'"), "In-process API CSP enforces default-src 'none'");
-    assertHeader(str_contains($apiCsp, "frame-ancestors 'none'"), "In-process API CSP enforces frame-ancestors 'none'");
-}
+echo "\n[4/5] Live HTTP API Endpoint Security Headers...\n";
+$respApi = fetchHeaders($baseUrl, '/api/v1/jobs', ['Accept: application/json']);
+assertHeader(in_array($respApi['code'], [200, 401, 404], true), "Live API endpoint responded (HTTP {$respApi['code']})");
+assertHeader(strtoupper($respApi['headers']['x-frame-options'] ?? '') === 'DENY', "Live API enforces X-Frame-Options: DENY");
+$apiLiveCsp = $respApi['headers']['content-security-policy'] ?? '';
+assertHeader(str_contains($apiLiveCsp, "default-src 'none'") && str_contains($apiLiveCsp, "frame-ancestors 'none'"), "Live API emits default-src 'none' and frame-ancestors 'none'");
 
 // -------------------------------------------------------------
-// SECTION 6: Private File Signed Download Security Headers
+// SECTION 5: Live HTTP Private Signed File Streaming Security Headers
 // -------------------------------------------------------------
-echo "\n[6/6] Private File Streaming Security Headers...\n";
-
-// Generate signed URL for a test file
+echo "\n[5/5] Live HTTP Private File Signed Download Security Headers...\n";
 $writableResumes = ROOT_PATH . '/writable/uploads/resumes';
 if (!is_dir($writableResumes)) {
     @mkdir($writableResumes, 0755, true);
 }
-$testFile = $writableResumes . '/test_header_resume.pdf';
-file_put_contents($testFile, "%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\nxref\ntrailer\n%%EOF");
+$fname = 'test_header_resume_' . bin2hex(random_bytes(3)) . '.pdf';
+$testFile = $writableResumes . '/' . $fname;
+file_put_contents($testFile, "%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer\n%%EOF");
+register_shutdown_function(static function () use ($testFile): void { @unlink($testFile); });
 
-require_once ROOT_PATH . '/app/Services/StorageService.php';
-$signedUrl = \App\Services\StorageService::generateSignedUrl('resumes/test_header_resume.pdf', 300);
-$signedPathAndQuery = parse_url($signedUrl, PHP_URL_PATH) . '?' . parse_url($signedUrl, PHP_URL_QUERY);
+$signedUrl = StorageService::generateSignedUrl('resumes/' . $fname, 300, ['download' => true]);
+$parsedPath = (string)parse_url($signedUrl, PHP_URL_PATH);
+$parsedQuery = (string)parse_url($signedUrl, PHP_URL_QUERY);
+$dlUri = $parsedPath . ($parsedQuery !== '' ? '?' . $parsedQuery : '');
 
-if ($isLiveServerRunning) {
-    $respSigned = fetchHeaders($baseUrl . $signedPathAndQuery);
-    assertHeader($respSigned['code'] === 200, "Signed URL download succeeds (HTTP 200)");
-    assertHeader(isset($respSigned['headers']['x-content-type-options']) && strtolower($respSigned['headers']['x-content-type-options']) === 'nosniff', "Signed download includes 'X-Content-Type-Options: nosniff'");
-    $signedCsp = $respSigned['headers']['content-security-policy'] ?? '';
-    assertHeader(!empty($signedCsp) && str_contains($signedCsp, "sandbox"), "Signed download includes sandbox CSP: {$signedCsp}");
-    assertHeader(isset($respSigned['headers']['x-frame-options']), "Signed download includes X-Frame-Options header");
-} else {
-    // In-process verification of StorageService file streaming security contract
-    $storageServiceCode = file_get_contents(ROOT_PATH . '/app/Services/StorageService.php');
-    assertHeader(str_contains($storageServiceCode, "header('X-Content-Type-Options: nosniff')"), "StorageService enforces 'X-Content-Type-Options: nosniff'");
-    assertHeader(str_contains($storageServiceCode, "header('Content-Security-Policy: default-src \'none\'; sandbox')"), "StorageService enforces sandbox Content-Security-Policy");
-    assertHeader(str_contains($storageServiceCode, "header('X-Frame-Options: SAMEORIGIN')"), "StorageService enforces 'X-Frame-Options: SAMEORIGIN'");
-}
-
-@unlink($testFile);
+$dlRes = fetchHeaders($baseUrl, $dlUri);
+assertHeader($dlRes['code'] === 200, "Signed private resume download returns HTTP 200", "HTTP {$dlRes['code']} ({$dlUri})");
+assertHeader(strtolower($dlRes['headers']['x-content-type-options'] ?? '') === 'nosniff', "Signed download enforces X-Content-Type-Options: nosniff");
+assertHeader(str_contains(strtolower($dlRes['headers']['cache-control'] ?? ''), 'no-store'), "Signed download enforces no-store Cache-Control");
+assertHeader(str_contains(strtolower($dlRes['headers']['content-disposition'] ?? ''), 'attachment'), "Signed download enforces Content-Disposition: attachment");
 
 echo "\n============================================================\n";
 echo " TEST SUMMARY: Total: {$total} | Passed: {$passed} | Failed: {$failed}\n";

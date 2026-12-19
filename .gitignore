@@ -20,11 +20,12 @@ writable/*
 # Uploaded user files (keep only Apache .htaccess guards)
 public/uploads/*
 !public/uploads/.htaccess
+!public/uploads/*/
 public/uploads/*/*
 !public/uploads/*/.htaccess
 
 # Dependencies & package artifacts
-vendor/
+/vendor/
 node_modules/
 !composer.lock
 !package-lock.json

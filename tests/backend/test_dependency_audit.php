@@ -154,7 +154,12 @@ assertDepAudit($admQueueRes['code'] === 200 && str_contains($admQueueRes['body']
 $seekerJar = \Tests\Support\SelfContainedTestBootstrap::loginCookieJar($baseUrl, 'audit_seeker@example.test');
 $seekerId = (int)($db->query("SELECT id FROM users WHERE email = 'audit_seeker@example.test' LIMIT 1")->fetchColumn() ?: 1);
 $recId    = (int)($db->query("SELECT id FROM users WHERE email = 'audit_rec_approved@example.test' LIMIT 1")->fetchColumn() ?: 2);
-$jobId    = (int)($db->query("SELECT id FROM jobs WHERE deleted_at IS NULL LIMIT 1")->fetchColumn() ?: 1);
+$compId   = (int)($db->query("SELECT company_id FROM recruiter_profiles WHERE user_id = {$recId} LIMIT 1")->fetchColumn() ?: 1);
+$catId    = (int)($db->query("SELECT id FROM job_categories WHERE is_active = 1 LIMIT 1")->fetchColumn() ?: 1);
+$depSlug  = 'dep-audit-' . bin2hex(random_bytes(4));
+$db->prepare("INSERT INTO jobs (recruiter_id, company_id, category_id, title, slug, description, work_type, job_type, status, created_at) VALUES (?, ?, ?, 'Dep Audit Room Role', ?, 'PeerJS live room test', 'remote', 'full_time', 'active', NOW())")
+    ->execute([$recId, $compId, $catId, $depSlug]);
+$jobId = (int)$db->lastInsertId();
 
 $db->prepare("INSERT INTO job_applications (job_id, jobseeker_id, status, applied_at) VALUES (?, ?, 'interview', NOW())")
     ->execute([$jobId, $seekerId]);
@@ -163,9 +168,10 @@ $roomTok = 'dep_room_' . bin2hex(random_bytes(5));
 $db->prepare("INSERT INTO interview_schedules (application_id, scheduled_by, interview_date, interview_time, room_token, status, created_at) VALUES (?, ?, CURDATE(), '11:00:00', ?, 'scheduled', NOW())")
     ->execute([$tmpAppId, $recId, $roomTok]);
 $tmpSchedId = (int)$db->lastInsertId();
-register_shutdown_function(static function () use ($db, $tmpSchedId, $tmpAppId): void {
+register_shutdown_function(static function () use ($db, $tmpSchedId, $tmpAppId, $jobId): void {
     try { $db->prepare("DELETE FROM interview_schedules WHERE id = ?")->execute([$tmpSchedId]); } catch (\Throwable $e) {}
     try { $db->prepare("DELETE FROM job_applications WHERE id = ?")->execute([$tmpAppId]); } catch (\Throwable $e) {}
+    try { $db->prepare("DELETE FROM jobs WHERE id = ?")->execute([$jobId]); } catch (\Throwable $e) {}
 });
 
 $peerAssetRes = \Tests\Support\SelfContainedTestBootstrap::httpRequest($baseUrl, '/js/libs/peerjs.min.js');

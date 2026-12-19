@@ -20,11 +20,20 @@ declare(strict_types=1);
 if (!defined('TESTING')) define('TESTING', true);
 if (!defined('IN_UNIT_TEST')) define('IN_UNIT_TEST', true);
 
+require_once __DIR__ . '/../../vendor/autoload.php';
+require_once __DIR__ . '/../Support/SelfContainedTestBootstrap.php';
+\Tests\Support\SelfContainedTestBootstrap::prepareEnvironment();
+
 require_once __DIR__ . '/../../app/Config/constants.php';
+require_once __DIR__ . '/../../app/Config/database.php';
+\Tests\Support\SelfContainedTestBootstrap::ensureReady();
+
 require_once __DIR__ . '/../../app/Core/Session.php';
 require_once __DIR__ . '/../../app/Core/helpers.php';
+require_once __DIR__ . '/../../app/Core/JWTService.php';
 require_once __DIR__ . '/../../app/Core/Router.php';
 require_once __DIR__ . '/../../app/Core/Controller.php';
+require_once __DIR__ . '/../../app/Controllers/Api/BaseApiController.php';
 
 $passed = 0;
 $failed = 0;
@@ -152,277 +161,312 @@ assertCsrfTest(
 Session::logout();
 
 // =================================================================
-// Section 3: Framework-Level Router CSRF Architecture
+// Section 3: BaseApiController Cookie Auth & CSRF Validation Runtime
 // =================================================================
-echo "\n3. Testing Framework-Level Router CSRF Architecture...\n";
+echo "\n3. Testing BaseApiController Runtime CSRF Validation & Exemptions...\n";
 
-$routerCode = file_get_contents(__DIR__ . '/../../app/Core/Router.php');
-
-assertCsrfTest(
-    str_contains($routerCode, 'requiresCsrfProtection'),
-    "Router implements centralized requiresCsrfProtection() analyzer"
-);
-
-assertCsrfTest(
-    str_contains($routerCode, 'verifyCsrfToken'),
-    "Router implements centralized verifyCsrfToken() defense"
-);
-
-assertCsrfTest(
-    str_contains($routerCode, "['POST', 'PUT', 'PATCH', 'DELETE']"),
-    "Router CSRF guard monitors all state-changing HTTP methods (POST, PUT, PATCH, DELETE)"
-);
-
-assertCsrfTest(
-    str_contains($routerCode, "HTTP_X_CSRF_TOKEN") && str_contains($routerCode, "HTTP_X_XSRF_TOKEN"),
-    "Router CSRF guard supports standard HTTP request headers X-CSRF-TOKEN and X-XSRF-TOKEN"
-);
-
-assertCsrfTest(
-    str_contains($routerCode, "php://input"),
-    "Router CSRF guard inspects raw JSON bodies for application/json payloads"
-);
-
-// Check webhook exemptions and verify POST ad routes are no longer CSRF-whitelisted
-assertCsrfTest(
-    str_contains($routerCode, "webhooks") && !str_contains($routerCode, "ads/(click|impression)"),
-    "Router whitelists HMAC-verified webhooks while enforcing CSRF on state-changing POST ad tracking routes"
-);
-
-// Check Bearer header API exemption
-assertCsrfTest(
-    str_contains($routerCode, "hasBearerHeader") && str_contains($routerCode, "isApiRoute"),
-    "Router exempts pure non-cookie API requests carrying explicit Authorization: Bearer headers"
-);
-
-// =================================================================
-// Section 4: Cookie-Authenticated API Protection (BaseApiController)
-// =================================================================
-echo "\n4. Testing Cookie-Authenticated API Protection...\n";
-
-$baseApiCode = file_get_contents(__DIR__ . '/../../app/Controllers/Api/BaseApiController.php');
-
-assertCsrfTest(
-    str_contains($baseApiCode, 'isCookieAuthenticated'),
-    "BaseApiController implements isCookieAuthenticated() detection"
-);
-
-assertCsrfTest(
-    str_contains($baseApiCode, 'validateCsrf'),
-    "BaseApiController implements validateCsrf() verification method"
-);
-
-assertCsrfTest(
-    str_contains($baseApiCode, "CSRF_MISMATCH") && str_contains($baseApiCode, "419"),
-    "BaseApiController rejects cookie-authenticated state-changing requests missing CSRF with HTTP 419"
-);
-
-// =================================================================
-// Section 5: View Forms & Layout CSRF Completeness Audit
-// =================================================================
-echo "\n5. Auditing HTML Views & Layouts for CSRF Tokens...\n";
-
-// Check layouts
-$mainLayout = file_get_contents(__DIR__ . '/../../app/Views/layouts/main.php');
-$dashLayout = file_get_contents(__DIR__ . '/../../app/Views/layouts/dashboard.php');
-$authLayout = file_get_contents(__DIR__ . '/../../app/Views/layouts/auth.php');
-
-assertCsrfTest(
-    str_contains($mainLayout, '<meta name="csrf-token" content="<?= csrf_token() ?>">'),
-    "main.php layout contains <meta name=\"csrf-token\"> for client-side JavaScript"
-);
-
-assertCsrfTest(
-    str_contains($dashLayout, '<meta name="csrf-token" content="<?= csrf_token() ?>">'),
-    "dashboard.php layout contains <meta name=\"csrf-token\"> for client-side JavaScript"
-);
-
-assertCsrfTest(
-    str_contains($authLayout, '<meta name="csrf-token" content="<?= csrf_token() ?>">'),
-    "auth.php layout contains <meta name=\"csrf-token\"> for client-side JavaScript"
-);
-
-// Verify 419 error view exists
-assertCsrfTest(
-    file_exists(__DIR__ . '/../../app/Views/errors/419.php'),
-    "User-friendly error view app/Views/errors/419.php exists"
-);
-
-// Verify all POST forms in Views contain CSRF token field
-$dir = new RecursiveDirectoryIterator(__DIR__ . '/../../app/Views');
-$ite = new RecursiveIteratorIterator($dir);
-$files = new RegexIterator($ite, '/\.php$/');
-
-$unprotectedForms = 0;
-foreach ($files as $file) {
-    $content = file_get_contents($file->getPathname());
-    if (preg_match_all('/<form\b[^>]*>(.*?)<\/form>/is', $content, $matches)) {
-        foreach ($matches[0] as $formHtml) {
-            $isPost = preg_match('/method\s*=\s*["\']POST["\']/i', $formHtml);
-            if (!$isPost) continue;
-            
-            $hasToken = str_contains($formHtml, 'csrf_field') 
-                || str_contains($formHtml, 'csrfField') 
-                || str_contains($formHtml, '_csrf_token') 
-                || str_contains($formHtml, 'csrf_token');
-            if (!$hasToken) {
-                $unprotectedForms++;
-            }
-        }
+class TestApiCsrfHarness extends \App\Controllers\Api\BaseApiController {
+    public function __construct() {
+        // Skip header emission in CLI unit harness
+    }
+    public function probeCookieAuthenticated(): bool {
+        return $this->isCookieAuthenticated();
+    }
+    public function probeValidateCsrf(): bool {
+        return $this->validateCsrf();
     }
 }
 
+$apiHarness = new TestApiCsrfHarness();
+Session::start();
+$unitToken = Session::csrfToken();
+
+$_COOKIE['nexhire_jwt'] = 'cookie-token-present';
+unset($_SERVER['HTTP_AUTHORIZATION'], $_SERVER['REDIRECT_HTTP_AUTHORIZATION']);
 assertCsrfTest(
-    $unprotectedForms === 0,
-    "Static View Audit: 100% of state-changing POST forms in Views contain valid CSRF token fields (0 missing)",
-    "Found {$unprotectedForms} unprotected forms"
+    $apiHarness->probeCookieAuthenticated() === true,
+    "BaseApiController detects ambient cookie authentication when Bearer header is absent"
 );
 
-// =================================================================
-// Section 6: Live HTTP Server Response Header & CSRF Verification
-// =================================================================
-echo "\n6. Testing Live HTTP Server CSRF Protection...\n";
+$_SERVER['HTTP_AUTHORIZATION'] = 'Bearer explicit_api_token_123';
+assertCsrfTest(
+    $apiHarness->probeCookieAuthenticated() === false,
+    "BaseApiController exempts explicit Authorization: Bearer header from cookie CSRF classification"
+);
+unset($_SERVER['HTTP_AUTHORIZATION'], $_COOKIE['nexhire_jwt']);
 
-// Ensure ephemeral test server is running
-$serverProcess = null;
-$fp = @fsockopen('127.0.0.1', 8000, $errno, $errstr, 1);
-if ($fp) {
-    fclose($fp);
-} else {
-    $logFile = dirname(__DIR__, 2) . '/writable/logs/test_server.log';
-    $desc = [0 => ['pipe', 'r'], 1 => ['file', $logFile, 'a'], 2 => ['file', $logFile, 'a']];
-    $serverProcess = proc_open('php -S 127.0.0.1:8000 -t public public/index.php', $desc, $pipes, dirname(__DIR__, 2));
-    for ($i = 0; $i < 20; $i++) {
-        usleep(150000); // 150ms
-        $testFp = @fsockopen('127.0.0.1', 8000, $errno, $errstr, 0.5);
-        if ($testFp) {
-            fclose($testFp);
-            break;
+$_SERVER['HTTP_X_CSRF_TOKEN'] = $unitToken;
+assertCsrfTest(
+    $apiHarness->probeValidateCsrf() === true,
+    "BaseApiController::validateCsrf() accepts valid HTTP_X_CSRF_TOKEN"
+);
+$_SERVER['HTTP_X_CSRF_TOKEN'] = 'forged_token_abc';
+assertCsrfTest(
+    $apiHarness->probeValidateCsrf() === false,
+    "BaseApiController::validateCsrf() rejects invalid HTTP_X_CSRF_TOKEN"
+);
+unset($_SERVER['HTTP_X_CSRF_TOKEN']);
+
+$_SERVER['HTTP_X_XSRF_TOKEN'] = $unitToken;
+assertCsrfTest(
+    $apiHarness->probeValidateCsrf() === true,
+    "BaseApiController::validateCsrf() accepts valid HTTP_X_XSRF_TOKEN"
+);
+unset($_SERVER['HTTP_X_XSRF_TOKEN']);
+Session::logout();
+
+// =================================================================
+// Section 4: Live HTTP Server Multi-Channel CSRF, Layouts & Forms
+// =================================================================
+echo "\n4. Testing Live HTTP CSRF Enforcement, Multi-Channel Acceptance & Rendered Forms...\n";
+
+$serverInfo = \Tests\Support\SelfContainedTestBootstrap::ensureHttpServer('127.0.0.1', 8000);
+$serverUrl = $serverInfo['baseUrl'];
+
+$cookieJar = sys_get_temp_dir() . '/nexhire_csrf_jar_' . bin2hex(random_bytes(4)) . '.txt';
+register_shutdown_function(static function () use ($cookieJar): void {
+    @unlink($cookieJar);
+});
+
+$httpCall = static function (string $path, string $method = 'GET', $body = null, array $headers = [], ?string $jar = null) use ($serverUrl): array {
+    $ch = curl_init("{$serverUrl}{$path}");
+    $opts = [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_HEADER         => true,
+        CURLOPT_TIMEOUT        => 8,
+        CURLOPT_FOLLOWLOCATION => false,
+    ];
+    if ($jar !== null) {
+        $opts[CURLOPT_COOKIEJAR] = $jar;
+        $opts[CURLOPT_COOKIEFILE] = $jar;
+    }
+    if ($method !== 'GET') {
+        $opts[CURLOPT_CUSTOMREQUEST] = $method;
+        if ($body !== null) {
+            $opts[CURLOPT_POSTFIELDS] = $body;
         }
     }
-    register_shutdown_function(function() use (&$serverProcess) {
-        if ($serverProcess) {
-            $status = proc_get_status($serverProcess);
-            if (!empty($status['pid'])) {
-                exec("taskkill /F /T /PID " . $status['pid'] . " 2>&1");
-            }
-            proc_terminate($serverProcess);
-            proc_close($serverProcess);
-        }
-    });
+    if (!empty($headers)) {
+        $opts[CURLOPT_HTTPHEADER] = $headers;
+    }
+    curl_setopt_array($ch, $opts);
+    $raw = (string)curl_exec($ch);
+    $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $hSize = (int)curl_getinfo($ch, CURLINFO_HEADER_SIZE);
+    curl_close($ch);
+    return [
+        'code'    => $code,
+        'headers' => substr($raw, 0, $hSize),
+        'body'    => substr($raw, $hSize),
+    ];
+};
+
+// 4a: GET /login emits session/XSRF cookies and rendered CSRF meta + hidden form token
+$loginPage = $httpCall('/login', 'GET', null, [], $cookieJar);
+assertCsrfTest(
+    stripos($loginPage['headers'], 'XSRF-TOKEN') !== false || stripos($loginPage['headers'], 'nexhire_session') !== false,
+    "Live HTTP GET /login establishes session security cookie & XSRF context"
+);
+
+$liveCsrfToken = '';
+if (preg_match('/<meta\s+name=["\']csrf-token["\']\s+content=["\']([a-f0-9]{64})["\']/i', $loginPage['body'], $mMeta)) {
+    $liveCsrfToken = $mMeta[1];
+}
+assertCsrfTest(
+    $liveCsrfToken !== '',
+    "Rendered auth layout (/login) outputs valid 64-hex <meta name=\"csrf-token\">",
+    "Token len: " . strlen($liveCsrfToken)
+);
+
+// Extract XSRF-TOKEN cookie from cookie jar to verify header match
+$jarContent = file_exists($cookieJar) ? (string)file_get_contents($cookieJar) : '';
+$xsrfCookieToken = '';
+if (preg_match('/XSRF-TOKEN\s+([a-f0-9]{64})/i', $jarContent, $mXsrf)) {
+    $xsrfCookieToken = $mXsrf[1];
 }
 
-$serverUrl = 'http://127.0.0.1:8000';
-
-// 6a: Test GET request emits XSRF-TOKEN cookie
-$ch = curl_init("{$serverUrl}/login");
-curl_setopt_array($ch, [
-    CURLOPT_RETURNTRANSFER => true,
-    CURLOPT_HEADER         => true,
-    CURLOPT_TIMEOUT        => 5,
-]);
-$resp = curl_exec($ch);
-curl_close($ch);
-
+// 4b: POST without CSRF token blocked with 419 and renders 419 error page
+$noCsrfHtml = $httpCall('/login', 'POST', http_build_query(['email' => 'victim@example.com', 'password' => 'secret123']), ['Accept: text/html']);
 assertCsrfTest(
-    stripos((string)$resp, 'XSRF-TOKEN') !== false || stripos((string)$resp, 'nexhire_session') !== false,
-    "Live HTTP GET /login response establishes session security context"
+    $noCsrfHtml['code'] === 419 || $noCsrfHtml['code'] === 403,
+    "Live state-changing POST /login without CSRF token is blocked (HTTP {$noCsrfHtml['code']})"
+);
+assertCsrfTest(
+    $noCsrfHtml['code'] === 419 && (stripos($noCsrfHtml['body'], '419') !== false || stripos($noCsrfHtml['body'], 'expired') !== false),
+    "Blocked HTML POST renders dedicated 419 error page response"
 );
 
-// 6b: Test POST /login WITHOUT CSRF token is rejected with HTTP 419 or 403
-$chNoCsrf = curl_init("{$serverUrl}/login");
-curl_setopt_array($chNoCsrf, [
-    CURLOPT_RETURNTRANSFER => true,
-    CURLOPT_HEADER         => true,
-    CURLOPT_POST           => true,
-    CURLOPT_POSTFIELDS     => http_build_query(['email' => 'victim@example.com', 'password' => 'secret123']),
-    CURLOPT_TIMEOUT        => 5,
-    CURLOPT_HTTPHEADER     => ['Accept: text/html'],
-]);
-$respNoCsrf = curl_exec($chNoCsrf);
-$codeNoCsrf = (int)curl_getinfo($chNoCsrf, CURLINFO_HTTP_CODE);
-curl_close($chNoCsrf);
-
+// 4c: POST with forged CSRF token blocked with 419
+$fakeCsrfHtml = $httpCall('/login', 'POST', http_build_query(['email' => 'victim@example.com', 'password' => 'secret123', '_csrf_token' => 'fake_csrf_attack_token_1234567890']), ['Accept: text/html'], $cookieJar);
 assertCsrfTest(
-    $codeNoCsrf === 419 || $codeNoCsrf === 403,
-    "Live state-changing POST /login without CSRF token is blocked with HTTP {$codeNoCsrf} (Expected: 419 or 403)",
-    "Got HTTP {$codeNoCsrf}"
+    $fakeCsrfHtml['code'] === 419 || $fakeCsrfHtml['code'] === 403,
+    "Live POST /login with forged _csrf_token is blocked (HTTP {$fakeCsrfHtml['code']})"
 );
 
-// 6c: Test POST /login with FAKE/INVALID CSRF token is rejected with HTTP 419 or 403
-$chFakeCsrf = curl_init("{$serverUrl}/login");
-curl_setopt_array($chFakeCsrf, [
-    CURLOPT_RETURNTRANSFER => true,
-    CURLOPT_HEADER         => true,
-    CURLOPT_POST           => true,
-    CURLOPT_POSTFIELDS     => http_build_query(['email' => 'victim@example.com', 'password' => 'secret123', '_csrf_token' => 'fake_csrf_attack_token_1234567890']),
-    CURLOPT_TIMEOUT        => 5,
-    CURLOPT_HTTPHEADER     => ['Accept: text/html'],
-]);
-$respFakeCsrf = curl_exec($chFakeCsrf);
-$codeFakeCsrf = (int)curl_getinfo($chFakeCsrf, CURLINFO_HTTP_CODE);
-curl_close($chFakeCsrf);
+// 4d: Verify all state-changing HTTP methods (POST, PUT, DELETE, _method=DELETE override) fail with 419 under cookie auth without CSRF
+$db = getDB();
+$recruiter = $db->query("SELECT id, email, full_name FROM users WHERE role = 'recruiter' AND status = 'active' LIMIT 1")->fetch();
+$recruiterJwt = $recruiter ? \App\Core\JWTService::generate(['sub' => (int)$recruiter['id'], 'role' => 'recruiter', 'email' => $recruiter['email'], 'full_name' => $recruiter['full_name']], 3600) : '';
+$seeker = $db->query("SELECT id, email, full_name FROM users WHERE role = 'jobseeker' AND status = 'active' LIMIT 1")->fetch();
+$seekerJwt = $seeker ? \App\Core\JWTService::generate(['sub' => (int)$seeker['id'], 'role' => 'jobseeker', 'email' => $seeker['email'], 'full_name' => $seeker['full_name']], 3600) : '';
+$admin = $db->query("SELECT id, email, full_name FROM users WHERE role = 'admin' AND status = 'active' AND two_factor_enabled = 1 LIMIT 1")->fetch();
+$adminJwt = $admin ? \App\Core\JWTService::generate(['sub' => (int)$admin['id'], 'role' => 'admin', 'email' => $admin['email'], 'full_name' => $admin['full_name']], 3600) : '';
 
+foreach (['PUT', 'DELETE'] as $verb) {
+    $verbRes = $httpCall('/api/v1/jobs/1', $verb, '{}', ['Accept: application/json', 'Content-Type: application/json', "Cookie: nexhire_jwt={$recruiterJwt}"], null);
+    assertCsrfTest(
+        $verbRes['code'] === 419,
+        "Cookie-authenticated {$verb} /api/v1/jobs/1 without CSRF is rejected with HTTP 419 (got {$verbRes['code']})"
+    );
+}
+$spoofMethodRes = $httpCall('/api/v1/jobs/1', 'POST', http_build_query(['_method' => 'DELETE']), ['Accept: application/json', "Cookie: nexhire_jwt={$recruiterJwt}"], null);
 assertCsrfTest(
-    $codeFakeCsrf === 419 || $codeFakeCsrf === 403,
-    "Live state-changing POST /login with forged CSRF token is blocked with HTTP {$codeFakeCsrf}",
-    "Got HTTP {$codeFakeCsrf}"
+    $spoofMethodRes['code'] === 419,
+    "Method-override POST (_method=DELETE) on /api/v1/jobs/1 without CSRF rejected with HTTP 419 (got {$spoofMethodRes['code']})"
 );
 
-// 6d: Test Webhook endpoint /webhooks/stripe is EXEMPT from CSRF token (verified via signature)
-$chWebhook = curl_init("{$serverUrl}/webhooks/stripe");
-curl_setopt_array($chWebhook, [
-    CURLOPT_RETURNTRANSFER => true,
-    CURLOPT_HEADER         => true,
-    CURLOPT_POST           => true,
-    CURLOPT_POSTFIELDS     => json_encode(['type' => 'test']),
-    CURLOPT_TIMEOUT        => 5,
-    CURLOPT_HTTPHEADER     => ['Content-Type: application/json', 'Stripe-Signature: t=123,v1=fake'],
-]);
-$respWebhook = curl_exec($chWebhook);
-$codeWebhook = (int)curl_getinfo($chWebhook, CURLINFO_HTTP_CODE);
-curl_close($chWebhook);
-
+// 4e: Multi-channel valid CSRF acceptance over live HTTP (POST body, X-CSRF-TOKEN, X-XSRF-TOKEN, JSON payload)
+$postBodyValid = $httpCall(
+    '/api/ads/click/1',
+    'POST',
+    http_build_query(['_csrf_token' => $liveCsrfToken]),
+    ['Accept: application/json'],
+    $cookieJar
+);
 assertCsrfTest(
-    $codeWebhook !== 419,
-    "Live webhook POST /webhooks/stripe is exempt from CSRF token requirements (Got HTTP {$codeWebhook}, not 419)"
+    $postBodyValid['code'] !== 419,
+    "POST form field _csrf_token passes Router CSRF check over live HTTP (HTTP {$postBodyValid['code']})"
 );
 
-// 6e: Test Ad click GET beacon /ads/click/1 is EXEMPT from CSRF, while state-changing POST /api/ads/* routes REQUIRE CSRF
-$chAdClick = curl_init("{$serverUrl}/ads/click/1");
-curl_setopt_array($chAdClick, [
-    CURLOPT_RETURNTRANSFER => true,
-    CURLOPT_HEADER         => true,
-    CURLOPT_TIMEOUT        => 5,
-]);
-$respAdClick = curl_exec($chAdClick);
-$codeAdClick = (int)curl_getinfo($chAdClick, CURLINFO_HTTP_CODE);
-curl_close($chAdClick);
-
+$headerCsrfValid = $httpCall(
+    '/api/ads/click/1',
+    'POST',
+    '',
+    ['Accept: application/json', 'X-CSRF-TOKEN: ' . $liveCsrfToken],
+    $cookieJar
+);
 assertCsrfTest(
-    $codeAdClick !== 419,
-    "Live public ad click redirect GET /ads/click/1 is exempt from CSRF token requirements (Got HTTP {$codeAdClick})"
+    $headerCsrfValid['code'] !== 419,
+    "HTTP header X-CSRF-TOKEN passes Router CSRF check over live HTTP (HTTP {$headerCsrfValid['code']})"
+);
+
+$xsrfHeaderToken = $xsrfCookieToken ?: $liveCsrfToken;
+$headerXsrfValid = $httpCall(
+    '/api/ads/impression/1',
+    'POST',
+    '',
+    ['Accept: application/json', 'X-XSRF-TOKEN: ' . $xsrfHeaderToken],
+    $cookieJar
+);
+assertCsrfTest(
+    $headerXsrfValid['code'] !== 419,
+    "HTTP header X-XSRF-TOKEN passes Router CSRF check over live HTTP (HTTP {$headerXsrfValid['code']})"
+);
+
+$jsonBodyValid = $httpCall(
+    '/api/ads/click/1',
+    'POST',
+    json_encode(['_csrf_token' => $liveCsrfToken]),
+    ['Accept: application/json', 'Content-Type: application/json'],
+    $cookieJar
+);
+assertCsrfTest(
+    $jsonBodyValid['code'] !== 419,
+    "JSON payload _csrf_token passes Router CSRF check over live HTTP (HTTP {$jsonBodyValid['code']})"
+);
+
+// 4f: Cookie-authenticated API request rejects missing CSRF with 419 + CSRF_MISMATCH
+$cookieApiReject = $httpCall('/api/ads/click/1', 'POST', '{}', ['Accept: application/json', 'Content-Type: application/json'], $cookieJar);
+$cookieApiJson = json_decode($cookieApiReject['body'], true);
+assertCsrfTest(
+    $cookieApiReject['code'] === 419 && (($cookieApiJson['error_code'] ?? '') === 'CSRF_MISMATCH'),
+    "Cookie-authenticated API POST without CSRF returns HTTP 419 CSRF_MISMATCH (got HTTP {$cookieApiReject['code']})"
+);
+
+// 4g: Pure Authorization: Bearer API request (no cookies) exempt from CSRF
+$bearerApiRes = $httpCall('/api/v1/jobs/1/apply', 'POST', json_encode(['cover_letter' => 'Test']), [
+    'Accept: application/json',
+    'Content-Type: application/json',
+    'Authorization: Bearer ' . $seekerJwt,
+], null);
+assertCsrfTest(
+    $bearerApiRes['code'] !== 419 && $bearerApiRes['code'] !== 404,
+    "Pure Bearer-header API POST /api/v1/jobs/1/apply without cookies bypasses CSRF requirement (HTTP {$bearerApiRes['code']})"
+);
+
+// 4h: Webhook & Ad GET exemptions and Ad POST protection
+$respWebhook = $httpCall('/webhook/stripe', 'POST', json_encode(['type' => 'test']), ['Content-Type: application/json', 'Stripe-Signature: t=123,v1=fake']);
+assertCsrfTest(
+    $respWebhook['code'] !== 419 && $respWebhook['code'] !== 404,
+    "Live webhook POST /webhook/stripe is exempt from CSRF token requirements (Got HTTP {$respWebhook['code']}, not 419/404)"
+);
+
+$respAdClick = $httpCall('/ads/click/1', 'GET');
+assertCsrfTest(
+    $respAdClick['code'] !== 419,
+    "Live public ad click redirect GET /ads/click/1 is exempt from CSRF (Got HTTP {$respAdClick['code']})"
 );
 
 foreach (['/api/ads/click/1', '/api/ads/impression/1'] as $adPostRoute) {
-    $chAdPost = curl_init("{$serverUrl}{$adPostRoute}");
-    curl_setopt_array($chAdPost, [
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_HEADER         => true,
-        CURLOPT_POST           => true,
-        CURLOPT_POSTFIELDS     => '',
-        CURLOPT_TIMEOUT        => 5,
-        CURLOPT_HTTPHEADER     => ['Accept: application/json'],
-    ]);
-    curl_exec($chAdPost);
-    $codeAdPost = (int)curl_getinfo($chAdPost, CURLINFO_HTTP_CODE);
-    curl_close($chAdPost);
-
+    $adPostRes = $httpCall($adPostRoute, 'POST', '', ['Accept: application/json']);
     assertCsrfTest(
-        $codeAdPost === 419,
-        "Live POST {$adPostRoute} without CSRF token is rejected with HTTP 419 (Got HTTP {$codeAdPost})"
+        $adPostRes['code'] === 419,
+        "Live POST {$adPostRoute} without CSRF token is rejected with HTTP 419 (Got HTTP {$adPostRes['code']})"
     );
 }
+
+// 4i: Live rendered HTML layouts & POST forms CSRF audit across Public, Auth, Seeker & Admin pages
+$renderedPagesToCheck = [
+    ['path' => '/', 'headers' => []],
+    ['path' => '/jobs', 'headers' => []],
+    ['path' => '/contact', 'headers' => []],
+    ['path' => '/login', 'headers' => []],
+    ['path' => '/register', 'headers' => []],
+    ['path' => '/forgot-password', 'headers' => []],
+    ['path' => '/seeker/profile', 'headers' => ["Authorization: Bearer {$seekerJwt}"]],
+    ['path' => '/seeker/settings', 'headers' => ["Authorization: Bearer {$seekerJwt}"]],
+    ['path' => '/admin/users', 'headers' => ["Authorization: Bearer {$adminJwt}"]],
+    ['path' => '/admin/customization', 'headers' => ["Authorization: Bearer {$adminJwt}"]],
+];
+
+$missingMetaPages = [];
+$unprotectedLiveForms = [];
+$inspectedLiveForms = 0;
+
+foreach ($renderedPagesToCheck as $pageSpec) {
+    $res = $httpCall($pageSpec['path'], 'GET', null, $pageSpec['headers'], $cookieJar);
+    if ($res['code'] !== 200) {
+        $missingMetaPages[] = "{$pageSpec['path']} (HTTP {$res['code']})";
+        continue;
+    }
+    if (!preg_match('/<meta\s+name=["\']csrf-token["\']\s+content=["\'][a-f0-9]{64}["\']/i', $res['body'])) {
+        $missingMetaPages[] = $pageSpec['path'];
+    }
+    if (preg_match_all('/<form\b[^>]*>(.*?)<\/form>/is', $res['body'], $fMatches)) {
+        foreach ($fMatches[0] as $formHtml) {
+            if (!preg_match('/method\s*=\s*["\']POST["\']/i', $formHtml)) {
+                continue;
+            }
+            $inspectedLiveForms++;
+            $hasInputToken = preg_match('/name\s*=\s*["\'](_csrf_token|csrf_token|_token)["\'][^>]*value\s*=\s*["\'][a-f0-9]{64}["\']/i', $formHtml)
+                || preg_match('/value\s*=\s*["\'][a-f0-9]{64}["\'][^>]*name\s*=\s*["\'](_csrf_token|csrf_token|_token)["\']/i', $formHtml);
+            if (!$hasInputToken) {
+                $unprotectedLiveForms[] = $pageSpec['path'];
+            }
+        }
+    }
+}
+
+assertCsrfTest(
+    empty($missingMetaPages),
+    "All rendered HTTP public/auth/dashboard layouts emit 64-hex <meta name=\"csrf-token\">",
+    implode(', ', $missingMetaPages)
+);
+assertCsrfTest(
+    $inspectedLiveForms >= 5 && empty($unprotectedLiveForms),
+    "All {$inspectedLiveForms} rendered POST forms across live pages contain populated 64-hex CSRF tokens",
+    implode(', ', $unprotectedLiveForms)
+);
 
 // =================================================================
 // Summary & Verdict

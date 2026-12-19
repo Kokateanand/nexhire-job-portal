@@ -104,6 +104,48 @@ function instCopyTree(string $src, string $dst): void {
     }
 }
 
+function instStageRuntime(string $srcRoot, string $dst): void {
+    instRmTree($dst);
+    mkdir($dst, 0777, true);
+    if (is_dir($srcRoot . '/app')) {
+        instCopyTree($srcRoot . '/app', $dst . '/app');
+    }
+    if (is_dir($srcRoot . '/hostinger_live/vendor')) {
+        instCopyTree($srcRoot . '/hostinger_live/vendor', $dst . '/vendor');
+    } elseif (is_dir($srcRoot . '/vendor')) {
+        instCopyTree($srcRoot . '/vendor', $dst . '/vendor');
+    }
+    if (is_dir($srcRoot . '/database/migrations')) {
+        instCopyTree($srcRoot . '/database/migrations', $dst . '/database/migrations');
+    }
+    instCopyTree($srcRoot . '/public', $dst . '/public');
+    if (is_dir($dst . '/public/uploads')) {
+        $upIt = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($dst . '/public/uploads', RecursiveDirectoryIterator::SKIP_DOTS),
+            RecursiveIteratorIterator::CHILD_FIRST
+        );
+        foreach ($upIt as $item) {
+            if ($item->isFile() && $item->getFilename() !== '.htaccess') {
+                @unlink($item->getPathname());
+            }
+        }
+    }
+    foreach (['cache', 'logs', 'rate_limits', 'session', 'uploads'] as $wSub) {
+        $wDir = $dst . '/writable/' . $wSub;
+        if (!is_dir($wDir)) {
+            mkdir($wDir, 0777, true);
+        }
+    }
+    foreach (['.htaccess', '.user.ini', '.env.example', 'writable/.htaccess'] as $relFile) {
+        if (is_file($srcRoot . '/' . $relFile)) {
+            if (!is_dir(dirname($dst . '/' . $relFile))) {
+                mkdir(dirname($dst . '/' . $relFile), 0777, true);
+            }
+            copy($srcRoot . '/' . $relFile, $dst . '/' . $relFile);
+        }
+    }
+}
+
 function instRmTree(string $dir): void {
     if (!is_dir($dir)) {
         return;
@@ -114,10 +156,12 @@ function instRmTree(string $dir): void {
     );
     foreach ($it as $item) {
         $p = $item->getPathname();
-        if (DIRECTORY_SEPARATOR === '\\' && is_file($p)) {
-            @exec('attrib -R "' . str_replace('"', '', $p) . '"');
+        if (is_file($p) || is_link($p)) {
+            @chmod($p, 0666);
+            @unlink($p);
+        } else {
+            @rmdir($p);
         }
-        $item->isDir() ? @rmdir($p) : @unlink($p);
     }
     @rmdir($dir);
 }
@@ -208,13 +252,13 @@ try {
     // ------------------------------------------------------------------
     // SECTION 1: Packaging Availability & Preflight Requirements Check
     // ------------------------------------------------------------------
-    echo "\n--- Section 1: Deploy Package Schema Availability & System Readiness ---\n";
-    $hlDir = ROOT_PATH . '/hostinger_live';
+    echo "\n--- Section 1: Schema Availability & System Readiness ---\n";
+    instStageRuntime(ROOT_PATH, $tmpHttpRoot);
     assertInst(
-        is_file($hlDir . '/app/Config/install_schema.php')
-            && !is_file($hlDir . '/database/hostinger_ready_database.sql')
-            && !is_file($hlDir . '/database/schema.sql'),
-        'hostinger_live excludes raw .sql install dumps while shipping pure-PHP app/Config/install_schema.php'
+        is_file($tmpHttpRoot . '/app/Config/install_schema.php')
+            && !is_file($tmpHttpRoot . '/database/hostinger_ready_database.sql')
+            && !is_file($tmpHttpRoot . '/database/schema.sql'),
+        'Staged runtime excludes raw .sql install dumps while shipping pure-PHP app/Config/install_schema.php'
     );
 
     $reqs = \App\Services\InstallerService::getSystemRequirements(ROOT_PATH);
@@ -229,10 +273,9 @@ try {
     );
 
     // ------------------------------------------------------------------
-    // SECTION 2: Stage Uninstalled hostinger_live/ Clone + Live HTTP Server
+    // SECTION 2: Staged Uninstalled Clone + Live HTTP Server
     // ------------------------------------------------------------------
     echo "\n--- Section 2: Uninstalled HTTP Server Security, Validation & Live Install ---\n";
-    instCopyTree($hlDir, $tmpHttpRoot);
     @unlink($tmpHttpRoot . '/.env');
     @unlink($tmpHttpRoot . '/writable/installed.lock');
     foreach (glob($tmpHttpRoot . '/writable/rate_limits/*') ?: [] as $rlf) {

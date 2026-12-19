@@ -35,6 +35,11 @@ if ($isTesting) {
         if (is_file($selfContainedFile)) {
             require_once $selfContainedFile;
             \Tests\Support\SelfContainedTestBootstrap::ensureReady();
+            $overrideTestDb = (string)(getenv('DB_TEST_NAME') ?: ($_ENV['DB_TEST_NAME'] ?? ''));
+            if ($overrideTestDb !== '') {
+                \App\Core\Env::set('DB_TEST_NAME', $overrideTestDb);
+                \App\Core\Env::set('DB_NAME', $overrideTestDb);
+            }
         }
     }
 }

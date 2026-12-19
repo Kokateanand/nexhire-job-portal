@@ -52,11 +52,17 @@ if (file_exists($testEnvFile)) {
             [$key, $value] = explode('=', $line, 2);
             $k = trim($key);
             $v = trim($value);
+            if ($k === 'DB_NAME' && (string)getenv('NEXHIRE_THROWAWAY_DB') === '1') {
+                continue;
+            }
             putenv("{$k}={$v}");
             $_ENV[$k] = $v;
         }
     }
 }
+
+require_once __DIR__ . '/Support/SelfContainedTestBootstrap.php';
+\Tests\Support\SelfContainedTestBootstrap::prepareEnvironment();
 
 // Ensure error reporting is verbose for tests
 error_reporting(E_ALL);
@@ -76,14 +82,13 @@ if (file_exists($rootPath . '/vendor/autoload.php')) {
 // Re-synchronize Env singleton after test environment variables are injected
 if (class_exists(\App\Core\Env::class)) {
     \App\Core\Env::load($rootPath, true);
+    if ((string)getenv('DB_TEST_NAME') !== '') {
+        \App\Core\Env::set('DB_TEST_NAME', (string)getenv('DB_TEST_NAME'));
+        \App\Core\Env::set('DB_NAME', (string)getenv('DB_TEST_NAME'));
+    }
 }
 
-// Auto-provision throwaway/empty test DB schema and deterministic actors in CI or fresh clones
-$selfContainedHelper = $rootPath . '/tests/Support/SelfContainedTestBootstrap.php';
-if (is_file($selfContainedHelper)) {
-    require_once $selfContainedHelper;
-    \Tests\Support\SelfContainedTestBootstrap::ensureReady();
-}
+\Tests\Support\SelfContainedTestBootstrap::ensureReady();
 
 // Load foundational application configurations
 require_once $rootPath . '/app/Config/constants.php';

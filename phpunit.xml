@@ -21,7 +21,7 @@
     </testsuites>
     <php>
         <env name="APP_ENV" value="testing" force="true"/>
-        <env name="DB_NAME" value="nexhire_testing" force="true"/>
+        <env name="DB_NAME" value="nexhire_testing"/>
         <env name="APP_DEBUG" value="true" force="true"/>
         <env name="MAIL_MAILER" value="array" force="true"/>
         <env name="PAYMENT_GATEWAY" value="mock" force="true"/>

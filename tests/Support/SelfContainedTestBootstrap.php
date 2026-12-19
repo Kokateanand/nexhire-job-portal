@@ -64,11 +64,12 @@ class SelfContainedTestBootstrap {
         $setDefault('APP_KEY', hash('sha256', 'nexhire-ci-ephemeral-app-key-' . __DIR__));
         $setDefault('JWT_SECRET', hash('sha256', 'nexhire-ci-ephemeral-jwt-secret-' . __DIR__));
 
-        // Optional throwaway schema per top-level test runner invocation
+        // Optional throwaway schema per top-level test runner invocation (overrides .env.testing DB_NAME)
         $useThrowaway = (string)(getenv('NEXHIRE_THROWAWAY_DB') ?: ($_ENV['NEXHIRE_THROWAWAY_DB'] ?? '')) === '1';
+        $ownerPid = (int)(getenv('NEXHIRE_THROWAWAY_OWNER_PID') ?: ($_ENV['NEXHIRE_THROWAWAY_OWNER_PID'] ?? 0));
         $activeTestDb = (string)(getenv('DB_TEST_NAME') ?: ($_ENV['DB_TEST_NAME'] ?? ''));
 
-        if ($useThrowaway && $activeTestDb === '') {
+        if ($useThrowaway && ($ownerPid <= 0 || !str_starts_with($activeTestDb, 'nexhire_throwaway_'))) {
             $throwaway = 'nexhire_throwaway_' . getmypid() . '_' . bin2hex(random_bytes(3));
             putenv("DB_TEST_NAME={$throwaway}");
             $_ENV['DB_TEST_NAME'] = $throwaway;

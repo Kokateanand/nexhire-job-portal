@@ -30,10 +30,12 @@ if (!defined('APP_DEBUG')) {
 }
 
 $rootDir = dirname(__DIR__, 2);
-require_once $rootDir . '/vendor/autoload.php';
-require_once $rootDir . '/app/Config/database.php';
+require_once $rootDir . '/tests/Support/SelfContainedTestBootstrap.php';
+\Tests\Support\SelfContainedTestBootstrap::prepareEnvironment();
 require_once $rootDir . '/app/Config/constants.php';
+require_once $rootDir . '/app/Config/database.php';
 require_once $rootDir . '/app/Core/helpers.php';
+\Tests\Support\SelfContainedTestBootstrap::ensureReady();
 require_once $rootDir . '/app/Core/Session.php';
 require_once $rootDir . '/app/Core/Cache.php';
 require_once $rootDir . '/app/Core/RateLimiter.php';
@@ -46,14 +48,16 @@ require_once $rootDir . '/app/Services/WebPushService.php';
 require_once $rootDir . '/app/Services/SecurityAlertService.php';
 require_once $rootDir . '/app/Services/JobIngestionService.php';
 require_once $rootDir . '/app/Services/FileManager.php';
+require_once $rootDir . '/vendor/autoload.php';
 
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
 $db = getDB();
-if ((string)$db->query('SELECT DATABASE()')->fetchColumn() !== 'nexhire_testing') {
-    fwrite(STDERR, "[FATAL] Safety abort: expected nexhire_testing database.\n");
+$activeDb = (string)$db->query('SELECT DATABASE()')->fetchColumn();
+if ($activeDb === '' || !str_starts_with($activeDb, 'nexhire_')) {
+    fwrite(STDERR, "[FATAL] Safety abort: expected isolated nexhire_* database, got '{$activeDb}'.\n");
     exit(1);
 }
 
@@ -89,9 +93,9 @@ $serverEnv['APP_ENV'] = 'testing';
 $serverEnv['APP_DEBUG'] = 'false';
 $serverEnv['DB_HOST'] = (string)env('DB_HOST', '127.0.0.1');
 $serverEnv['DB_PORT'] = (string)env('DB_PORT', '3306');
-$serverEnv['DB_NAME'] = 'nexhire_testing';
-$serverEnv['DB_DATABASE'] = 'nexhire_testing';
-$serverEnv['DB_TEST_NAME'] = 'nexhire_testing';
+$serverEnv['DB_NAME'] = DB_NAME;
+$serverEnv['DB_DATABASE'] = DB_NAME;
+$serverEnv['DB_TEST_NAME'] = DB_NAME;
 $serverEnv['DB_USER'] = (string)env('DB_USER', 'root');
 $serverEnv['DB_PASS'] = (string)env('DB_PASS', '');
 
@@ -433,16 +437,43 @@ $refererProbe = liveReq("/recruiter/jobs/edit/{$jobA}", 'GET', [], ['Referer: ht
 $locHeader = $refererProbe['headers']['location'][0] ?? '';
 liveAssert('S1-09-Redirect', 'External Referer header does not trigger off-site Location redirect', !str_contains($locHeader, 'evil.test'), $locHeader);
 
-// Test Controller::performInternalRedirect sanitization directly via Reflection
-$redirCtrl = new class extends Controller {
+// Test Controller::back() & live HTTP redirect sanitization behavior against CRLF, protocol-relative, and backslash open redirects
+$redirProbe = new class extends Controller {
+    public array $captured = [];
     public function __construct() {}
+    protected function redirect(string $url): void {
+        $this->captured[] = $url;
+    }
+    public function probeBack(string $ref): string {
+        $orig = $_SERVER['HTTP_REFERER'] ?? null;
+        $_SERVER['HTTP_REFERER'] = $ref;
+        $this->captured = [];
+        $this->back();
+        if ($orig === null) unset($_SERVER['HTTP_REFERER']);
+        else $_SERVER['HTTP_REFERER'] = $orig;
+        return $this->captured[0] ?? '';
+    }
 };
-$controllerSrc = (string)file_get_contents($rootDir . '/app/Core/Controller.php');
-$authCtrlSrc = (string)file_get_contents($rootDir . '/app/Controllers/AuthController.php');
+$badRefs = ['//evil.test/phish', '/\\evil.test/phish', 'https://evil.test/p', "/jobs\r\nSet-Cookie: pwn=1"];
+$redirBlockedAll = true;
+$redirDetail = '';
+foreach ($badRefs as $br) {
+    $resUrl = $redirProbe->probeBack($br);
+    if (str_contains($resUrl, 'evil.test') || str_contains($resUrl, 'Set-Cookie')) {
+        $redirBlockedAll = false;
+        $redirDetail = "leaked for {$br} -> {$resUrl}";
+        break;
+    }
+}
+$slashHttpProbe = liveReq("/recruiter/jobs/edit/{$jobA}", 'GET', [], ['Referer: //evil.test/phish'], $recBJar);
+$bsHttpProbe    = liveReq("/recruiter/jobs/edit/{$jobA}", 'GET', [], ['Referer: /\\evil.test/phish'], $recBJar);
+$slashLoc = $slashHttpProbe['headers']['location'][0] ?? '';
+$bsLoc    = $bsHttpProbe['headers']['location'][0] ?? '';
 liveAssert(
     'S1-09-Redirect',
-    'Controller & AuthController trim() and neutralize protocol-relative & backslash redirects',
-    str_contains($controllerSrc, 'trim(str_replace(["\r", "\n"') && str_contains($authCtrlSrc, 'str_starts_with($intended, \'/\\\\\')')
+    'Controller & live HTTP block protocol-relative, backslash, CRLF, and off-site open redirects',
+    $redirBlockedAll && !str_contains($slashLoc, 'evil.test') && !str_contains($bsLoc, 'evil.test'),
+    $redirDetail ?: "slashLoc={$slashLoc} bsLoc={$bsLoc}"
 );
 
 // 9e. SSRF
@@ -482,9 +513,34 @@ foreach ($ssrfUrls as $badUrl) {
     }
 }
 liveAssert('S1-09-SSRF', 'SSRF targets blocked across SsrfProtector, WebPushService (save & deliver), JobIngestionService', $ssrfBlockedAll, $ssrfFailDetail);
-$alertSrc = (string)file_get_contents($rootDir . '/app/Services/SecurityAlertService.php');
 $errDummy = null;
-liveAssert('S1-09-SSRF', 'SecurityAlertService enforces isSafeRemoteUrl + CURLOPT_FOLLOWLOCATION=false & blocks loopback', str_contains($alertSrc, 'isSafeRemoteUrl((string)$webhookUrl') && str_contains($alertSrc, 'CURLOPT_FOLLOWLOCATION, false') && !isSafeRemoteUrl('http://127.0.0.1/hook', false, $errDummy));
+$tmpAlertLog = tempnam(sys_get_temp_dir(), 'nhal_');
+$createdUploadedFiles[] = $tmpAlertLog;
+$prevErrLog = ini_get('error_log');
+$prevWebhookEnv = getenv('SECURITY_ALERT_WEBHOOK');
+$origWebhookDb = $db->query("SELECT setting_value FROM site_settings WHERE setting_key = 'security_alert_webhook' LIMIT 1")->fetchColumn();
+$db->prepare("INSERT INTO site_settings (setting_key, setting_value, setting_group, setting_type) VALUES ('security_alert_webhook', 'http://127.0.0.1:9/hook', 'security', 'text') ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)")->execute();
+Cache::forget('site_settings_all');
+if (function_exists('clearSettingsStaticCache')) clearSettingsStaticCache();
+ini_set('error_log', $tmpAlertLog);
+putenv('SECURITY_ALERT_WEBHOOK=http://127.0.0.1:9/hook');
+$alertProbe = new class extends \App\Services\SecurityAlertService {
+    public static function invokeWebhook(): void {
+        self::dispatchWebhookAlert('brute_force', 10, 5, '198.51.100.1', 'test', []);
+    }
+};
+$alertProbe::invokeWebhook();
+ini_set('error_log', $prevErrLog !== false ? (string)$prevErrLog : '');
+if ($prevWebhookEnv === false) putenv('SECURITY_ALERT_WEBHOOK'); else putenv('SECURITY_ALERT_WEBHOOK=' . $prevWebhookEnv);
+if ($origWebhookDb === false) {
+    $db->prepare("DELETE FROM site_settings WHERE setting_key = 'security_alert_webhook'")->execute();
+} else {
+    $db->prepare("UPDATE site_settings SET setting_value = ? WHERE setting_key = 'security_alert_webhook'")->execute([(string)$origWebhookDb]);
+}
+Cache::forget('site_settings_all');
+if (function_exists('clearSettingsStaticCache')) clearSettingsStaticCache();
+$alertLogContent = (string)@file_get_contents($tmpAlertLog);
+liveAssert('S1-09-SSRF', 'SecurityAlertService::dispatchWebhookAlert blocks loopback webhook via isSafeRemoteUrl at runtime', !isSafeRemoteUrl('http://127.0.0.1/hook', false, $errDummy) && str_contains($alertLogContent, 'Blocked unsafe alert webhook URL'));
 
 // 9f. Forged Webhooks (seed non-placeholder test secrets temporarily so signature rejection runs instead of 500 unconfigured)
 $whKeysToEnsure = [

@@ -5,12 +5,15 @@
  * Model Whitelisting, View Cleanliness, and Modular Helpers.
  */
 
-// Load configurations and bootstrap
+// Load configurations and bootstrap cleanly on isolated throwaway or test DB
+require_once dirname(__DIR__) . '/Support/SelfContainedTestBootstrap.php';
+\Tests\Support\SelfContainedTestBootstrap::prepareEnvironment();
 require_once dirname(__DIR__, 2) . '/app/Config/constants.php';
 require_once APP_PATH . '/Config/database.php';
 require_once APP_PATH . '/Core/Container.php';
 require_once APP_PATH . '/Core/Session.php';
 require_once APP_PATH . '/Core/helpers.php';
+\Tests\Support\SelfContainedTestBootstrap::ensureReady();
 require_once APP_PATH . '/Core/RateLimiter.php';
 require_once APP_PATH . '/Core/Router.php';
 require_once APP_PATH . '/Core/Controller.php';
@@ -248,26 +251,41 @@ assertCustom(!isset($sanitized['is_superadmin']), "Model mass-assignment strips 
 
 echo "\n--- Section 5: View Database Purity Verification ---\n";
 
-$viewFiles = glob(VIEWS_PATH . '/**/*.php');
 $rawDbHits = 0;
 $directModelInstantiations = 0;
+$forbiddenModels = ['user', 'job', 'application', 'company', 'profile'];
 
-$allViewFiles = [];
 $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(VIEWS_PATH));
 foreach ($iterator as $file) {
-    if ($file->isFile() && $file->getExtension() === 'php') {
-        $content = file_get_contents($file->getPathname());
-        if (preg_match('/getDB\s*\(\s*\)/i', $content)) {
-            $rawDbHits++;
-        }
-        if (preg_match('/new\s+(User|Job|Application|Company|Profile)\s*\(/i', $content)) {
-            $directModelInstantiations++;
+    if (!$file->isFile() || $file->getExtension() !== 'php') {
+        continue;
+    }
+    $toks = token_get_all((string)file_get_contents($file->getPathname()));
+    $n = count($toks);
+    for ($i = 0; $i < $n; $i++) {
+        $tk = $toks[$i];
+        if (is_array($tk) && $tk[0] === T_STRING && strtolower($tk[1]) === 'getdb') {
+            $j = $i + 1;
+            while ($j < $n && is_array($toks[$j]) && $toks[$j][0] === T_WHITESPACE) {
+                $j++;
+            }
+            if ($j < $n && $toks[$j] === '(') {
+                $rawDbHits++;
+            }
+        } elseif (is_array($tk) && $tk[0] === T_NEW) {
+            $j = $i + 1;
+            while ($j < $n && is_array($toks[$j]) && $toks[$j][0] === T_WHITESPACE) {
+                $j++;
+            }
+            if ($j < $n && is_array($toks[$j]) && $toks[$j][0] === T_STRING && in_array(strtolower($toks[$j][1]), $forbiddenModels, true)) {
+                $directModelInstantiations++;
+            }
         }
     }
 }
 
-assertCustom($rawDbHits === 0, "All views have 0 raw getDB() queries (Actual: {$rawDbHits})");
-assertCustom($directModelInstantiations === 0, "All views have 0 direct model instantiations (Actual: {$directModelInstantiations})");
+assertCustom($rawDbHits === 0, "All views have 0 executable getDB() calls via PHP tokenizer AST (Actual: {$rawDbHits})");
+assertCustom($directModelInstantiations === 0, "All views have 0 direct model instantiations via PHP tokenizer AST (Actual: {$directModelInstantiations})");
 
 echo "\n--- Section 6: Modular Helpers Verification ---\n";
 

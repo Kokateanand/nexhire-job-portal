@@ -12,10 +12,14 @@
  * 7. RequireAuth intercepts pending users.
  */
 define('APP_DEBUG', true);
-require_once dirname(__DIR__, 2) . '/app/Config/database.php';
+define('TESTING', true);
+require_once dirname(__DIR__) . '/Support/SelfContainedTestBootstrap.php';
+\Tests\Support\SelfContainedTestBootstrap::prepareEnvironment();
 require_once dirname(__DIR__, 2) . '/app/Config/constants.php';
+require_once dirname(__DIR__, 2) . '/app/Config/database.php';
 require_once dirname(__DIR__, 2) . '/app/Core/Container.php';
 require_once dirname(__DIR__, 2) . '/app/Core/helpers.php';
+\Tests\Support\SelfContainedTestBootstrap::ensureReady();
 require_once dirname(__DIR__, 2) . '/app/Core/Session.php';
 require_once dirname(__DIR__, 2) . '/app/Core/Controller.php';
 require_once dirname(__DIR__, 2) . '/app/Core/Model.php';

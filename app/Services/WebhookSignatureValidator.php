@@ -4,7 +4,7 @@ namespace App\Services;
 /**
  * NexHire - Webhook Signature Validator Service
  * 
- * Provides unified, enterprise-grade cryptographic signature validation and anti-replay
+ * Provides unified cryptographic signature validation and anti-replay
  * protection across payment gateways (Stripe, Razorpay, PhonePe) and third-party webhooks
  * (ATS, GitHub, Email/Notification providers).
  * 

@@ -1,7 +1,7 @@
 <?php
 /**
  * NexHire - Secure File Upload & Management Service
- * Enterprise-grade defense against insecure file uploads, remote code execution (RCE),
+ * Upload validation defense against insecure file uploads, remote code execution (RCE),
  * polyglot exploits, double-extension bypasses, MIME-spoofing, and path traversal.
  */
 

@@ -3,7 +3,7 @@
 namespace App\Services;
 
 /**
- * Enterprise CDN Optimization & Edge Caching Service
+ * CDN Optimization & Edge Caching Service
  *
  * Designed for Hostinger Premium Shared Hosting with Cloudflare & Custom CDN architectures:
  * - Detects edge proxies (Cloudflare, LiteSpeed Cache, Hostinger Edge)

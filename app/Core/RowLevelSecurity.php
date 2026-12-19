@@ -38,7 +38,7 @@ class RlsViolationException extends RuntimeException
 }
 
 /**
- * Enterprise Row-Level Security (RLS) & Multi-Tenant Data Isolation Engine
+ * Application Row-Level Security (RLS) & Multi-Tenant Data Isolation Engine
  *
  * Implements authoritative Row-Level Security for MySQL / MariaDB environments.
  * Every database table has RLS explicitly enabled (rls_enabled = 1) with fine-grained
@@ -1661,7 +1661,7 @@ class RowLevelSecurity
             ],
 
             // ==========================================
-            // 14. Enterprise Growth, Teams & PWA Push (5)
+            // 14. Growth, Teams & PWA Push (5)
             // ==========================================
             'company_team_members' => [
                 'rls_enabled' => true,

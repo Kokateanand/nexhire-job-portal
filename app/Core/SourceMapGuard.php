@@ -3,7 +3,7 @@
 namespace App\Core;
 
 /**
- * Enterprise Source Map Defense & Static Asset Sanitizer (Domain 17)
+ * Source Map Defense & Static Asset Sanitizer (Domain 17)
  *
  * Implements defenses against CWE-540 (Inclusion of Sensitive Information in Source Code)
  * and OWASP A05:2021 (Security Misconfiguration):

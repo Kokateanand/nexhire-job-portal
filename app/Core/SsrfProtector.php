@@ -3,7 +3,7 @@
 namespace App\Core;
 
 /**
- * Enterprise-grade Server-Side Request Forgery (SSRF) Defense Engine.
+ * Server-Side Request Forgery (SSRF) Defense Engine.
  *
  * Implements OWASP A10:2021 & CWE-918 defenses:
  * - Comprehensive IPv4 & IPv6 CIDR subnet matching (private, loopback, link-local, CGNAT, multicast, reserved)

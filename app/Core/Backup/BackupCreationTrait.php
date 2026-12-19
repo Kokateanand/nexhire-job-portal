@@ -309,7 +309,7 @@ trait BackupCreationTrait {
                 $checksums['config_secrets.env'] = $envHash;
             }
 
-            // STEP 3: CONSTRUCT ENTERPRISE MANIFEST v3.2
+            // STEP 3: CONSTRUCT BACKUP MANIFEST v3.2
             $schemaVersion = self::getExecutedMigrationCount();
             $latestMigration = self::getLatestExecutedMigration();
             $appUrl = defined('BASE_URL') ? (string)BASE_URL : (function_exists('env') ? (string)env('APP_URL', '') : '');

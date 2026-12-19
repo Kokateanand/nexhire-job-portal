@@ -404,7 +404,7 @@ function updateLivePreview() {
         }
     }
     
-    // Set srcdoc for rock-solid iframe rendering across device viewports
+    // Set srcdoc for consistent iframe rendering across device viewports
     iframe.srcdoc = finalHtml;
 }
 

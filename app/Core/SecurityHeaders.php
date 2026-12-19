@@ -1,7 +1,7 @@
 <?php
 /**
  * NexHire - Centralized Security Headers Enforcement Engine
- * Sets enterprise-grade HTTP security headers including Content-Security-Policy,
+ * Sets HTTP security headers including Content-Security-Policy,
  * X-Frame-Options, Strict-Transport-Security, X-Content-Type-Options, Referrer-Policy,
  * and Permissions-Policy across all web, API, and file streaming responses.
  */

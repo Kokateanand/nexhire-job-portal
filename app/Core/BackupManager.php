@@ -1,7 +1,7 @@
 <?php
 /**
  * NexHire - BackupManager
- * Enterprise-grade database & files backup, archive packaging, verification, and restore engine.
+ * Database & files backup, archive packaging, verification, and restore engine.
  * Pure-PHP PDO implementation (no mysqldump or external binary required — 100% Hostinger compatible).
  * 
  * Supports:

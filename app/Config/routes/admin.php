@@ -393,7 +393,7 @@ $router->post('/admin/email-automations/add', 'AdminSystemController', 'addAutom
 $router->post('/admin/email-automations/toggle-status/{id}', 'AdminSystemController', 'toggleAutomationStatus', 'admin.email.automation.toggle');
 $router->post('/admin/email-automations/delete/{id}', 'AdminSystemController', 'deleteAutomationFunnel', 'admin.email.automation.delete');
 
-// ADMIN CONVENIENCE REDIRECT ALIASES & ENTERPRISE CONTROLS
+// ADMIN CONVENIENCE REDIRECT ALIASES & EXTENDED CONTROLS
 $router->get('/admin/blog', 'AdminCmsController', 'cmsRedirect', 'admin.blog.alias');
 $router->get('/admin/data-transfer', 'DataTransferController', 'index', 'admin.data-transfer.alias');
 $router->get('/admin/teams', 'AdminSystemController', 'teams', 'admin.teams');

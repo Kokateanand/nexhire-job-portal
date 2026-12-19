@@ -1,6 +1,6 @@
 <?php
 /**
- * NexHire - Unified Enterprise Data Exchange Hub
+ * NexHire - Unified Data Exchange Hub
  * Supports all 20 registered entities (18 Import+Export + 2 Export-Only),
  * CSV/XLSX/JSON formats, encoding detection, column mapping, scheduled remote feeds,
  * Settings JSON sync, per-entity RBAC gating, and atomic full-batch Revert.

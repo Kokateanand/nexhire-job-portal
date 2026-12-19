@@ -3,7 +3,7 @@
 namespace App\Core;
 
 /**
- * Enterprise Schema & Type Validation Engine (Zod-Equivalent for PHP)
+ * Application Schema & Type Validation Engine
  *
  * Provides a declarative, fluent, schema-based validation and sanitization framework
  * matching Zod's API and behavioral guarantees:

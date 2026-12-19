@@ -18,9 +18,12 @@
 define('APP_DEBUG', true);
 define('TESTING', true);
 
-require_once dirname(__DIR__, 2) . '/app/Config/database.php';
+require_once dirname(__DIR__) . '/Support/SelfContainedTestBootstrap.php';
+\Tests\Support\SelfContainedTestBootstrap::prepareEnvironment();
 require_once dirname(__DIR__, 2) . '/app/Config/constants.php';
+require_once dirname(__DIR__, 2) . '/app/Config/database.php';
 require_once dirname(__DIR__, 2) . '/app/Core/helpers.php';
+\Tests\Support\SelfContainedTestBootstrap::ensureReady();
 require_once dirname(__DIR__, 2) . '/app/Core/Session.php';
 require_once dirname(__DIR__, 2) . '/app/Core/CorsService.php';
 require_once dirname(__DIR__, 2) . '/app/Services/CdnService.php';
@@ -288,35 +291,33 @@ assertCorsTest(
 );
 
 // =================================================================
-// 7. Static Codebase Audit: Zero Wildcard CORS on Private Routes
+// 7. Live HTTP CORS Enforcement Across Private & API Routes
 // =================================================================
-echo "\n7. Static codebase audit: scanning for uncontrolled CORS wildcard emissions...\n";
+echo "\n7. Live HTTP verification: untrusted Origin blocked and zero '*' on private routes...\n";
 
-$appDir = dirname(__DIR__, 2) . '/app';
-$rii = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($appDir));
-$corsViolations = [];
+$corsSrv = \Tests\Support\SelfContainedTestBootstrap::ensureHttpServer('127.0.0.1', 8000);
+$corsBaseUrl = $corsSrv['baseUrl'];
+$corsProtectedEndpoints = ['/api/realtime/sync', '/api/v1/auth/me', '/seeker/applications', '/admin/users', '/recruiter/dashboard'];
+$liveWildcardLeak = false;
+$liveUntrustedBlocked = true;
 
-foreach ($rii as $file) {
-    if ($file->isDir() || $file->getExtension() !== 'php') continue;
-    $relPath = str_replace(dirname(__DIR__, 2) . DIRECTORY_SEPARATOR, '', $file->getPathname());
-    $lines = file($file->getPathname());
-
-    foreach ($lines as $i => $line) {
-        $trimmed = trim($line);
-        $lineNum = $i + 1;
-        if (str_starts_with($trimmed, '//') || str_starts_with($trimmed, '*') || str_starts_with($trimmed, '/*')) continue;
-
-        // Check for manual header('Access-Control-Allow-Origin: *')
-        if (preg_match('/header\s*\(\s*[\'"]Access-Control-Allow-Origin:\s*\*[\'"]\s*\)/i', $trimmed)) {
-            $corsViolations[] = "$relPath:$lineNum: $trimmed";
-        }
+foreach ($corsProtectedEndpoints as $ep) {
+    $respEvil = \Tests\Support\SelfContainedTestBootstrap::httpRequest($corsBaseUrl, $ep, 'GET', null, ['Origin: https://evil.attacker']);
+    if (preg_match('/^Access-Control-Allow-Origin:\s*\*/mi', $respEvil['headers']) || str_contains(strtolower($respEvil['headers']), 'evil.attacker')) {
+        $liveWildcardLeak = true;
+    }
+    $optEvil = \Tests\Support\SelfContainedTestBootstrap::httpRequest($corsBaseUrl, $ep, 'OPTIONS', null, ['Origin: https://evil.attacker']);
+    if (preg_match('/^Access-Control-Allow-Origin:\s*\*/mi', $optEvil['headers']) || str_contains(strtolower($optEvil['headers']), 'evil.attacker')) {
+        $liveWildcardLeak = true;
+    }
+    if ($optEvil['code'] === 200) {
+        $liveUntrustedBlocked = false;
     }
 }
 
 assertCorsTest(
-    empty($corsViolations),
-    "Static Code Audit: 0 manual Access-Control-Allow-Origin: * headers found in PHP source",
-    "Found " . count($corsViolations) . " violations"
+    !$liveWildcardLeak && $liveUntrustedBlocked,
+    "Live HTTP check: 0 Access-Control-Allow-Origin wildcard '*' headers and untrusted Origins blocked on all private routes"
 );
 
 // =================================================================

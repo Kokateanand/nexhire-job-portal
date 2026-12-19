@@ -22,6 +22,11 @@ class SelfContainedTestBootstrap {
     private static bool $envPrepared = false;
     private static bool $schemaReady = false;
     private static ?string $throwawayDbToDrop = null;
+    private static ?string $baselineDb = null;
+    /** @var array<string, string> */
+    private static array $baselineChecksums = [];
+    /** @var array<string, bool> */
+    private static array $nonEmptyBaselineTables = [];
 
     public static function prepareEnvironment(): void {
         if (self::$envPrepared) {
@@ -60,14 +65,42 @@ class SelfContainedTestBootstrap {
         $setDefault('CACHE_DRIVER', 'array');
         $setDefault('CAPTCHA_LOCALHOST_BYPASS', 'true');
 
-        // Ephemeral deterministic runtime keys ONLY for testing when .env.testing is absent
-        $setDefault('APP_KEY', hash('sha256', 'nexhire-ci-ephemeral-app-key-' . __DIR__));
-        $setDefault('JWT_SECRET', hash('sha256', 'nexhire-ci-ephemeral-jwt-secret-' . __DIR__));
+        $rootDir = dirname(__DIR__, 2);
 
-        // Optional throwaway schema per top-level test runner invocation (overrides .env.testing DB_NAME)
+        // Optional throwaway schema decision before reading .env.testing so throwaway DB never reverts to .env.testing DB_NAME
         $useThrowaway = (string)(getenv('NEXHIRE_THROWAWAY_DB') ?: ($_ENV['NEXHIRE_THROWAWAY_DB'] ?? '')) === '1';
         $ownerPid = (int)(getenv('NEXHIRE_THROWAWAY_OWNER_PID') ?: ($_ENV['NEXHIRE_THROWAWAY_OWNER_PID'] ?? 0));
         $activeTestDb = (string)(getenv('DB_TEST_NAME') ?: ($_ENV['DB_TEST_NAME'] ?? ''));
+
+        // Load .env.testing (if present) using the same key precedence as App\Core\Env so APP_KEY/JWT_SECRET match across runner & child processes
+        $testEnvFile = $rootDir . '/.env.testing';
+        if (is_file($testEnvFile) && is_readable($testEnvFile)) {
+            $lines = @file($testEnvFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+            if (is_array($lines)) {
+                foreach ($lines as $rawLine) {
+                    $line = trim($rawLine);
+                    if ($line === '' || str_starts_with($line, '#') || !str_contains($line, '=')) {
+                        continue;
+                    }
+                    [$k, $v] = explode('=', $line, 2);
+                    $k = trim($k);
+                    $v = trim($v);
+                    if ($k === '' || (($k === 'DB_NAME' || $k === 'DB_TEST_NAME') && ($useThrowaway || $activeTestDb !== ''))) {
+                        continue;
+                    }
+                    if (strlen($v) >= 2 && (($v[0] === '"' && substr($v, -1) === '"') || ($v[0] === "'" && substr($v, -1) === "'"))) {
+                        $v = substr($v, 1, -1);
+                    }
+                    putenv("{$k}={$v}");
+                    $_ENV[$k] = $v;
+                    $_SERVER[$k] = $v;
+                }
+            }
+        }
+
+        // Ephemeral deterministic runtime keys ONLY for testing when .env.testing is absent
+        $setDefault('APP_KEY', hash('sha256', 'nexhire-ci-ephemeral-app-key-' . __DIR__));
+        $setDefault('JWT_SECRET', hash('sha256', 'nexhire-ci-ephemeral-jwt-secret-' . __DIR__));
 
         if ($useThrowaway && ($ownerPid <= 0 || !str_starts_with($activeTestDb, 'nexhire_throwaway_'))) {
             $throwaway = 'nexhire_throwaway_' . getmypid() . '_' . bin2hex(random_bytes(3));
@@ -151,8 +184,56 @@ class SelfContainedTestBootstrap {
             }
         }
 
+        self::applyPendingMigrations($rootPdo, $rootDir);
         self::seedMinimalFixtures($rootPdo);
         self::$schemaReady = true;
+    }
+
+    private static function applyPendingMigrations(PDO $db, string $rootDir): void {
+        $migrationsDir = $rootDir . '/database/migrations';
+        if (!is_dir($migrationsDir)) {
+            return;
+        }
+        $backupMgrFile = $rootDir . '/app/Core/BackupManager.php';
+        if (!is_file($backupMgrFile)) {
+            return;
+        }
+        require_once $backupMgrFile;
+
+        $db->exec("CREATE TABLE IF NOT EXISTS `migration_history` (`id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, `migration` VARCHAR(255) NOT NULL UNIQUE, `batch` INT UNSIGNED NOT NULL DEFAULT 1, `executed_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        $db->exec("CREATE TABLE IF NOT EXISTS `migrations` (`id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, `migration` VARCHAR(255) NOT NULL UNIQUE, `batch` INT UNSIGNED NOT NULL DEFAULT 1, `executed_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+        $executed = [];
+        foreach ($db->query("SELECT migration FROM migration_history")->fetchAll(PDO::FETCH_COLUMN) ?: [] as $row) {
+            $executed[basename((string)$row, '.php')] = true;
+        }
+
+        $files = [];
+        foreach (glob($migrationsDir . '/*.php') ?: [] as $f) {
+            $files[basename($f, '.php')] = $f;
+        }
+        if (empty($files)) {
+            return;
+        }
+        \BackupManager::sortMigrationKeys($files);
+        $pending = array_diff_key($files, $executed);
+        if (empty($pending)) {
+            // Ensure legacy `migrations` table also has all PHP migrations recorded
+            $legStmt = $db->prepare("INSERT IGNORE INTO migrations (migration, batch) VALUES (?, 1)");
+            foreach (array_keys($files) as $slug) {
+                $legStmt->execute([$slug]);
+            }
+            return;
+        }
+
+        $nextBatch = (int)($db->query("SELECT COALESCE(MAX(batch), 0) FROM migration_history")->fetchColumn() ?: 0) + 1;
+        $insHist = $db->prepare("INSERT INTO migration_history (migration, batch) VALUES (?, ?) ON DUPLICATE KEY UPDATE batch = VALUES(batch)");
+        $insLeg = $db->prepare("INSERT IGNORE INTO migrations (migration, batch) VALUES (?, ?)");
+        foreach ($pending as $name => $path) {
+            \BackupManager::executeMigrationFile($db, $path);
+            $insHist->execute([$name, $nextBatch]);
+            $insLeg->execute([$name, $nextBatch]);
+        }
     }
 
     public static function seedMinimalFixtures(PDO $db): void {
@@ -533,44 +614,261 @@ class SelfContainedTestBootstrap {
             }
         });
 
-        $get = self::httpRequest($baseUrl, $loginPath, 'GET', null, [], $jar);
-        $extract = static function (string $name) use ($get): string {
-            return preg_match('/name="' . preg_quote($name, '/') . '"\s+value="([^"]*)"/', $get['body'], $m)
-                ? htmlspecialchars_decode($m[1], ENT_QUOTES)
-                : '';
-        };
-        usleep(2100000);
-        $post = self::httpRequest($baseUrl, $loginPath, 'POST', [
-            '_csrf_token' => $extract('_csrf_token'),
-            '_form_ts'    => $extract('_form_ts'),
-            '_form_sig'   => $extract('_form_sig'),
-            '_form_key'   => $extract('_form_key'),
-            'identifier'  => $email,
-            'password'    => $password,
-        ], [], $jar);
+        for ($attempt = 0; $attempt < 2; $attempt++) {
+            $get = self::httpRequest($baseUrl, $loginPath, 'GET', null, [], $jar);
+            $extract = static function (string $name) use ($get): string {
+                return preg_match('/name="' . preg_quote($name, '/') . '"\s+value="([^"]*)"/', $get['body'], $m)
+                    ? htmlspecialchars_decode($m[1], ENT_QUOTES)
+                    : '';
+            };
+            usleep(2200000);
+            $post = self::httpRequest($baseUrl, $loginPath, 'POST', [
+                '_csrf_token' => $extract('_csrf_token'),
+                '_form_ts'    => $extract('_form_ts'),
+                '_form_sig'   => $extract('_form_sig'),
+                '_form_key'   => $extract('_form_key'),
+                'identifier'  => $email,
+                'password'    => $password,
+            ], [], $jar);
 
-        if (str_contains($post['location'], '/login/2fa')) {
+            if (!str_contains($post['location'], '/login/2fa')) {
+                if ($post['location'] !== '' && !str_contains($post['location'], $loginPath)) {
+                    break;
+                }
+                continue;
+            }
+
+            // Reset same-slice TOTP anti-replay marker in isolated test DB so back-to-back test logins succeed within 30s windows
+            $activeDbName = (string)(getenv('DB_TEST_NAME') ?: getenv('DB_NAME') ?: 'nexhire_testing');
+            if ($activeDbName !== '' && strcasecmp($activeDbName, 'nexhire_db') !== 0) {
+                try {
+                    $host = (string)(getenv('DB_HOST') ?: '127.0.0.1');
+                    $port = (string)(getenv('DB_PORT') ?: '3306');
+                    $user = (string)(getenv('DB_USER') ?: 'root');
+                    $pass = (string)(getenv('DB_PASS') !== false ? getenv('DB_PASS') : '');
+                    $portSql = ($port !== '' && $port !== '3306' && $host !== 'localhost') ? ";port={$port}" : '';
+                    $tpdo = new PDO("mysql:host={$host}{$portSql};dbname={$activeDbName};charset=utf8mb4", $user, $pass, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+                    $tpdo->prepare("UPDATE users SET last_totp_slice = NULL WHERE email = ?")->execute([$email]);
+                } catch (\Throwable $e) {
+                }
+            }
             $totpPage = self::httpRequest($baseUrl, '/login/2fa', 'GET', null, [], $jar);
             $tCsrf = '';
             if (preg_match('/name="_csrf_token"\s+value="([^"]+)"/', $totpPage['body'], $tm)) {
-                $tCsrf = $tm[1];
+                $tCsrf = htmlspecialchars_decode($tm[1], ENT_QUOTES);
             }
             $tfFile = dirname(__DIR__, 2) . '/app/Core/TwoFactorService.php';
             if (is_file($tfFile)) {
                 require_once $tfFile;
             }
             $otp = class_exists('TwoFactorService') ? \TwoFactorService::getCode($totpSecret) : '';
-            self::httpRequest($baseUrl, '/login/2fa', 'POST', [
+            $twoFaRes = self::httpRequest($baseUrl, '/login/2fa', 'POST', [
                 '_csrf_token' => $tCsrf,
                 'code'        => $otp,
                 'totp_code'   => $otp,
             ], [], $jar);
+            if ($twoFaRes['code'] === 302 && !str_contains($twoFaRes['location'], '/login/2fa')) {
+                break;
+            }
         }
 
         return $jar;
     }
 
+    /**
+     * Flush transient file caches, page caches, session files, and rate-limit buckets between suites.
+     */
+    public static function flushRuntimeFiles(): void {
+        $rootDir = dirname(__DIR__, 2);
+        $cleanDir = static function (string $dir, array $keep = ['.htaccess', 'index.html'], ?string $prefixFilter = null): void {
+            if (!is_dir($dir)) {
+                return;
+            }
+            $entries = @scandir($dir);
+            if (!is_array($entries)) {
+                return;
+            }
+            foreach ($entries as $f) {
+                if ($f === '.' || $f === '..' || in_array($f, $keep, true)) {
+                    continue;
+                }
+                if ($prefixFilter !== null && !str_starts_with($f, $prefixFilter)) {
+                    continue;
+                }
+                $full = $dir . DIRECTORY_SEPARATOR . $f;
+                if (is_file($full)) {
+                    @unlink($full);
+                }
+            }
+        };
+
+        $cleanDir($rootDir . '/writable/cache', ['.htaccess', 'phpstan', 'phpunit', 'pages', 'cron_heartbeats.json', 'cron_heartbeats.json.lock', 'cron_schedule.json', 'cron_backup.lock', 'cron_match_alerts.lock', 'cron_reconcile_payments.lock', 'cron_scheduled_imports.lock', 'cron_send_emails.lock', 'hostinger_cron.lock']);
+        $cleanDir($rootDir . '/writable/cache/pages');
+        $cleanDir($rootDir . '/writable/rate_limits', ['.htaccess', 'slots', 'cleanup.lock']);
+        $cleanDir($rootDir . '/writable/jwt_blacklist');
+        $cleanDir($rootDir . '/writable/session', ['.htaccess'], 'sess_');
+    }
+
+    /**
+     * Snapshot baseline non-empty tables & MySQL CHECKSUM TABLE state for fast per-suite isolation.
+     */
+    public static function snapshotBaseline(): void {
+        self::ensureReady();
+        $activeDb = (string)(getenv('DB_TEST_NAME') ?: getenv('DB_NAME') ?: 'nexhire_testing');
+        if ($activeDb === '' || strcasecmp($activeDb, 'nexhire_db') === 0 || !preg_match('/^[a-zA-Z0-9_]+$/', $activeDb)) {
+            return;
+        }
+        $pdo = self::openServerPdo();
+        if (!$pdo) {
+            return;
+        }
+
+        self::flushRuntimeFiles();
+        $baseDb = 'nexhire_base_' . getmypid() . '_' . bin2hex(random_bytes(2));
+        $pdo->exec("DROP DATABASE IF EXISTS `{$baseDb}`");
+        $pdo->exec("CREATE DATABASE `{$baseDb}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+        self::$baselineDb = $baseDb;
+
+        register_shutdown_function(static function (): void {
+            self::dropBaselineIfOwner();
+        });
+
+        $pdo->exec("USE `{$activeDb}`");
+        $tables = $pdo->query("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'")->fetchAll(PDO::FETCH_COLUMN);
+        if (empty($tables)) {
+            return;
+        }
+
+        $nonEmpty = [];
+        $quotedList = [];
+        foreach ($tables as $t) {
+            $quotedList[] = "`{$activeDb}`.`{$t}`";
+            $pdo->exec("CREATE TABLE `{$baseDb}`.`{$t}` LIKE `{$activeDb}`.`{$t}`");
+            $hasRow = (bool)$pdo->query("SELECT 1 FROM `{$activeDb}`.`{$t}` LIMIT 1")->fetchColumn();
+            if ($hasRow) {
+                $nonEmpty[$t] = true;
+                $pdo->exec("INSERT INTO `{$baseDb}`.`{$t}` SELECT * FROM `{$activeDb}`.`{$t}`");
+            }
+        }
+        self::$nonEmptyBaselineTables = $nonEmpty;
+
+        $sums = [];
+        $rows = $pdo->query("CHECKSUM TABLE " . implode(', ', $quotedList))->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($rows as $r) {
+            $tbl = (string)($r['Table'] ?? '');
+            if (str_contains($tbl, '.')) {
+                $parts = explode('.', $tbl, 2);
+                $tbl = $parts[1];
+            }
+            $sums[$tbl] = (string)($r['Checksum'] ?? '0');
+        }
+        self::$baselineChecksums = $sums;
+    }
+
+    /**
+     * Restore only modified tables from the baseline snapshot and wipe runtime caches/rate-limits.
+     */
+    public static function resetToBaseline(): void {
+        self::flushRuntimeFiles();
+        if (self::$baselineDb === null || empty(self::$baselineChecksums)) {
+            return;
+        }
+        $activeDb = (string)(getenv('DB_TEST_NAME') ?: getenv('DB_NAME') ?: 'nexhire_testing');
+        if ($activeDb === '' || strcasecmp($activeDb, 'nexhire_db') === 0 || !preg_match('/^[a-zA-Z0-9_]+$/', $activeDb)) {
+            return;
+        }
+        $pdo = self::openServerPdo();
+        if (!$pdo) {
+            return;
+        }
+
+        $baseDb = self::$baselineDb;
+        $pdo->exec("USE `{$activeDb}`");
+        $currentTables = $pdo->query("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'")->fetchAll(PDO::FETCH_COLUMN);
+
+        $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
+        foreach ($currentTables as $ct) {
+            if (!array_key_exists($ct, self::$baselineChecksums)) {
+                $pdo->exec("DROP TABLE IF EXISTS `{$activeDb}`.`{$ct}`");
+            }
+        }
+        foreach (array_keys(self::$baselineChecksums) as $bt) {
+            if (!in_array($bt, $currentTables, true)) {
+                $pdo->exec("CREATE TABLE `{$activeDb}`.`{$bt}` LIKE `{$baseDb}`.`{$bt}`");
+                if (!empty(self::$nonEmptyBaselineTables[$bt])) {
+                    $pdo->exec("INSERT INTO `{$activeDb}`.`{$bt}` SELECT * FROM `{$baseDb}`.`{$bt}`");
+                }
+            }
+        }
+
+        $presentTables = array_values(array_intersect(array_keys(self::$baselineChecksums), $currentTables));
+        $quotedList = [];
+        foreach ($presentTables as $bt) {
+            $quotedList[] = "`{$activeDb}`.`{$bt}`";
+        }
+        $rows = !empty($quotedList) ? $pdo->query("CHECKSUM TABLE " . implode(', ', $quotedList))->fetchAll(PDO::FETCH_ASSOC) : [];
+
+        foreach ($rows as $r) {
+            $tbl = (string)($r['Table'] ?? '');
+            if (str_contains($tbl, '.')) {
+                $parts = explode('.', $tbl, 2);
+                $tbl = $parts[1];
+            }
+            $curSum = (string)($r['Checksum'] ?? '0');
+            if ($curSum !== (self::$baselineChecksums[$tbl] ?? '') || in_array($tbl, ['users', 'site_settings', 'companies'], true)) {
+                try {
+                    $pdo->exec("TRUNCATE TABLE `{$activeDb}`.`{$tbl}`");
+                    if (!empty(self::$nonEmptyBaselineTables[$tbl])) {
+                        $pdo->exec("INSERT INTO `{$activeDb}`.`{$tbl}` SELECT * FROM `{$baseDb}`.`{$tbl}`");
+                    }
+                } catch (\Throwable $e) {
+                    $pdo->exec("DROP TABLE IF EXISTS `{$activeDb}`.`{$tbl}`");
+                    $pdo->exec("CREATE TABLE `{$activeDb}`.`{$tbl}` LIKE `{$baseDb}`.`{$tbl}`");
+                    if (!empty(self::$nonEmptyBaselineTables[$tbl])) {
+                        $pdo->exec("INSERT INTO `{$activeDb}`.`{$tbl}` SELECT * FROM `{$baseDb}`.`{$tbl}`");
+                    }
+                }
+            }
+        }
+        $pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
+    }
+
+    private static function openServerPdo(): ?PDO {
+        try {
+            $host = (string)(getenv('DB_HOST') ?: '127.0.0.1');
+            $port = (string)(getenv('DB_PORT') ?: '3306');
+            $user = (string)(getenv('DB_USER') ?: 'root');
+            $pass = (string)(getenv('DB_PASS') !== false ? getenv('DB_PASS') : '');
+            $portSql = ($port !== '' && $port !== '3306' && $host !== 'localhost') ? ";port={$port}" : '';
+            return new PDO("mysql:host={$host}{$portSql};charset=utf8mb4", $user, $pass, [
+                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            ]);
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    public static function dropBaselineIfOwner(): void {
+        if (self::$baselineDb === null) {
+            return;
+        }
+        $baseDb = self::$baselineDb;
+        self::$baselineDb = null;
+        if (!preg_match('/^nexhire_base_[a-zA-Z0-9_]+$/', $baseDb)) {
+            return;
+        }
+        $pdo = self::openServerPdo();
+        if ($pdo) {
+            try {
+                $pdo->exec("DROP DATABASE IF EXISTS `{$baseDb}`");
+            } catch (\Throwable $e) {
+            }
+        }
+    }
+
     public static function dropThrowawayIfOwner(): void {
+        self::dropBaselineIfOwner();
         if (self::$throwawayDbToDrop === null) {
             return;
         }

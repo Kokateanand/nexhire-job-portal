@@ -179,6 +179,9 @@ if ($only === '' || $only === 'phpstan' || $only === 'stan' || $only === 'fast')
 \Tests\Support\SelfContainedTestBootstrap::ensureReady();
 $activeDb = (string)(getenv('DB_TEST_NAME') ?: getenv('DB_NAME') ?: 'nexhire_testing');
 echo "\nSelf-contained test database ready: {$activeDb}\n";
+if ($only === '' || $only === 'backend') {
+    \Tests\Support\SelfContainedTestBootstrap::snapshotBaseline();
+}
 
 // Stage 3: PHPUnit Unit & Feature Suites
 if ($only === '' || $only === 'unit' || $only === 'fast') {
@@ -201,6 +204,7 @@ if ($only === '' || $only === 'unit' || $only === 'fast') {
 // Stage 4: Self-Contained Backend Suites under Ephemeral HTTP Server
 if ($only === '' || $only === 'backend') {
     echo "\n=== [4/4] Backend Behavioural Suites ===\n";
+    \Tests\Support\SelfContainedTestBootstrap::resetToBaseline();
     $srv = \Tests\Support\SelfContainedTestBootstrap::ensureHttpServer('127.0.0.1', 8000);
     echo "HTTP server active at {$srv['baseUrl']} (managed=" . ($srv['managed'] ? 'yes' : 'no') . ")\n";
 
@@ -215,6 +219,9 @@ if ($only === '' || $only === 'backend') {
     $total = count($suites);
 
     foreach ($suites as $idx => $file) {
+        if ($idx > 0) {
+            \Tests\Support\SelfContainedTestBootstrap::resetToBaseline();
+        }
         $rel = ltrim(str_replace(['\\', $root], ['/', ''], $file), '/');
         $res = $runShell('"' . $phpBin . '" "' . $file . '"', $rel, $perSuiteTimeout);
         if ($res['code'] === 0) {

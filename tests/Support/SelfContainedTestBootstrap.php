@@ -463,6 +463,101 @@ class SelfContainedTestBootstrap {
         return ['baseUrl' => $baseUrl, 'managed' => true];
     }
 
+    /**
+     * Execute an HTTP request against the active test server.
+     *
+     * @param array<string, mixed>|string|null $body
+     * @param array<int, string> $headers
+     * @return array{code:int, headers:string, body:string, location:string}
+     */
+    public static function httpRequest(string $baseUrl, string $path, string $method = 'GET', array|string|null $body = null, array $headers = [], ?string $cookieJar = null, bool $followLocation = false): array {
+        $ch = curl_init(rtrim($baseUrl, '/') . $path);
+        $opts = [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_HEADER         => true,
+            CURLOPT_TIMEOUT        => 10,
+            CURLOPT_FOLLOWLOCATION => $followLocation,
+            CURLOPT_HTTPHEADER     => array_merge(['User-Agent: NexHire-Test/1.0'], $headers),
+        ];
+        if ($cookieJar !== null && $cookieJar !== '') {
+            $opts[CURLOPT_COOKIEJAR] = $cookieJar;
+            $opts[CURLOPT_COOKIEFILE] = $cookieJar;
+        }
+        if ($method !== 'GET') {
+            $opts[CURLOPT_CUSTOMREQUEST] = $method;
+            if ($body !== null) {
+                $opts[CURLOPT_POSTFIELDS] = is_array($body) ? http_build_query($body) : $body;
+            }
+        }
+        curl_setopt_array($ch, $opts);
+        $raw = (string)curl_exec($ch);
+        $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $hdrSize = (int)curl_getinfo($ch, CURLINFO_HEADER_SIZE);
+        curl_close($ch);
+
+        $headersOut = substr($raw, 0, $hdrSize);
+        $bodyOut = substr($raw, $hdrSize);
+        $loc = '';
+        if (preg_match('/^Location:\s*(.+)$/im', $headersOut, $m)) {
+            $loc = trim($m[1]);
+        }
+        return [
+            'code'     => $code,
+            'headers'  => $headersOut,
+            'body'     => $bodyOut,
+            'location' => $loc,
+        ];
+    }
+
+    /**
+     * Authenticate a seeded test user over live HTTP and return the temp cookie jar path.
+     * Caller should unlink the returned file when finished (also auto-cleaned on shutdown).
+     */
+    public static function loginCookieJar(string $baseUrl, string $email, string $password = 'TestPass#2026!', string $loginPath = '/login', string $totpSecret = 'JBSWY3DPEHPK3PXP'): string {
+        $jar = sys_get_temp_dir() . '/nh_jar_' . bin2hex(random_bytes(5)) . '.txt';
+        register_shutdown_function(static function () use ($jar): void {
+            if (is_file($jar)) {
+                @unlink($jar);
+            }
+        });
+
+        $get = self::httpRequest($baseUrl, $loginPath, 'GET', null, [], $jar);
+        $extract = static function (string $name) use ($get): string {
+            return preg_match('/name="' . preg_quote($name, '/') . '"\s+value="([^"]*)"/', $get['body'], $m)
+                ? htmlspecialchars_decode($m[1], ENT_QUOTES)
+                : '';
+        };
+        usleep(2100000);
+        $post = self::httpRequest($baseUrl, $loginPath, 'POST', [
+            '_csrf_token' => $extract('_csrf_token'),
+            '_form_ts'    => $extract('_form_ts'),
+            '_form_sig'   => $extract('_form_sig'),
+            '_form_key'   => $extract('_form_key'),
+            'identifier'  => $email,
+            'password'    => $password,
+        ], [], $jar);
+
+        if (str_contains($post['location'], '/login/2fa')) {
+            $totpPage = self::httpRequest($baseUrl, '/login/2fa', 'GET', null, [], $jar);
+            $tCsrf = '';
+            if (preg_match('/name="_csrf_token"\s+value="([^"]+)"/', $totpPage['body'], $tm)) {
+                $tCsrf = $tm[1];
+            }
+            $tfFile = dirname(__DIR__, 2) . '/app/Core/TwoFactorService.php';
+            if (is_file($tfFile)) {
+                require_once $tfFile;
+            }
+            $otp = class_exists('TwoFactorService') ? \TwoFactorService::getCode($totpSecret) : '';
+            self::httpRequest($baseUrl, '/login/2fa', 'POST', [
+                '_csrf_token' => $tCsrf,
+                'code'        => $otp,
+                'totp_code'   => $otp,
+            ], [], $jar);
+        }
+
+        return $jar;
+    }
+
     public static function dropThrowawayIfOwner(): void {
         if (self::$throwawayDbToDrop === null) {
             return;

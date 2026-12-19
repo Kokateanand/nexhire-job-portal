@@ -28,8 +28,14 @@ if (!defined('IN_UNIT_TEST')) {
 }
 
 require_once __DIR__ . '/../../vendor/autoload.php';
+require_once __DIR__ . '/../Support/SelfContainedTestBootstrap.php';
+\Tests\Support\SelfContainedTestBootstrap::prepareEnvironment();
+
 require_once __DIR__ . '/../../app/Config/constants.php';
 require_once __DIR__ . '/../../app/Config/database.php';
+\Tests\Support\SelfContainedTestBootstrap::ensureReady();
+
+require_once __DIR__ . '/../../app/Core/Router.php';
 require_once __DIR__ . '/../../app/Core/Session.php';
 require_once __DIR__ . '/../../app/Core/helpers.php';
 require_once __DIR__ . '/../../app/Core/JWTService.php';
@@ -55,7 +61,8 @@ function assertAdminRole(bool $condition, string $description, string $details =
 }
 
 function curlAdmin(string $path, string $method = 'GET', array $data = [], array $headers = [], string $cookie = ''): array {
-    $baseUrl = 'http://127.0.0.1:8000';
+    global $serverBaseUrl;
+    $baseUrl = $serverBaseUrl ?: 'http://127.0.0.1:8000';
     $ch = curl_init($baseUrl . $path);
     
     $defaultHeaders = ['User-Agent: NexHire-Role-Audit/1.0'];
@@ -102,34 +109,9 @@ function curlAdmin(string $path, string $method = 'GET', array $data = [], array
     ];
 }
 
-// Ensure ephemeral test server is running
-$serverProcess = null;
-$fp = @fsockopen('127.0.0.1', 8000, $errno, $errstr, 1);
-if ($fp) {
-    fclose($fp);
-} else {
-    $logFile = dirname(__DIR__, 2) . '/writable/logs/test_server.log';
-    $desc = [0 => ['pipe', 'r'], 1 => ['file', $logFile, 'a'], 2 => ['file', $logFile, 'a']];
-    $serverProcess = proc_open('php -S 127.0.0.1:8000 -t public public/index.php', $desc, $pipes, dirname(__DIR__, 2));
-    for ($i = 0; $i < 20; $i++) {
-        usleep(150000); // 150ms
-        $testFp = @fsockopen('127.0.0.1', 8000, $errno, $errstr, 0.5);
-        if ($testFp) {
-            fclose($testFp);
-            break;
-        }
-    }
-    register_shutdown_function(function() use (&$serverProcess) {
-        if ($serverProcess) {
-            $status = proc_get_status($serverProcess);
-            if (!empty($status['pid'])) {
-                exec("taskkill /F /T /PID " . $status['pid'] . " 2>&1");
-            }
-            proc_terminate($serverProcess);
-            proc_close($serverProcess);
-        }
-    });
-}
+// Ensure ephemeral self-contained HTTP test server is running against the active test/throwaway DB
+$serverInfo = \Tests\Support\SelfContainedTestBootstrap::ensureHttpServer('127.0.0.1', 8000);
+$serverBaseUrl = $serverInfo['baseUrl'];
 
 echo "\n============================================================\n";
 echo " NEXHIRE TEST SUITE: Server-Side Admin Role Enforcement\n";
@@ -139,13 +121,17 @@ echo "============================================================\n\n";
 
 $db = getDB();
 
-// Resolve valid test identities from current active database
-$seekerUser = $db->query("SELECT id, email, full_name, role FROM users WHERE role = 'jobseeker' AND status = 'active' LIMIT 1")->fetch();
-$recruiterUser = $db->query("SELECT id, email, full_name, role FROM users WHERE role = 'recruiter' AND status = 'active' LIMIT 1")->fetch();
-$adminUser = $db->query("SELECT id, email, full_name, role FROM users WHERE role = 'admin' AND status = 'active' AND two_factor_enabled = 1 AND two_factor_secret IS NOT NULL LIMIT 1")->fetch();
+// Resolve deterministic self-contained test identities (seeded by SelfContainedTestBootstrap)
+$seekerUser = $db->query("SELECT id, email, full_name, role FROM users WHERE email = 'audit_seeker@example.test' AND status = 'active' LIMIT 1")->fetch()
+    ?: $db->query("SELECT id, email, full_name, role FROM users WHERE role = 'jobseeker' AND status = 'active' LIMIT 1")->fetch();
+$recruiterUser = $db->query("SELECT id, email, full_name, role FROM users WHERE email = 'audit_rec_approved@example.test' AND status = 'active' LIMIT 1")->fetch()
+    ?: $db->query("SELECT id, email, full_name, role FROM users WHERE role = 'recruiter' AND status = 'active' LIMIT 1")->fetch();
+$adminUser = $db->query("SELECT id, email, full_name, role FROM users WHERE email = 'audit_admin@example.test' AND status = 'active' AND two_factor_enabled = 1 AND two_factor_secret IS NOT NULL LIMIT 1")->fetch()
+    ?: $db->query("SELECT id, email, full_name, role FROM users WHERE role = 'admin' AND status = 'active' AND two_factor_enabled = 1 AND two_factor_secret IS NOT NULL LIMIT 1")->fetch();
+
 $tempAdminRoleId = 0;
 if (empty($adminUser)) {
-    $encSec = TwoFactorService::encryptSecret('KFKBAHLKHYWP3TME');
+    $encSec = TwoFactorService::encryptSecret('KFKBAHLKHYWP3TME', 'users.two_factor_secret');
     $tmpEmail = 'test_role_admin_' . bin2hex(random_bytes(3)) . '@local.test';
     $db->prepare("INSERT INTO users (full_name, email, mobile, password_hash, role, status, email_verified, two_factor_enabled, two_factor_secret, session_version) VALUES (?, ?, ?, ?, 'admin', 'active', 1, 1, ?, 1)")
         ->execute(['Temp Role Admin', $tmpEmail, '98876' . random_int(10000, 99999), password_hash('AdminTest#2026!', PASSWORD_BCRYPT), $encSec]);
@@ -159,20 +145,7 @@ if (empty($adminUser)) {
     });
 }
 
-// Fallback to nexhire_db if active DB lacks records
-if (empty($seekerUser) || empty($recruiterUser) || empty($adminUser)) {
-    try {
-        $liveDb = new PDO("mysql:host=127.0.0.1;port=3306;dbname=nexhire_db;charset=utf8mb4", env('DB_USER', 'root'), env('DB_PASS', ''), [
-            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-        ]);
-        if (empty($seekerUser)) $seekerUser = $liveDb->query("SELECT id, email, full_name, role FROM users WHERE role = 'jobseeker' AND status = 'active' LIMIT 1")->fetch();
-        if (empty($recruiterUser)) $recruiterUser = $liveDb->query("SELECT id, email, full_name, role FROM users WHERE role = 'recruiter' AND status = 'active' LIMIT 1")->fetch();
-        if (empty($adminUser)) $adminUser = $liveDb->query("SELECT id, email, full_name, role FROM users WHERE role = 'admin' AND status = 'active' LIMIT 1")->fetch();
-    } catch (\Throwable $e) {}
-}
-
-assertAdminRole(!empty($seekerUser), "Seeker user found in database (#{$seekerUser['id']})");
+assertAdminRole(!empty($seekerUser), "Seeker user found in active test database (#" . ($seekerUser['id'] ?? 0) . ")");
 assertAdminRole(!empty($recruiterUser), "Recruiter user found in database (#{$recruiterUser['id']})");
 assertAdminRole(!empty($adminUser), "Admin user found in database (#{$adminUser['id']})");
 
@@ -199,38 +172,59 @@ $adminJwt = \App\Core\JWTService::generate([
 ], 3600);
 
 // ============================================================
-// 1. Static & Architectural Verification of Role Enforcement
+// 1. Runtime Router & Controller Enforcement Verification
 // ============================================================
-echo "\n--- 1. Static & Architectural Code Verification ---\n";
+echo "\n--- 1. Runtime Router Middleware & Controller Construction ---\n";
 
-// 1.1 Check AdminController constructor enforces ROLE_ADMIN
+// 1.1 Runtime Reflection on composed AdminController class
 $adminRefl = new ReflectionClass(AdminController::class);
 $constructor = $adminRefl->getConstructor();
+$publicAdminMethods = array_values(array_filter(
+    $adminRefl->getMethods(ReflectionMethod::IS_PUBLIC),
+    static fn(ReflectionMethod $m): bool => $m->getDeclaringClass()->getName() === AdminController::class && $m->getName() !== '__construct'
+));
 assertAdminRole($constructor !== null, "AdminController defines explicit constructor");
+assertAdminRole(count($publicAdminMethods) >= 150, "AdminController composes domain action methods via traits (" . count($publicAdminMethods) . " public actions)");
 
-// 1.2 Check all public methods in AdminController and traits call requireRole(ROLE_ADMIN)
-$traitFiles = glob(__DIR__ . '/../../app/Controllers/Admin/*.php');
-$traitFiles[] = __DIR__ . '/../../app/Controllers/AdminController.php';
+// 1.2 Runtime Router route registration audit: execute admin.php against live Router object
+$testRouter = new Router();
+$router = $testRouter;
+require __DIR__ . '/../../app/Config/routes/admin.php';
+$registeredRoutes = $testRouter->getRoutes();
+$adminGetRoutes = [];
+$routesMissingMiddleware = [];
+$totalAdminRoutes = 0;
 
-$unguardedMethods = [];
-foreach ($traitFiles as $tf) {
-    $content = file_get_contents($tf);
-    preg_match_all('/public\s+function\s+([a-zA-Z0-9_]+)\s*\([^)]*\)\s*(?::\s*[^{]+)?\s*\{/i', $content, $m);
-    foreach ($m[1] as $methodName) {
-        if ($methodName === '__construct') continue;
-        // Verify method contains requireRole check
-        $pos = strpos($content, "function {$methodName}");
-        $snippet = substr($content, $pos, 600);
-        if (!str_contains($snippet, 'requireRole')) {
-            $unguardedMethods[] = basename($tf) . "::{$methodName}";
+foreach ($registeredRoutes as $httpMethod => $routes) {
+    foreach ($routes as $route) {
+        $totalAdminRoutes++;
+        $mw = $route['middleware'] ?? [];
+        if (!in_array('auth', $mw, true) || !in_array('role:admin', $mw, true)) {
+            $routesMissingMiddleware[] = "{$httpMethod} {$route['path']}";
+        }
+        if ($httpMethod === 'GET' && str_starts_with($route['path'], '/admin')) {
+            $samplePath = preg_replace('/\{[a-zA-Z0-9_]+\}/', '1', $route['path']);
+            $adminGetRoutes[$samplePath] = $route['name'] ?: $samplePath;
         }
     }
 }
-assertAdminRole(empty($unguardedMethods), "All 248 public admin domain action methods have explicit requireRole() guard", implode(', ', $unguardedMethods));
 
-// 1.3 Check routes/admin.php is wrapped in auth + role:admin middleware
-$adminRoutesContent = file_get_contents(__DIR__ . '/../../app/Config/routes/admin.php');
-assertAdminRole(str_contains($adminRoutesContent, "['middleware' => ['auth', 'role:admin']]"), "routes/admin.php wraps all routes in ['auth', 'role:admin'] group middleware");
+assertAdminRole($totalAdminRoutes >= 100, "Runtime Router registered {$totalAdminRoutes} admin routes");
+assertAdminRole(empty($routesMissingMiddleware), "Every registered admin route enforces ['auth', 'role:admin'] at runtime", implode(', ', $routesMissingMiddleware));
+
+// 1.3 Probe ALL registered GET /admin* routes over live HTTP as jobseeker -> must deny with 403
+$unprotectedLiveGet = [];
+foreach ($adminGetRoutes as $livePath => $routeName) {
+    $res = curlAdmin($livePath, 'GET', [], ["Authorization: Bearer {$seekerJwt}"]);
+    if ($res['code'] !== 403) {
+        $unprotectedLiveGet[] = "{$livePath} (HTTP {$res['code']})";
+    }
+}
+assertAdminRole(
+    empty($unprotectedLiveGet),
+    "All " . count($adminGetRoutes) . " registered GET /admin* routes reject jobseeker over live HTTP with HTTP 403",
+    implode(', ', array_slice($unprotectedLiveGet, 0, 8))
+);
 
 // ============================================================
 // 2. Unauthenticated Visitor (Guest) Access Verification

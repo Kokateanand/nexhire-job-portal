@@ -14,15 +14,16 @@ service-account.json
 
 # Writable runtime state, logs, caches, sessions, and backups
 writable/*
-!writable/.htaccess
-!writable/index.html
+writable/**/*
+!writable/**/
+!writable/**/.htaccess
+!writable/**/index.html
 
 # Uploaded user files (keep only Apache .htaccess guards)
 public/uploads/*
-!public/uploads/.htaccess
-!public/uploads/*/
-public/uploads/*/*
-!public/uploads/*/.htaccess
+public/uploads/**/*
+!public/uploads/**/
+!public/uploads/**/.htaccess
 
 # Dependencies & package artifacts
 /vendor/
@@ -32,6 +33,7 @@ node_modules/
 
 # Generated build, deploy, test, and QA artifacts
 hostinger_live/
+production_release/
 deploy_output/
 playwright-report/
 test-results/

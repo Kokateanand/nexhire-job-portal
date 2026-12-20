@@ -1037,9 +1037,9 @@ try {
     }
     if (!empty($createdUserIds)) {
         $inU = implode(',', array_map('intval', $createdUserIds));
-        $db->exec("DELETE FROM payments WHERE user_id IN ({$inU})");
-        $db->exec("DELETE FROM user_subscriptions WHERE user_id IN ({$inU})");
         $db->exec("DELETE FROM ad_bookings WHERE user_id IN ({$inU})");
+        $db->exec("DELETE FROM user_subscriptions WHERE user_id IN ({$inU})");
+        $db->exec("DELETE FROM payments WHERE user_id IN ({$inU})");
         $db->exec("DELETE FROM credit_transactions WHERE user_id IN ({$inU})");
         $db->exec("DELETE FROM credit_wallets WHERE user_id IN ({$inU})");
         $db->exec("DELETE FROM notifications WHERE user_id IN ({$inU})");

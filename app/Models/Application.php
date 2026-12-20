@@ -220,7 +220,7 @@ class Application extends Model {
              JOIN jobs j ON a.job_id = j.id
              JOIN users u ON a.jobseeker_id = u.id
              LEFT JOIN companies c ON j.company_id = c.id
-             WHERE a.id = :aid",
+             WHERE a.id = :aid AND a.deleted_at IS NULL",
             ['aid' => $appId]
         );
         
@@ -335,7 +335,7 @@ class Application extends Model {
      * Count how many applications by a candidate still reference a specific resume path.
      */
     public function countBySeekerResume(int $seekerId, string $resumePath): int {
-        $stmt = $this->db->prepare("SELECT COUNT(*) FROM job_applications WHERE jobseeker_id = ? AND resume_path = ?");
+        $stmt = $this->db->prepare("SELECT COUNT(*) FROM job_applications WHERE jobseeker_id = ? AND resume_path = ? AND deleted_at IS NULL");
         $stmt->execute([$seekerId, $resumePath]);
         return (int)$stmt->fetchColumn();
     }
@@ -344,7 +344,7 @@ class Application extends Model {
      * Fetch a single application row verified to belong to the specified jobseeker.
      */
     public function findOwnedBySeeker(int $appId, int $seekerId): ?array {
-        $stmt = $this->db->prepare("SELECT * FROM job_applications WHERE id = ? AND jobseeker_id = ? LIMIT 1");
+        $stmt = $this->db->prepare("SELECT * FROM job_applications WHERE id = ? AND jobseeker_id = ? AND deleted_at IS NULL LIMIT 1");
         $stmt->execute([$appId, $seekerId]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
         return $row ?: null;
@@ -354,7 +354,7 @@ class Application extends Model {
      * Persist the proof-of-submission screenshot path for an application.
      */
     public function updateSubmissionScreenshot(int $appId, string $path): bool {
-        $stmt = $this->db->prepare("UPDATE job_applications SET submission_screenshot_path = ? WHERE id = ?");
+        $stmt = $this->db->prepare("UPDATE job_applications SET submission_screenshot_path = ? WHERE id = ? AND deleted_at IS NULL");
         return $stmt->execute([$path, $appId]);
     }
 
@@ -370,7 +370,7 @@ class Application extends Model {
             return [];
         }
         $placeholders = implode(',', array_fill(0, count($cleanIds), '?'));
-        $stmt = $this->db->prepare("SELECT job_id FROM job_applications WHERE jobseeker_id = ? AND job_id IN ({$placeholders})");
+        $stmt = $this->db->prepare("SELECT job_id FROM job_applications WHERE jobseeker_id = ? AND deleted_at IS NULL AND job_id IN ({$placeholders})");
         $stmt->execute(array_merge([$seekerId], $cleanIds));
         return $stmt->fetchAll(PDO::FETCH_COLUMN);
     }

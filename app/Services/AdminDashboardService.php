@@ -83,12 +83,12 @@ class AdminDashboardService {
 
         // 5. Total applications count (scoped if company-restricted, otherwise cached 60s)
         if (!empty($scope['company_id'])) {
-            $appStmt = $db->prepare("SELECT COUNT(ja.id) FROM job_applications ja JOIN jobs j ON ja.job_id = j.id WHERE j.company_id = ?");
+            $appStmt = $db->prepare("SELECT COUNT(ja.id) FROM job_applications ja JOIN jobs j ON ja.job_id = j.id WHERE j.company_id = ? AND ja.deleted_at IS NULL AND j.deleted_at IS NULL");
             $appStmt->execute([$scope['company_id']]);
             $totalApps = (int)$appStmt->fetchColumn();
         } else {
             $totalApps = (int)Cache::remember('admin_total_applications_count', 60, static function () use ($db): int {
-                return (int)$db->query("SELECT COUNT(*) FROM job_applications")->fetchColumn();
+                return (int)$db->query("SELECT COUNT(*) FROM job_applications WHERE deleted_at IS NULL")->fetchColumn();
             });
         }
 
@@ -98,7 +98,7 @@ class AdminDashboardService {
                 'grossRevenue'   => (float)$db->query("SELECT COALESCE(SUM(amount), 0.00) FROM payments WHERE status IN ('paid', 'success', 'refunded', 'refund_pending', 'refund_failed')")->fetchColumn(),
                 'totalHires'     => (int)$db->query("SELECT COUNT(*) FROM hiring_records WHERE status IN ('hired', 'joined')")->fetchColumn(),
                 'openFraudCount' => (int)$db->query("SELECT COUNT(*) FROM fraud_reports WHERE status = 'open'")->fetchColumn(),
-                'pendingKycCount'=> (int)$db->query("SELECT COUNT(*) FROM companies WHERE is_verified = 0")->fetchColumn(),
+                'pendingKycCount'=> (int)$db->query("SELECT COUNT(*) FROM companies WHERE is_verified = 0 AND deleted_at IS NULL")->fetchColumn(),
             ];
         });
 

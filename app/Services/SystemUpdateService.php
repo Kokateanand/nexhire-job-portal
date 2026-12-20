@@ -1553,28 +1553,14 @@ class SystemUpdateService {
     }
 
     private function ensureSystemUpdatesSchema(PDO $db): void {
-        $db->exec("CREATE TABLE IF NOT EXISTS `system_updates` (
-            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
-            `admin_user_id` INT UNSIGNED NULL,
-            `admin_email` VARCHAR(255) NULL,
-            `version` VARCHAR(50) NOT NULL,
-            `from_version` VARCHAR(50) NULL,
-            `to_version` VARCHAR(50) NULL,
-            `description` TEXT NULL,
-            `package_filename` VARCHAR(255) NULL,
-            `package_sha256` CHAR(64) NULL,
-            `db_backup_file` VARCHAR(255) NULL,
-            `file_backup_zip` VARCHAR(255) NULL,
-            `files_count` INT UNSIGNED NOT NULL DEFAULT 0,
-            `migrations_run_json` TEXT NULL,
-            `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP(),
-            `status` ENUM('in_progress','success','failed','rolled_back','rollback_failed') NOT NULL DEFAULT 'success',
-            `result` VARCHAR(50) NULL,
-            `error_log` TEXT NULL,
-            `rolled_back_at` DATETIME NULL,
-            `rolled_back_by` INT UNSIGNED NULL,
-            PRIMARY KEY (`id`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+        $stmt = $db->query("SHOW TABLES LIKE 'system_updates'");
+        $exists = (bool)($stmt && $stmt->fetchColumn());
+        if ($stmt) {
+            $stmt->closeCursor();
+        }
+        if (!$exists) {
+            throw new \RuntimeException('Missing system_updates table. Run pending database migrations before applying updates.');
+        }
     }
 
     private function insertInitialUpdateRow(

@@ -9,36 +9,34 @@ trait AdminMaintenanceTrait {
         $this->requireRole(ROLE_ADMIN);
         if (!AdminScopeService::assertModuleAccess('maintenance') && !AdminScopeService::assertModuleAccess('system')) return;
         
-        // Ensure migrations table exists and fetch completed ones
+        // Fetch completed migrations (tables managed by migrations; read-only check on GET view)
         $db = getDB();
-        
+
         // Trigger dynamic menus deduplication safeguard
         $this->deduplicateMenusTable($db);
         try {
-            $db->exec("CREATE TABLE IF NOT EXISTS migration_history (
-                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-                migration VARCHAR(255) NOT NULL UNIQUE,
-                batch INT UNSIGNED NOT NULL DEFAULT 1,
-                executed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-            $db->exec("CREATE TABLE IF NOT EXISTS migrations (
-                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-                migration VARCHAR(255) NOT NULL UNIQUE,
-                batch INT UNSIGNED NOT NULL DEFAULT 1,
-                executed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-            $completedRows = $db->query("SELECT migration FROM migration_history UNION SELECT migration FROM migrations")->fetchAll(PDO::FETCH_COLUMN) ?: [];
+            $hasHist = (bool)$db->query("SHOW TABLES LIKE 'migration_history'")->fetchColumn();
+            $hasLeg = (bool)$db->query("SHOW TABLES LIKE 'migrations'")->fetchColumn();
+            $completedRows = [];
+            if ($hasHist && $hasLeg) {
+                $completedRows = $db->query("SELECT migration FROM migration_history UNION SELECT migration FROM migrations")->fetchAll(PDO::FETCH_COLUMN) ?: [];
+            } elseif ($hasHist) {
+                $completedRows = $db->query("SELECT migration FROM migration_history")->fetchAll(PDO::FETCH_COLUMN) ?: [];
+            } elseif ($hasLeg) {
+                $completedRows = $db->query("SELECT migration FROM migrations")->fetchAll(PDO::FETCH_COLUMN) ?: [];
+            }
             $completed = array_map(fn($m) => BackupManager::canonicalMigrationName((string)$m), $completedRows);
         } catch (Exception $e) {
             \App\Core\ErrorHandler::logWarningThrowable($e, 'AdminMaintenanceTrait::maintenance migration history lookup failed');
             $completed = [];
         }
-        
-        // Ensure system_updates table exists and fetch history
-        $this->ensureSystemUpdatesTable($db);
+
+        // Fetch system_updates history if table is migrated
         $updatesHistory = [];
         try {
-            $updatesHistory = $db->query("SELECT id, version, description, error_log, status, updated_at FROM system_updates ORDER BY updated_at DESC")->fetchAll() ?: [];
+            if ($this->ensureSystemUpdatesTable($db)) {
+                $updatesHistory = $db->query("SELECT id, version, description, error_log, status, updated_at FROM system_updates ORDER BY updated_at DESC")->fetchAll() ?: [];
+            }
         } catch (Exception $e) {
             \App\Core\ErrorHandler::logWarningThrowable($e, 'AdminMaintenanceTrait::maintenance system_updates lookup failed');
             $updatesHistory = [];
@@ -819,33 +817,19 @@ trait AdminMaintenanceTrait {
     }
 
     /**
-     * Ensure system_updates table exists with audit & rollback tracking columns
+     * Check whether system_updates table exists (schema managed via database/migrations).
      */
-    private function ensureSystemUpdatesTable(\PDO $db): void {
+    private function ensureSystemUpdatesTable(\PDO $db): bool {
         try {
-            $db->exec("CREATE TABLE IF NOT EXISTS system_updates (
-                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-                admin_user_id INT UNSIGNED NULL,
-                admin_email VARCHAR(255) NULL,
-                version VARCHAR(50) NOT NULL,
-                from_version VARCHAR(50) NULL,
-                to_version VARCHAR(50) NULL,
-                description TEXT NULL,
-                package_filename VARCHAR(255) NULL,
-                package_sha256 CHAR(64) NULL,
-                db_backup_file VARCHAR(255) NULL,
-                file_backup_zip VARCHAR(255) NULL,
-                files_count INT UNSIGNED NOT NULL DEFAULT 0,
-                migrations_run_json TEXT NULL,
-                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                status ENUM('in_progress','success','failed','rolled_back','rollback_failed') NOT NULL DEFAULT 'success',
-                result VARCHAR(50) NULL,
-                error_log TEXT NULL,
-                rolled_back_at DATETIME NULL,
-                rolled_back_by INT UNSIGNED NULL
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+            $stmt = $db->query("SHOW TABLES LIKE 'system_updates'");
+            $exists = (bool)($stmt && $stmt->fetchColumn());
+            if ($stmt) {
+                $stmt->closeCursor();
+            }
+            return $exists;
         } catch (\Exception $e) {
             error_log('[AdminMaintenanceTrait] ensureSystemUpdatesTable non-fatal error: ' . $e->getMessage());
+            return false;
         }
     }
 
@@ -1569,12 +1553,14 @@ trait AdminMaintenanceTrait {
         $backups = BackupManager::listBackups();
 
         $db = getDB();
-        $this->ensureSystemUpdatesTable($db);
-        $updateHistory = $db->query("SELECT id, admin_user_id, admin_email, version, from_version, to_version, description, package_filename, status, result, error_log, updated_at, rolled_back_at FROM system_updates ORDER BY id DESC LIMIT 30")->fetchAll() ?: [];
+        $hasSysUpdates = $this->ensureSystemUpdatesTable($db);
+        $updateHistory = $hasSysUpdates
+            ? ($db->query("SELECT id, admin_user_id, admin_email, version, from_version, to_version, description, package_filename, status, result, error_log, updated_at, rolled_back_at FROM system_updates ORDER BY id DESC LIMIT 30")->fetchAll() ?: [])
+            : [];
 
-        $rollbackableRow = $db->query(
+        $rollbackableRow = $hasSysUpdates ? ($db->query(
             "SELECT id, from_version, to_version, version, updated_at FROM system_updates WHERE status = 'success' AND COALESCE(file_backup_zip, '') != '' AND COALESCE(db_backup_file, '') != '' ORDER BY id DESC LIMIT 1"
-        )->fetch(PDO::FETCH_ASSOC) ?: null;
+        )->fetch(PDO::FETCH_ASSOC) ?: null) : null;
 
         $serviceMaxBytes = $updater->getMaxPackageBytes();
         $iniUploadBytes = $this->parseIniByteSize((string)ini_get('upload_max_filesize'));

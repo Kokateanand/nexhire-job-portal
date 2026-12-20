@@ -17,12 +17,28 @@ function runRlsMigration(): void {
     echo "  Executing Migration: Row-Level Security (RLS) Registry\n";
     echo "========================================================\n";
 
-    // 1. Run on main live database (nexhire_db)
+    // 1. Ensure rls_policies table exists and sync on active database
     $dbLive = getDB();
+    $dbLive->exec("
+        CREATE TABLE IF NOT EXISTS `rls_policies` (
+            `table_name` VARCHAR(64) NOT NULL PRIMARY KEY,
+            `rls_enabled` TINYINT(1) NOT NULL DEFAULT 1,
+            `read_policy` TEXT NOT NULL,
+            `write_policy` TEXT NOT NULL,
+            `owner_column` VARCHAR(64) DEFAULT NULL,
+            `tenant_column` VARCHAR(64) DEFAULT NULL,
+            `public_read` TINYINT(1) NOT NULL DEFAULT 0,
+            `access_roles` VARCHAR(255) NOT NULL,
+            `write_roles` VARCHAR(255) NOT NULL,
+            `enforcement_mode` ENUM('strict', 'audit') NOT NULL DEFAULT 'strict',
+            `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    ");
     $countLive = RowLevelSecurity::initDatabaseRegistry($dbLive);
-    echo "  [OK] nexhire_db: Row-Level Security enabled on {$countLive} tables.\n";
+    echo "  [OK] Active DB: Row-Level Security enabled on {$countLive} tables.\n";
 
-    // Record migration in migration_history and legacy migrations for nexhire_db
+    // Record migration in migration_history and legacy migrations
     $stmtLive = $dbLive->prepare("
         INSERT IGNORE INTO migration_history (migration, executed_at) 
         VALUES ('migrate_row_level_security', NOW())
@@ -33,35 +49,6 @@ function runRlsMigration(): void {
         VALUES ('migrate_row_level_security', NOW(), 1)
     ");
     $stmtLiveLegacy->execute();
-
-    // 2. Run on local testing database only (never connect as root in production)
-    $isProd = defined('APP_ENV') && in_array(strtolower((string)APP_ENV), ['production', 'prod', 'live'], true);
-    $testDbUser = defined('DB_MIGRATION_USER') ? DB_MIGRATION_USER : (defined('DB_USER') ? DB_USER : ($isProd ? '' : 'root'));
-    $testDbPass = defined('DB_MIGRATION_PASS') ? DB_MIGRATION_PASS : (defined('DB_PASS') ? DB_PASS : '');
-    if (!$isProd && $testDbUser !== '') {
-        try {
-            $dbHost = defined('DB_HOST') ? DB_HOST : '127.0.0.1';
-            $dbTest = new PDO("mysql:host={$dbHost};dbname=nexhire_testing;charset=utf8mb4", $testDbUser, $testDbPass, [
-                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC
-            ]);
-            $countTest = RowLevelSecurity::initDatabaseRegistry($dbTest);
-            echo "  [OK] nexhire_testing: Row-Level Security enabled on {$countTest} tables.\n";
-
-            $stmtTest = $dbTest->prepare("
-                INSERT IGNORE INTO migration_history (migration, executed_at) 
-                VALUES ('migrate_row_level_security', NOW())
-            ");
-            $stmtTest->execute();
-            $stmtTestLegacy = $dbTest->prepare("
-                INSERT IGNORE INTO migrations (migration, executed_at, batch) 
-                VALUES ('migrate_row_level_security', NOW(), 1)
-            ");
-            $stmtTestLegacy->execute();
-        } catch (\Throwable $e) {
-            echo "  [WARN] nexhire_testing initialization notice: " . $e->getMessage() . "\n";
-        }
-    }
 
     echo "\nRow-Level Security migration successfully completed!\n";
 }

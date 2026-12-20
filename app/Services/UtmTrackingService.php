@@ -199,7 +199,9 @@ class UtmTrackingService {
         }
 
         try {
-            self::ensureTable();
+            if (!self::tableExists()) {
+                return false;
+            }
             $db = getDB();
             $stmt = $db->prepare("
                 INSERT INTO utm_conversions (
@@ -237,42 +239,25 @@ class UtmTrackingService {
     }
 
     /**
-     * Ensure utm_conversions table exists
+     * Check whether utm_conversions table exists (schema managed by migrations).
      */
-    private static function ensureTable(): void {
-        static $checked = false;
-        if ($checked) return;
-        $checked = true;
-
+    private static function tableExists(): bool {
+        static $hasTable = null;
+        if ($hasTable !== null) {
+            return $hasTable;
+        }
         try {
             $db = getDB();
-            $db->exec("
-                CREATE TABLE IF NOT EXISTS utm_conversions (
-                    id BIGINT AUTO_INCREMENT PRIMARY KEY,
-                    session_id VARCHAR(128) NOT NULL,
-                    user_id INT NULL,
-                    event_type VARCHAR(64) NOT NULL,
-                    reference_id VARCHAR(128) NULL,
-                    utm_source VARCHAR(100) NULL,
-                    utm_medium VARCHAR(100) NULL,
-                    utm_campaign VARCHAR(150) NULL,
-                    utm_term VARCHAR(150) NULL,
-                    utm_content VARCHAR(150) NULL,
-                    click_id VARCHAR(150) NULL,
-                    landing_url VARCHAR(500) NULL,
-                    referrer_url VARCHAR(500) NULL,
-                    ip_address VARCHAR(45) NULL,
-                    user_agent VARCHAR(255) NULL,
-                    created_at DATETIME NOT NULL,
-                    INDEX idx_utm_source (utm_source),
-                    INDEX idx_utm_campaign (utm_campaign),
-                    INDEX idx_event_type (event_type),
-                    INDEX idx_user_id (user_id),
-                    INDEX idx_created_at (created_at)
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-            ");
+            $stmt = $db->query("SHOW TABLES LIKE 'utm_conversions'");
+            $hasTable = (bool)($stmt && $stmt->fetchColumn());
+            if ($stmt) {
+                $stmt->closeCursor();
+            }
+            return $hasTable;
         } catch (\Throwable $e) {
-            error_log("[UtmTrackingService] Ensure table error: " . $e->getMessage());
+            error_log("[UtmTrackingService] Table check error: " . $e->getMessage());
+            $hasTable = false;
+            return false;
         }
     }
 

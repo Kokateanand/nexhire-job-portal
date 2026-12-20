@@ -415,23 +415,15 @@ class RowLevelSecurity
             return 0;
         }
 
-        // 1. Create rls_policies table if it does not exist
-        $db->exec("
-            CREATE TABLE IF NOT EXISTS `rls_policies` (
-                `table_name` VARCHAR(64) NOT NULL PRIMARY KEY,
-                `rls_enabled` TINYINT(1) NOT NULL DEFAULT 1,
-                `read_policy` TEXT NOT NULL,
-                `write_policy` TEXT NOT NULL,
-                `owner_column` VARCHAR(64) DEFAULT NULL,
-                `tenant_column` VARCHAR(64) DEFAULT NULL,
-                `public_read` TINYINT(1) NOT NULL DEFAULT 0,
-                `access_roles` VARCHAR(255) NOT NULL,
-                `write_roles` VARCHAR(255) NOT NULL,
-                `enforcement_mode` ENUM('strict', 'audit') NOT NULL DEFAULT 'strict',
-                `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-        ");
+        // Verify rls_policies table exists (DDL lives in database/migrations)
+        $chk = $db->query("SHOW TABLES LIKE 'rls_policies'");
+        $exists = (bool)($chk && $chk->fetchColumn());
+        if ($chk) {
+            $chk->closeCursor();
+        }
+        if (!$exists) {
+            throw new \RuntimeException('Missing rls_policies table. Run database migrations first.');
+        }
 
         // 2. Fetch all defined policies and upsert them
         $policies = self::getAllPolicies();

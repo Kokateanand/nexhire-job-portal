@@ -1,22 +1,26 @@
-# NexHire — Enterprise Job Portal & Talent Acquisition Platform
+# NexHire — Job Portal & Talent Acquisition Platform
 
-NexHire is an enterprise-grade job marketplace, recruitment lifecycle platform, and AI-powered career hub built with PHP 8.3 MVC, MariaDB, and modern accessible frontend technologies.
+NexHire is a job marketplace, recruitment lifecycle platform, and career hub built with PHP 8.2+ MVC, MySQL / MariaDB (PDO prepared statements), and vanilla HTML5, CSS3, and ES6+ JavaScript, packaged for Hostinger Shared Hosting.
+
+- **Private Repository:** `https://github.com/Kokateanand/nexhire-job-portal`
+- **Composer Package:** `nexhire/job-portal` (`composer.json`)
 
 ---
 
 ## 📁 Project Directory Structure
 
 ```text
-aajobportal/
+nexhire-job-portal/
+├── .github/workflows/          # CI, Gitleaks secret scan & Hostinger FTPS deploy workflows
 ├── app/                        # Application source code
-│   ├── Config/                 # Route tables, environment & DB configs
-│   ├── Contracts/              # PHP Interfaces & contracts
+│   ├── Config/                 # Route tables, canonical install_schema.php, env & DB configs
+│   ├── Contracts/              # PHP interfaces & contracts
 │   ├── Controllers/            # Route controllers (Auth, Jobs, Recruiter, Admin, etc.)
-│   ├── Core/                   # Framework core (Router, Model, Controller, Session, CSRF, Env, StateManager)
+│   ├── Core/                   # Framework core (Router, Model, Controller, Session, CSRF, Cache, Env)
 │   ├── Middleware/             # Request filters & authentication guards
 │   ├── Models/                 # Database entity models
 │   ├── Services/               # Business services (AI, Payment, Email, Scrapers, UTM)
-│   └── Views/                  # Blade-like PHP view templates & shared partials
+│   └── Views/                  # PHP view templates & shared partials
 │       ├── admin/              # Admin dashboard & management interfaces
 │       ├── auth/               # Login, registration, 2FA, & password reset
 │       ├── components/         # Modular reusable UI components (stat-card, alert, modal, etc.)
@@ -29,11 +33,12 @@ aajobportal/
 │   ├── admin_recovery.php      # Break-glass admin password/2FA/captcha recovery CLI
 │   ├── cron_backup.php         # Locked CLI backup worker
 │   └── cron_scheduled_imports.php # Scheduled Data Exchange import runner
-├── database/                   # Database schemas, migrations, & seeders
+├── cron/                       # Local/manual cron utilities (seo_audit.php; excluded from deploy ZIP)
+├── database/                   # Database schemas & incremental migrations
 │   ├── migrations/             # Incremental migration scripts (91 PHP + 3 SQL)
 │   ├── hostinger_ready_database.sql # Canonical install schema (125 tables, baseline seeds, migrations)
 │   └── schema.sql              # Development DDL reference (125 tables)
-├── docs/                       # Comprehensive technical documentation & runbooks
+├── docs/                       # Technical documentation & runbooks
 │   ├── architecture/           # Complete architecture maps & system specifications
 │   ├── audits/                 # Security, performance, database, & code audits
 │   ├── deployment/             # Hostinger production runbooks & rollback guides
@@ -41,45 +46,53 @@ aajobportal/
 │   ├── seo/                    # Sitemaps & search engine architecture specs
 │   ├── testing/                # Quality assurance plans & test scorecard archives
 │   └── README.md               # Master documentation index & table of contents
-├── hostinger_live/             # Clean extracted mirror matching nexhire_deploy.zip (build_hostinger_zip.php)
 ├── public/                     # Web server document root (publicly accessible)
 │   ├── css/                    # Modular & minified stylesheets (critical.min.css, style.min.css, etc.)
 │   ├── js/                     # Client scripts (app.min.js, csp-delegated.min.js, modules/)
-│   ├── uploads/                # Uploaded avatars/logos/resumes (.htaccess guards only in deploy ZIP)
+│   ├── uploads/                # Uploaded avatars/logos/resumes (.htaccess guards only in Git & deploy ZIP)
 │   ├── .htaccess               # Apache rewrite, compression, cache & security headers
 │   └── index.php               # Front controller entrypoint (/sitemap.xml, /robots.txt, /llms.txt dynamic)
-├── qa-report/                  # QA audit, hardening, speed & refactoring reports
-├── scratch/                    # Local one-off verification scripts (excluded from deploy ZIP)
+├── scripts/                    # Schema builder, update packager, key rotation & gitleaks hook scripts
+├── storage/                    # Sample/import storage fixtures
 ├── tests/                      # Automated test suites
-│   ├── a11y/                   # WCAG 2.1 AA accessibility tests
+│   ├── a11y/                   # WCAG 2.1 AA accessibility tests (local Playwright)
 │   ├── backend/                # Integration & security E2E suites
-│   ├── Feature/                # PHPUnit smoke workflows (SmokeWorkflowsTest)
+│   ├── Feature/                # PHPUnit smoke & dangerous-paths integration tests
+│   ├── Support/                # Self-contained test bootstrap & throwaway DB helpers
 │   ├── Unit/                   # PHPUnit framework & service unit tests
-│   └── visual/                 # Visual regression tests
-├── writable/                   # Runtime file storage (logs, cache, sessions, backups, private uploads)
+│   ├── visual/                 # Visual regression tests (local Playwright)
+│   └── run_ci_all.php          # Self-contained CI runner (lint, phpstan, unit, backend)
+├── writable/                   # Runtime file storage (.htaccess & index.html guards tracked; runtime contents ignored)
 │   ├── backups/                # Encrypted database & archive backups
 │   ├── cache/                  # File-based cache & cron schedules
 │   └── logs/                   # Application error & audit logs
 ├── .env.example                # Sample environment configuration
-├── .gitignore                  # Git ignore rules
+├── .gitignore                  # Git ignore rules (excludes .env*, .keys/, vendor/, hostinger_live/, *.zip, etc.)
+├── .gitleaks.toml              # Gitleaks secret detection config
 ├── .htaccess                   # Root security & directory access restriction
 ├── build_hostinger_zip.php     # Production packaging script (generates nexhire_deploy.zip + hostinger_live/)
-├── composer.json               # PHP Composer package definitions
+├── composer.json               # PHP Composer package definitions & test scripts
 ├── cron_hostinger.php          # Unified cron entrypoint for Hostinger scheduled jobs
-├── package.json                # Local frontend testing dependencies
+├── package.json                # Local frontend testing dependencies (Playwright / axe-core; not deployed)
 ├── phpstan.neon                # PHPStan static analysis config (Level 5)
 ├── phpunit.xml                 # PHPUnit test runner configuration
 ├── playwright.config.ts        # Playwright E2E configuration
 ├── README.md                   # This file
-└── run_all_tests.php           # Unified backend test suite runner
+└── run_all_tests.php           # Legacy backend test suite runner
 ```
+
+> Local build and report folders (`hostinger_live/`, `nexhire_deploy.zip`, `qa-report/`, `scratch/`, `vendor/`, `node_modules/`, `.env*`, `.keys/`) are excluded from Git by `.gitignore`.
 
 ---
 
 ## 🚀 Quick Start Guide
 
-### 1. Prerequisites
-- **PHP:** 8.2 or 8.3+ with `pdo_mysql`, `curl`, `mbstring`, `openssl`, `fileinfo`, `zip`, `gd`
+### 1. Clone & Prerequisites
+```bash
+git clone https://github.com/Kokateanand/nexhire-job-portal.git
+cd nexhire-job-portal
+```
+- **PHP:** 8.2 or 8.3+ with `pdo_mysql`, `curl`, `mbstring`, `openssl`, `fileinfo`, `zip`, `gd`, `sodium`
 - **Database:** MariaDB 10.4+ or MySQL 8.0+
 - **Composer:** Required for PHP dependencies (`vendor/`)
 - *(Optional local QA only — not required on Hostinger production runtime):* Node.js v18+ / Playwright (`playwright.config.ts`) for local browser E2E checks
@@ -174,30 +187,45 @@ Individual CLI workers can also be run manually:
 
 ---
 
+## 🔄 GitHub Actions CI & Deployment
+
+Three workflows live under `.github/workflows/`:
+- [`.github/workflows/ci.yml`](.github/workflows/ci.yml) — `"NexHire CI & Security Checks"`: PHP 8.2 syntax lint, Gitleaks secret scan, PHPStan Level 5, PHPUnit (`Unit,Feature`), and self-contained backend HTTP/DB tests.
+- [`.github/workflows/gitleaks.yml`](.github/workflows/gitleaks.yml) — `"Gitleaks Secret Scanner"`: full-history secret detection against `.gitleaks.toml`.
+- [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) — `"Deploy to Hostinger Production"`: runs after `"NexHire CI & Security Checks"` succeeds on `main`, packages `nexhire_deploy.zip` via `php build_hostinger_zip.php`, audits exclusions, and syncs via FTPS.
+
+Required **GitHub Repository Secrets** (**Settings -> Secrets and variables -> Actions**) for FTPS deployment:
+- `HOSTINGER_FTP_HOST`
+- `HOSTINGER_FTP_USER`
+- `HOSTINGER_FTP_PASS`
+
+---
+
 ## 🧪 Testing & Static Analysis
 
-Run the PHPUnit smoke/unit suites, PHPStan static analysis, and backend integration tests locally (`nexhire_testing` DB):
+Run the self-contained CI stages, PHPUnit suites, PHPStan static analysis, and backend integration tests locally:
 
 ```bash
-# 1. PHP syntax check
-php -l public/index.php
+# 1. Composer scripts (defined in composer.json)
+composer lint
+composer phpstan
+composer test:unit
+composer test          # runs php tests/run_ci_all.php --throwaway
 
-# 2. PHPUnit Unit & Feature smoke tests (requires PHP 8.2+ & testing DB)
+# 2. Direct PHPStan & PHPUnit commands
+php vendor/bin/phpstan analyse -c phpstan.neon --memory-limit=1G --no-progress
 php vendor/bin/phpunit --configuration phpunit.xml --testsuite Unit,Feature
 
-# 3. PHPStan Level 5 static analysis
-php vendor/bin/phpstan analyse -c phpstan.neon --memory-limit=1G --no-progress
-
-# 4. Targeted backend security & functional suites
+# 3. Targeted backend security & functional suites
 php tests/backend/test_csrf_protection.php
 php tests/backend/test_production_debug_mode_disabled.php
 php tests/backend/test_production_error_handling.php
 
-# 5. Build & audit clean Hostinger package
+# 4. Build & audit clean Hostinger package
 php build_hostinger_zip.php
 ```
 
-See `qa-report/FINAL-REPORT.md` for full evidence-backed QA audit status and measured pass/fail counts.
+See [`docs/audits/FINAL_SECURITY_AUDIT.md`](docs/audits/FINAL_SECURITY_AUDIT.md) and [`docs/testing/TESTING_STRATEGY.md`](docs/testing/TESTING_STRATEGY.md) for security and test documentation.
 
 ---
 

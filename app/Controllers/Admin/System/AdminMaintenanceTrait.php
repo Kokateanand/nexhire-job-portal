@@ -1423,9 +1423,26 @@ trait AdminMaintenanceTrait {
             error_log('[AdminMaintenanceTrait] Invalid password hash check failed: ' . $e->getMessage());
         }
 
-        // 1c. Flag active legacy/demo emails or weak default passphrases imported from local dev copies
+        // 1c. Flag active legacy/demo-style emails or weak default passphrases imported from local dev copies
         try {
-            $demoStmt = getDB()->query("SELECT id, email, role, password_hash FROM users WHERE status != 'deleted' AND (LOWER(email) IN ('admin@nexhire.com', 'recruiter@nexhire.com', 'seeker@nexhire.com') OR role = 'admin') LIMIT 25");
+            $demoStmt = getDB()->query("
+                SELECT id, email, role, password_hash
+                FROM users
+                WHERE status != 'deleted'
+                  AND deleted_at IS NULL
+                  AND (
+                      LOWER(email) IN (
+                          'admin@nexhire.com', 'recruiter@nexhire.com', 'seeker@nexhire.com',
+                          'demo@nexhire.com', 'demo@example.com',
+                          'admin@demo.com', 'recruiter@demo.com', 'seeker@demo.com'
+                      )
+                      OR LOWER(email) LIKE 'demo%@%'
+                      OR LOWER(email) LIKE '%@nexhire.local'
+                      OR LOWER(email) LIKE '%@demo.local'
+                      OR role = 'admin'
+                  )
+                LIMIT 25
+            ");
             $demoRows = $demoStmt->fetchAll(PDO::FETCH_ASSOC);
             $demoSigParts = [];
             foreach ($demoRows as $dr) {
@@ -1434,12 +1451,20 @@ trait AdminMaintenanceTrait {
             $demoScanCacheKey = 'security_demo_scan_' . sha1(implode('|', $demoSigParts));
             $runWeakScan = static function () use ($demoRows): array {
                 $matches = [];
+                $legacyEmails = [
+                    'admin@nexhire.com', 'recruiter@nexhire.com', 'seeker@nexhire.com',
+                    'demo@nexhire.com', 'demo@example.com',
+                    'admin@demo.com', 'recruiter@demo.com', 'seeker@demo.com',
+                ];
                 foreach ($demoRows as $uRow) {
                     $em = strtolower((string)($uRow['email'] ?? ''));
-                    $isLegacyDemoEmail = in_array($em, ['admin@nexhire.com', 'recruiter@nexhire.com', 'seeker@nexhire.com'], true);
+                    $isLegacyDemoEmail = in_array($em, $legacyEmails, true)
+                        || str_starts_with($em, 'demo')
+                        || str_ends_with($em, '@nexhire.local')
+                        || str_ends_with($em, '@demo.local');
                     $pwCandidates = $isLegacyDemoEmail
-                        ? ['admin123', 'recruiter123', 'seeker123', 'Admin@123', 'password']
-                        : ['admin123', 'Admin@123', 'password'];
+                        ? ['admin123', 'recruiter123', 'seeker123', 'demo123', 'Admin@123', 'password', '123456', '12345678']
+                        : ['admin123', 'demo123', 'Admin@123', 'password', '123456', '12345678'];
                     $matchedWeak = false;
                     foreach ($pwCandidates as $wp) {
                         if (!empty($uRow['password_hash']) && password_verify($wp, (string)$uRow['password_hash'])) {

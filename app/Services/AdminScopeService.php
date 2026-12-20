@@ -390,7 +390,7 @@ class AdminScopeService {
     }
 
     /**
-     * Detect active/non-deleted legacy demo email accounts (never exposes passwords).
+     * Detect active/non-deleted legacy or demo-style email accounts (never exposes passwords).
      *
      * @return array{title: string, message: string, emails: array<int, string>}|null
      */
@@ -398,7 +398,23 @@ class AdminScopeService {
         $fetch = static function (): array {
             try {
                 $db = getDB();
-                $stmt = $db->query("SELECT LOWER(email) FROM users WHERE status != 'deleted' AND LOWER(email) IN ('admin@nexhire.com', 'recruiter@nexhire.com', 'seeker@nexhire.com') ORDER BY id ASC");
+                $stmt = $db->query("
+                    SELECT LOWER(email)
+                    FROM users
+                    WHERE status != 'deleted'
+                      AND deleted_at IS NULL
+                      AND (
+                          LOWER(email) IN (
+                              'admin@nexhire.com', 'recruiter@nexhire.com', 'seeker@nexhire.com',
+                              'demo@nexhire.com', 'demo@example.com',
+                              'admin@demo.com', 'recruiter@demo.com', 'seeker@demo.com'
+                          )
+                          OR LOWER(email) LIKE 'demo%@%'
+                          OR LOWER(email) LIKE '%@nexhire.local'
+                          OR LOWER(email) LIKE '%@demo.local'
+                      )
+                    ORDER BY id ASC
+                ");
                 $rows = $stmt->fetchAll(PDO::FETCH_COLUMN) ?: [];
                 return array_values(array_unique(array_filter(array_map('strval', $rows))));
             } catch (\Throwable $e) {

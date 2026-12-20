@@ -11,6 +11,7 @@ require_once __DIR__ . '/../../app/Core/RowLevelSecurity.php';
 
 use App\Core\RowLevelSecurity;
 
+if (!function_exists('runRlsMigration')) {
 function runRlsMigration(): void {
     echo "========================================================\n";
     echo "  Executing Migration: Row-Level Security (RLS) Registry\n";
@@ -63,6 +64,7 @@ function runRlsMigration(): void {
     }
 
     echo "\nRow-Level Security migration successfully completed!\n";
+}
 }
 
 runRlsMigration();

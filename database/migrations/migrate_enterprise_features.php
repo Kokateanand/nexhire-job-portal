@@ -9,6 +9,7 @@ require_once __DIR__ . '/../../app/Config/database.php';
 require_once __DIR__ . '/../../app/Core/helpers.php';
 require_once __DIR__ . '/../../app/Core/RowLevelSecurity.php';
 
+if (!function_exists('runEnterpriseMigrationOnDsn')) {
 function runEnterpriseMigrationOnDsn(PDO $db, string $dbLabel): void {
     echo "Migrating [{$dbLabel}]...\n";
 
@@ -447,6 +448,7 @@ function runEnterpriseMigrationOnDsn(PDO $db, string $dbLabel): void {
     }
 
     echo "Migrated [{$dbLabel}] successfully.\n";
+}
 }
 
 // Execute against the currently configured database connection only so APP_KEY-encrypted settings

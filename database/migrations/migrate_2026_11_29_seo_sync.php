@@ -119,7 +119,6 @@ $robotsLines = [
     "",
 ];
 $robotsContent = implode("\n", $robotsLines);
-@file_put_contents(PUBLIC_PATH . '/robots.txt', $robotsContent);
 $rStmt = $db->prepare("
     INSERT INTO site_settings (setting_key, setting_value, setting_group, setting_type)
     VALUES ('robots_txt_content', ?, 'seo', 'textarea')
@@ -135,5 +134,5 @@ echo json_encode([
     'updated_crawler_toggles' => $updatedBots,
     'sitemap_total_urls' => $urlCount,
     'llms_written' => $llmsOk,
-    'robots_bytes' => filesize(PUBLIC_PATH . '/robots.txt')
+    'robots_bytes' => strlen($robotsContent)
 ], JSON_PRETTY_PRINT) . "\n";

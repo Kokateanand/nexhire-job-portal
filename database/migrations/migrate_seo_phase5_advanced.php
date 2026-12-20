@@ -6,6 +6,7 @@ require_once __DIR__ . '/../../app/Config/constants.php';
 require_once __DIR__ . '/../../app/Config/database.php';
 require_once __DIR__ . '/../../app/Core/helpers.php';
 
+if (!function_exists('runPhase5SeoMigration')) {
 function runPhase5SeoMigration(): void {
     $db = getDB();
 
@@ -116,6 +117,7 @@ function runPhase5SeoMigration(): void {
     }
 
     echo "[SUCCESS] Phase 5 SEO tables (seo_keywords, seo_competitors, seo_local_business) created and verified successfully!\n";
+}
 }
 
 runPhase5SeoMigration();

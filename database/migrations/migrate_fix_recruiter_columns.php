@@ -13,33 +13,26 @@ try {
     $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     
     echo "=== Migrating Missing Recruiter Columns ===\n";
-    
-    // Add account_type to recruiter_profiles
-    try {
-        $db->exec("ALTER TABLE `recruiter_profiles` ADD COLUMN `account_type` VARCHAR(50) NOT NULL DEFAULT 'company'");
-        echo "✅ Column 'account_type' added to recruiter_profiles successfully!\n";
-    } catch (PDOException $e) {
-        if (str_contains($e->getMessage(), 'Duplicate column')) {
-            echo "ℹ️ Column 'account_type' already exists on recruiter_profiles.\n";
+
+    $columns = [
+        'account_type' => "ALTER TABLE `recruiter_profiles` ADD COLUMN `account_type` VARCHAR(50) NOT NULL DEFAULT 'company'",
+        'hiring_for'   => "ALTER TABLE `recruiter_profiles` ADD COLUMN `hiring_for` VARCHAR(50) DEFAULT NULL",
+    ];
+    foreach ($columns as $col => $ddl) {
+        $stmt = $db->prepare("SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'recruiter_profiles' AND COLUMN_NAME = ? LIMIT 1");
+        $stmt->execute([$col]);
+        $exists = (bool)$stmt->fetchColumn();
+        $stmt->closeCursor();
+        if (!$exists) {
+            $db->exec($ddl);
+            echo "Column '{$col}' added to recruiter_profiles successfully!\n";
         } else {
-            throw $e;
+            echo "Column '{$col}' already exists on recruiter_profiles.\n";
         }
     }
 
-    // Add hiring_for to recruiter_profiles
-    try {
-        $db->exec("ALTER TABLE `recruiter_profiles` ADD COLUMN `hiring_for` VARCHAR(50) DEFAULT NULL");
-        echo "✅ Column 'hiring_for' added to recruiter_profiles successfully!\n";
-    } catch (PDOException $e) {
-        if (str_contains($e->getMessage(), 'Duplicate column')) {
-            echo "ℹ️ Column 'hiring_for' already exists on recruiter_profiles.\n";
-        } else {
-            throw $e;
-        }
-    }
-    
-    echo "✅ Migration completed successfully!\n";
+    echo "Migration completed successfully!\n";
 } catch (Exception $e) {
-    echo "❌ Migration failed: " . $e->getMessage() . "\n";
-    exit(1);
+    echo "Migration failed: " . $e->getMessage() . "\n";
+    throw $e;
 }

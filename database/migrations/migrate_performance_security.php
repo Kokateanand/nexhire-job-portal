@@ -30,6 +30,7 @@ try {
 }
 
 // Helper function to safely add indexes
+if (!function_exists('addIndexIfNotExist')) {
 function addIndexIfNotExist(PDO $db, string $table, string $indexName, string $columnsSql): void {
     try {
         $stmt = $db->prepare("
@@ -52,6 +53,7 @@ function addIndexIfNotExist(PDO $db, string $table, string $indexName, string $c
     } catch (PDOException $e) {
         echo "⚠️ Warning: Could not create index {$indexName} on {$table}: " . $e->getMessage() . "\n";
     }
+}
 }
 
 // 2. Add crucial performance indexes

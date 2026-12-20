@@ -6,6 +6,7 @@ require_once __DIR__ . '/../../app/Config/constants.php';
 require_once __DIR__ . '/../../app/Config/database.php';
 require_once __DIR__ . '/../../app/Core/helpers.php';
 
+if (!function_exists('runPhase3SeoMigration')) {
 function runPhase3SeoMigration(): void {
     $db = getDB();
 
@@ -46,6 +47,7 @@ function runPhase3SeoMigration(): void {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;");
 
     echo "[SUCCESS] Phase 3 SEO tables (seo_audit_runs, seo_audit_issues) created and verified successfully!\n";
+}
 }
 
 runPhase3SeoMigration();

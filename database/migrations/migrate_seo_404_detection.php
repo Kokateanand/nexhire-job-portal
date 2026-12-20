@@ -4,6 +4,7 @@
  */
 require_once __DIR__ . '/../../app/Config/database.php';
 
+if (!function_exists('run404Migration')) {
 function run404Migration() {
     $db = getDB();
     $db->exec("CREATE TABLE IF NOT EXISTS seo_404_logs (
@@ -24,6 +25,7 @@ function run404Migration() {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;");
 
     echo "seo_404_logs table created/verified successfully in " . ($db->query("SELECT DATABASE()")->fetchColumn()) . "!\n";
+}
 }
 
 run404Migration();

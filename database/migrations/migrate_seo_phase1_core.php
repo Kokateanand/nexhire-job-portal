@@ -5,6 +5,7 @@
 require_once __DIR__ . '/../../app/Config/constants.php';
 require_once __DIR__ . '/../../app/Config/database.php';
 
+if (!function_exists('runPhase1SeoMigration')) {
 function runPhase1SeoMigration(): void {
     $db = getDB();
 
@@ -123,6 +124,7 @@ function runPhase1SeoMigration(): void {
     }
 
     echo "[SUCCESS] Phase 1 Core SEO tables (seo_page_metadata, seo_schema_settings) created and seeded successfully!\n";
+}
 }
 
 runPhase1SeoMigration();

@@ -13,20 +13,19 @@ try {
     $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     
     echo "=== Migrating Jobs Table: Adding 'benefits' Column ===\n";
-    
-    try {
+
+    $stmt = $db->query("SHOW COLUMNS FROM `jobs` LIKE 'benefits'");
+    $exists = (bool)($stmt && $stmt->fetch(PDO::FETCH_ASSOC));
+    if ($stmt) $stmt->closeCursor();
+    if (!$exists) {
         $db->exec("ALTER TABLE `jobs` ADD COLUMN `benefits` TEXT DEFAULT NULL");
-        echo "✅ Column 'benefits' added to 'jobs' table successfully!\n";
-    } catch (PDOException $e) {
-        if (str_contains($e->getMessage(), 'Duplicate column')) {
-            echo "ℹ️ Column 'benefits' already exists on 'jobs' table.\n";
-        } else {
-            throw $e;
-        }
+        echo "Column 'benefits' added to 'jobs' table successfully!\n";
+    } else {
+        echo "Column 'benefits' already exists on 'jobs' table.\n";
     }
-    
-    echo "✅ Migration completed successfully!\n";
+
+    echo "Migration completed successfully!\n";
 } catch (Exception $e) {
-    echo "❌ Migration failed: " . $e->getMessage() . "\n";
-    exit(1);
+    echo "Migration failed: " . $e->getMessage() . "\n";
+    throw $e;
 }

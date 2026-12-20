@@ -8,7 +8,13 @@
 
 return [
     'up' => function(PDO $db) {
-        $db->exec("ALTER TABLE `users` MODIFY COLUMN `status` ENUM('pending', 'active', 'suspended', 'banned', 'deleted') NOT NULL DEFAULT 'pending'");
+        $stmt = $db->query("SHOW COLUMNS FROM `users` LIKE 'status'");
+        $col = $stmt ? $stmt->fetch(PDO::FETCH_ASSOC) : null;
+        if ($stmt) $stmt->closeCursor();
+        $type = strtolower((string)($col['Type'] ?? ''));
+        if (!str_contains($type, "'banned'")) {
+            $db->exec("ALTER TABLE `users` MODIFY COLUMN `status` ENUM('pending', 'active', 'suspended', 'banned', 'deleted') NOT NULL DEFAULT 'pending'");
+        }
     },
     'down' => function(PDO $db) {
         $db->exec("ALTER TABLE `users` MODIFY COLUMN `status` ENUM('pending', 'active', 'suspended', 'deleted') NOT NULL DEFAULT 'pending'");

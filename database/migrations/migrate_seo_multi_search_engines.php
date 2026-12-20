@@ -7,6 +7,7 @@ require_once __DIR__ . '/../../app/Config/constants.php';
 require_once __DIR__ . '/../../app/Config/database.php';
 require_once __DIR__ . '/../../app/Core/helpers.php';
 
+if (!function_exists('runMultiSearchEngineMigration')) {
 function runMultiSearchEngineMigration(): void {
     $db = getDB();
 
@@ -91,6 +92,7 @@ function runMultiSearchEngineMigration(): void {
     }
 
     echo "[SUCCESS] Multi-Search-Engine & AI Discovery platform tables initialized successfully!\n";
+}
 }
 
 runMultiSearchEngineMigration();

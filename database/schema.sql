@@ -1,5 +1,5 @@
 -- NexHire Authoritative Database Schema Export
--- Synchronized from schema + migrations: 2026-12-17 11:40:23 UTC
+-- Synchronized from schema + migrations: 2026-12-20 16:48:51 UTC
 -- Edition: 3.1.0 Enterprise Schema (125 Tables, 1465 Columns)
 SET FOREIGN_KEY_CHECKS = 0;
 SET SQL_MODE = 'NO_AUTO_VALUE_ON_ZERO';
@@ -110,7 +110,10 @@ CREATE TABLE `ad_bookings` (
   UNIQUE KEY `booking_reference` (`booking_reference`),
   KEY `idx_ad_bookings_lookup` (`placement_id`,`start_date`,`end_date`,`status`),
   KEY `idx_ad_bookings_user` (`user_id`,`status`),
-  KEY `idx_ad_bookings_promoted` (`promoted_type`,`promoted_id`)
+  KEY `idx_ad_bookings_promoted` (`promoted_type`,`promoted_id`),
+  KEY `fk_ad_bookings_payment` (`payment_id`),
+  CONSTRAINT `fk_ad_bookings_payment` FOREIGN KEY (`payment_id`) REFERENCES `payments` (`id`),
+  CONSTRAINT `fk_ad_bookings_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------
@@ -802,7 +805,7 @@ CREATE TABLE `credit_transactions` (
   `created_at` datetime NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   KEY `idx_ct_user_created` (`user_id`,`created_at`),
-  CONSTRAINT `fk_ct_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+  CONSTRAINT `fk_ct_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------
@@ -816,7 +819,7 @@ CREATE TABLE `credit_wallets` (
   `lifetime_spent` decimal(10,2) NOT NULL DEFAULT 0.00,
   `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   PRIMARY KEY (`user_id`),
-  CONSTRAINT `fk_cw_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+  CONSTRAINT `fk_cw_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------
@@ -1110,11 +1113,11 @@ CREATE TABLE `hiring_records` (
   KEY `idx_hiring_recruiter` (`recruiter_id`),
   KEY `idx_hr_company_hired` (`company_id`,`hired_date`),
   KEY `idx_hr_hired_date` (`hired_date`),
-  CONSTRAINT `fk_hr_application` FOREIGN KEY (`application_id`) REFERENCES `job_applications` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `fk_hr_candidate` FOREIGN KEY (`candidate_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_hr_application` FOREIGN KEY (`application_id`) REFERENCES `job_applications` (`id`),
+  CONSTRAINT `fk_hr_candidate` FOREIGN KEY (`candidate_id`) REFERENCES `users` (`id`),
   CONSTRAINT `fk_hr_company` FOREIGN KEY (`company_id`) REFERENCES `companies` (`id`) ON DELETE SET NULL,
-  CONSTRAINT `fk_hr_job` FOREIGN KEY (`job_id`) REFERENCES `jobs` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `fk_hr_recruiter` FOREIGN KEY (`recruiter_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+  CONSTRAINT `fk_hr_job` FOREIGN KEY (`job_id`) REFERENCES `jobs` (`id`),
+  CONSTRAINT `fk_hr_recruiter` FOREIGN KEY (`recruiter_id`) REFERENCES `users` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- ---------------------------------------------------------

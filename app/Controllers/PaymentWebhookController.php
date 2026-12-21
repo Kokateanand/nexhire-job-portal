@@ -229,15 +229,8 @@ class PaymentWebhookController extends Controller {
             return;
         }
 
-        // Wide signature-header timestamp tolerance (Stripe defines t=); replay protection is atomic by event_id
-        $stripeTolerance = class_exists('App\\Services\\WebhookSignatureValidator')
-            ? \App\Services\WebhookSignatureValidator::STRIPE_SIGNATURE_TOLERANCE
-            : 86400;
-        if (abs(time() - (int)$timestamp) > $stripeTolerance) {
-            $this->respondWebhook(['error' => 'Webhook signature timestamp expired (possible replay attack).'], 400);
-            return;
-        }
-
+        // Replay protection is enforced atomically via webhook_events(gateway, event_id),
+        // not by rejecting delayed webhook deliveries past 300s or 24h.
         // Cryptographic HMAC SHA-256 verification
         $signedPayload = "{$timestamp}.{$rawPayload}";
         $expectedSignature = hash_hmac('sha256', $signedPayload, $webhookSecret);
@@ -320,9 +313,7 @@ class PaymentWebhookController extends Controller {
                         'Stripe Gateway',
                         $walletCredits
                     );
-                    $status = ($result['status_code'] === 200) ? 'processed' : 'failed';
-                    $this->markWebhookEvent('stripe', $eventId, $status, $result['data']['error'] ?? null);
-                    $this->respondWebhook($result['data'], $result['status_code']);
+                    $this->respondWebhookActionResult('stripe', $eventId, $result, true);
                     return;
                 }
 
@@ -350,9 +341,7 @@ class PaymentWebhookController extends Controller {
                     $transactionId
                 );
 
-                $status = ($result['status_code'] === 200) ? 'processed' : 'failed';
-                $this->markWebhookEvent('stripe', $eventId, $status, $result['data']['error'] ?? null);
-                $this->respondWebhook($result['data'], $result['status_code']);
+                $this->respondWebhookActionResult('stripe', $eventId, $result, true);
                 return;
             }
 
@@ -365,8 +354,7 @@ class PaymentWebhookController extends Controller {
                 $errorMsg = $paymentIntent['last_payment_error']['message'] ?? 'Payment failed at Stripe gateway.';
 
                 $result = $this->processPaymentFailureFromWebhook($userId, $transactionId, 'Stripe Gateway', $errorMsg);
-                $this->markWebhookEvent('stripe', $eventId, ($result['status_code'] < 400 ? 'processed' : 'failed'), $result['data']['error'] ?? null);
-                $this->respondWebhook($result['data'], $result['status_code']);
+                $this->respondWebhookActionResult('stripe', $eventId, $result);
                 return;
             }
 
@@ -377,8 +365,7 @@ class PaymentWebhookController extends Controller {
                 $amountRefunded = (float)(($charge['amount_refunded'] ?? 0) / 100);
 
                 $result = $this->processRefundFromWebhook($transactionId, $amountRefunded, 'Stripe Gateway');
-                $this->markWebhookEvent('stripe', $eventId, ($result['status_code'] === 200 ? 'processed' : 'failed'), $result['data']['error'] ?? null);
-                $this->respondWebhook($result['data'], $result['status_code']);
+                $this->respondWebhookActionResult('stripe', $eventId, $result, true);
                 return;
             }
 
@@ -387,8 +374,7 @@ class PaymentWebhookController extends Controller {
                 $subObject = $event['data']['object'] ?? [];
                 $subId = $subObject['id'] ?? '';
                 $result = $this->processSubscriptionCancellationFromWebhook($subId, 'Stripe Gateway');
-                $this->markWebhookEvent('stripe', $eventId, 'processed');
-                $this->respondWebhook($result['data'], $result['status_code']);
+                $this->respondWebhookActionResult('stripe', $eventId, $result);
                 return;
             }
 
@@ -528,9 +514,7 @@ class PaymentWebhookController extends Controller {
                         'Razorpay Gateway',
                         $walletCredits
                     );
-                    $status = ($result['status_code'] === 200) ? 'processed' : 'failed';
-                    $this->markWebhookEvent('razorpay', $eventId, $status, $result['data']['error'] ?? null);
-                    $this->respondWebhook($result['data'], $result['status_code']);
+                    $this->respondWebhookActionResult('razorpay', $eventId, $result, true);
                     return;
                 }
 
@@ -558,9 +542,7 @@ class PaymentWebhookController extends Controller {
                     $gatewayOrderId !== '' ? $gatewayOrderId : null
                 );
 
-                $status = ($result['status_code'] === 200) ? 'processed' : 'failed';
-                $this->markWebhookEvent('razorpay', $eventId, $status, $result['data']['error'] ?? null);
-                $this->respondWebhook($result['data'], $result['status_code']);
+                $this->respondWebhookActionResult('razorpay', $eventId, $result, true);
                 return;
             }
 
@@ -573,8 +555,7 @@ class PaymentWebhookController extends Controller {
                 $errorDesc = $paymentEntity['error_description'] ?? 'Payment failed at Razorpay.';
 
                 $result = $this->processPaymentFailureFromWebhook($userId, $transactionId, 'Razorpay Gateway', $errorDesc);
-                $this->markWebhookEvent('razorpay', $eventId, ($result['status_code'] < 400 ? 'processed' : 'failed'), $result['data']['error'] ?? null);
-                $this->respondWebhook($result['data'], $result['status_code']);
+                $this->respondWebhookActionResult('razorpay', $eventId, $result);
                 return;
             }
 
@@ -586,8 +567,7 @@ class PaymentWebhookController extends Controller {
                 $amountRefunded = (float)(($refundEntity['amount'] ?? ($paymentEntity['amount_refunded'] ?? 0)) / 100);
 
                 $result = $this->processRefundFromWebhook($transactionId, $amountRefunded, 'Razorpay Gateway');
-                $this->markWebhookEvent('razorpay', $eventId, ($result['status_code'] === 200 ? 'processed' : 'failed'), $result['data']['error'] ?? null);
-                $this->respondWebhook($result['data'], $result['status_code']);
+                $this->respondWebhookActionResult('razorpay', $eventId, $result, true);
                 return;
             }
 
@@ -596,8 +576,7 @@ class PaymentWebhookController extends Controller {
                 $subEntity = $event['payload']['subscription']['entity'] ?? [];
                 $subId = $subEntity['id'] ?? '';
                 $result = $this->processSubscriptionCancellationFromWebhook($subId, 'Razorpay Gateway');
-                $this->markWebhookEvent('razorpay', $eventId, 'processed');
-                $this->respondWebhook($result['data'], $result['status_code']);
+                $this->respondWebhookActionResult('razorpay', $eventId, $result);
                 return;
             }
 
@@ -739,9 +718,7 @@ class PaymentWebhookController extends Controller {
                         'PhonePe Gateway',
                         $walletCredits
                     );
-                    $status = ($result['status_code'] === 200) ? 'processed' : 'failed';
-                    $this->markWebhookEvent('phonepe', $eventId, $status, $result['data']['error'] ?? null);
-                    $this->respondWebhook($result['data'], $result['status_code']);
+                    $this->respondWebhookActionResult('phonepe', $eventId, $result, true);
                     return;
                 }
 
@@ -756,9 +733,7 @@ class PaymentWebhookController extends Controller {
                         $walletCredits,
                         (string)$merchantTransactionId
                     );
-                    $status = ($result['status_code'] === 200) ? 'processed' : 'failed';
-                    $this->markWebhookEvent('phonepe', $eventId, $status, $result['data']['error'] ?? null);
-                    $this->respondWebhook($result['data'], $result['status_code']);
+                    $this->respondWebhookActionResult('phonepe', $eventId, $result, true);
                     return;
                 }
 
@@ -769,8 +744,7 @@ class PaymentWebhookController extends Controller {
 
             // Failed payment
             $failRes = $this->processPaymentFailureFromWebhook(0, (string)$merchantTransactionId, 'PhonePe Gateway', (string)($decoded['message'] ?? 'Payment failed'));
-            $this->markWebhookEvent('phonepe', $eventId, 'processed', $decoded['message'] ?? 'Payment failed');
-            $this->respondWebhook($failRes['data'], $failRes['status_code']);
+            $this->respondWebhookActionResult('phonepe', $eventId, $failRes);
         } catch (\Throwable $e) {
             $this->markWebhookEvent('phonepe', $eventId, 'failed', $e->getMessage());
             $this->respondWebhook(['error' => 'PhonePe webhook fulfillment error: ' . $e->getMessage()], 500);
@@ -1085,6 +1059,40 @@ class PaymentWebhookController extends Controller {
             'status' => 'success',
             'message' => 'Email webhook signature verified and event recorded.'
         ], 200);
+    }
+
+    /**
+     * Record webhook outcome and return 5xx on retriable processing failures so gateways retry.
+     * Permanent tamper/account-state rejections keep their explicit 4xx code.
+     *
+     * @param array<string, mixed> $result
+     */
+    protected function respondWebhookActionResult(string $gateway, string $eventId, array $result, bool $strict200 = false): void {
+        $rawCode = (int)($result['status_code'] ?? 500);
+        $data = is_array($result['data'] ?? null) ? $result['data'] : [];
+        $ok = $strict200 ? ($rawCode === 200) : ($rawCode < 400);
+
+        if ($ok) {
+            $this->markWebhookEvent($gateway, $eventId, 'processed');
+            $this->respondWebhook($data, $rawCode);
+            return;
+        }
+
+        $errMsg = (string)($data['error'] ?? ($data['message'] ?? 'Webhook processing failed'));
+        $this->markWebhookEvent($gateway, $eventId, 'failed', $errMsg);
+
+        $lowerErr = strtolower($errMsg);
+        $isPermanentSecurityReject = ($rawCode === 403)
+            || ($rawCode === 400 && (
+                str_contains($lowerErr, 'amount')
+                || str_contains($lowerErr, 'currency')
+                || str_contains($lowerErr, 'does not exist')
+                || str_contains($lowerErr, 'invalid or inactive')
+                || str_contains($lowerErr, 'already been refunded')
+            ));
+
+        $httpOut = ($rawCode >= 500) ? $rawCode : ($isPermanentSecurityReject ? $rawCode : 500);
+        $this->respondWebhook($data, $httpOut);
     }
 
     /**

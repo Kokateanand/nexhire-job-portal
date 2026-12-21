@@ -53,10 +53,10 @@ class WebhookSignatureValidator {
      * @param string $payload Raw request body (php://input)
      * @param string $sigHeader Value of Stripe-Signature header
      * @param string $secret Configured webhook secret (whsec_...)
-     * @param int $tolerance Maximum allowed clock drift in seconds (default: 300)
+     * @param int|null $tolerance Optional clock drift tolerance in seconds (null disables age cutoff for event_id-only replay protection)
      * @return array ['valid' => bool, 'error' => ?string, 'code' => int, 'timestamp' => ?int]
      */
-    public static function verifyStripe(string $payload, string $sigHeader, string $secret, int $tolerance = self::STRIPE_SIGNATURE_TOLERANCE): array {
+    public static function verifyStripe(string $payload, string $sigHeader, string $secret, ?int $tolerance = self::STRIPE_SIGNATURE_TOLERANCE): array {
         if (self::isWeakOrPlaceholderSecret($secret)) {
             return ['valid' => false, 'error' => 'Stripe webhook secret is not configured on server.', 'code' => 500];
         }
@@ -82,7 +82,7 @@ class WebhookSignatureValidator {
         }
 
         $ts = (int)$timestamp;
-        if (abs(time() - $ts) > $tolerance) {
+        if ($tolerance !== null && $tolerance > 0 && abs(time() - $ts) > $tolerance) {
             return ['valid' => false, 'error' => 'Webhook signature timestamp expired (possible replay attack).', 'code' => 400];
         }
 

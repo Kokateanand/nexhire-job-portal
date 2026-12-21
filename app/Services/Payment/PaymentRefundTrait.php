@@ -91,17 +91,39 @@ trait PaymentRefundTrait {
                 elseif (str_contains($pmLower, 'razorpay')) $gwName = 'razorpay';
             }
 
-            if ($txId !== '' && !empty($options['verify_gateway_capture'])) {
-                $adapter = $gwName !== '' ? $this->getGateway($gwName) : $this->getGateway();
-                $gwPay = $adapter->fetchPayment($txId);
-                if (is_array($gwPay)) {
-                    $gSt = strtolower((string)($gwPay['status'] ?? ''));
-                    if (in_array($gSt, ['authorized', 'created', 'requires_capture', 'requires_payment_method', 'pending', 'failed'], true)) {
+            $shouldVerifyCapture = empty($options['skip_gateway_capture_check'])
+                && $txId !== ''
+                && $gwName !== ''
+                && !str_starts_with($txId, 'TXN_WALLET_')
+                && !str_starts_with($txId, 'FREE-')
+                && !str_starts_with($txId, 'TRIAL-');
+            if ($shouldVerifyCapture) {
+                $adapter = ($this->injectedGateway && $this->gateway !== null)
+                    ? $this->gateway
+                    : $this->getGateway($gwName);
+                $canFetch = !empty($options['verify_gateway_capture'])
+                    || ($adapter instanceof \App\Services\Adapters\MockPaymentGateway)
+                    || (!defined('IN_UNIT_TEST') && self::hasGatewayCredentials($gwName));
+                if ($canFetch) {
+                    try {
+                        $gwPay = $adapter->fetchPayment($txId);
+                        if (is_array($gwPay)) {
+                            $gSt = strtolower((string)($gwPay['status'] ?? ''));
+                            if (in_array($gSt, ['authorized', 'created', 'requires_capture', 'requires_payment_method', 'pending', 'failed'], true)) {
+                                $db->rollBack();
+                                return [
+                                    'success' => false,
+                                    'code'    => 400,
+                                    'error'   => "Cannot refund before capture: gateway reports payment status '{$gSt}'.",
+                                ];
+                            }
+                        }
+                    } catch (\Throwable $fetchEx) {
                         $db->rollBack();
                         return [
                             'success' => false,
-                            'code'    => 400,
-                            'error'   => "Cannot refund before capture: gateway reports payment status '{$gSt}'.",
+                            'code'    => 502,
+                            'error'   => 'Unable to verify gateway capture status before refund: ' . $fetchEx->getMessage(),
                         ];
                     }
                 }

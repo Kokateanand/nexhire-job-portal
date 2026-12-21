@@ -457,6 +457,82 @@ class PaymentService {
         return (int)$db->lastInsertId();
     }
 
+    /**
+     * Promote an existing pre-created ('created'/'pending') ad/boost order row or insert a new one.
+     * Prevents orphaned 'created' rows when checkout completes or auto-refunds after hold expiry.
+     *
+     * @param array<string, mixed> $data
+     */
+    public function promoteOrRecordBookingPayment(array $data): int {
+        $db = $this->getDb();
+        $userId = (int)($data['user_id'] ?? 0);
+        $entityId = (int)($data['entity_id'] ?? 0);
+        $txId = trim((string)($data['transaction_id'] ?? ''));
+        $isSqlite = ($db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite');
+        $forUpdate = $isSqlite ? '' : ' FOR UPDATE';
+        $nowExpr = $isSqlite ? "datetime('now')" : 'NOW()';
+
+        if ($userId > 0 && $entityId > 0 && self::tableHasColumn($db, 'payments', 'entity_id') && self::tableHasColumn($db, 'payments', 'entity_type')) {
+            $find = $db->prepare("
+                SELECT id FROM payments
+                WHERE user_id = :uid
+                  AND entity_id = :eid
+                  AND entity_type IN ('ad_promotion', 'candidate_boost', 'ad_booking')
+                  AND status IN ('created', 'pending')
+                ORDER BY id DESC
+                LIMIT 1{$forUpdate}
+            ");
+            $find->execute(['uid' => $userId, 'eid' => $entityId]);
+            $pendingId = (int)($find->fetchColumn() ?: 0);
+            if ($pendingId > 0) {
+                $status = self::normalizeStatus(strtolower((string)($data['status'] ?? 'paid')));
+                $amount = max(0.0, round((float)($data['final_amount'] ?? $data['amount'] ?? 0.0), 2));
+                $discount = max(0.0, round((float)($data['discount_amount'] ?? 0.0), 2));
+                $currency = strtoupper((string)($data['currency'] ?? self::getConfiguredCurrencyCode()));
+                $method = (string)($data['payment_method'] ?? 'razorpay');
+                $gwSlug = (string)($data['gateway'] ?? strtolower(strtok($method, ' +') ?: 'razorpay'));
+                $entityType = (string)($data['entity_type'] ?? 'ad_booking');
+
+                $updCols = [
+                    'amount = :amt',
+                    'discount_amount = :disc',
+                    'currency = :curr',
+                    'payment_method = :method',
+                    'status = :st',
+                    'entity_type = :etype',
+                    "updated_at = {$nowExpr}",
+                ];
+                $params = [
+                    'amt'    => $amount,
+                    'disc'   => $discount,
+                    'curr'   => $currency,
+                    'method' => $method,
+                    'st'     => $status,
+                    'etype'  => $entityType,
+                    'id'     => $pendingId,
+                ];
+                if ($txId !== '') {
+                    $updCols[] = 'transaction_id = :tx';
+                    $params['tx'] = $txId;
+                }
+                if (self::tableHasColumn($db, 'payments', 'gateway')) {
+                    $updCols[] = 'gateway = :gw';
+                    $params['gw'] = $gwSlug;
+                }
+                if (self::tableHasColumn($db, 'payments', 'reconciled_at')) {
+                    $updCols[] = "reconciled_at = {$nowExpr}";
+                }
+                if (self::tableHasColumn($db, 'payments', 'needs_attention')) {
+                    $updCols[] = 'needs_attention = 0';
+                }
+                $db->prepare('UPDATE payments SET ' . implode(', ', $updCols) . ' WHERE id = :id')->execute($params);
+                return $pendingId;
+            }
+        }
+
+        return $this->recordTransaction($data);
+    }
+
     // Refund methods moved to Payment/PaymentRefundTrait.php
 
     /**
@@ -1202,10 +1278,11 @@ class PaymentService {
                 }
             }
 
-            // Slot is already TAKEN -> record payment cleanly, issue automatic refund, email buyer AND alert admin!
+            // Slot is already TAKEN -> record/promote payment cleanly, issue automatic refund, email buyer AND alert admin!
             $paidRupees = $amountReceived > 0 ? round($amountReceived / 100, 2) : max(0.0, round($totalBooking - $walletUsable, 2));
             $gwSlug = strtolower(strtok($gateway, ' +') ?: 'razorpay');
-            $paymentId = $this->recordTransaction([
+            $entityType = (($booking['promoted_type'] ?? '') === 'candidate_profile') ? 'candidate_boost' : 'ad_booking';
+            $paymentId = $this->promoteOrRecordBookingPayment([
                 'user_id'          => $userId,
                 'amount'           => $paidRupees,
                 'discount_amount'  => $walletUsable,
@@ -1213,7 +1290,7 @@ class PaymentService {
                 'payment_method'   => $gateway,
                 'gateway'          => $gwSlug,
                 'transaction_id'   => $transactionId,
-                'entity_type'      => 'ad_booking',
+                'entity_type'      => $entityType,
                 'entity_id'        => $bookingId,
                 'status'           => 'paid',
             ]);

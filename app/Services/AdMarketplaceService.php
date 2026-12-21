@@ -843,9 +843,9 @@ class AdMarketplaceService {
                 return ['success' => true, 'status' => $booking['status'], 'booking' => $booking, 'message' => 'Booking is already paid and confirmed.'];
             }
 
-            // Check if hold expired
+            // Check if hold expired (<= matches checkout guard & webhook boundary)
             $isHoldExpired = in_array($booking['status'], ['expired', 'cancelled'], true)
-                || ($booking['status'] === 'cart' && !empty($booking['hold_expires_at']) && strtotime((string)$booking['hold_expires_at']) < time());
+                || ($booking['status'] === 'cart' && !empty($booking['hold_expires_at']) && strtotime((string)$booking['hold_expires_at']) <= time());
 
             if ($isHoldExpired) {
                 if (!empty($paymentData['allow_expired_if_slot_free'])) {
@@ -890,7 +890,8 @@ class AdMarketplaceService {
                 require_once __DIR__ . '/PaymentService.php';
             }
             $gwSlug = strtolower(strtok((string)$method, ' +') ?: 'razorpay');
-            $paymentId = (new PaymentService($db))->recordTransaction([
+            $ps = new PaymentService($db);
+            $payPayload = [
                 'user_id'         => $userId,
                 'amount'          => $netPaid,
                 'discount_amount' => $actualCreditsUsed,
@@ -901,7 +902,10 @@ class AdMarketplaceService {
                 'entity_type'     => $booking['promoted_type'] === 'candidate_profile' ? 'candidate_boost' : 'ad_booking',
                 'entity_id'       => $bookingId,
                 'status'          => 'paid',
-            ]);
+            ];
+            $paymentId = method_exists($ps, 'promoteOrRecordBookingPayment')
+                ? $ps->promoteOrRecordBookingPayment($payPayload)
+                : $ps->recordTransaction($payPayload);
 
             // Fast-track auto-approval evaluation
             $isAutoApproved = false;

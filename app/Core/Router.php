@@ -273,9 +273,10 @@ class Router {
 
         $cleanUri = parse_url($uri, PHP_URL_PATH) ?? $uri;
 
-        // 1. Whitelisted server-to-server webhooks & initial token exchange
+        // 1. Whitelisted server-to-server webhooks, initial token exchange & browser CSP violation beacons
         if (preg_match('#^/(api/)?(v1/)?webhooks?(/|$)#i', $cleanUri)
-            || preg_match('#^/(api/)?(v1/)?auth/(token|login)(/|$)#i', $cleanUri)) {
+            || preg_match('#^/(api/)?(v1/)?auth/(token|login)(/|$)#i', $cleanUri)
+            || preg_match('#^/csp-report/?$#i', $cleanUri)) {
             return false;
         }
 

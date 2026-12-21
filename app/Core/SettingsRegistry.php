@@ -455,6 +455,7 @@ class SettingsRegistry {
             'admin_login_path'         => $d('auth', 'text', 'admin-login', 'admin_path', 'private', 'Admin Login Route Slug'),
             'admin_phone'              => $d('security', 'text', '', 'max:30', 'private', 'Admin Alert Phone'),
             'force_https'              => $d('security', 'bool', '0', 'bool', 'private', 'Force HTTPS Redirect'),
+            'csp_report_only'          => $d('security', 'bool', '0', 'bool', 'private', 'CSP Report-Only Mode'),
             'security_emergency_mode'  => $d('security', 'bool', '0', 'bool', 'private', 'Security Emergency Mode'),
             'rate_limit_enabled'       => $d('security', 'bool', '1', 'bool', 'private', 'Global Rate Limiting'),
             'max_login_attempts'       => $d('security', 'int', '5', ['min' => 3, 'max' => 50], 'private', 'Max Login Attempts'),

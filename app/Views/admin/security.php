@@ -344,6 +344,15 @@ $isEmergencyActive = class_exists('RateLimiter') && RateLimiter::isEmergencyMode
                         </select>
                         <span class="nh-fs-12 nh-c-muted nh-d-block nh-mt-4">Automatically redirect non-secure <code>http://</code> traffic to <code>https://</code>.</span>
                     </div>
+
+                    <div class="form-group nh-mb-20">
+                        <label for="sec_csp_report_only" class="nh-fw-600 nh-mb-4 nh-d-block">Content-Security-Policy (CSP) Mode</label>
+                        <select id="sec_csp_report_only" name="csp_report_only" class="nh-w-100">
+                            <option value="0" <?= ($security['csp_report_only'] ?? '0') === '0' ? 'selected' : '' ?>>Enforcing Mode (Recommended &mdash; Block Unauthorized Scripts &amp; Frames)</option>
+                            <option value="1" <?= ($security['csp_report_only'] ?? '0') === '1' ? 'selected' : '' ?>>Report-Only Rollout Mode (Log Violations to /csp-report Without Blocking)</option>
+                        </select>
+                        <span class="nh-fs-12 nh-c-muted nh-d-block nh-mt-4">Use Report-Only mode first when auditing new third-party integrations before switching back to strict enforcement. Violations log to <code>writable/logs/csp_violations.log</code>.</span>
+                    </div>
                     
                     <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Save Protocol Settings</button>
                 </div>

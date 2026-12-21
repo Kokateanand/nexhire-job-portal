@@ -166,8 +166,9 @@ $router->post('/interview/feedback/{id}/delete', 'InterviewController', 'deleteF
 
 
 
-// HOSTINGER SHARED HOSTING CRON ENDPOINTS & INVITE SHORTCUTS
+// HOSTINGER SHARED HOSTING CRON ENDPOINTS, CSP REPORTING & INVITE SHORTCUTS
 // ============================================
+$router->post('/csp-report', 'PageController', 'cspReport', 'security.csp_report')->middleware(['throttle:60,1']);
 $router->get('/team/invite/accept/{token}', 'PageController', 'acceptTeamInvite', 'team.invite.accept');
 $router->get('/cron/run', 'PageController', 'runHostingerCron', 'cron.run');
 $router->get('/api/cron/run', 'PageController', 'runHostingerCron', 'api.cron.run');

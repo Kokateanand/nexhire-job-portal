@@ -1175,6 +1175,7 @@ trait AdminMaintenanceTrait {
         
         // Resolve effective non-secret & masked CAPTCHA configuration cleanly
         $grouped['security_emergency_mode']  = (getSetting('security_emergency_mode', $grouped['security_emergency_mode'] ?? '0') === '1' || RateLimiter::isEmergencyMode()) ? '1' : '0';
+        $grouped['csp_report_only']          = getSetting('csp_report_only', $grouped['csp_report_only'] ?? '0');
         $grouped['recaptcha_enabled']        = getSetting('recaptcha_enabled', $grouped['recaptcha_enabled'] ?? '1');
         $grouped['captcha_localhost_bypass'] = getSetting('captcha_localhost_bypass', $grouped['captcha_localhost_bypass'] ?? '0');
         $grouped['captcha_provider']         = CaptchaService::getProvider();
@@ -1276,7 +1277,7 @@ trait AdminMaintenanceTrait {
             $valToSave = is_string($value) ? trim($value) : $value;
             if ($key === 'captcha_provider' && !in_array($valToSave, ['recaptcha', 'turnstile'], true)) {
                 $valToSave = 'recaptcha';
-            } elseif (in_array($key, ['recaptcha_enabled', 'captcha_localhost_bypass', 'security_emergency_mode'], true)) {
+            } elseif (in_array($key, ['recaptcha_enabled', 'captcha_localhost_bypass', 'security_emergency_mode', 'csp_report_only'], true)) {
                 $valToSave = ((string)$valToSave === '1') ? '1' : '0';
             } elseif ($key === 'max_login_attempts') {
                 $valToSave = (string) max(3, min(50, (int) $valToSave));

@@ -61,9 +61,40 @@ class SecurityHeaders {
     }
 
     /**
+     * Determine whether Content-Security-Policy should run in Report-Only monitoring mode.
+     * Supports env('CSP_REPORT_ONLY') override or Admin setting 'csp_report_only' (default enforcing: false).
+     */
+    public static function isReportOnlyMode(): bool {
+        $envRaw = getenv('CSP_REPORT_ONLY');
+        if ($envRaw === false && isset($_ENV['CSP_REPORT_ONLY'])) {
+            $envRaw = (string)$_ENV['CSP_REPORT_ONLY'];
+        }
+        if ($envRaw === false && isset($_SERVER['CSP_REPORT_ONLY'])) {
+            $envRaw = (string)$_SERVER['CSP_REPORT_ONLY'];
+        }
+        if (is_string($envRaw) && $envRaw !== '') {
+            $norm = strtolower(trim($envRaw));
+            if ($norm === '1' || $norm === 'true') {
+                return true;
+            }
+            if ($norm === '0' || $norm === 'false') {
+                return false;
+            }
+        }
+        if (function_exists('getSetting') && function_exists('getDB')) {
+            try {
+                return getSetting('csp_report_only', '0') === '1';
+            } catch (\Throwable $e) {
+                return false;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Build the standard Content-Security-Policy directive string
      */
-    public static function buildCsp(bool $isApi = false): string {
+    public static function buildCsp(bool $isApi = false, bool $reportOnly = false): string {
         if ($isApi) {
             return "default-src 'none'; frame-ancestors 'none'; sandbox";
         }
@@ -72,7 +103,7 @@ class SecurityHeaders {
         $noncePolicy = !empty($nonce) ? " 'nonce-{$nonce}'" : '';
         $devOrigins = (defined('APP_ENV') && APP_ENV === 'development') ? ' http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:*' : '';
         $cdnOrigin = (defined('CDN_URL') && !empty(CDN_URL)) ? ' ' . CDN_URL : '';
-        $upgradeInsecure = self::isHttps() ? "upgrade-insecure-requests; " : "";
+        $upgradeInsecure = (!$reportOnly && self::isHttps()) ? "upgrade-insecure-requests; " : "";
         $customOriginsList = class_exists(\App\Core\SettingsRegistry::class)
             ? \App\Core\SettingsRegistry::extractAllowedScriptOrigins()
             : [];
@@ -96,7 +127,8 @@ class SecurityHeaders {
             . "frame-ancestors 'self'; "
             . "object-src 'none'; "
             . "base-uri 'self'; "
-            . "form-action 'self' https://checkout.razorpay.com https://api.razorpay.com https://js.stripe.com";
+            . "form-action 'self' https://checkout.razorpay.com https://api.razorpay.com https://js.stripe.com; "
+            . "report-uri /csp-report";
     }
 
     /**
@@ -109,9 +141,17 @@ class SecurityHeaders {
             return;
         }
 
-        // 1. Content-Security-Policy (XSS, Data Injection & Frame Control)
-        $csp = $customCsp ?? self::buildCsp(false);
-        header("Content-Security-Policy: {$csp}");
+        // 1. Content-Security-Policy (Enforcing by default, or Report-Only during rollout validation)
+        if ($customCsp !== null) {
+            header("Content-Security-Policy: {$customCsp}");
+        } elseif (self::isReportOnlyMode()) {
+            $reportCsp = self::buildCsp(false, true);
+            header_remove('Content-Security-Policy');
+            header("Content-Security-Policy-Report-Only: {$reportCsp}");
+        } else {
+            $csp = self::buildCsp(false, false);
+            header("Content-Security-Policy: {$csp}");
+        }
 
         // 2. X-Frame-Options (Clickjacking defense)
         header('X-Frame-Options: SAMEORIGIN');

@@ -1951,6 +1951,69 @@ class PageController extends Controller {
         }
     }
 
+    /**
+     * Collect and log sanitized Content-Security-Policy violation reports (/csp-report).
+     */
+    public function cspReport(): void {
+        if (strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'POST') {
+            http_response_code(405);
+            return;
+        }
+        if (class_exists('RateLimiter') && !RateLimiter::check('csp_report_' . RateLimiter::getClientIp(), 60, 60)) {
+            http_response_code(429);
+            return;
+        }
+
+        $raw = (string)file_get_contents('php://input', false, null, 0, 16384);
+        if (trim($raw) !== '') {
+            $decoded = json_decode($raw, true);
+            $rep = null;
+            if (is_array($decoded)) {
+                if (isset($decoded['csp-report']) && is_array($decoded['csp-report'])) {
+                    $rep = $decoded['csp-report'];
+                } elseif (isset($decoded[0]['body']) && is_array($decoded[0]['body'])) {
+                    $rep = $decoded[0]['body'];
+                } elseif (isset($decoded['violated-directive']) || isset($decoded['effective-directive'])) {
+                    $rep = $decoded;
+                }
+            }
+            if (is_array($rep)) {
+                $cleanField = static function (mixed $v, bool $stripQuery = false): string {
+                    $s = preg_replace('/[\x00-\x1F\x7F]/', '', (string)$v) ?? '';
+                    if ($stripQuery) {
+                        $s = strtok($s, '?#') ?: $s;
+                    }
+                    return mb_substr(trim($s), 0, 255);
+                };
+                $entry = [
+                    'ts'         => gmdate('c'),
+                    'ip'         => class_exists('RateLimiter') ? RateLimiter::getClientIp() : ($_SERVER['REMOTE_ADDR'] ?? ''),
+                    'doc'        => $cleanField($rep['document-uri'] ?? ($rep['documentURL'] ?? ''), true),
+                    'directive'  => $cleanField($rep['effective-directive'] ?? ($rep['effectiveDirective'] ?? ($rep['violated-directive'] ?? '')), false),
+                    'blocked'    => $cleanField($rep['blocked-uri'] ?? ($rep['blockedURL'] ?? ''), true),
+                    'source'     => $cleanField($rep['source-file'] ?? ($rep['sourceFile'] ?? ''), true),
+                    'line'       => (int)($rep['line-number'] ?? ($rep['lineNumber'] ?? 0)),
+                    'disposition'=> $cleanField($rep['disposition'] ?? '', false),
+                ];
+                $logDir = (defined('ROOT_PATH') ? ROOT_PATH : dirname(__DIR__, 2)) . '/writable/logs';
+                nhEnsureDir($logDir, 0755);
+                $logPath = $logDir . '/csp_violations.log';
+                if (is_file($logPath) && (int)filesize($logPath) > 2 * 1024 * 1024) {
+                    nhStreamCall(static fn (): bool => rename($logPath, $logDir . '/csp_violations_' . gmdate('Ymd_His') . '.old.log'), $_);
+                }
+                nhStreamCall(static fn (): int|false => file_put_contents($logPath, json_encode($entry, JSON_UNESCAPED_SLASHES) . "\n", FILE_APPEND | LOCK_EX), $_);
+            }
+        }
+
+        if (!headers_sent()) {
+            http_response_code(204);
+            header('Cache-Control: no-store');
+        }
+        if (PHP_SAPI !== 'cli' && (!defined('TESTING') || !TESTING)) {
+            exit;
+        }
+    }
+
     public function redirectToolPdfCompressor(): void { header('Location: ' . url('/tools/pdf-compress'), true, 301); exit; }
     public function redirectToolImageCompressor(): void { header('Location: ' . url('/tools/image-compress'), true, 301); exit; }
     public function redirectToolAtsChecker(): void { header('Location: ' . url('/tools/resume-checker'), true, 301); exit; }

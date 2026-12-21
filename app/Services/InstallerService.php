@@ -491,8 +491,21 @@ class InstallerService {
 
             // 4. Create initial Super-Admin user cleanly inside atomic check
             if ($postInitAdminCnt === 0) {
-                $algo = defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_BCRYPT;
-                $passwordHash = password_hash($adminPassword, $algo);
+                if (!class_exists('Model', false) && is_file($root . '/app/Core/Model.php')) {
+                    require_once $root . '/app/Core/Model.php';
+                }
+                if (!class_exists('User', false) && is_file($root . '/app/Models/User.php')) {
+                    require_once $root . '/app/Models/User.php';
+                }
+                if (class_exists('User')) {
+                    $passwordHash = \User::hashPassword($adminPassword);
+                } else {
+                    $algo = defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_BCRYPT;
+                    $opts = defined('PASSWORD_ARGON2ID')
+                        ? ['memory_cost' => 19456, 'time_cost' => 2, 'threads' => 1]
+                        : ['cost' => 12];
+                    $passwordHash = password_hash($adminPassword, $algo, $opts);
+                }
 
                 $chkStmt = $pdo->prepare("SELECT id, role FROM users WHERE LOWER(email) = ? LIMIT 1");
                 $chkStmt->execute([$adminEmail]);

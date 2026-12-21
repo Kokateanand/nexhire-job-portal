@@ -151,11 +151,19 @@ class HostingerCronService {
                 $p5 = $db->exec("DELETE FROM activity_log WHERE created_at < NOW() - INTERVAL 180 DAY");
                 $p6 = $db->exec("DELETE FROM profile_views WHERE viewed_at < NOW() - INTERVAL 90 DAY");
 
-                // Rate limiter & session cache bounded sweeping (keeps directories capped even under floods)
+                // Rate limiter, session, JWT blacklist & temporary upload sweeping (keeps directories capped even under floods)
                 RateLimiter::cleanup(1000, 2500, 86400);
                 if (class_exists('Session')) {
                     Session::cleanupDirectory(1000, 3000, 7200);
                 }
+                if (!class_exists(\App\Core\JWTService::class, false) && is_file(ROOT_PATH . '/app/Core/JWTService.php')) {
+                    require_once ROOT_PATH . '/app/Core/JWTService.php';
+                }
+                $jwtBlacklistCleaned = class_exists(\App\Core\JWTService::class) ? \App\Core\JWTService::cleanBlacklist() : 0;
+                if (!class_exists('FileManager', false) && is_file(ROOT_PATH . '/app/Services/FileManager.php')) {
+                    require_once ROOT_PATH . '/app/Services/FileManager.php';
+                }
+                $tempFilesCleaned = class_exists('FileManager') ? FileManager::cleanupTempFiles(3600) : ['deleted' => 0];
 
                 // Log rotation (> 5 MB)
                 $logDir = ROOT_PATH . '/writable/logs';
@@ -184,7 +192,9 @@ class HostingerCronService {
                         'email_queue' => (int) $p3,
                         'resets' => (int) $p4,
                         'activity_log' => (int) $p5,
-                        'profile_views' => (int) $p6
+                        'profile_views' => (int) $p6,
+                        'jwt_blacklist' => $jwtBlacklistCleaned,
+                        'temp_uploads' => (int) ($tempFilesCleaned['deleted'] ?? 0)
                     ],
                     'rotated_logs' => $rotatedLogs
                 ];

@@ -90,6 +90,10 @@ class Test2FAAuthController extends AuthController {
     protected function view(string $viewPath, array $data = [], string $layout = 'main'): void {
         // Suppress HTML template rendering in unit tests
     }
+
+    protected function render419(string $message = ''): void {
+        throw new \RuntimeException('Unexpected 419 CSRF rejection in Test2FAAuthController: ' . $message);
+    }
 }
 
 // Subclass Controller to test protected route and API guards
@@ -130,6 +134,10 @@ class Test2FAProtectedController extends Controller {
         $this->flashType = $type;
         $this->flashMessage = $message;
     }
+
+    protected function render419(string $message = ''): void {
+        throw new \RuntimeException('Unexpected 419 CSRF rejection in Test2FAProtectedController: ' . $message);
+    }
 }
 
 // Subclass RecruiterController to test enable/disable 2FA actions
@@ -145,6 +153,10 @@ class Test2FARecruiterController extends RecruiterController {
     protected function flash(string $type, string $message): void {
         $this->flashType = $type;
         $this->flashMessage = $message;
+    }
+
+    protected function render419(string $message = ''): void {
+        throw new \RuntimeException('Unexpected 419 CSRF rejection in Test2FARecruiterController: ' . $message);
     }
 }
 
@@ -419,6 +431,7 @@ $db->prepare("UPDATE users SET last_2fa_slice = ? WHERE id = ?")->execute([$curr
 $tab1Code = TwoFactorService::getCode($secret, $currRealSlice);
 
 // Tab 1 submits valid code
+setupCsrf();
 $_POST['totp_code'] = $tab1Code;
 $tab1Ctrl = new Test2FAAuthController();
 $tab1Ctrl->verify2FA();
@@ -426,7 +439,8 @@ assertTest("Tab 1 completes 2FA, establishes session, and clears 2fa_pending_use
     Session::isLoggedIn() && Session::userId() === $userId && empty(Session::get('2fa_pending_user_id'))
 );
 
-// Tab 2 tries to submit afterwards
+// Tab 2 tries to submit afterwards (valid CSRF from refreshed page, but 2fa_pending_user_id is gone)
+setupCsrf();
 $_POST['totp_code'] = $tab1Code;
 $tab2Ctrl = new Test2FAAuthController();
 $tab2Ctrl->verify2FA();

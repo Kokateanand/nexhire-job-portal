@@ -44,6 +44,20 @@ class PaymentHardeningTest extends TestCase {
         $stripeTooOld = WebhookSignatureValidator::verifyStripe($payload, $stripeSigOld, $stripeSecret);
         $this->assertFalse($stripeTooOld['valid']);
         $this->assertEquals(400, $stripeTooOld['code']);
+
+        // Event-id-only replay mode (tolerance = null) accepts 48h delayed webhook signatures cleanly
+        $ts48h = time() - 172800;
+        $stripeSig48h = "t={$ts48h},v1=" . hash_hmac('sha256', "{$ts48h}.{$payload}", $stripeSecret);
+        $stripeEventIdOnly = WebhookSignatureValidator::verifyStripe($payload, $stripeSig48h, $stripeSecret, null);
+        $this->assertTrue($stripeEventIdOnly['valid']);
+        $this->assertEquals(200, $stripeEventIdOnly['code']);
+    }
+
+    public function testRazorpayIntegrationCaptureSettingFlagControlsAutoCapture(): void {
+        $adapterAuto = new \App\Services\Adapters\RazorpayGatewayAdapter('rzp_k', 'rzp_s', 'rzp_w', true);
+        $adapterManual = new \App\Services\Adapters\RazorpayGatewayAdapter('rzp_k', 'rzp_s', 'rzp_w', false);
+        $this->assertTrue($adapterAuto->isAutoCaptureEnabled());
+        $this->assertFalse($adapterManual->isAutoCaptureEnabled());
     }
 
     public function testRazorpayAuthorizedRequiresCaptureBeforeVerificationPasses(): void {

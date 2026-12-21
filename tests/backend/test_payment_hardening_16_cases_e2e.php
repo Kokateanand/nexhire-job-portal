@@ -51,6 +51,7 @@ require_once dirname(__DIR__, 2) . '/app/Services/ReferralService.php';
 require_once dirname(__DIR__, 2) . '/app/Services/AdMarketplaceService.php';
 require_once dirname(__DIR__, 2) . '/app/Services/Adapters/MockPaymentGateway.php';
 require_once dirname(__DIR__, 2) . '/app/Controllers/RecruiterController.php';
+require_once dirname(__DIR__, 2) . '/app/Controllers/JobSeekerController.php';
 require_once dirname(__DIR__, 2) . '/app/Controllers/AdminController.php';
 require_once dirname(__DIR__, 2) . '/app/Controllers/AdminBillingController.php';
 require_once dirname(__DIR__, 2) . '/app/Controllers/PaymentWebhookController.php';
@@ -96,6 +97,21 @@ class PhTestRecruiterController extends RecruiterController {
         $this->viewData = null;
         $_POST = $_GET = [];
     }
+}
+
+class PhTestJobSeekerController extends JobSeekerController {
+    public ?string $flashType = null;
+    public ?string $flashMessage = null;
+    public ?string $redirectUrl = null;
+    public function __construct() {}
+    public function redirect(string $url): void { $this->redirectUrl = $url; }
+    public function flash(string $type, string $message): void {
+        $this->flashType = $type;
+        $this->flashMessage = $message;
+    }
+    protected function validateCsrf(?string $customToken = null): bool { return true; }
+    protected function requireRole(string ...$roles): void {}
+    protected function requireAuth(): void {}
 }
 
 class PhTestAdminBillingController extends AdminBillingController {
@@ -180,7 +196,7 @@ $mockGw = new \App\Services\Adapters\MockPaymentGateway();
 // Ensure clean test settings without mutating permanent admin config except resetting afterward
 $origSettings = [];
 $settingKeys = [
-    'payment_gateway', 'razorpay_key_id', 'razorpay_key_secret', 'razorpay_webhook_secret',
+    'payment_gateway', 'razorpay_key_id', 'razorpay_key_secret', 'razorpay_webhook_secret', 'razorpay_payment_capture',
     'stripe_publishable_key', 'stripe_secret_key', 'stripe_webhook_secret',
     'phonepe_merchant_id', 'phonepe_salt_key', 'phonepe_salt_index',
     'currency', 'currency_symbol', 'payment_razorpay_enabled', 'payment_stripe_enabled', 'payment_phonepe_enabled',
@@ -1016,6 +1032,221 @@ try {
         $rc === 0 && str_contains(implode("\n", $out), 'Checked:'),
         "Reconciliation Cron: cron_reconcile_payments.php executes cleanly under CLI flock (exit=0)"
     );
+
+    // =========================================================================
+    // STAGE 3 REGRESSION TESTS: 48h Stripe, 5xx Retry, Direct Refund Guard,
+    // Manual Capture Setting, Ad Row Promotion, Candidate Boost Expired Hold & Lock
+    // =========================================================================
+    echo "\n--- Stage 3 Regression Checks ---\n";
+
+    // S3-A1: Stripe 48h delayed webhook passes handleStripe() (event_id replay protection only)
+    $st48hUser = $mkUser('recruiter', 'st48h');
+    $st48hEvt = 'evt_st48h_' . bin2hex(random_bytes(5));
+    $st48hPi = 'pi_st48h_' . uniqid();
+    $createdWhEvents[] = $st48hEvt;
+    $st48hPayload = json_encode([
+        'id'   => $st48hEvt,
+        'type' => 'payment_intent.succeeded',
+        'data' => [
+            'object' => [
+                'id'              => $st48hPi,
+                'amount_received' => 199900,
+                'currency'        => 'inr',
+                'metadata'        => ['user_id' => $st48hUser, 'plan_id' => $planId],
+            ],
+        ],
+    ]);
+    $t48h = time() - 172800;
+    $st48hSig = "t={$t48h},v1=" . hash_hmac('sha256', "{$t48h}.{$st48hPayload}", $testStripeWhSecret);
+    $whCtrl->setRawPayload($st48hPayload);
+    $whCtrl->setHeaders(['Stripe-Signature' => $st48hSig]);
+    $whCtrl->handleStripe();
+    $code48h1 = $whCtrl->lastCode;
+    // Replay same event_id -> already_processed
+    $whCtrl->setRawPayload($st48hPayload);
+    $whCtrl->setHeaders(['Stripe-Signature' => $st48hSig]);
+    $whCtrl->handleStripe();
+    $code48h2 = $whCtrl->lastCode;
+    $dup48h = $whCtrl->lastJson['status'] ?? '';
+    assertPh(
+        $code48h1 === 200 && $code48h2 === 200 && $dup48h === 'already_processed',
+        "S3-A1. Stripe 48h delayed webhook processed via event_id replay protection only & 2nd delivery deduplicated"
+    );
+
+    // S3-A2: Out-of-order Stripe refund webhook returns 5xx ('failed') so gateway retries, then succeeds on retry
+    $ooEvtId = 'evt_ooo_ref_' . bin2hex(random_bytes(5));
+    $ooPiId = 'pi_ooo_ref_' . uniqid();
+    $createdWhEvents[] = $ooEvtId;
+    $ooPayload = json_encode([
+        'id'   => $ooEvtId,
+        'type' => 'charge.refunded',
+        'data' => ['object' => ['payment_intent' => $ooPiId, 'amount_refunded' => 199900]],
+    ]);
+    $tNowSt = time();
+    $ooSig = "t={$tNowSt},v1=" . hash_hmac('sha256', "{$tNowSt}.{$ooPayload}", $testStripeWhSecret);
+    $whCtrl->setRawPayload($ooPayload);
+    $whCtrl->setHeaders(['Stripe-Signature' => $ooSig]);
+    $whCtrl->handleStripe();
+    $ooCode1 = $whCtrl->lastCode;
+    $ooStatus1 = $db->query("SELECT status FROM webhook_events WHERE event_id = " . $db->quote($ooEvtId))->fetchColumn();
+    // Now commit payment row and replay same event_id
+    $db->prepare("INSERT INTO payments (user_id, amount, currency, status, gateway, payment_method, transaction_id) VALUES (?, 1999.00, 'INR', 'paid', 'stripe', 'Stripe Gateway', ?)")
+       ->execute([$st48hUser, $ooPiId]);
+    $whCtrl->setRawPayload($ooPayload);
+    $whCtrl->setHeaders(['Stripe-Signature' => $ooSig]);
+    $whCtrl->handleStripe();
+    $ooCode2 = $whCtrl->lastCode;
+    $ooStatus2 = $db->query("SELECT status FROM webhook_events WHERE event_id = " . $db->quote($ooEvtId))->fetchColumn();
+    assertPh(
+        $ooCode1 >= 500 && $ooStatus1 === 'failed' && $ooCode2 === 200 && $ooStatus2 === 'processed',
+        "S3-A2. Failed out-of-order Stripe refund returns 5xx & retries cleanly when retried with same event_id"
+    );
+
+    // S3-C1: Direct PaymentService::refund() fails closed on uncaptured ('authorized') payment without options
+    $dirAuthTx = 'pay_dir_auth_' . uniqid();
+    $db->prepare("INSERT INTO payments (user_id, amount, currency, status, gateway, payment_method, transaction_id) VALUES (?, 1999.00, 'INR', 'paid', 'razorpay', 'Razorpay Gateway', ?)")
+       ->execute([$st48hUser, $dirAuthTx]);
+    $dirAuthPid = (int)$db->lastInsertId();
+    $mockGw->reset();
+    $mockGw->setPaymentOverride($dirAuthTx, ['id' => $dirAuthTx, 'status' => 'authorized', 'captured' => false, 'amount' => 199900, 'currency' => 'INR']);
+    $dirRefRes = $ps->refund($dirAuthPid, $adminId, 'Direct pre-capture attempt');
+    $dirAuthRowSt = $db->query("SELECT status FROM payments WHERE id = {$dirAuthPid}")->fetchColumn();
+    assertPh(
+        empty($dirRefRes['success']) && (int)($dirRefRes['code'] ?? 0) === 400
+        && $dirAuthRowSt === 'paid' && empty($mockGw->getRefunds()),
+        "S3-C1. Direct PaymentService::refund() checks gateway & blocks refund before capture without options"
+    );
+
+    // S3-G1: Razorpay order.paid missing payment status or captured=false rejected; manual capture honors razorpay_payment_capture=0
+    $unCapEvtId = 'evt_rzp_uncap_' . bin2hex(random_bytes(4));
+    $createdWhEvents[] = $unCapEvtId;
+    $unCapPayload = json_encode([
+        'id'      => $unCapEvtId,
+        'event'   => 'order.paid',
+        'payload' => [
+            'order'   => ['entity' => ['id' => 'ord_uncap_1', 'status' => 'paid', 'amount_paid' => 199900, 'currency' => 'INR']],
+            'payment' => ['entity' => ['id' => 'pay_uncap_1', 'order_id' => 'ord_uncap_1', 'captured' => false, 'amount' => 199900, 'currency' => 'INR', 'notes' => ['user_id' => $st48hUser, 'plan_id' => $planId]]],
+        ],
+    ]);
+    $whCtrl->setRawPayload($unCapPayload);
+    $whCtrl->setHeaders(['X-Razorpay-Signature' => hash_hmac('sha256', $unCapPayload, $testRzpWhSecret), 'X-Razorpay-Event-Id' => $unCapEvtId]);
+    $whCtrl->handleRazorpay();
+    $setTempSetting($db, 'razorpay_payment_capture', '0');
+    Cache::forget('site_settings_all');
+    getSetting('', '', true);
+    $mockGw->setAutoCaptureEnabled(true);
+    $authOrdMan = 'ord_man_' . uniqid();
+    $authPayMan = 'pay_man_' . uniqid();
+    $mockGw->setPaymentOverride($authPayMan, ['id' => $authPayMan, 'order_id' => $authOrdMan, 'status' => 'authorized', 'captured' => false, 'amount' => 199900, 'currency' => 'INR']);
+    $manRes = PaymentService::verifyGatewayCheckoutSubmission('razorpay', 1999.00, [
+        'razorpay_payment_id' => $authPayMan,
+        'razorpay_order_id'   => $authOrdMan,
+        'razorpay_signature'  => hash_hmac('sha256', $authOrdMan . '|' . $authPayMan, 'mock_test_secret_key_12345'),
+    ], '', $st48hUser);
+    $setTempSetting($db, 'razorpay_payment_capture', '1');
+    Cache::forget('site_settings_all');
+    getSetting('', '', true);
+    assertPh(
+        ($whCtrl->lastJson['status'] ?? '') === 'awaiting_capture'
+        && ($manRes['verified'] ?? true) === false,
+        "S3-G1. order.paid without captured=true rejected & razorpay_payment_capture=0 does not silently capture authorized payment"
+    );
+
+    // S3-D1 & D2: Pre-created 'created' ad row promoted cleanly + Candidate Profile Boost expired hold & Seeker 'I paid' recovery
+    $candPlStmt = $db->prepare("SELECT id FROM ad_placements WHERE slug = 'candidate_boost' LIMIT 1");
+    $candPlStmt->execute();
+    $candPlId = (int)$candPlStmt->fetchColumn();
+    if ($candPlId <= 0) {
+        $db->prepare("INSERT INTO ad_placements (slug, name, page_module, position, max_concurrent, allowed_ad_types, is_active) VALUES ('candidate_boost', 'PH16 Boost Slot', 'candidates', 'top', 1, 'candidate_profile', 1)")
+           ->execute();
+        $candPlId = (int)$db->lastInsertId();
+        $createdPlacementIds[] = $candPlId;
+    } else {
+        $db->prepare("UPDATE ad_placements SET max_concurrent = 1 WHERE id = ?")->execute([$candPlId]);
+    }
+    $candPkgId = (int)$db->query("SELECT id FROM ad_packages WHERE (placement_id = {$candPlId} OR placement_id IS NULL) AND is_active = 1 LIMIT 1")->fetchColumn();
+    if ($candPkgId <= 0) {
+        $db->prepare("INSERT INTO ad_packages (placement_id, ad_type, name, duration_days, price, is_active) VALUES (?, 'candidate_profile', 'PH16 Boost 3D', 3, 500.00, 1)")
+           ->execute([$candPlId]);
+        $candPkgId = (int)$db->lastInsertId();
+        $createdPackageIds[] = $candPkgId;
+    }
+    $seeker1 = $mkUser('jobseeker', 'boost1');
+    $seeker2 = $mkUser('jobseeker', 'boost2');
+    $bDateStart = date('Y-m-d', strtotime('+12 days'));
+    $bDateEnd = date('Y-m-d', strtotime('+14 days'));
+    $boostRefA = 'BOOST_PH16_A_' . bin2hex(random_bytes(3));
+    $db->prepare("INSERT INTO ad_bookings (booking_reference, placement_id, user_id, campaign_name, ad_type, headline, promoted_type, promoted_id, package_id, start_date, end_date, status, price_paid, gst_amount, total_amount, hold_expires_at, created_at, updated_at) VALUES (?, ?, ?, 'PH16 Boost A', 'candidate_profile', 'Top Dev', 'candidate_profile', ?, ?, ?, ?, 'expired', 500.00, 90.00, 590.00, DATE_SUB(NOW(), INTERVAL 20 MINUTE), DATE_SUB(NOW(), INTERVAL 35 MINUTE), NOW())")
+       ->execute([$boostRefA, $candPlId, $seeker1, $seeker1, $candPkgId, $bDateStart, $bDateEnd]);
+    $boostIdA = (int)$db->lastInsertId();
+    $createdBookingIds[] = $boostIdA;
+
+    // Pre-create 'created' payment row just as prepareCheckoutContext() does
+    $boostOrdA = 'ord_boost_a_' . uniqid();
+    PaymentService::persistPendingOrderPayment($db, [
+        'user_id'          => $seeker1,
+        'gateway'          => 'razorpay',
+        'gateway_order_id' => $boostOrdA,
+        'amount'           => 590.00,
+        'currency'         => 'INR',
+        'entity_type'      => 'candidate_boost',
+        'entity_id'        => $boostIdA,
+        'metadata'         => ['user_id' => $seeker1, 'booking_id' => $boostIdA, 'booking_ref' => $boostRefA, 'type' => 'candidate_boost'],
+        'status'           => 'created',
+    ]);
+    $boostTxA = 'pay_boost_a_' . uniqid();
+    $mockGw->setPaymentOverride($boostTxA, ['id' => $boostTxA, 'order_id' => $boostOrdA, 'status' => 'captured', 'captured' => true, 'amount' => 59000, 'currency' => 'INR']);
+    $mockGw->setOrderPayments($boostOrdA, [['id' => $boostTxA, 'order_id' => $boostOrdA, 'status' => 'captured', 'captured' => true, 'amount' => 59000, 'currency' => 'INR']]);
+
+    // Seeker clicks "I paid but my boost is not active" after expired hold when slot is still free
+    Session::set('user_id', $seeker1);
+    Session::set('user_role', ROLE_JOBSEEKER);
+    $seekerCtrl = new PhTestJobSeekerController();
+    $seekerCtrl->verifyPendingPayments();
+    $boostARow = $db->query("SELECT status FROM ad_bookings WHERE id = {$boostIdA}")->fetchColumn();
+    $boostPayRows = (int)$db->query("SELECT COUNT(*) FROM payments WHERE user_id = {$seeker1} AND entity_id = {$boostIdA}")->fetchColumn();
+    assertPh(
+        $seekerCtrl->flashType === 'success'
+        && in_array($boostARow, ['active', 'scheduled', 'paid_pending_review'], true)
+        && $boostPayRows === 1,
+        "S3-D1. Seeker 'I paid' promoted pre-created row cleanly (1 row) & activated expired boost hold while slot free"
+    );
+
+    // Second seeker tries expired hold on SAME full slot -> must auto-refund & email buyer + admin
+    $boostRefB = 'BOOST_PH16_B_' . bin2hex(random_bytes(3));
+    $db->prepare("INSERT INTO ad_bookings (booking_reference, placement_id, user_id, campaign_name, ad_type, headline, promoted_type, promoted_id, package_id, start_date, end_date, status, price_paid, gst_amount, total_amount, hold_expires_at, created_at, updated_at) VALUES (?, ?, ?, 'PH16 Boost B', 'candidate_profile', 'Late Boost', 'candidate_profile', ?, ?, ?, ?, 'expired', 500.00, 90.00, 590.00, DATE_SUB(NOW(), INTERVAL 20 MINUTE), DATE_SUB(NOW(), INTERVAL 35 MINUTE), NOW())")
+       ->execute([$boostRefB, $candPlId, $seeker2, $seeker2, $candPkgId, $bDateStart, $bDateEnd]);
+    $boostIdB = (int)$db->lastInsertId();
+    $createdBookingIds[] = $boostIdB;
+    $boostTxB = 'pay_boost_b_' . uniqid();
+    $mockGw->reset();
+    $mockGw->setPaymentOverride($boostTxB, ['id' => $boostTxB, 'status' => 'captured', 'captured' => true, 'amount' => 59000, 'currency' => 'INR']);
+    $resBoostTaken = $ps->activateAdBookingFromPayment($seeker2, $boostIdB, $boostRefB, 59000, $boostTxB, 'Razorpay Gateway');
+    $boostPayB = $db->query("SELECT status, entity_type FROM payments WHERE transaction_id = " . $db->quote($boostTxB))->fetch(PDO::FETCH_ASSOC);
+    assertPh(
+        ($resBoostTaken['data']['status'] ?? '') === 'auto_refunded'
+        && ($boostPayB['status'] ?? '') === 'refunded'
+        && ($boostPayB['entity_type'] ?? '') === 'candidate_boost',
+        "S3-D2. Candidate Boost expired hold when slot taken auto-refunds with entity_type=candidate_boost"
+    );
+
+    // S3-F1: Shared acquireIdempotencyLock() blocks fresh 'processing' and recovers >5m stale 'processing'
+    $adIk = 'ph16_ik_shared_' . bin2hex(random_bytes(5));
+    $createdIkKeys[] = $adIk;
+    $lk1 = PaymentService::acquireIdempotencyLock($db, $adIk, 300);
+    $lk2 = PaymentService::acquireIdempotencyLock($db, $adIk, 300);
+    $db->prepare("UPDATE idempotency_keys SET created_at = DATE_SUB(NOW(), INTERVAL 7 MINUTE) WHERE idempotency_key = ?")->execute([$adIk]);
+    $lk3 = PaymentService::acquireIdempotencyLock($db, $adIk, 300);
+    PaymentService::releaseIdempotencyLock($db, $adIk, 'success');
+    $lk4 = PaymentService::acquireIdempotencyLock($db, $adIk, 300);
+    assertPh(
+        !empty($lk1['acquired']) && empty($lk2['acquired']) && ($lk2['reason'] ?? '') === 'processing'
+        && !empty($lk3['acquired']) && empty($lk4['acquired']) && ($lk4['reason'] ?? '') === 'completed',
+        "S3-F1. Shared acquireIdempotencyLock() blocks fresh processing, recovers >5m stale lock, & blocks completed"
+    );
+
+    Session::set('user_id', $recId);
+    Session::set('user_role', ROLE_RECRUITER);
 
 } finally {
     // Restore original settings

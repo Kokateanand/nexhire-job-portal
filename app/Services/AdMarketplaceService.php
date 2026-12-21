@@ -890,8 +890,7 @@ class AdMarketplaceService {
                 require_once __DIR__ . '/PaymentService.php';
             }
             $gwSlug = strtolower(strtok((string)$method, ' +') ?: 'razorpay');
-            $ps = new PaymentService($db);
-            $payPayload = [
+            $paymentId = (new PaymentService($db))->promoteOrRecordBookingPayment([
                 'user_id'         => $userId,
                 'amount'          => $netPaid,
                 'discount_amount' => $actualCreditsUsed,
@@ -902,10 +901,7 @@ class AdMarketplaceService {
                 'entity_type'     => $booking['promoted_type'] === 'candidate_profile' ? 'candidate_boost' : 'ad_booking',
                 'entity_id'       => $bookingId,
                 'status'          => 'paid',
-            ];
-            $paymentId = method_exists($ps, 'promoteOrRecordBookingPayment')
-                ? $ps->promoteOrRecordBookingPayment($payPayload)
-                : $ps->recordTransaction($payPayload);
+            ]);
 
             // Fast-track auto-approval evaluation
             $isAutoApproved = false;

@@ -405,16 +405,26 @@ trait PaymentGatewayCheckoutTrait {
         $walletCreditsApplied = ($applyWallet && !empty($walletPreview['enabled'])) ? (float)$walletPreview['max_usable'] : 0.0;
         $payableAmount = max(0.0, round($totalAmt - $walletCreditsApplied, 2));
 
+        $sessKey = $checkoutType === 'candidate_boost' ? 'boost_checkout_idempotency_key' : 'ad_checkout_idempotency_key';
+        $idempotencyKey = class_exists('Session') ? (string)\Session::get($sessKey, '') : '';
+        if ($idempotencyKey === '') {
+            $idempotencyKey = bin2hex(random_bytes(16));
+            if (class_exists('Session')) {
+                \Session::set($sessKey, $idempotencyKey);
+            }
+        }
+
         $checkoutCtx = self::prepareCheckoutContext(
             $requestedGateway ?: (function_exists('getSetting') ? (string)getSetting('payment_gateway', 'razorpay') : 'razorpay'),
             $payableAmount,
             (string)$booking['booking_reference'],
             [
-                'user_id'        => $userId,
-                'booking_id'     => (int)$booking['id'],
-                'booking_ref'    => (string)$booking['booking_reference'],
-                'type'           => $checkoutType,
-                'wallet_credits' => (string)$walletCreditsApplied,
+                'user_id'         => $userId,
+                'booking_id'      => (int)$booking['id'],
+                'booking_ref'     => (string)$booking['booking_reference'],
+                'type'            => $checkoutType,
+                'wallet_credits'  => (string)$walletCreditsApplied,
+                'idempotency_key' => $idempotencyKey,
             ]
         );
 
@@ -426,6 +436,7 @@ trait PaymentGatewayCheckoutTrait {
                 'walletPreview'        => $walletPreview,
                 'applyWallet'          => $applyWallet,
                 'walletCreditsApplied' => $walletCreditsApplied,
+                'idempotencyKey'       => $idempotencyKey,
                 'gateway'              => $checkoutCtx['gateway'],
                 'availableGateways'    => $checkoutCtx['available_gateways'],
                 'isMockMode'           => $checkoutCtx['is_mock_mode'],

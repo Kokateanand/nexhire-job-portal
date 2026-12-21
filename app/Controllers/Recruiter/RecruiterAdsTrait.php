@@ -412,6 +412,22 @@ trait RecruiterAdsTrait {
         }
         Session::set('ad_checkout_booking_id', $bookingId);
 
+        $db = getDB();
+        $idempotencyKey = trim((string)$this->input('idempotency_key', '')) ?: (string)Session::get('ad_checkout_idempotency_key', '');
+        if ($idempotencyKey !== '') {
+            $lockRes = PaymentService::acquireIdempotencyLock($db, $idempotencyKey, 300);
+            if (empty($lockRes['acquired'])) {
+                $this->flash(
+                    ($lockRes['reason'] ?? '') === 'completed' ? 'success' : 'warning',
+                    ($lockRes['reason'] ?? '') === 'completed'
+                        ? 'Your promotion payment is already confirmed!'
+                        : 'Your promotion payment is currently being processed. Please wait a moment.'
+                );
+                $this->redirect(url('/recruiter/ads'));
+                return;
+            }
+        }
+
         $totalAmt = (float)$booking['total_amount'];
         $applyWallet = ((string)$this->input('apply_wallet', '0')) === '1';
         $walletCredits = 0.0;
@@ -441,10 +457,12 @@ trait RecruiterAdsTrait {
                 ]
             );
             if (!empty($verifyRes['redirect_url'])) {
+                PaymentService::releaseIdempotencyLock($db, $idempotencyKey, 'delete');
                 $this->redirect($verifyRes['redirect_url']);
                 return;
             }
             if (empty($verifyRes['verified'])) {
+                PaymentService::releaseIdempotencyLock($db, $idempotencyKey, 'failed');
                 $this->flash('error', $verifyRes['error'] ?? 'Ad payment verification failed.');
                 $this->redirect(url("/recruiter/ads/checkout/{$booking['booking_reference']}"));
                 return;
@@ -453,6 +471,7 @@ trait RecruiterAdsTrait {
         } else {
             // Non-production dev sandbox or missing gateway config guard
             if (defined('APP_ENV') && APP_ENV === 'production') {
+                PaymentService::releaseIdempotencyLock($db, $idempotencyKey, 'failed');
                 $this->flash('error', 'Live payment gateway must verify ad payment before activation.');
                 $this->redirect(url("/recruiter/ads/checkout/{$booking['booking_reference']}"));
                 return;
@@ -461,6 +480,14 @@ trait RecruiterAdsTrait {
         }
 
         $this->finalizeAdBookingCheckout($bookingId, $userId, $txId, $method ?: 'card', $walletCredits);
+        if ($idempotencyKey !== '') {
+            $doneCheck = AdMarketplaceService::getBookingById($bookingId);
+            $okStatus = $doneCheck && in_array($doneCheck['status'] ?? '', ['active', 'scheduled', 'paid_pending_review', 'completed'], true);
+            PaymentService::releaseIdempotencyLock($db, $idempotencyKey, $okStatus ? 'success' : 'failed');
+            if ($okStatus) {
+                Session::remove('ad_checkout_idempotency_key');
+            }
+        }
     }
 
     /**

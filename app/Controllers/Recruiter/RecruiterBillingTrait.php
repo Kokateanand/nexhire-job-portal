@@ -731,48 +731,18 @@ trait RecruiterBillingTrait {
         $db = getDB();
         
         // Retrieve and validate Idempotency Key (Double click & retry safeguard; stale > 5 min auto-expires)
+        require_once ROOT_PATH . '/app/Services/PaymentService.php';
         $idempotencyKey = trim($this->input('idempotency_key', '')) ?: Session::get('checkout_idempotency_key');
         if (!empty($idempotencyKey)) {
-            $ikStmt = $db->prepare("SELECT status, created_at, updated_at FROM idempotency_keys WHERE idempotency_key = :key LIMIT 1");
-            $ikStmt->execute(['key' => $idempotencyKey]);
-            $existingKey = $ikStmt->fetch(PDO::FETCH_ASSOC);
-            
-            if ($existingKey) {
-                if ($existingKey['status'] === 'processing') {
-                    $refTs = strtotime((string)($existingKey['created_at'] ?: $existingKey['updated_at'] ?: 'now'));
-                    if ($refTs !== false && (time() - $refTs) > 300) {
-                        // Stale 'processing' (> 5 minutes) treated as failed so user can retry cleanly
-                        $db->prepare("UPDATE idempotency_keys SET status = 'failed', updated_at = NOW() WHERE idempotency_key = :key AND status = 'processing'")
-                           ->execute(['key' => $idempotencyKey]);
-                        $db->prepare("DELETE FROM idempotency_keys WHERE idempotency_key = :key AND status = 'failed'")
-                           ->execute(['key' => $idempotencyKey]);
-                    } else {
-                        $this->flash('warning', 'Your payment is currently being processed. Please wait a moment.');
-                        $this->redirect(url('/recruiter/dashboard'));
-                        return;
-                    }
-                } elseif (in_array($existingKey['status'], ['success', 'paid'], true)) {
+            $lockRes = PaymentService::acquireIdempotencyLock($db, $idempotencyKey, 300);
+            if (empty($lockRes['acquired'])) {
+                if (($lockRes['reason'] ?? '') === 'completed') {
                     $this->flash('success', 'Your subscription is already active!');
-                    $this->redirect(url('/recruiter/dashboard'));
-                    return;
-                } elseif ($existingKey['status'] === 'failed') {
-                    // Delete failed key to allow retry
-                    $db->prepare("DELETE FROM idempotency_keys WHERE idempotency_key = :key")
-                       ->execute(['key' => $idempotencyKey]);
-                }
-            }
-            
-            // Atomic insertion to prevent race conditions
-            try {
-                $db->prepare("INSERT INTO idempotency_keys (idempotency_key, status) VALUES (:key, 'processing')")
-                   ->execute(['key' => $idempotencyKey]);
-            } catch (PDOException $e) {
-                if (str_contains($e->getMessage(), 'Duplicate entry') || $e->getCode() == 23000) {
+                } else {
                     $this->flash('warning', 'Your payment is currently being processed. Please wait a moment.');
-                    $this->redirect(url('/recruiter/dashboard'));
-                    return;
                 }
-                throw $e;
+                $this->redirect(url('/recruiter/dashboard'));
+                return;
             }
         }
         $stmt = $db->prepare("SELECT * FROM subscription_plans WHERE id = :id AND is_active = 1 AND deleted_at IS NULL LIMIT 1");

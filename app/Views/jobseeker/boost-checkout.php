@@ -34,7 +34,10 @@
             $reloadBaseUrl = url('/seeker/boost-profile/checkout/' . $booking['booking_reference']);
             $descriptionLabel = 'Profile Boost — ' . $booking['booking_reference'];
             $payableAmount = (float)($payableAmount ?? $booking['total_amount']);
-            $hiddenInputs = ['booking_id' => (int)$booking['id']];
+            $hiddenInputs = [
+                'booking_id'      => (int)$booking['id'],
+                'idempotency_key' => (string)($idempotencyKey ?? ''),
+            ];
             $allowDevSandbox = true;
             $cancelReturnUrl = url('/seeker/boost-profile');
             include VIEWS_PATH . '/shared/checkout_gateway_panel.php';

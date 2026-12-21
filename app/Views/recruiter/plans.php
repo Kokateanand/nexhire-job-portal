@@ -200,9 +200,20 @@
                                 </form>
                             <?php endif; ?>
                         <?php else: ?>
-                            <form action="<?= url('/recruiter/plans/subscribe') ?>" method="POST" class="nh-m-0 nh-w-100">
+                            <?php
+                            $freeConfirmAttr = '';
+                            if (!empty($activeSub) && empty($activeSub['is_trial']) && !empty($remainingDays)) {
+                                $freeConfirmMsg = 'You currently have an active ' . ($activeSub['name'] ?? 'paid') . ' plan with ' . (int)$remainingDays . ' day(s) remaining. Remaining days will carry forward, but plan limits will switch to ' . $plan['name'] . '. Continue?';
+                                $freeConfirmAttr = ' data-confirm="' . e($freeConfirmMsg) . '"';
+                            }
+                            ?>
+                            <form action="<?= url('/recruiter/plans/subscribe') ?>" method="POST"<?= $freeConfirmAttr ?> class="nh-m-0 nh-w-100">
                                 <?= csrf_field() ?>
                                 <input type="hidden" name="plan_id" value="<?= (int)$plan['id'] ?>">
+                                <?php if (!empty($activeSub) && empty($activeSub['is_trial']) && !empty($remainingDays)): ?>
+                                    <input type="hidden" name="require_active_confirm" value="1">
+                                    <input type="hidden" name="confirm_repurchase" value="1">
+                                <?php endif; ?>
                                 <button type="submit" class="btn btn-outline btn-block" style="width: 100%; padding: 13px; font-weight: 700; font-size: 14.5px; border-radius: 12px; display: flex; align-items: center; justify-content: center; gap: 8px;">
                                     <i class="fas fa-user-plus"></i> Select Free Plan
                                 </button>

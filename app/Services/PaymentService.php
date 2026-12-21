@@ -1373,6 +1373,78 @@ class PaymentService {
     }
 
     /**
+     * Acquire an atomic idempotency lock in `idempotency_keys`.
+     * Stale 'processing' rows older than $staleSeconds (default 300s / 5m) count as failed and are retried.
+     *
+     * @return array{acquired: bool, reason?: string}
+     */
+    public static function acquireIdempotencyLock(PDO $db, string $key, int $staleSeconds = 300): array {
+        $cleanKey = trim($key);
+        if ($cleanKey === '') {
+            return ['acquired' => true];
+        }
+
+        $isSqlite = ($db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite');
+        $nowExpr = $isSqlite ? "datetime('now')" : 'NOW()';
+
+        $stmt = $db->prepare("SELECT status, created_at, updated_at FROM idempotency_keys WHERE idempotency_key = :key LIMIT 1");
+        $stmt->execute(['key' => $cleanKey]);
+        $existing = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if ($existing) {
+            $status = strtolower((string)($existing['status'] ?? ''));
+            if ($status === 'processing') {
+                $refTs = strtotime((string)($existing['created_at'] ?: ($existing['updated_at'] ?: 'now')));
+                if ($refTs !== false && (time() - $refTs) > $staleSeconds) {
+                    $db->prepare("UPDATE idempotency_keys SET status = 'failed', updated_at = {$nowExpr} WHERE idempotency_key = :key AND status = 'processing'")
+                       ->execute(['key' => $cleanKey]);
+                    $db->prepare("DELETE FROM idempotency_keys WHERE idempotency_key = :key AND status = 'failed'")
+                       ->execute(['key' => $cleanKey]);
+                } else {
+                    return ['acquired' => false, 'reason' => 'processing'];
+                }
+            } elseif (in_array($status, ['success', 'paid'], true)) {
+                return ['acquired' => false, 'reason' => 'completed'];
+            } elseif ($status === 'failed') {
+                $db->prepare("DELETE FROM idempotency_keys WHERE idempotency_key = :key")
+                   ->execute(['key' => $cleanKey]);
+            }
+        }
+
+        try {
+            $db->prepare("INSERT INTO idempotency_keys (idempotency_key, status) VALUES (:key, 'processing')")
+               ->execute(['key' => $cleanKey]);
+            return ['acquired' => true];
+        } catch (PDOException $e) {
+            if (str_contains($e->getMessage(), 'Duplicate entry') || str_contains($e->getMessage(), 'UNIQUE') || (int)$e->getCode() === 23000) {
+                return ['acquired' => false, 'reason' => 'processing'];
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Transition or remove an idempotency key (`failed`, `success`, or `delete`).
+     */
+    public static function releaseIdempotencyLock(PDO $db, ?string $key, string $status): void {
+        $cleanKey = trim((string)$key);
+        if ($cleanKey === '') {
+            return;
+        }
+        $isSqlite = ($db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite');
+        $nowExpr = $isSqlite ? "datetime('now')" : 'NOW()';
+
+        if ($status === 'delete') {
+            $db->prepare("DELETE FROM idempotency_keys WHERE idempotency_key = :key")
+               ->execute(['key' => $cleanKey]);
+            return;
+        }
+        $dbStatus = ($status === 'success' || $status === 'paid') ? 'success' : 'failed';
+        $db->prepare("UPDATE idempotency_keys SET status = :st, updated_at = {$nowExpr} WHERE idempotency_key = :key")
+           ->execute(['st' => $dbStatus, 'key' => $cleanKey]);
+    }
+
+    /**
      * Mark a 'created' order as 'pending' upon receiving an authorization event awaiting capture.
      */
     public function markOrderAuthorizedPending(string $gateway, string $gatewayOrderId): int {

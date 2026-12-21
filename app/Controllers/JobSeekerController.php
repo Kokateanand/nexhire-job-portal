@@ -204,6 +204,22 @@ class JobSeekerController extends Controller {
         }
         Session::set('boost_checkout_booking_id', $bookingId);
 
+        $db = getDB();
+        $idempotencyKey = trim((string)$this->input('idempotency_key', '')) ?: (string)Session::get('boost_checkout_idempotency_key', '');
+        if ($idempotencyKey !== '') {
+            $lockRes = PaymentService::acquireIdempotencyLock($db, $idempotencyKey, 300);
+            if (empty($lockRes['acquired'])) {
+                $this->flash(
+                    ($lockRes['reason'] ?? '') === 'completed' ? 'success' : 'warning',
+                    ($lockRes['reason'] ?? '') === 'completed'
+                        ? 'Your profile boost is already active!'
+                        : 'Your boost payment is currently being processed. Please wait a moment.'
+                );
+                $this->redirect(url('/seeker/boost-profile'));
+                return;
+            }
+        }
+
         $totalAmt = (float)$booking['total_amount'];
         $applyWallet = ((string)$this->input('apply_wallet', '0')) === '1';
         $walletCredits = 0.0;
@@ -233,10 +249,12 @@ class JobSeekerController extends Controller {
                 ]
             );
             if (!empty($verifyRes['redirect_url'])) {
+                PaymentService::releaseIdempotencyLock($db, $idempotencyKey, 'delete');
                 $this->redirect($verifyRes['redirect_url']);
                 return;
             }
             if (empty($verifyRes['verified'])) {
+                PaymentService::releaseIdempotencyLock($db, $idempotencyKey, 'failed');
                 $this->flash('error', $verifyRes['error'] ?? 'Boost payment verification failed.');
                 $this->redirect(url("/seeker/boost-profile/checkout/{$booking['booking_reference']}"));
                 return;
@@ -244,6 +262,7 @@ class JobSeekerController extends Controller {
             $txId = (string)$verifyRes['transaction_id'];
         } else {
             if (defined('APP_ENV') && APP_ENV === 'production') {
+                PaymentService::releaseIdempotencyLock($db, $idempotencyKey, 'failed');
                 $this->flash('error', 'Live payment gateway must verify payment before boosting profile.');
                 $this->redirect(url("/seeker/boost-profile/checkout/{$booking['booking_reference']}"));
                 return;
@@ -252,6 +271,14 @@ class JobSeekerController extends Controller {
         }
 
         $this->finalizeBoostCheckout($bookingId, $userId, $txId, $method ?: 'upi', $walletCredits);
+        if ($idempotencyKey !== '') {
+            $doneCheck = AdMarketplaceService::getBookingById($bookingId);
+            $okStatus = $doneCheck && in_array($doneCheck['status'] ?? '', ['active', 'scheduled', 'paid_pending_review', 'completed'], true);
+            PaymentService::releaseIdempotencyLock($db, $idempotencyKey, $okStatus ? 'success' : 'failed');
+            if ($okStatus) {
+                Session::remove('boost_checkout_idempotency_key');
+            }
+        }
     }
 
     /**

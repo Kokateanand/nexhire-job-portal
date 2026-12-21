@@ -100,7 +100,10 @@
                 $reloadBaseUrl = url('/recruiter/ads/checkout/' . $booking['booking_reference']);
                 $descriptionLabel = 'Ad Promotion — ' . $booking['booking_reference'];
                 $payableAmount = (float)($payableAmount ?? $booking['total_amount']);
-                $hiddenInputs = ['booking_id' => (int)$booking['id']];
+                $hiddenInputs = [
+                    'booking_id'      => (int)$booking['id'],
+                    'idempotency_key' => (string)($idempotencyKey ?? ''),
+                ];
                 $allowDevSandbox = true;
                 $cancelReturnUrl = url('/recruiter/ads');
                 include VIEWS_PATH . '/shared/checkout_gateway_panel.php';

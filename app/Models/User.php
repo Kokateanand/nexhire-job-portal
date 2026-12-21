@@ -554,11 +554,29 @@ class User extends Model {
     }
 
     /**
-     * Increment session_version and clear remember_token to force logout across all devices.
+     * Increment session_version and clear remember_token to force logout across all devices,
+     * and revoke persisted API & refresh tokens so JWTs/refresh tokens cannot outlive password/security resets.
      */
     public function invalidateSessions(int $userId): bool {
         $stmt = $this->db->prepare("UPDATE users SET session_version = session_version + 1, remember_token = NULL WHERE id = :id");
-        return $stmt->execute(['id' => $userId]);
+        $ok = $stmt->execute(['id' => $userId]);
+        $this->revokeApiTokensForUser($userId);
+        return $ok;
+    }
+
+    /**
+     * Revoke persisted API access & refresh tokens for a user (non-fatal on stripped unit fixtures without the table).
+     */
+    private function revokeApiTokensForUser(int $userId): void {
+        try {
+            $delStmt = $this->db->prepare("DELETE FROM personal_access_tokens WHERE tokenable_id = :id");
+            $delStmt->execute(['id' => $userId]);
+        } catch (\Throwable $e) {
+            $msg = $e->getMessage();
+            if (!str_contains($msg, 'no such table') && !str_contains($msg, "doesn't exist")) {
+                error_log('[User::revokeApiTokensForUser] ' . $msg);
+            }
+        }
     }
     
     /**
@@ -584,7 +602,7 @@ class User extends Model {
     }
     
     /**
-     * Change password, increment session_version to invalidate other devices, and clear remember tokens
+     * Change password, increment session_version to invalidate other devices, and clear remember/API tokens
      */
     public function changePassword(int $userId, string $newPassword): bool {
         $db = getDB();
@@ -595,10 +613,12 @@ class User extends Model {
                 session_version = session_version + 1 
             WHERE id = :id
         ");
-        return $stmt->execute([
+        $ok = $stmt->execute([
             'hash' => self::hashPassword($newPassword),
             'id'   => $userId,
         ]);
+        $this->revokeApiTokensForUser($userId);
+        return $ok;
     }
 
     /**

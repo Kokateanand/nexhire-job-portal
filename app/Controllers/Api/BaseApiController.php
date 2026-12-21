@@ -365,7 +365,9 @@ class BaseApiController extends Controller {
                     $userId = (int)$verifyRes['payload']['sub'];
                     require_once APP_PATH . '/Models/User.php';
                     $userRecord = (new \User())->find($userId);
-                    if ($userRecord && $userRecord['status'] === 'active') {
+                    $tokenSv = $verifyRes['payload']['sv'] ?? null;
+                    $svValid = $tokenSv === null || (int)$tokenSv === (int)($userRecord['session_version'] ?? 1);
+                    if ($userRecord && ($userRecord['status'] ?? '') === 'active' && empty($userRecord['deleted_at']) && $svValid) {
                         $this->tokenRecord = [
                             'token_id'  => 0,
                             'name'      => 'JWT Token',

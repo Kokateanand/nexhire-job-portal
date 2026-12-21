@@ -1176,25 +1176,66 @@ class AuthController extends Controller {
     }
 
 
+    /**
+     * Expire remember-me / API auth cookies and revoke any active JWT, opaque, or refresh tokens stored in them.
+     */
+    private function revokeAndClearAuthCookies(): void {
+        $isSec = (function_exists('isHttps') ? isHttps() : (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'));
+
+        if (!empty($_COOKIE['nexhire_jwt']) && is_string($_COOKIE['nexhire_jwt'])) {
+            $jwtCookie = trim($_COOKIE['nexhire_jwt']);
+            if (is_file(APP_PATH . '/Core/JWTService.php')) {
+                require_once APP_PATH . '/Core/JWTService.php';
+                \App\Core\JWTService::revoke($jwtCookie);
+            }
+        }
+        $opaqueCookie = !empty($_COOKIE['nexhire_token']) && is_string($_COOKIE['nexhire_token']) ? trim($_COOKIE['nexhire_token']) : '';
+        $refreshCookie = !empty($_COOKIE['nexhire_refresh_token']) && is_string($_COOKIE['nexhire_refresh_token']) ? trim($_COOKIE['nexhire_refresh_token']) : '';
+        if (($opaqueCookie !== '' || $refreshCookie !== '') && is_file(APP_PATH . '/Models/ApiToken.php')) {
+            require_once APP_PATH . '/Models/ApiToken.php';
+            try {
+                $tokModel = new ApiToken();
+                if ($opaqueCookie !== '') {
+                    $tokModel->revokeToken($opaqueCookie);
+                }
+                if ($refreshCookie !== '') {
+                    $tokModel->revokeRefreshToken($refreshCookie);
+                }
+            } catch (Throwable $e) {
+                error_log('AuthController: Failed to revoke API cookie tokens on logout: ' . $e->getMessage());
+            }
+        }
+
+        $cookieSpecs = [
+            'nexhire_remember'      => '/',
+            'nexhire_jwt'           => '/api/',
+            'nexhire_token'         => '/api/',
+            'nexhire_refresh_token' => '/api/v1/auth/',
+        ];
+        foreach ($cookieSpecs as $name => $path) {
+            if (isset($_COOKIE[$name])) {
+                if (!headers_sent()) {
+                    setcookie($name, '', [
+                        'expires'  => time() - 3600,
+                        'path'     => $path,
+                        'domain'   => '',
+                        'secure'   => $isSec,
+                        'httponly' => true,
+                        'samesite' => 'Lax',
+                    ]);
+                }
+                unset($_COOKIE[$name]);
+            }
+        }
+    }
+
     public function logout(): void {
         // If already unauthenticated (e.g. double logout, expired session, or another tab logged out)
         if (!Session::isLoggedIn()) {
             Session::remove('2fa_pending_user_id');
             Session::remove('2fa_remember');
             Session::remove('2fa_fail_count');
-            if (isset($_COOKIE['nexhire_remember'])) {
-                if (!headers_sent()) {
-                    setcookie('nexhire_remember', '', [
-                        'expires'  => time() - 3600,
-                        'path'     => '/',
-                        'domain'   => '',
-                        'secure'   => (function_exists('isHttps') ? isHttps() : (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')),
-                        'httponly' => true,
-                        'samesite' => 'Lax'
-                    ]);
-                }
-                unset($_COOKIE['nexhire_remember']);
-            }
+            $this->revokeAndClearAuthCookies();
             if ($this->isAjax()) {
                 $this->json(['success' => true, 'message' => __('auth.logout_success')]);
                 return;
@@ -1211,7 +1252,7 @@ class AuthController extends Controller {
             return;
         }
 
-        // Revoke Remember-Me database token and expire cookie
+        // Revoke Remember-Me database token and expire auth cookies
         $userId = Session::userId();
         if ($userId) {
             try {
@@ -1221,19 +1262,7 @@ class AuthController extends Controller {
                 error_log("AuthController: Failed to revoke remember token for user {$userId}: " . $e->getMessage());
             }
         }
-        if (isset($_COOKIE['nexhire_remember'])) {
-            if (!headers_sent()) {
-                setcookie('nexhire_remember', '', [
-                    'expires'  => time() - 3600,
-                    'path'     => '/',
-                    'domain'   => '',
-                    'secure'   => (function_exists('isHttps') ? isHttps() : (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')),
-                    'httponly' => true,
-                    'samesite' => 'Lax'
-                ]);
-            }
-            unset($_COOKIE['nexhire_remember']);
-        }
+        $this->revokeAndClearAuthCookies();
 
         logActivity('logout', "User logged out");
         Session::logout();

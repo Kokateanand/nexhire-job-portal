@@ -225,7 +225,7 @@ class ApiToken extends Model {
 
             $stmt = $this->db->prepare("
                 SELECT pat.id AS token_id, pat.tokenable_id AS user_id, pat.abilities, pat.expires_at,
-                       u.id, u.full_name, u.email, u.role, u.status, u.two_factor_enabled, u.two_factor_secret
+                       u.id, u.full_name, u.email, u.role, u.status, u.session_version, u.deleted_at, u.two_factor_enabled, u.two_factor_secret
                 FROM `personal_access_tokens` pat
                 JOIN `users` u ON u.id = pat.tokenable_id
                 WHERE pat.token_hash = :hash
@@ -236,7 +236,7 @@ class ApiToken extends Model {
             $stmt->execute([':hash' => $tokenHash]);
             $row = $stmt->fetch(PDO::FETCH_ASSOC);
 
-            if (!$row || ($row['status'] ?? '') !== 'active') {
+            if (!$row || ($row['status'] ?? '') !== 'active' || !empty($row['deleted_at'])) {
                 if ($startedTx) $this->db->rollBack();
                 return null;
             }

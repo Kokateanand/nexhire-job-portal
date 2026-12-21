@@ -149,6 +149,7 @@ class AuthApiController extends BaseApiController {
                     'email'     => $user['email'],
                     'full_name' => $user['full_name'],
                     'abilities' => $abilities,
+                    'sv'        => (int)($user['session_version'] ?? 1),
                     'jti'       => $accessJti,
                     'token_use' => 'access',
                 ];
@@ -329,6 +330,7 @@ class AuthApiController extends BaseApiController {
                 'email'     => $user['email'],
                 'full_name' => $user['full_name'],
                 'abilities' => $rotated['abilities'],
+                'sv'        => (int)($user['session_version'] ?? 1),
                 'jti'       => $newAccessJti,
                 'token_use' => 'access',
             ];

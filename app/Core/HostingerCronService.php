@@ -194,7 +194,7 @@ class HostingerCronService {
                         'activity_log' => (int) $p5,
                         'profile_views' => (int) $p6,
                         'jwt_blacklist' => $jwtBlacklistCleaned,
-                        'temp_uploads' => (int) ($tempFilesCleaned['deleted'] ?? 0)
+                        'temp_uploads' => (int) $tempFilesCleaned['deleted']
                     ],
                     'rotated_logs' => $rotatedLogs
                 ];

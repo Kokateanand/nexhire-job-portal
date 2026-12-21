@@ -57,6 +57,7 @@ $router->get('/seeker/boost-profile/checkout/{ref}', 'JobSeekerController', 'che
 $router->post('/seeker/boost-profile/confirm', 'JobSeekerController', 'confirmBoostProfile', 'seeker.boost_profile.confirm')->middleware(['throttle:10,1']);
 $router->get('/seeker/boost-profile/phonepe-return', 'JobSeekerController', 'phonepeBoostReturn', 'seeker.boost_profile.phonepe_return')->middleware(['throttle:15,1']);
 $router->get('/seeker/boost-profile/invoice/{id}', 'JobSeekerController', 'boostInvoice', 'seeker.boost_profile.invoice');
+$router->post('/seeker/billing/verify-payment', 'JobSeekerController', 'verifyPendingPayments', 'seeker.billing.verify_payment')->middleware(['throttle:10,1']);
 
 
 

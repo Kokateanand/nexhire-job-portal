@@ -421,5 +421,38 @@ class JobSeekerController extends Controller {
             'refereeReward'  => ReferralService::getRefereeReward(),
         ], 'dashboard');
     }
+
+    /**
+     * Seeker self-service verification button: "I paid but my boost is not active".
+     */
+    public function verifyPendingPayments(): void {
+        $this->requireRole(ROLE_JOBSEEKER);
+        if (!$this->validateCsrf()) return;
+
+        $userId = (int)Session::userId();
+        if (!RateLimiter::checkPaid('verify_pending_payments_seeker', $userId, 10, 60)) {
+            $this->render429('Too many verification checks. Please wait a minute before checking again.', ['retry_in' => 60, 'limit' => 10]);
+            return;
+        }
+
+        require_once ROOT_PATH . '/app/Services/PaymentReconciliationService.php';
+        $res = \App\Services\PaymentReconciliationService::reconcilePendingPayments(0, 20, $userId);
+
+        if ($res['fulfilled'] > 0) {
+            Session::remove('boost_checkout_booking_id');
+            Session::remove('phonepe_txn_id');
+            $this->flash('success', "Verified! {$res['fulfilled']} payment(s) confirmed with the gateway and your profile boost is now active.");
+        } elseif ($res['flagged'] > 0) {
+            $this->flash('warning', 'We confirmed your payment at the gateway, but fulfilment requires review or an automatic refund was initiated. Billing support has been alerted.');
+        } elseif ($res['failed'] > 0) {
+            $this->flash('error', 'The gateway confirmed the pending payment did not complete or was declined. No active charge was applied.');
+        } elseif ($res['checked'] > 0) {
+            $this->flash('info', 'Checked your pending payment(s) with the gateway, and they are still awaiting confirmation.');
+        } else {
+            $this->flash('info', 'No pending payments needing gateway verification were found on your account.');
+        }
+
+        $this->redirect(url('/seeker/boost-profile'));
+    }
 }
 

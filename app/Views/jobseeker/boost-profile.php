@@ -10,8 +10,16 @@
                 Get pinned to the top of recruiter searches &amp; application lists for 5x more recruiter profile views.
             </p>
         </div>
-        <div style="background: linear-gradient(135deg, rgba(99,102,241,0.1), rgba(168,85,247,0.1)); border: 1px solid rgba(99,102,241,0.2); border-radius: 12px; padding: 8px 16px; font-size: 13px; font-weight: 700; color: #6366f1; display: flex; align-items: center; gap: 8px;">
-            <i class="fas fa-fire"></i> Limited to <?= (int)($placement['max_concurrent'] ?? 5) ?> Pinned Candidates Daily
+        <div class="nh-d-flex nh-gap-10 nh-ai-center nh-flex-wrap">
+            <form method="POST" action="<?= e(url('/seeker/billing/verify-payment')) ?>" class="nh-m-0">
+                <?= csrf_field() ?>
+                <button type="submit" class="btn btn-outline btn-sm">
+                    <i class="fas fa-sync-alt"></i> I paid but my boost is not active
+                </button>
+            </form>
+            <div style="background: linear-gradient(135deg, rgba(99,102,241,0.1), rgba(168,85,247,0.1)); border: 1px solid rgba(99,102,241,0.2); border-radius: 12px; padding: 8px 16px; font-size: 13px; font-weight: 700; color: #6366f1; display: flex; align-items: center; gap: 8px;">
+                <i class="fas fa-fire"></i> Limited to <?= (int)($placement['max_concurrent'] ?? 5) ?> Pinned Candidates Daily
+            </div>
         </div>
     </div>
 

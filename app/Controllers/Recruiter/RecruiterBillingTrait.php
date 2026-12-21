@@ -1350,7 +1350,12 @@ trait RecruiterBillingTrait {
         }
 
         $paymentId = (int)$this->input('payment_id', 0);
-        $returnTo = $this->input('return_to', 'billing') === 'plans' ? '/recruiter/plans' : '/recruiter/billing';
+        $rawReturn = (string)$this->input('return_to', 'billing');
+        $returnTo = match ($rawReturn) {
+            'plans' => '/recruiter/plans',
+            'ads'   => '/recruiter/ads',
+            default => '/recruiter/billing',
+        };
 
         require_once ROOT_PATH . '/app/Services/PaymentReconciliationService.php';
         $res = \App\Services\PaymentReconciliationService::reconcilePendingPayments(

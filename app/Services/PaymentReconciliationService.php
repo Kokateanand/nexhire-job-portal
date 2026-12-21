@@ -27,6 +27,29 @@ class PaymentReconciliationService {
         $db = getDB();
         $isSqlite = ($db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite');
 
+        // Serialize batch cron / web-cron / admin-batch runs so concurrent workers never race pending rows
+        $batchLockFp = null;
+        if ($onlyUserId === null && $onlyPaymentId === null && defined('ROOT_PATH')) {
+            $cacheDir = rtrim(ROOT_PATH, '/\\') . '/writable/cache';
+            if (is_dir($cacheDir) && is_writable($cacheDir)) {
+                $batchLockPath = $cacheDir . '/reconcile_batch_run.lock';
+                $batchLockFp = @fopen($batchLockPath, 'c+');
+                if (is_resource($batchLockFp) && !@flock($batchLockFp, LOCK_EX | LOCK_NB)) {
+                    @fclose($batchLockFp);
+                    return [
+                        'checked'       => 0,
+                        'fulfilled'     => 0,
+                        'failed'        => 0,
+                        'flagged'       => 0,
+                        'still_pending' => 0,
+                        'details'       => [],
+                        'skipped_locked'=> true,
+                    ];
+                }
+            }
+        }
+
+        try {
         $where = ["status IN ('created', 'pending')"];
         $params = [];
 
@@ -212,6 +235,12 @@ class PaymentReconciliationService {
         }
 
         return $report;
+        } finally {
+            if (is_resource($batchLockFp)) {
+                @flock($batchLockFp, LOCK_UN);
+                @fclose($batchLockFp);
+            }
+        }
     }
 
     /**

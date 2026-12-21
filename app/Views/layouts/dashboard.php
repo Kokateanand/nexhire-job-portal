@@ -424,6 +424,9 @@ $completenessLink = $completenessLink ?? '';
                     <?php if ($canAdminSee('/admin/subscriptions', ['subscriptions', 'billing'])): ?>
                     <a href="<?= url('/admin/subscriptions') ?>" class="sidebar-link <?= isActive('/admin/subscriptions') ? 'active' : '' ?>"><i class="fas fa-file-invoice-dollar"></i> Subscriptions &amp; Plans</a>
                     <?php endif; ?>
+                    <?php if ($canAdminSee('/admin/payments/attention', ['billing', 'refunds'])): ?>
+                    <a href="<?= url('/admin/payments/attention') ?>" class="sidebar-link <?= isActive('/admin/payments/attention') ? 'active' : '' ?>"><i class="fas fa-exclamation-triangle"></i> Payments Attention</a>
+                    <?php endif; ?>
                     <?php if ($canAdminSee('/admin/referrals', ['subscriptions', 'billing'])): ?>
                     <a href="<?= url('/admin/referrals') ?>" class="sidebar-link <?= isActive('/admin/referrals') ? 'active' : '' ?>"><i class="fas fa-gift"></i> Referrals &amp; Wallets</a>
                     <?php endif; ?>

@@ -17,6 +17,13 @@
             </p>
         </div>
         <div class="nh-d-flex nh-gap-12 nh-ai-center nh-flex-wrap">
+            <form method="POST" action="<?= e(url('/recruiter/billing/verify-payment')) ?>" class="nh-m-0">
+                <?= csrf_field() ?>
+                <input type="hidden" name="return_to" value="ads">
+                <button type="submit" class="btn btn-outline-secondary nh-d-iflex nh-ai-center nh-gap-8 nh-fw-600">
+                    <i class="fas fa-sync-alt"></i> I paid but my campaign is not active
+                </button>
+            </form>
             <a href="<?= url('/recruiter/ads/export') ?>" class="btn btn-outline-secondary nh-d-iflex nh-ai-center nh-gap-8 nh-fw-600">
                 <i class="fas fa-file-csv"></i> Export CSV
             </a>

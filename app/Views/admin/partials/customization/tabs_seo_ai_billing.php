@@ -481,6 +481,15 @@
                         <input aria-label="Razorpay Webhook Secret" type="password" name="razorpay_webhook_secret" value="" class="form-control nh-br-8" placeholder="<?= !empty($existingRzpWh) ? (maskSecret($existingRzpWh) . ' (Configured - leave blank to keep)') : '••••••••••••••' ?>">
                     </div>
                     <div class="form-group">
+                        <label class="cust-input-label">Razorpay Capture Mode</label>
+                        <label class="nh-d-flex nh-ai-center nh-gap-10 nh-cur-pointer nh-fw-600 nh-fs-135 nh-mt-6">
+                            <input type="hidden" name="razorpay_payment_capture" value="0">
+                            <input aria-label="Razorpay Payment Capture" type="checkbox" name="razorpay_payment_capture" value="1" <?= getSetting('razorpay_payment_capture', '1') == '1' ? 'checked' : '' ?> style="width:17px; height:17px;">
+                            Auto-Capture Razorpay Payments (`payment_capture=1`)
+                        </label>
+                        <div class="cust-hint">Recommended ON. Only payments with status <code>captured</code> activate plans; uncaptured <code>authorized</code> payments wait for capture.</div>
+                    </div>
+                    <div class="form-group">
                         <label class="cust-input-label">Stripe Webhook Secret</label>
                         <?php $existingWhSecret = getSetting('stripe_webhook_secret', ''); ?>
                         <input aria-label="Stripe Webhook Secret" type="password" name="stripe_webhook_secret" value="" class="form-control nh-br-8" placeholder="<?= !empty($existingWhSecret) ? (maskSecret($existingWhSecret) . ' (Configured - leave blank to keep)') : 'whsec_...' ?>">

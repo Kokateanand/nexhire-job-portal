@@ -277,6 +277,14 @@ class PaymentService {
         return $flag === '1' || $flag === 'true';
     }
 
+    /**
+     * Check whether the Razorpay integration is configured for automatic payment capture.
+     */
+    public static function isRazorpayAutoCaptureEnabled(): bool {
+        $flag = function_exists('getSetting') ? trim((string)getSetting('razorpay_payment_capture', '1')) : '1';
+        return !in_array(strtolower($flag), ['0', 'false', 'off', 'manual'], true);
+    }
+
     public static function hasGatewayCredentials(string $gateway): bool {
         $gw = strtolower(trim($gateway));
         $getVal = static function (string $settingKey, string $envKey): string {

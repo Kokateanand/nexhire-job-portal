@@ -132,26 +132,30 @@ class PaymentReconciliationService {
                     $resolvedTxId = $orderId;
                 }
 
-                // Attempt explicit capture on Razorpay if only 'authorized'
+                // Attempt explicit capture on Razorpay if only 'authorized' and integration auto-capture is enabled
                 if ($gateway === 'razorpay' && $gwStatus === 'authorized') {
-                    if (method_exists($adapter, 'capturePayment') && (float)$row['amount'] > 0) {
+                    if (PaymentService::isRazorpayAutoCaptureEnabled() && method_exists($adapter, 'capturePayment') && (float)$row['amount'] > 0) {
                         $cap = $adapter->capturePayment($resolvedTxId, (float)$row['amount'], (string)($row['currency'] ?: 'INR'));
                         if (is_array($cap) && strtolower((string)($cap['status'] ?? '')) === 'captured') {
                             $gwStatus = 'captured';
                             $gwData = $cap;
                         }
                     }
-                    if ($gwStatus === 'authorized') {
+                    if ($gwStatus !== 'captured') {
                         $db->prepare("UPDATE payments SET status = 'pending', reconciled_at = {$nowExpr} WHERE id = ?")->execute([$pid]);
-                        self::flagAttention($db, $pid, "Razorpay payment {$resolvedTxId} is 'authorized' but not captured.");
+                        self::flagAttention($db, $pid, "Razorpay payment {$resolvedTxId} is '{$gwStatus}' (not captured).");
                         $report['flagged']++;
                         $report['details'][] = ['payment_id' => $pid, 'outcome' => 'flagged', 'reason' => 'Authorized not captured'];
                         continue;
                     }
                 }
 
-                // Confirmed paid on gateway
-                if (in_array($gwStatus, ['captured', 'succeeded', 'paid'], true) || ($gateway === 'phonepe' && ($gwData['code'] ?? '') === 'PAYMENT_SUCCESS')) {
+                // Confirmed paid on gateway (Razorpay strictly requires 'captured' status and captured!=false)
+                $rzpCaptured = !isset($gwData['captured']) || filter_var($gwData['captured'], FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE) !== false;
+                $isGatewayPaid = ($gateway === 'razorpay')
+                    ? ($gwStatus === 'captured' && $rzpCaptured)
+                    : (in_array($gwStatus, ['captured', 'succeeded', 'paid'], true) || ($gateway === 'phonepe' && ($gwData['code'] ?? '') === 'PAYMENT_SUCCESS'));
+                if ($isGatewayPaid) {
                     $meta = !empty($row['metadata_json']) ? (json_decode((string)$row['metadata_json'], true) ?: []) : [];
                     $amountMinor = (int)($gwData['amount_received'] ?? ($gwData['amount'] ?? (int)round((float)$row['amount'] * 100)));
                     $gwCur = strtolower((string)($gwData['currency'] ?? $row['currency'] ?? PaymentService::getConfiguredCurrencyCode()));

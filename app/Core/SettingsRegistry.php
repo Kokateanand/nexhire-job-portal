@@ -508,6 +508,7 @@ class SettingsRegistry {
             'razorpay_key_id'         => $d('payments', 'text', '', 'max:255', 'public', 'Razorpay Key ID'),
             'razorpay_key_secret'     => $d('payments', 'secret', '', 'max:512', 'private', 'Razorpay Key Secret'),
             'razorpay_webhook_secret' => $d('payments', 'secret', '', 'max:512', 'private', 'Razorpay Webhook Secret'),
+            'razorpay_payment_capture'=> $d('payments', 'bool', '1', 'bool', 'public', 'Razorpay Auto-Capture Payments'),
             'stripe_publishable_key'  => $d('payments', 'text', '', 'max:255', 'public', 'Stripe Publishable Key'),
             'stripe_secret_key'       => $d('payments', 'secret', '', 'max:512', 'private', 'Stripe Secret Key'),
             'stripe_webhook_secret'   => $d('payments', 'secret', '', 'max:512', 'private', 'Stripe Webhook Secret'),

@@ -467,14 +467,20 @@ class PaymentWebhookController extends Controller {
                 return;
             }
 
-            // 1. Payment Success: payment.captured or order.paid
+            // 1. Payment Success: strictly require payment.entity.status === 'captured' (and captured !== false)
             if (in_array($eventType, ['payment.captured', 'order.paid'], true)) {
                 $paymentEntity = $event['payload']['payment']['entity'] ?? [];
                 $orderEntity = $event['payload']['order']['entity'] ?? [];
-                $payStatus = strtolower((string)($paymentEntity['status'] ?? 'captured'));
-                if ($payStatus === 'authorized') {
-                    $this->markWebhookEvent('razorpay', $eventId, 'ignored', 'Order/payment status still authorized, not captured.');
-                    $this->respondWebhook(['status' => 'awaiting_capture', 'message' => 'Payment not captured yet.'], 200);
+                $payStatus = is_array($paymentEntity) ? strtolower(trim((string)($paymentEntity['status'] ?? ''))) : '';
+                $capturedFlag = !is_array($paymentEntity)
+                    || !array_key_exists('captured', $paymentEntity)
+                    || filter_var($paymentEntity['captured'], FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE) !== false;
+                if ($payStatus !== 'captured' || !$capturedFlag) {
+                    $detailMsg = $payStatus === 'authorized'
+                        ? 'Order/payment status still authorized, not captured.'
+                        : 'Razorpay webhook rejected: payment status is not captured (' . ($payStatus ?: 'missing') . ').';
+                    $this->markWebhookEvent('razorpay', $eventId, 'ignored', $detailMsg);
+                    $this->respondWebhook(['status' => 'awaiting_capture', 'message' => 'Payment not captured yet.', 'payment_status' => $payStatus ?: 'unknown'], 200);
                     return;
                 }
 

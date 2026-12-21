@@ -13,8 +13,9 @@ class RazorpayGatewayAdapter implements PaymentGatewayInterface {
     private string $keyId;
     private string $keySecret;
     private string $webhookSecret;
+    private bool $paymentCapture;
 
-    public function __construct(?string $keyId = null, ?string $keySecret = null, ?string $webhookSecret = null) {
+    public function __construct(?string $keyId = null, ?string $keySecret = null, ?string $webhookSecret = null, ?bool $paymentCapture = null) {
         $envKeyId = function_exists('env') ? (string)env('RAZORPAY_KEY_ID', '') : '';
         $envKeySecret = function_exists('env') ? (string)env('RAZORPAY_KEY_SECRET', '') : '';
         $envWebhookSecret = function_exists('env') ? (string)env('RAZORPAY_WEBHOOK_SECRET', '') : '';
@@ -22,6 +23,12 @@ class RazorpayGatewayAdapter implements PaymentGatewayInterface {
         $this->keyId = $keyId ?? (string)getSetting('razorpay_key_id', defined('RAZORPAY_KEY_ID') ? RAZORPAY_KEY_ID : $envKeyId);
         $this->keySecret = $keySecret ?? (string)getSetting('razorpay_key_secret', defined('RAZORPAY_KEY_SECRET') ? RAZORPAY_KEY_SECRET : $envKeySecret);
         $this->webhookSecret = $webhookSecret ?? (string)getSetting('razorpay_webhook_secret', defined('RAZORPAY_WEBHOOK_SECRET') ? RAZORPAY_WEBHOOK_SECRET : ($envWebhookSecret ?: $this->keySecret));
+        $captureSetting = function_exists('getSetting') ? trim((string)getSetting('razorpay_payment_capture', '1')) : '1';
+        $this->paymentCapture = $paymentCapture ?? !in_array(strtolower($captureSetting), ['0', 'false', 'off', 'manual'], true);
+    }
+
+    public function isAutoCaptureEnabled(): bool {
+        return $this->paymentCapture;
     }
 
     public function createOrder(float $amount, string $currency = 'INR', string $receipt = '', array $notes = []): array {
@@ -31,10 +38,11 @@ class RazorpayGatewayAdapter implements PaymentGatewayInterface {
 
         $url = 'https://api.razorpay.com/v1/orders';
         $payload = [
-            'amount'   => (int)round($amount * 100),
-            'currency' => strtoupper($currency),
-            'receipt'  => $receipt ?: 'rcpt_' . time(),
-            'notes'    => $notes,
+            'amount'          => (int)round($amount * 100),
+            'currency'        => strtoupper($currency),
+            'receipt'         => $receipt ?: 'rcpt_' . time(),
+            'notes'           => $notes,
+            'payment_capture' => $this->paymentCapture ? 1 : 0,
         ];
 
         $ch = curl_init($url);

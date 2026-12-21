@@ -276,22 +276,24 @@ trait PaymentGatewayCheckoutTrait {
             }
 
             $rzpStatus = strtolower((string)($rzpData['status'] ?? ''));
-            // Strictly accept ONLY 'captured'. If 'authorized', attempt explicit server-side capture first.
-            if ($rzpStatus === 'authorized' && method_exists($adapter, 'capturePayment')) {
+            $rzpCapturedFlag = !isset($rzpData['captured']) || filter_var($rzpData['captured'], FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE) !== false;
+            // Strictly accept ONLY 'captured'. If 'authorized' and integration auto-capture is enabled, attempt capture first.
+            if ($rzpStatus === 'authorized' && self::isRazorpayAutoCaptureEnabled() && method_exists($adapter, 'capturePayment')) {
                 try {
                     $capturedResp = $adapter->capturePayment($payId, $expectedAmount, strtoupper($expectedCurrencyLower));
                     if (is_array($capturedResp) && strtolower((string)($capturedResp['status'] ?? '')) === 'captured') {
                         $rzpStatus = 'captured';
+                        $rzpCapturedFlag = !isset($capturedResp['captured']) || filter_var($capturedResp['captured'], FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE) !== false;
                     }
                 } catch (\Throwable $e) {
                     return ['verified' => false, 'gateway_status' => 'authorized', 'error' => 'Razorpay payment capture failed or timed out: ' . $e->getMessage()];
                 }
             }
-            if ($rzpStatus !== 'captured') {
+            if ($rzpStatus !== 'captured' || !$rzpCapturedFlag) {
                 logActivity('rzp_uncaptured_rejected', "Rejected non-captured Razorpay payment {$payId} with status '{$rzpStatus}' for user #{$userId}");
                 return [
                     'verified'       => false,
-                    'gateway_status' => $rzpStatus,
+                    'gateway_status' => $rzpStatus ?: ($rzpCapturedFlag ? 'unknown' : 'uncaptured'),
                     'error'          => 'Razorpay payment has not been captured yet (status: ' . ($rzpStatus ?: 'unknown') . '). Please wait for capture confirmation.',
                 ];
             }

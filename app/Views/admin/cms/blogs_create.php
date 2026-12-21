@@ -1,5 +1,5 @@
-<!-- Quill Rich Text Editor Styles -->
-<link href="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.snow.css" rel="stylesheet" integrity="sha384-VvSC4PGxeMkOaAmyuDGZECjY2dkqdO/IdBYBUK+BCYNc3WIvRxHLUzQ5OSgUaMA7" crossorigin="anonymous" />
+<!-- Quill Rich Text Editor Styles (Self-Hosted v2.0.2) -->
+<link href="<?= asset('js/libs/quill@2.0.2/quill.snow.css') ?>" rel="stylesheet" />
 
 <link rel="stylesheet" href="<?= asset('css/admin/cms-blogs_create.css') ?>">
 
@@ -205,8 +205,8 @@
     </div>
 </form>
 
-<!-- Quill Rich Text Editor Script -->
-<script nonce="<?= cspNonce() ?>" src="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.js" integrity="sha384-hcxmSutM10NL6iGBAA0LStIhy+kWJxfrhqWVMRuABZH5Vqztexq2nBz/Xnfllly9" crossorigin="anonymous" defer></script>
+<!-- Quill Rich Text Editor Script (Self-Hosted v2.0.2) -->
+<script nonce="<?= cspNonce() ?>" src="<?= asset('js/libs/quill@2.0.2/quill.js') ?>" defer></script>
 
 <script nonce="<?= cspNonce() ?>">
 (function() {

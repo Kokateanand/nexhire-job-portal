@@ -34,8 +34,8 @@ if (!empty($jobStatusStats)) {
 }
 ?>
 
-<!-- Include Chart.js Library via Secure CDN (Pinned UMD Release) -->
-<script id="chartJsCdn" nonce="<?= cspNonce() ?>" src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" async></script>
+<!-- Include self-hosted Chart.js Library (Pinned UMD Release v4.4.7) -->
+<script id="chartJsCdn" nonce="<?= cspNonce() ?>" src="<?= asset('js/libs/chart.js@4.4.7/chart.umd.min.js') ?>" async></script>
 
 <!-- Welcome Hero Banner -->
 <div class="admin-welcome-hero animate-fade-in">

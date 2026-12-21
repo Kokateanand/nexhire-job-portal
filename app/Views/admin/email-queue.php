@@ -8,8 +8,8 @@ $allowedTabs = ['dashboard','queue','templates','campaigns','automations'];
 $activeTab = in_array($rawTab, $allowedTabs, true) ? $rawTab : 'dashboard';
 ?>
 
-<!-- Include Chart.js and FontAwesome (Pinned UMD Release) -->
-<script id="chartJsCdn" nonce="<?= cspNonce() ?>" src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" async></script>
+<!-- Include self-hosted Chart.js (Pinned UMD Release v4.4.7) and FontAwesome -->
+<script id="chartJsCdn" nonce="<?= cspNonce() ?>" src="<?= asset('js/libs/chart.js@4.4.7/chart.umd.min.js') ?>" async></script>
 
 <div class="suite-container">
     <!-- Header Banner -->

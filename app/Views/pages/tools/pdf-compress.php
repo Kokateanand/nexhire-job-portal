@@ -226,14 +226,17 @@
 
 <link rel="stylesheet" href="<?= asset('css/tools/pdf-compress.css') ?>">
 
-<!-- PDF.js & PDF-Lib lazy-loaded on demand from CSP-allowed cdn.jsdelivr.net (Patched against CVE-2024-4367) -->
+<!-- Self-hosted PDF.js v4.4.168 & PDF-Lib v1.17.1 lazy-loaded on demand (Patched against CVE-2024-4367) -->
 <script nonce="<?= cspNonce() ?>">
 const PDF_COMPRESS_NONCE = <?= json_encode(cspNonce()) ?>;
+const PDFJS_MODULE_URL = <?= json_encode(asset('js/libs/pdfjs-dist@4.4.168/pdf.min.mjs')) ?>;
+const PDFJS_WORKER_URL = <?= json_encode(asset('js/libs/pdfjs-dist@4.4.168/pdf.worker.min.mjs')) ?>;
+const PDFLIB_SCRIPT_URL = <?= json_encode(asset('js/libs/pdf-lib@1.17.1/pdf-lib.min.js')) ?>;
 let __pdfLibsPromise = null;
 function ensurePdfLibrariesLoaded() {
     if (window.pdfjsLib && window.PDFLib) {
         if (window.pdfjsLib.GlobalWorkerOptions) {
-            window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/build/pdf.worker.min.mjs';
+            window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER_URL;
         }
         return Promise.resolve({ pdfjsLib: window.pdfjsLib, PDFLib: window.PDFLib });
     }
@@ -241,10 +244,10 @@ function ensurePdfLibrariesLoaded() {
     __pdfLibsPromise = Promise.all([
         window.pdfjsLib
             ? Promise.resolve(window.pdfjsLib)
-            : import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/build/pdf.min.mjs').then((mod) => {
+            : import(PDFJS_MODULE_URL).then((mod) => {
                 window.pdfjsLib = mod;
                 if (mod.GlobalWorkerOptions) {
-                    mod.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/build/pdf.worker.min.mjs';
+                    mod.GlobalWorkerOptions.workerSrc = PDFJS_WORKER_URL;
                 }
                 return mod;
             }),
@@ -252,7 +255,7 @@ function ensurePdfLibrariesLoaded() {
             ? Promise.resolve(window.PDFLib)
             : new Promise((resolve, reject) => {
                 const s = document.createElement('script');
-                s.src = 'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js';
+                s.src = PDFLIB_SCRIPT_URL;
                 if (PDF_COMPRESS_NONCE) s.setAttribute('nonce', PDF_COMPRESS_NONCE);
                 s.async = true;
                 s.onload = () => resolve(window.PDFLib);
@@ -266,7 +269,7 @@ function ensurePdfLibrariesLoaded() {
 // Setup PDF.js worker safely when preloaded
 function initPdfWorker() {
     if (window.pdfjsLib && pdfjsLib.GlobalWorkerOptions) {
-        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/build/pdf.worker.min.mjs';
+        pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER_URL;
     }
 }
 if (document.readyState === 'loading') {

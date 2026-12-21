@@ -397,7 +397,41 @@ class LLMService {
     }
 
     /**
-     * Retrieve all provider records with masked keys
+     * Ensure SettingsSecurityHelpers (encryptSettingSecret / decryptSettingSecret) are loaded cleanly.
+     */
+    private static function ensureSecurityHelpersLoaded(): void {
+        if (!function_exists('encryptSettingSecret') || !function_exists('decryptSettingSecret')) {
+            $helperFile = dirname(__DIR__) . '/Core/Helpers/SettingsSecurityHelpers.php';
+            if (is_file($helperFile)) {
+                require_once $helperFile;
+            }
+        }
+    }
+
+    /**
+     * Encrypt an LLM API secret at rest with AES-256-GCM ('enc2:') when storage helpers are available.
+     */
+    private static function encryptSecretValue(string $plain): string {
+        if ($plain === '') {
+            return '';
+        }
+        self::ensureSecurityHelpersLoaded();
+        return function_exists('encryptSettingSecret') ? encryptSettingSecret($plain) : $plain;
+    }
+
+    /**
+     * Decrypt an LLM API secret stored with 'enc2:' (AES-256-GCM), legacy 'enc:', or legacy plaintext.
+     */
+    private static function decryptSecretValue(string $stored): string {
+        if ($stored === '') {
+            return '';
+        }
+        self::ensureSecurityHelpersLoaded();
+        return function_exists('decryptSettingSecret') ? decryptSettingSecret($stored) : $stored;
+    }
+
+    /**
+     * Retrieve all provider records with masked keys (never exposing plaintext keys in view payloads)
      */
     public static function getProviders(): array {
         $db = getDB();
@@ -411,8 +445,15 @@ class LLMService {
             $r['available_models_list'] = json_decode($r['available_models'] ?? '[]', true) ?: [];
             $r['is_active'] = ($r['provider_key'] === $activeProvider) ? 1 : 0;
             $r['is_fallback'] = ($r['provider_key'] === $fallbackProvider) ? 1 : 0;
-            $r['has_key'] = !empty($r['api_key']);
-            $r['api_key_masked'] = self::maskApiKey($r['api_key'] ?? '');
+
+            $plainKey = self::decryptSecretValue((string)($r['api_key'] ?? ''));
+            if ($plainKey === '' && function_exists('getSetting')) {
+                $plainKey = self::decryptSecretValue((string)getSetting($r['provider_key'] . '_api_key', ''));
+            }
+
+            $r['has_key'] = ($plainKey !== '');
+            $r['api_key_masked'] = self::maskApiKey($plainKey);
+            $r['api_key'] = '';
         }
         unset($r);
 
@@ -420,7 +461,7 @@ class LLMService {
     }
 
     /**
-     * Retrieve single provider record with unmasked key
+     * Retrieve single provider record with decrypted server-side API key for API calls/tests
      */
     public static function getProviderRecord(string $key): ?array {
         $db = getDB();
@@ -429,17 +470,17 @@ class LLMService {
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
         if ($row) {
             $row['available_models_list'] = json_decode($row['available_models'] ?? '[]', true) ?: [];
-            // Check site_settings fallback for keys
-            if (empty($row['api_key'])) {
-                $settingKey = $key . '_api_key';
-                $row['api_key'] = getSetting($settingKey, '');
+            $decryptedKey = self::decryptSecretValue((string)($row['api_key'] ?? ''));
+            if ($decryptedKey === '' && function_exists('getSetting')) {
+                $decryptedKey = self::decryptSecretValue((string)getSetting($key . '_api_key', ''));
             }
+            $row['api_key'] = $decryptedKey;
         }
         return $row ?: null;
     }
 
     /**
-     * Save provider configuration
+     * Save provider configuration with encrypted API key storage (AES-256-GCM)
      */
     public static function saveProvider(string $providerKey, array $data): bool {
         $db = getDB();
@@ -450,10 +491,11 @@ class LLMService {
         $endpoint = trim((string)($data['api_endpoint'] ?? $current['api_endpoint']));
         
         $apiKey = trim((string)($data['api_key'] ?? ''));
-        // If key input is masked or blank, preserve existing key
+        // If key input is masked or blank, preserve existing decrypted key before re-encrypting
         if ($apiKey === '' || str_contains($apiKey, '••••') || str_contains($apiKey, '***') || str_contains($apiKey, '•••')) {
-            $apiKey = $current['api_key'] ?? '';
+            $apiKey = (string)($current['api_key'] ?? '');
         }
+        $encryptedKey = self::encryptSecretValue($apiKey);
 
         $stmt = $db->prepare("
             UPDATE llm_providers 
@@ -463,22 +505,27 @@ class LLMService {
         $ok = $stmt->execute([
             ':model' => $model,
             ':endpoint' => $endpoint,
-            ':key' => $apiKey,
+            ':key' => $encryptedKey,
             ':pkey' => $providerKey
         ]);
 
-        // Sync with site_settings for legacy backwards compatibility
+        // Sync encrypted key with site_settings for legacy backwards compatibility
         $settingKey = $providerKey . '_api_key';
         $db->prepare("
             INSERT INTO site_settings (setting_key, setting_value, setting_group, setting_type, description, updated_at)
             VALUES (?, ?, 'ai', 'text', 'API Key for LLM provider', NOW())
             ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_at = NOW()
-        ")->execute([$settingKey, $apiKey]);
+        ")->execute([$settingKey, $encryptedKey]);
 
-        if (class_exists('SettingsRegistry')) {
+        if (class_exists(\App\Core\SettingsRegistry::class)) {
+            \App\Core\SettingsRegistry::invalidateCache();
+        } elseif (class_exists('SettingsRegistry')) {
             \SettingsRegistry::invalidateCache();
         } elseif (class_exists('Cache')) {
             \Cache::forget('site_settings_all');
+        }
+        if (function_exists('clearSettingsStaticCache')) {
+            clearSettingsStaticCache();
         }
 
         return $ok;

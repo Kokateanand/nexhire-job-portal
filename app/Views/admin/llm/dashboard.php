@@ -281,14 +281,14 @@
                             <label for="key-<?= htmlspecialchars((string)($p['provider_key'] ?? '')) ?>" class="nh-fs-12 nh-fw-600 nh-c-sec nh-m-0">
                                 API Key
                             </label>
-                            <?php if (!empty($p['api_key'])): ?>
+                            <?php if (!empty($p['has_key'])): ?>
                                 <span class="nh-fs-10 nh-c-green nh-fw-600"><i class="fas fa-check"></i> Stored Encrypted</span>
                             <?php else: ?>
                                 <span class="nh-fs-10 nh-c-red nh-fw-600"><i class="fas fa-exclamation-triangle"></i> Key Missing</span>
                             <?php endif; ?>
                         </div>
                         <div class="nh-pos-rel nh-d-flex nh-ai-center">
-                            <input type="password" name="api_key" id="key-<?= htmlspecialchars((string)($p['provider_key'] ?? '')) ?>" value="<?= htmlspecialchars((string)($p['api_key'] ?? '')) ?>" placeholder="Enter API Key..." class="form-control" style="width:100%; border-radius:8px; padding:8px 36px 8px 12px; border:1px solid var(--border-color); background:var(--bg-main); font-size:13px; font-family:monospace;">
+                            <input type="password" name="api_key" id="key-<?= htmlspecialchars((string)($p['provider_key'] ?? '')) ?>" value="" autocomplete="new-password" placeholder="<?= !empty($p['api_key_masked']) ? htmlspecialchars((string)$p['api_key_masked'] . ' (Configured - leave blank to keep)') : 'Enter API Key...' ?>" class="form-control" style="width:100%; border-radius:8px; padding:8px 36px 8px 12px; border:1px solid var(--border-color); background:var(--bg-main); font-size:13px; font-family:monospace;">
                             <button type="button" aria-label="Toggle API key visibility" data-csp-click="toggleKeyVisibility" data-csp-arg0="key-<?= htmlspecialchars((string)($p['provider_key'] ?? '')) ?>" data-csp-arg1-type="this" style="position:absolute; right:8px; background:none; border:none; color:var(--text-muted); cursor:pointer; padding:4px;">
                                 <i class="fas fa-eye"></i>
                             </button>

@@ -287,6 +287,21 @@ class IndexingService {
     /**
      * Retrieve an integration record
      */
+    /** @var array<int, string> Sensitive keys inside seo_integrations.credentials_json */
+    private const ENCRYPTED_CREDENTIAL_KEYS = ['api_key', 'service_account_json'];
+
+    /**
+     * Ensure SettingsSecurityHelpers (encryptSettingSecret / decryptSettingSecret) are loaded.
+     */
+    private static function ensureSecurityHelpersLoaded(): void {
+        if (!function_exists('encryptSettingSecret') || !function_exists('decryptSettingSecret')) {
+            $helperFile = __DIR__ . '/Helpers/SettingsSecurityHelpers.php';
+            if (is_file($helperFile)) {
+                require_once $helperFile;
+            }
+        }
+    }
+
     public static function getIntegration(string $provider): array {
         $db = getDB();
         $stmt = $db->prepare("SELECT * FROM seo_integrations WHERE provider = ? LIMIT 1");
@@ -303,20 +318,52 @@ class IndexingService {
             ];
         }
 
+        $creds = !empty($record['credentials_json']) ? json_decode($record['credentials_json'], true) : [];
+        if (!is_array($creds)) {
+            $creds = [];
+        } else {
+            self::ensureSecurityHelpersLoaded();
+            if (function_exists('decryptSettingSecret')) {
+                foreach (self::ENCRYPTED_CREDENTIAL_KEYS as $secretKey) {
+                    if (isset($creds[$secretKey]) && is_string($creds[$secretKey]) && $creds[$secretKey] !== '') {
+                        $creds[$secretKey] = decryptSettingSecret($creds[$secretKey]);
+                    }
+                }
+            }
+        }
+
         return [
             'provider' => $record['provider'],
             'is_connected' => (bool)$record['is_connected'],
-            'credentials' => !empty($record['credentials_json']) ? json_decode($record['credentials_json'], true) : [],
+            'credentials' => $creds,
             'last_synced_at' => $record['last_synced_at'],
             'last_error' => $record['last_error']
         ];
     }
 
     /**
-     * Save an integration record securely
+     * Save an integration record securely with AES-256-GCM encryption on secret fields
      */
     public static function saveIntegration(string $provider, array $credentials, bool $isConnected = false, ?string $error = null): bool {
         $db = getDB();
+        self::ensureSecurityHelpersLoaded();
+        $storedCredentials = $credentials;
+        if (function_exists('encryptSettingSecret')) {
+            foreach (self::ENCRYPTED_CREDENTIAL_KEYS as $secretKey) {
+                if (!array_key_exists($secretKey, $storedCredentials) || $storedCredentials[$secretKey] === null || $storedCredentials[$secretKey] === '') {
+                    continue;
+                }
+                if (is_array($storedCredentials[$secretKey])) {
+                    $encoded = json_encode($storedCredentials[$secretKey], JSON_UNESCAPED_SLASHES);
+                    if ($encoded !== false) {
+                        $storedCredentials[$secretKey] = encryptSettingSecret($encoded);
+                    }
+                } elseif (is_string($storedCredentials[$secretKey])) {
+                    $storedCredentials[$secretKey] = encryptSettingSecret($storedCredentials[$secretKey]);
+                }
+            }
+        }
+
         $stmt = $db->prepare("
             INSERT INTO seo_integrations (provider, is_connected, credentials_json, last_error, updated_at) 
             VALUES (:p, :c, :cfg, :err, NOW()) 
@@ -327,7 +374,7 @@ class IndexingService {
                 updated_at = NOW()
         ");
 
-        $cfgJson = json_encode($credentials);
+        $cfgJson = json_encode($storedCredentials);
         return $stmt->execute([
             'p' => $provider,
             'c' => $isConnected ? 1 : 0,

@@ -316,7 +316,8 @@ $typeCounts = $typeCounts ?? ['count_all' => 0, 'count_individual' => 0, 'count_
                                                 'district' => $c['company_district'],
                                                 'country' => $c['company_country'],
                                                 'is_verified' => $c['company_is_verified'],
-                                                'status' => $c['recruiter_account_status']
+                                                'status' => $c['recruiter_account_status'],
+                                                'updated_at' => $c['company_updated_at'] ?? ''
                                             ])) ?>" data-csp-arg0-type="json" title="Edit Company Details">
                                                 <i class="fas fa-edit"></i>
                                             </button>
@@ -454,6 +455,7 @@ $typeCounts = $typeCounts ?? ['count_all' => 0, 'count_individual' => 0, 'count_
         
         <form id="editCompanyForm" method="POST">
             <?= csrf_field() ?>
+            <input type="hidden" name="expected_updated_at" id="editCompExpectedUpdatedAt" value="">
             
             <div class="form-group nh-mb-16">
                 <label for="editCompName" class="form-label">Company Name</label>
@@ -942,6 +944,8 @@ async function initEditCompanyLocationCascade(c) {
 
 function openEditCompanyModal(c) {
     document.getElementById('editCompanyForm').action = '<?= url('/admin/companies/edit/') ?>' + c.id;
+    var expCompEl = document.getElementById('editCompExpectedUpdatedAt');
+    if (expCompEl) expCompEl.value = c.updated_at || '';
     document.getElementById('editCompName').value = c.name || '';
     document.getElementById('editCompIndustry').value = c.industry || '';
     document.getElementById('editCompSize').value = c.employee_count || '';

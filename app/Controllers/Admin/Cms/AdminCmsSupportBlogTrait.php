@@ -497,6 +497,7 @@ trait AdminCmsSupportBlogTrait {
         $db = getDB();
         $blog = $this->findBlogOrRedirect($db, (int)$id);
         if (!$blog) return;
+        if (!$this->assertOptimisticLock($db, 'blogs', (int)$id, '/admin/cms/blogs/edit/' . $id, 'blog post', false)) return;
 
         $slug = $this->generateUniqueBlogSlug($db, $bf['title'], (int)$id, $blog['slug'] ?? null);
         $upload = $this->processBlogImageUpload($blog['image_path'] ?? null, '/admin/cms/blogs/edit/' . $id);

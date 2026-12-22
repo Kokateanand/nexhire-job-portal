@@ -17,6 +17,9 @@
 
 <form action="<?= e(isset($blog) ? url('/admin/cms/blogs/update/' . (int)$blog['id']) : url('/admin/cms/blogs/add')) ?>" method="POST" enctype="multipart/form-data" id="blogEditorForm">
     <?= csrf_field() ?>
+    <?php if (isset($blog['updated_at'])): ?>
+        <input type="hidden" name="expected_updated_at" value="<?= e((string)$blog['updated_at']) ?>">
+    <?php endif; ?>
     
     <div class="editor-grid">
         <!-- Main Column (Left) -->

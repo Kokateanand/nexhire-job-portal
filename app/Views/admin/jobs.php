@@ -183,6 +183,7 @@
         
         <form id="editJobForm" method="POST">
             <?= csrf_field() ?>
+            <input type="hidden" name="expected_updated_at" id="editJobExpectedUpdatedAt" value="">
             
             <div class="form-group nh-mb-16">
                 <label for="editJobTitle" class="form-label">Job Title</label>
@@ -315,6 +316,8 @@
 <script nonce="<?= cspNonce() ?>">
 function openEditJobModal(job) {
     document.getElementById('editJobForm').action = '<?= url('/admin/jobs/edit/') ?>' + job.id;
+    var expJobEl = document.getElementById('editJobExpectedUpdatedAt');
+    if (expJobEl) expJobEl.value = job.updated_at || '';
     document.getElementById('editJobTitle').value = job.title || '';
     document.getElementById('editJobCategory').value = job.category_id || '';
     document.getElementById('editJobLocationText').value = job.location_text || '';

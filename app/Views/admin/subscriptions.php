@@ -647,6 +647,7 @@
         </div>
         <form id="planForm" method="POST" action="">
             <?= csrf_field() ?>
+            <input type="hidden" name="expected_updated_at" id="field-expected-updated-at" value="">
             <div class="admin-modal-body">
                 <div class="grid grid-2 gap-2">
                     <div class="form-group">
@@ -787,6 +788,8 @@ function switchSubTab(tab) {
 function openAddPlanModal() {
     document.getElementById('planModalTitle').textContent = 'Add Pricing Plan';
     document.getElementById('planForm').action = '<?= url("/admin/plans/add") ?>';
+    var expAddEl = document.getElementById('field-expected-updated-at');
+    if (expAddEl) expAddEl.value = '';
     
     // Clear values
     document.getElementById('field-name').value = '';
@@ -811,6 +814,8 @@ function openAddPlanModal() {
 function openEditPlanModal(plan) {
     document.getElementById('planModalTitle').textContent = 'Edit Pricing Plan';
     document.getElementById('planForm').action = '<?= url("/admin/plans/edit/") ?>' + plan.id;
+    var expEditEl = document.getElementById('field-expected-updated-at');
+    if (expEditEl) expEditEl.value = plan.updated_at || '';
     
     document.getElementById('field-name').value = plan.name || '';
     document.getElementById('field-price').value = plan.price || '0';

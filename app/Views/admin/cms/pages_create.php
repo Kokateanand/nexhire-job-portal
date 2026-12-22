@@ -25,6 +25,9 @@ $presetStatus = (string)($cmsPage['status'] ?? 'published');
 
 <form method="POST" action="<?= e($actionUrl) ?>" class="glass-card nh-p-28">
     <?= csrf_field() ?>
+    <?php if ($isEdit && !empty($cmsPage['updated_at'])): ?>
+        <input type="hidden" name="expected_updated_at" value="<?= e((string)$cmsPage['updated_at']) ?>">
+    <?php endif; ?>
 
     <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap:16px; margin-bottom:18px;">
         <div class="form-group">

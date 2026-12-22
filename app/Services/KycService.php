@@ -570,7 +570,8 @@ class KycService {
             c.company_document_path,
             c.company_document_status,
             c.company_document_notes,
-            c.is_verified as company_is_verified
+            c.is_verified as company_is_verified,
+            c.updated_at as company_updated_at
         FROM recruiter_profiles rp 
         JOIN users u ON rp.user_id = u.id 
         LEFT JOIN companies c ON rp.company_id = c.id 

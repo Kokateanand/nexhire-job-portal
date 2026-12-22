@@ -1306,4 +1306,57 @@ class Controller {
 
         return $tmpFile;
     }
+
+    /**
+     * Optimistic concurrency guard: verifies client-submitted `expected_updated_at`
+     * against current DB row timestamp before saving admin/entity edits.
+     */
+    protected function assertOptimisticLock(
+        \PDO $db,
+        string $table,
+        int $id,
+        string $redirectUrl = '',
+        string $itemLabel = 'record',
+        bool $allowJson = true
+    ): bool {
+        $expected = trim((string)$this->input('expected_updated_at', ''));
+        if ($expected === '' || $id <= 0) {
+            return true;
+        }
+        $allowedTables = ['blogs', 'pages', 'jobs', 'companies', 'users', 'subscription_plans', 'jobseeker_profiles'];
+        if (!in_array($table, $allowedTables, true)) {
+            return false;
+        }
+
+        $stmt = $db->prepare("SELECT updated_at FROM {$table} WHERE id = :id LIMIT 1");
+        $stmt->execute(['id' => $id]);
+        $current = $stmt->fetchColumn();
+        if ($current === false) {
+            return true;
+        }
+
+        $currentStr = trim((string)$current);
+        if ($currentStr !== '' && $currentStr !== $expected) {
+            logActivity(
+                'concurrent_edit_conflict',
+                "Optimistic lock conflict on {$table}#{$id}: expected updated_at '{$expected}', current '{$currentStr}'",
+                $table,
+                $id
+            );
+            $msg = "Edit conflict: This {$itemLabel} was updated by another administrator while you were editing. Please reload to review the latest changes before saving.";
+            if ($allowJson && $this->isAjax()) {
+                $this->json(['success' => false, 'error' => $msg, 'conflict' => true], 409);
+                return false;
+            }
+            $this->flash('error', $msg);
+            if ($redirectUrl !== '') {
+                $this->redirect(url($redirectUrl));
+            } else {
+                $this->back();
+            }
+            return false;
+        }
+
+        return true;
+    }
 }

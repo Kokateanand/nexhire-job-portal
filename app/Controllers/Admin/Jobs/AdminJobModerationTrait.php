@@ -305,6 +305,7 @@ trait AdminJobModerationTrait {
         $jobModel = $ctx['model'];
         $job = $ctx['job'];
         $jobId = $ctx['id'];
+        if (!$this->assertOptimisticLock(getDB(), 'jobs', $jobId, '/admin/jobs', 'job listing', true)) return;
 
         $skills = $this->input('skills_required') ? json_encode(array_map('trim', explode(',', $this->input('skills_required')))) : null;
         $applyUrl = $this->sanitizeUrl($this->input('apply_url', ''));

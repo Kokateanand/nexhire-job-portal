@@ -284,6 +284,7 @@ trait AdminCmsPagesSeoTrait {
 
         $existing = $this->findCmsPageOrRedirect((int)$id);
         if (!$existing) return;
+        if (!$this->assertOptimisticLock(getDB(), 'pages', (int)$id, '/admin/cms/pages/edit/' . $id, 'CMS page', false)) return;
 
         $payload = $this->extractValidatedPagePayload((int)$id);
         if (!$payload) return;

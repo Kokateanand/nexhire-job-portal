@@ -103,6 +103,9 @@ $roleLockedForSubAdmin = ($user['role'] === ROLE_ADMIN && empty($isSuperAdmin));
             <h3 style="margin-bottom:14px; font-family:var(--font-display)"><i class="fas fa-user-edit nh-c-primary nh-mr-6"></i> Edit Account &amp; Profile</h3>
             <form action="<?= e(url('/admin/users/update/' . $user['id'])) ?>" method="POST" class="user-detail-form" id="editUserDetailsForm">
                 <?= csrf_field() ?>
+                <?php if (!empty($user['updated_at'])): ?>
+                    <input type="hidden" name="expected_updated_at" value="<?= e((string)$user['updated_at']) ?>">
+                <?php endif; ?>
 
                 <div class="form-group">
                     <label for="editFullName">Full Name *</label>

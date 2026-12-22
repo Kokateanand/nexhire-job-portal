@@ -766,6 +766,9 @@ trait AdminUsersManagementTrait {
         }
 
         $db = getDB();
+        if (!$this->assertOptimisticLock($db, 'users', $userId, '/admin/users/view/' . $userId, 'user account', true)) {
+            return;
+        }
         $dupEmail = $db->prepare("SELECT id FROM users WHERE LOWER(email) = ? AND id != ? LIMIT 1");
         $dupEmail->execute([$email, $userId]);
         if ($dupEmail->fetch()) {

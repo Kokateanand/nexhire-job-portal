@@ -717,11 +717,14 @@ trait AdminBillingTrait {
         }
 
         $db = getDB();
+        if (!$this->assertOptimisticLock($db, 'subscription_plans', (int)$id, '/admin/subscriptions', 'subscription plan', false)) {
+            return;
+        }
         $oldPlanStmt = $db->prepare("SELECT name, description, price, duration_days, job_post_limit, resume_view_limit, featured_jobs, urgent_jobs, max_team_seats, is_popular, is_active, sort_order FROM subscription_plans WHERE id = :id");
         $oldPlanStmt->execute(['id' => (int)$id]);
         $oldPlan = $oldPlanStmt->fetch(PDO::FETCH_ASSOC);
 
-        $db->prepare("UPDATE subscription_plans SET name = :name, description = :desc, price = :price, duration_days = :duration, job_post_limit = :jl, resume_view_limit = :rl, featured_jobs = :fj, urgent_jobs = :uj, max_team_seats = :mts, features = :features, is_popular = :ip, is_active = :ia, sort_order = :so WHERE id = :id")
+        $db->prepare("UPDATE subscription_plans SET name = :name, description = :desc, price = :price, duration_days = :duration, job_post_limit = :jl, resume_view_limit = :rl, featured_jobs = :fj, urgent_jobs = :uj, max_team_seats = :mts, features = :features, is_popular = :ip, is_active = :ia, sort_order = :so, updated_at = NOW() WHERE id = :id")
            ->execute([
                'name' => $name, 'desc' => $description, 'price' => $price, 'duration' => $duration,
                'jl' => $jobLimitVal, 'rl' => $resumeLimitVal, 'fj' => $featuredLimit, 'uj' => $urgentLimit, 'mts' => $maxTeamSeats,

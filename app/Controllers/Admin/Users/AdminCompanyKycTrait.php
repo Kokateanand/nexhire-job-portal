@@ -152,6 +152,7 @@ trait AdminCompanyKycTrait {
         $companyModel = new Company();
         $company = $companyModel->findById($companyId);
         if (!$company) { $this->flash('error', 'Company not found.'); $this->back(); return; }
+        if (!$this->assertOptimisticLock(getDB(), 'companies', $companyId, '', 'company record', false)) return;
         
         $isVerified = $this->input('is_verified', 0) ? 1 : 0;
         $companyModel->update((int) $id, [

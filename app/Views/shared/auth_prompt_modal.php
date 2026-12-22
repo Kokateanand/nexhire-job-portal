@@ -64,6 +64,9 @@ document.addEventListener('keydown', function(e) {
     }
 });
 if (window.NexHireActions) {
-    window.NexHireActions.register({ closeAuthPromptModal: window.closeAuthPromptModal });
+    window.NexHireActions.register({
+        showAuthPromptModal: window.showAuthPromptModal,
+        closeAuthPromptModal: window.closeAuthPromptModal
+    });
 }
 </script>

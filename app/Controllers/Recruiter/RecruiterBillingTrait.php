@@ -801,8 +801,14 @@ trait RecruiterBillingTrait {
         $gateway = strtolower(trim((string)(Session::get('checkout_gateway') ?: getSetting('payment_gateway', 'razorpay'))));
         $paymentMethod = strtolower(trim((string)$this->input('payment_method', '')));
 
-        // Disallow simulated payment method entirely
-        if ($paymentMethod === 'simulated' || $gateway === 'simulated') {
+        $success = false;
+        $transactionId = null;
+
+        if ($gatewayPayable <= 0.0 && $walletCredits > 0 && $paymentMethod === 'wallet') {
+            // 100% wallet-covered checkout runs strictly via server-side ReferralService redemption (no external gateway required)
+            $success = true;
+            $transactionId = 'TXN_WALLET_' . strtoupper(bin2hex(random_bytes(6)));
+        } elseif ($paymentMethod === 'simulated' || $gateway === 'simulated') {
             if (!empty($idempotencyKey)) {
                 $db->prepare("UPDATE idempotency_keys SET status = 'failed' WHERE idempotency_key = :key")
                    ->execute(['key' => $idempotencyKey]);
@@ -810,14 +816,6 @@ trait RecruiterBillingTrait {
             $this->flash('error', 'Simulated payments are strictly disabled. Subscriptions must be activated via verified payment gateway.');
             $this->redirect(url('/recruiter/plans'));
             return;
-        }
-
-        $success = false;
-        $transactionId = null;
-
-        if ($gatewayPayable <= 0.0 && $walletCredits > 0 && $paymentMethod === 'wallet') {
-            $success = true;
-            $transactionId = 'TXN_WALLET_' . strtoupper(bin2hex(random_bytes(6)));
         } else {
             $allowedGateways = PaymentService::getAvailableGateways();
             $methodMatches = ($paymentMethod === $gateway)

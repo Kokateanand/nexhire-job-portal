@@ -91,6 +91,9 @@ class PaymentReconciliationService {
 
         $paymentService = new PaymentService($db);
         $nowExpr = $isSqlite ? "datetime('now')" : 'NOW()';
+        $pendingTouchStmt = $db->prepare("UPDATE payments SET status = 'pending', reconciled_at = {$nowExpr} WHERE id = ?");
+        $gatewayFailedIds = [];
+        $abandonedFailedIds = [];
 
         foreach ($rows as $row) {
             $report['checked']++;
@@ -148,7 +151,7 @@ class PaymentReconciliationService {
                         }
                     }
                     if ($gwStatus !== 'captured') {
-                        $db->prepare("UPDATE payments SET status = 'pending', reconciled_at = {$nowExpr} WHERE id = ?")->execute([$pid]);
+                        $pendingTouchStmt->execute([$pid]);
                         self::flagAttention($db, $pid, "Razorpay payment {$resolvedTxId} is '{$gwStatus}' (not captured).");
                         $report['flagged']++;
                         $report['details'][] = ['payment_id' => $pid, 'outcome' => 'flagged', 'reason' => 'Authorized not captured'];
@@ -218,8 +221,7 @@ class PaymentReconciliationService {
 
                 // Confirmed failed / cancelled on gateway
                 if (in_array($gwStatus, ['failed', 'canceled', 'cancelled', 'payment_error', 'payment_declined', 'expired'], true)) {
-                    $db->prepare("UPDATE payments SET status = 'failed', reconciled_at = {$nowExpr}, needs_attention = 0, updated_at = {$nowExpr} WHERE id = ?")
-                       ->execute([$pid]);
+                    $gatewayFailedIds[] = $pid;
                     $report['failed']++;
                     $report['details'][] = ['payment_id' => $pid, 'outcome' => 'failed', 'gateway_status' => $gwStatus];
                     continue;
@@ -228,8 +230,7 @@ class PaymentReconciliationService {
                 // Still pending / created / requires_payment_method
                 $ageSec = time() - strtotime((string)($row['created_at'] ?? 'now'));
                 if ($ageSec >= 3600 && in_array($gwStatus, ['created', 'requires_payment_method', 'pending'], true)) {
-                    $db->prepare("UPDATE payments SET status = 'failed', reconciled_at = {$nowExpr}, attention_reason = 'Abandoned checkout expired (> 60m pending on gateway)', updated_at = {$nowExpr} WHERE id = ?")
-                       ->execute([$pid]);
+                    $abandonedFailedIds[] = $pid;
                     $report['failed']++;
                     $report['details'][] = ['payment_id' => $pid, 'outcome' => 'failed', 'gateway_status' => 'expired_abandoned'];
                 } else {
@@ -242,6 +243,17 @@ class PaymentReconciliationService {
                 $report['flagged']++;
                 $report['details'][] = ['payment_id' => $pid, 'outcome' => 'flagged', 'reason' => $e->getMessage()];
             }
+        }
+
+        if (!empty($gatewayFailedIds)) {
+            $phFail = implode(',', array_fill(0, count($gatewayFailedIds), '?'));
+            $db->prepare("UPDATE payments SET status = 'failed', reconciled_at = {$nowExpr}, needs_attention = 0, updated_at = {$nowExpr} WHERE id IN ({$phFail})")
+               ->execute($gatewayFailedIds);
+        }
+        if (!empty($abandonedFailedIds)) {
+            $phAb = implode(',', array_fill(0, count($abandonedFailedIds), '?'));
+            $db->prepare("UPDATE payments SET status = 'failed', reconciled_at = {$nowExpr}, attention_reason = 'Abandoned checkout expired (> 60m pending on gateway)', updated_at = {$nowExpr} WHERE id IN ({$phAb})")
+               ->execute($abandonedFailedIds);
         }
 
         return $report;

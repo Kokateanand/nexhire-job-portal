@@ -427,8 +427,25 @@ trait AdminUsersLifecycleTrait {
         $skipped = 0;
         $now = date('Y-m-d H:i:s');
 
+        $usersById = [];
+        if (!empty($userIds)) {
+            $ph = implode(',', array_fill(0, count($userIds), '?'));
+            $uBatchStmt = getDB()->prepare(
+                "SELECT id, role, status, email, full_name, email_verified, email_verified_at, mobile_verified, mobile_verified_at
+                 FROM users
+                 WHERE deleted_at IS NULL AND id IN ({$ph})"
+            );
+            $uBatchStmt->execute($userIds);
+            foreach ($uBatchStmt->fetchAll(\PDO::FETCH_ASSOC) ?: [] as $uRow) {
+                $dec = User::decryptRecord($uRow);
+                if (is_array($dec)) {
+                    $usersById[(int)$uRow['id']] = $dec;
+                }
+            }
+        }
+
         foreach ($userIds as $uid) {
-            $user = $userModel->findById($uid);
+            $user = $usersById[$uid] ?? null;
             if (!$user) {
                 $skipped++;
                 continue;

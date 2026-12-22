@@ -120,12 +120,19 @@ class PasswordReset extends Model {
      * @return bool
      */
     public function consumeToken(string $rawToken, ?int $userId = null): bool {
-        $tokenHash = hash('sha256', trim($rawToken));
+        $raw = trim($rawToken);
+        if ($raw === '' || strlen($raw) < 32) {
+            return false;
+        }
+        $tokenHash = hash('sha256', $raw);
         $db = $this->db;
 
-        // Invalidate the specific token immediately
-        $stmt = $db->prepare("UPDATE {$this->table} SET is_used = 1 WHERE token = ?");
+        // Atomically claim the token only if still unused and unexpired
+        $stmt = $db->prepare("UPDATE {$this->table} SET is_used = 1 WHERE token = ? AND is_used = 0 AND expires_at > NOW()");
         $stmt->execute([$tokenHash]);
+        if ($stmt->rowCount() < 1) {
+            return false;
+        }
 
         // Invalidate any other tokens belonging to this user
         if ($userId) {

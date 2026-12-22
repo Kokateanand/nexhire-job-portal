@@ -442,16 +442,38 @@ trait PasswordRecoveryTrait {
         }
         
         $userModel = new User();
-        // Update password with Argon2id/Bcrypt cost 12, nullify remember_token, increment session_version
-        $userModel->changePassword($userId, $this->input('password'));
-        
-        // 2. Invalidate token immediately after use (single-use enforcement & replay protection)
-        if (!empty($token)) {
-            $resetModel->consumeToken($token, $userId);
+        $db = getDB();
+        $startedTx = !$db->inTransaction();
+        if ($startedTx) {
+            $db->beginTransaction();
         }
-        
-        // 3. Invalidate persistent remember tokens across all devices
-        $userModel->update($userId, ['remember_token' => null]);
+        try {
+            // 1. Atomically claim reset token first so concurrent replays cannot double-reset
+            if (!empty($token) && !$resetModel->consumeToken($token, $userId)) {
+                if ($startedTx && $db->inTransaction()) {
+                    $db->rollBack();
+                }
+                $this->flash('error', 'This password reset link has already been used or expired. Please request a new one.');
+                $this->redirect(url('/forgot-password'));
+                return;
+            }
+
+            // 2. Update password with Argon2id/Bcrypt cost 12, nullify remember_token, increment session_version
+            $userModel->changePassword($userId, $this->input('password'));
+            $userModel->update($userId, ['remember_token' => null]);
+
+            if ($startedTx && $db->inTransaction()) {
+                $db->commit();
+            }
+        } catch (\Throwable $e) {
+            if ($startedTx && $db->inTransaction()) {
+                $db->rollBack();
+            }
+            error_log('[PasswordRecoveryTrait::resetPassword] failed: ' . $e->getMessage());
+            $this->flash('error', 'Unable to update your password right now. Please try again.');
+            $this->redirect(url('/forgot-password'));
+            return;
+        }
         
         // 4. Cleanup session reset tokens
         Session::remove('verify_email');

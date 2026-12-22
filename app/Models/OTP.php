@@ -79,60 +79,82 @@ class OTP extends Model {
     public function verifyOTP(string $identifier, string $otp, string $type): bool {
         $this->lastFailureReason = null;
         [$inTypes, $typeParams] = $this->buildTypeBindings($type);
-        $record = $this->query(
-            "SELECT * FROM otp_codes WHERE identifier = :id AND type IN ($inTypes) ORDER BY id DESC LIMIT 1",
-            array_merge(['id' => $identifier], $typeParams)
-        );
-        
-        if (empty($record)) {
-            $this->lastFailureReason = 'not_found';
-            return false;
-        }
-        $record = $record[0];
-        
-        // Check max attempts
-        if ((int)$record['attempts'] >= 5) {
-            $this->execute("UPDATE otp_codes SET is_used = 1 WHERE id = :id", ['id' => $record['id']]);
-            $this->lastFailureReason = 'max_attempts';
-            return false;
+
+        $startedTx = false;
+        if (!$this->db->inTransaction()) {
+            $this->db->beginTransaction();
+            $startedTx = true;
         }
 
-        // Check already used
-        if ((int)$record['is_used'] === 1) {
-            $this->lastFailureReason = 'already_used';
-            return false;
-        }
-        
-        // Check expiry
-        if (strtotime($record['expires_at']) < time()) {
-            $this->lastFailureReason = 'expired';
-            return false;
-        }
-        
-        // Increment attempt counter and burn if max attempts reached
-        $newAttempts = (int)$record['attempts'] + 1;
-        if ($newAttempts >= 5) {
-            $this->execute(
-                "UPDATE otp_codes SET attempts = :attempts, is_used = 1 WHERE id = :id",
-                ['attempts' => $newAttempts, 'id' => $record['id']]
+        try {
+            $record = $this->query(
+                "SELECT * FROM otp_codes WHERE identifier = :id AND type IN ($inTypes) ORDER BY id DESC LIMIT 1 FOR UPDATE",
+                array_merge(['id' => $identifier], $typeParams)
             );
-        } else {
-            $this->execute(
-                "UPDATE otp_codes SET attempts = :attempts WHERE id = :id",
-                ['attempts' => $newAttempts, 'id' => $record['id']]
-            );
+
+            if (empty($record)) {
+                if ($startedTx && $this->db->inTransaction()) $this->db->commit();
+                $this->lastFailureReason = 'not_found';
+                return false;
+            }
+            $record = $record[0];
+
+            // Check max attempts
+            if ((int)$record['attempts'] >= 5) {
+                $this->execute("UPDATE otp_codes SET is_used = 1 WHERE id = :id", ['id' => $record['id']]);
+                if ($startedTx && $this->db->inTransaction()) $this->db->commit();
+                $this->lastFailureReason = 'max_attempts';
+                return false;
+            }
+
+            // Check already used
+            if ((int)$record['is_used'] === 1) {
+                if ($startedTx && $this->db->inTransaction()) $this->db->commit();
+                $this->lastFailureReason = 'already_used';
+                return false;
+            }
+
+            // Check expiry
+            if (strtotime($record['expires_at']) < time()) {
+                if ($startedTx && $this->db->inTransaction()) $this->db->commit();
+                $this->lastFailureReason = 'expired';
+                return false;
+            }
+
+            // Increment attempt counter and burn if max attempts reached
+            $newAttempts = (int)$record['attempts'] + 1;
+            if ($newAttempts >= 5) {
+                $this->execute(
+                    "UPDATE otp_codes SET attempts = :attempts, is_used = 1 WHERE id = :id",
+                    ['attempts' => $newAttempts, 'id' => $record['id']]
+                );
+            } else {
+                $this->execute(
+                    "UPDATE otp_codes SET attempts = :attempts WHERE id = :id",
+                    ['attempts' => $newAttempts, 'id' => $record['id']]
+                );
+            }
+
+            // Verify OTP (hashed comparison)
+            if (!password_verify($otp, $record['otp_code'])) {
+                if ($startedTx && $this->db->inTransaction()) $this->db->commit();
+                $this->lastFailureReason = ($newAttempts >= 5) ? 'max_attempts' : 'invalid';
+                return false;
+            }
+
+            // Mark as used atomically inside same FOR UPDATE lock
+            $this->execute("UPDATE otp_codes SET is_used = 1 WHERE id = :id", ['id' => $record['id']]);
+            if ($startedTx && $this->db->inTransaction()) {
+                $this->db->commit();
+            }
+            $this->lastFailureReason = null;
+            return true;
+        } catch (\Throwable $e) {
+            if ($startedTx && $this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
         }
-        
-        // Verify OTP (hashed comparison)
-        if (!password_verify($otp, $record['otp_code'])) {
-            $this->lastFailureReason = ($newAttempts >= 5) ? 'max_attempts' : 'invalid';
-            return false;
-        }
-        
-        // Mark as used
-        $this->update($record['id'], ['is_used' => 1]);
-        $this->lastFailureReason = null;
-        return true;
     }
     
     /**

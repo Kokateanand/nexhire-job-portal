@@ -342,8 +342,11 @@ function shouldExcludePath(string $relPath, array $excludeDirs, array $excludeFi
         return true;
     }
 
-    // Explicitly exclude static SEO files under public/ and public/.well-known/
-    if (preg_match('#^public/(?:\.well-known/)?(robots\.txt|sitemap(?:-[a-z0-9-]+)?\.xml|llms\.txt)$#i', $relPath) === 1) {
+    // Explicitly exclude static SEO files under public/ and public/.well-known/ plus local IndexNow key files
+    if (
+        preg_match('#^public/(?:\.well-known/)?(robots\.txt|sitemap(?:-[a-z0-9-]+)?\.xml|llms\.txt)$#i', $relPath) === 1
+        || preg_match('#^public/[0-9a-f]{32}\.txt$#i', $relPath) === 1
+    ) {
         return true;
     }
 
@@ -562,7 +565,10 @@ function detectForbiddenEntry(string $relPath): ?string {
     if (in_array($base, ['.cursorrules', '.cursorignore', 'phpunit.xml', 'phpstan.neon', 'package.json', 'package-lock.json', 'playwright.config.ts', 'run_all_tests.php', 'build_hostinger_zip.php', 'nexhire_deploy.zip'], true)) {
         return 'forbidden dev/build/AI file';
     }
-    if (preg_match('#^public/(?:\.well-known/)?(robots\.txt|sitemap(?:-[a-z0-9-]+)?\.xml|llms\.txt)$#', $lower) === 1) {
+    if (
+        preg_match('#^public/(?:\.well-known/)?(robots\.txt|sitemap(?:-[a-z0-9-]+)?\.xml|llms\.txt)$#', $lower) === 1
+        || preg_match('#^public/[0-9a-f]{32}\.txt$#', $lower) === 1
+    ) {
         return 'forbidden static SEO file';
     }
     if ($lower === 'cron/seo_audit.php') {

@@ -256,11 +256,18 @@ function updateKanbanCounts() {
 
 function revertKanbanCard(cardEl, sourceStatus) {
     if (!cardEl || !sourceStatus) return;
+    const targetCol = cardEl.closest('.kanban-column');
     const srcWrapper = document.getElementById('column-list-' + sourceStatus);
     if (!srcWrapper) return;
     const placeholder = srcWrapper.querySelector('.kanban-empty-placeholder');
     if (placeholder) placeholder.remove();
     srcWrapper.appendChild(cardEl);
+    if (targetCol) {
+        const tgtWrapper = targetCol.querySelector('.kanban-cards-wrapper');
+        if (tgtWrapper && tgtWrapper.querySelectorAll('.kanban-card').length === 0) {
+            tgtWrapper.innerHTML = `<div class="kanban-empty-placeholder"><span>Drop here</span></div>`;
+        }
+    }
     updateKanbanCounts();
 }
 
@@ -277,6 +284,9 @@ function syncApplicantStatus(appId, newStatus, sourceStatus = null, cardEl = nul
     const formData = new URLSearchParams();
     formData.append('application_id', appId);
     formData.append('status', newStatus);
+    if (sourceStatus) {
+        formData.append('expected_status', sourceStatus);
+    }
     formData.append('<?= CSRF_TOKEN_NAME ?>', csrfToken);
     formData.append('csrf_token', csrfToken);
     
@@ -294,9 +304,19 @@ function syncApplicantStatus(appId, newStatus, sourceStatus = null, cardEl = nul
         if (!response.ok || !data.success) {
             const errMsg = data.error || ('HTTP ' + response.status + ' transition rejected');
             revertKanbanCard(cardEl, sourceStatus);
-            statusText.innerHTML = `<i class="fas fa-exclamation-circle kanban-c-err"></i> ${errMsg}`;
-            setTimeout(() => { statusModal.style.display = 'none'; }, 4000);
+            if (activeDrawerAppId == appId && sourceStatus) {
+                highlightDrawerStage(sourceStatus);
+                activeDrawerCurrentStage = sourceStatus;
+            }
+            if (typeof showToast === 'function') {
+                showToast(errMsg, 'error');
+            }
+            statusText.innerHTML = `<i class="fas fa-exclamation-circle kanban-c-err"></i> ${escapeHtml(errMsg)}`;
+            setTimeout(() => { statusModal.style.display = 'none'; }, 4500);
             return;
+        }
+        if (activeDrawerAppId == appId) {
+            activeDrawerCurrentStage = newStatus;
         }
         statusText.innerHTML = `<i class="fas fa-check-circle kanban-c-accent"></i> Stage updated successfully!`;
         setTimeout(() => { statusModal.style.display = 'none'; }, 2000);
@@ -304,7 +324,11 @@ function syncApplicantStatus(appId, newStatus, sourceStatus = null, cardEl = nul
     .catch(err => {
         console.error(err);
         revertKanbanCard(cardEl, sourceStatus);
-        statusText.innerHTML = `<i class="fas fa-exclamation-circle kanban-c-err"></i> Error: ${err.message || 'Connection error'}`;
+        if (activeDrawerAppId == appId && sourceStatus) {
+            highlightDrawerStage(sourceStatus);
+            activeDrawerCurrentStage = sourceStatus;
+        }
+        statusText.innerHTML = `<i class="fas fa-exclamation-circle kanban-c-err"></i> Error: ${escapeHtml(err.message || 'Connection error')}`;
         setTimeout(() => { statusModal.style.display = 'none'; }, 4000);
     });
 }
@@ -522,6 +546,7 @@ document.addEventListener('dragend', function() {
 
 <script nonce="<?= cspNonce() ?>">
 let activeDrawerAppId = null;
+let activeDrawerCurrentStage = null;
 
 function openCandidateDetails(appId) {
     activeDrawerAppId = appId;
@@ -648,7 +673,9 @@ function renderDrawerDetails(data) {
     }
     
     // Highlight stage in drawer
-    highlightDrawerStage(application.status === 'selected' ? 'offered' : application.status);
+    const normStage = application.status === 'selected' ? 'offered' : application.status;
+    activeDrawerCurrentStage = normStage;
+    highlightDrawerStage(normStage);
     
     // Cover letter display
     const coverSection = document.getElementById('drawerCoverLetterSection');
@@ -893,15 +920,18 @@ function switchDrawerTab(tabId) {
 
 function moveStageFromDrawer(newStage) {
     if (!activeDrawerAppId) return;
-    
-    // Move DOM card to new column smoothly
+
     const currentCard = document.getElementById('card-' + activeDrawerAppId);
+    const originalCol = currentCard ? currentCard.closest('.kanban-column') : null;
+    const prevStage = (originalCol ? originalCol.getAttribute('data-status') : '') || activeDrawerCurrentStage || '';
+    if (prevStage === newStage) return;
+
+    // Move DOM card to new column smoothly
     const targetWrapper = document.getElementById('column-list-' + newStage);
     if (currentCard && targetWrapper) {
         const placeholder = targetWrapper.querySelector('.kanban-empty-placeholder');
         if (placeholder) placeholder.remove();
         
-        const originalCol = currentCard.closest('.kanban-column');
         targetWrapper.appendChild(currentCard);
         
         if (originalCol) {
@@ -914,7 +944,7 @@ function moveStageFromDrawer(newStage) {
     }
     
     highlightDrawerStage(newStage);
-    syncApplicantStatus(activeDrawerAppId, newStage);
+    syncApplicantStatus(activeDrawerAppId, newStage, prevStage, currentCard);
 }
 
 function highlightDrawerStage(currentStage) {

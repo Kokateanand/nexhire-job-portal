@@ -284,6 +284,7 @@
         <form action="<?= url('/recruiter/applicants/status') ?>" method="POST">
             <?= csrf_field() ?>
             <input type="hidden" name="application_id" id="statusAppId">
+            <input type="hidden" name="expected_status" id="statusExpectedStatus" value="">
             <input type="hidden" name="status" id="candidateStatus" value="applied" required>
             
             <div class="form-group nh-mb-18">
@@ -486,6 +487,8 @@ const pipelineStatuses = {
 // Status Modal Open/Close & Selection
 function openStatusModal(appId, currentStatus) {
     document.getElementById('statusAppId').value = appId;
+    var expEl = document.getElementById('statusExpectedStatus');
+    if (expEl) expEl.value = currentStatus || '';
     selectStatusOption(currentStatus || 'applied');
     document.getElementById('statusModal').style.display = 'flex';
 }

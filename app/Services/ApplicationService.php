@@ -514,9 +514,13 @@ class ApplicationService {
 
             $fromStatus = $app['status'];
 
-            if ($expectedStatus !== null && $expectedStatus !== '' && $fromStatus !== $expectedStatus) {
-                if ($startedTx && nhInTransaction($db)) $db->rollBack();
-                return ['success' => false, 'error' => "Status conflict: Application is currently '{$fromStatus}' (modified by another team member). Please refresh and retry."];
+            if ($expectedStatus !== null && $expectedStatus !== '') {
+                $normExpected = ($expectedStatus === 'selected') ? 'offered' : $expectedStatus;
+                $normFrom = ($fromStatus === 'selected') ? 'offered' : $fromStatus;
+                if ($normFrom !== $normExpected) {
+                    if ($startedTx && nhInTransaction($db)) $db->rollBack();
+                    return ['success' => false, 'error' => "Status conflict: Application is currently '{$fromStatus}' (modified by another team member). Please refresh and retry."];
+                }
             }
 
             if ($fromStatus === $toStatus) {

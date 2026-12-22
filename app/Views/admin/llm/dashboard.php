@@ -194,6 +194,20 @@
                 <input type="number" id="aiTimeoutInput" name="ai_timeout_seconds" min="5" max="120" value="<?= (int)$settings['ai_timeout_seconds'] ?>" class="form-control nh-w-100 nh-br-8 nh-p-6-12 nh-b-border nh-bg-card nh-fs-13">
                 <span class="nh-fs-10 nh-c-muted nh-d-block nh-mt-2">Abort &amp; trigger fallback if primary exceeds this limit.</span>
             </div>
+            <div>
+                <label for="aiDailyLimitInput" class="nh-d-block nh-fs-12 nh-fw-600 nh-mb-6 nh-c-text">
+                    Global Daily AI Call Limit
+                </label>
+                <input type="number" id="aiDailyLimitInput" name="ai_daily_call_limit" min="0" max="1000000" value="<?= (int)($settings['ai_daily_call_limit'] ?? 2000) ?>" class="form-control nh-w-100 nh-br-8 nh-p-6-12 nh-b-border nh-bg-card nh-fs-13">
+                <span class="nh-fs-10 nh-c-muted nh-d-block nh-mt-2">Global calls/day across platform (0 = unlimited).</span>
+            </div>
+            <div>
+                <label for="aiPerUserDailyLimitInput" class="nh-d-block nh-fs-12 nh-fw-600 nh-mb-6 nh-c-text">
+                    Per-User Daily AI Call Limit
+                </label>
+                <input type="number" id="aiPerUserDailyLimitInput" name="ai_per_user_daily_limit" min="0" max="50000" value="<?= (int)($settings['ai_per_user_daily_limit'] ?? 100) ?>" class="form-control nh-w-100 nh-br-8 nh-p-6-12 nh-b-border nh-bg-card nh-fs-13">
+                <span class="nh-fs-10 nh-c-muted nh-d-block nh-mt-2">Per-account/day cap before graceful fallback.</span>
+            </div>
         </div>
 
         <button type="submit" class="btn btn-primary" style="border-radius:10px; font-weight:700; padding:10px 24px;">

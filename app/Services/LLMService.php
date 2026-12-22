@@ -48,30 +48,68 @@ class LLMService {
     }
 
     /**
-     * Check and enforce configurable global daily AI request ceiling to protect quota & budget.
+     * Check and enforce configurable global & per-user daily AI request ceilings to protect quota & budget.
      */
-    public static function checkAndConsumeDailyBudget(?PDO $db = null): bool {
+    public static function checkAndConsumeDailyBudget(?PDO $db = null, ?int $userId = null): bool {
+        $todayUtc = gmdate('Y_m_d');
         $limit = (int)(function_exists('getSetting') ? getSetting('ai_daily_call_limit', '2000') : '2000');
-        if ($limit <= 0) {
-            return true;
-        }
-        $cacheKey = 'llm_daily_calls_' . gmdate('Y_m_d');
+        $cacheKey = 'llm_daily_calls_' . $todayUtc;
         $current = class_exists('Cache') ? (int)Cache::get($cacheKey, 0) : 0;
-        if ($current === 0 && $db instanceof PDO) {
-            try {
-                $stmt = $db->query("SELECT COUNT(*) FROM llm_logs WHERE created_at >= CURDATE()");
-                $current = (int)($stmt ? $stmt->fetchColumn() : 0);
-            } catch (\Throwable $e) {
-                error_log('[LLMService] Daily budget query failed: ' . $e->getMessage());
-                $current = 0;
+        if ($limit > 0) {
+            if ($current === 0 && $db instanceof PDO) {
+                try {
+                    $stmt = $db->query("SELECT COUNT(*) FROM llm_logs WHERE created_at >= CURDATE()");
+                    $current = (int)($stmt ? $stmt->fetchColumn() : 0);
+                } catch (\Throwable $e) {
+                    error_log('[LLMService] Daily budget query failed: ' . $e->getMessage());
+                    $current = 0;
+                }
+            }
+            if ($current >= $limit) {
+                error_log("[LLMService] Daily AI call limit reached ({$current}/{$limit}). Returning graceful fallback.");
+                return false;
             }
         }
-        if ($current >= $limit) {
-            error_log("[LLMService] Daily AI call limit reached ({$current}/{$limit}). Returning graceful fallback.");
-            return false;
+
+        // Enforce per-user (or per-IP guest) daily cost/call cap so one user cannot burn shared AI quota
+        $perUserLimit = (int)(function_exists('getSetting') ? getSetting('ai_per_user_daily_limit', '100') : '100');
+        $uid = $userId ?? (class_exists('Session') ? (int)(Session::userId() ?: 0) : 0);
+        $actorKey = null;
+        $actorCurrent = 0;
+        if ($perUserLimit > 0) {
+            if ($uid > 0) {
+                $actorKey = "llm_user_calls_{$uid}_{$todayUtc}";
+                $actorCurrent = class_exists('Cache') ? (int)Cache::get($actorKey, 0) : 0;
+                if ($actorCurrent === 0 && $db instanceof PDO) {
+                    try {
+                        $uStmt = $db->prepare("SELECT COUNT(*) FROM llm_logs WHERE user_id = ? AND created_at >= CURDATE()");
+                        $uStmt->execute([$uid]);
+                        $actorCurrent = (int)($uStmt->fetchColumn() ?: 0);
+                    } catch (\Throwable $e) {
+                        error_log('[LLMService] Per-user AI budget query failed: ' . $e->getMessage());
+                        $actorCurrent = 0;
+                    }
+                }
+            } else {
+                $clientIp = function_exists('getClientIp') ? (string)getClientIp() : (string)($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1');
+                $actorKey = 'llm_guest_calls_' . md5($clientIp) . '_' . $todayUtc;
+                $actorCurrent = class_exists('Cache') ? (int)Cache::get($actorKey, 0) : 0;
+            }
+
+            if ($actorCurrent >= $perUserLimit) {
+                $actorLabel = $uid > 0 ? "user #{$uid}" : 'guest IP';
+                error_log("[LLMService] Per-user AI daily limit reached for {$actorLabel} ({$actorCurrent}/{$perUserLimit}). Returning graceful fallback.");
+                return false;
+            }
         }
+
         if (class_exists('Cache')) {
-            Cache::set($cacheKey, $current + 1, 86400);
+            if ($limit > 0) {
+                Cache::set($cacheKey, $current + 1, 86400);
+            }
+            if ($actorKey !== null && $perUserLimit > 0) {
+                Cache::set($actorKey, $actorCurrent + 1, 86400);
+            }
         }
         return true;
     }

@@ -540,6 +540,8 @@ class SettingsRegistry {
             'ai_max_tokens'                    => $d('ai_suite', 'int', '1000', ['min' => 100, 'max' => 32000], 'private', 'AI Max Tokens'),
             'ai_temperature'                   => $d('ai_suite', 'float', '0.30', ['min' => 0, 'max' => 2], 'private', 'AI Temperature'),
             'ai_timeout_seconds'               => $d('ai_suite', 'int', '15', ['min' => 3, 'max' => 120], 'private', 'AI Timeout (seconds)'),
+            'ai_daily_call_limit'              => $d('ai_suite', 'int', '2000', ['min' => 0, 'max' => 1000000], 'private', 'AI Global Daily Call Limit (0 = Unlimited)'),
+            'ai_per_user_daily_limit'          => $d('ai_suite', 'int', '100', ['min' => 0, 'max' => 50000], 'private', 'AI Per-User Daily Call Limit (0 = Unlimited)'),
             'custom_api_key'                   => $d('ai_suite', 'secret', '', 'max:512', 'private', 'Custom AI Endpoint API Key'),
             'ats_webhook_enabled'              => $d('jobs', 'bool', '0', 'bool', 'private', 'Enable ATS Webhook'),
             'ats_webhook_url'                  => $d('jobs', 'url', '', 'url_or_empty', 'private', 'ATS Webhook URL'),

@@ -29,6 +29,8 @@ trait AdminLlmTrait {
             'ai_temperature' => (float)getSetting('ai_temperature', 0.3),
             'ai_max_tokens' => (int)getSetting('ai_max_tokens', 1000),
             'ai_timeout_seconds' => (int)getSetting('ai_timeout_seconds', 15),
+            'ai_daily_call_limit' => (int)getSetting('ai_daily_call_limit', 2000),
+            'ai_per_user_daily_limit' => (int)getSetting('ai_per_user_daily_limit', 100),
         ];
 
         $this->view('admin.llm.dashboard', [
@@ -105,6 +107,8 @@ trait AdminLlmTrait {
         $temperature = max(0.0, min(1.0, (float)$this->input('ai_temperature', 0.3)));
         $maxTokens = max(100, min(8192, (int)$this->input('ai_max_tokens', 1000)));
         $timeout = max(5, min(120, (int)$this->input('ai_timeout_seconds', 15)));
+        $dailyLimit = max(0, min(1000000, (int)$this->input('ai_daily_call_limit', getSetting('ai_daily_call_limit', '2000'))));
+        $perUserLimit = max(0, min(50000, (int)$this->input('ai_per_user_daily_limit', getSetting('ai_per_user_daily_limit', '100'))));
 
         \App\Services\LLMService::setActiveProviders($primary, $fallback);
 
@@ -113,6 +117,8 @@ trait AdminLlmTrait {
             'ai_temperature' => (string)$temperature,
             'ai_max_tokens' => (string)$maxTokens,
             'ai_timeout_seconds' => (string)$timeout,
+            'ai_daily_call_limit' => (string)$dailyLimit,
+            'ai_per_user_daily_limit' => (string)$perUserLimit,
         ];
 
         \App\Services\LLMService::saveProviderPolicySettings($settingsToUpdate, Session::userId());

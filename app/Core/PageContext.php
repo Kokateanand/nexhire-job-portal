@@ -296,8 +296,9 @@ class PageContext {
             return self::CONTEXT_RECRUITER;
         }
 
-        // 4. Seeker / User Workspace
+        // 4. Seeker / User Workspace (including /jobseeker/* alias routes)
         if (str_starts_with($path, '/seeker/') || $path === '/seeker' ||
+            str_starts_with($path, '/jobseeker/') || $path === '/jobseeker' ||
             str_starts_with($path, '/user/') || $path === '/user') {
             return self::CONTEXT_USER;
         }

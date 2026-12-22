@@ -102,19 +102,112 @@ function renderTemplatesSelector() {
     });
 }
 
+function getResumeDraftKey() {
+    const sel = document.getElementById('resumeSelector');
+    const v = sel ? sel.value : 'profile';
+    const keyPart = resumeState.id && resumeState.id > 0 ? String(resumeState.id) : (v || 'profile');
+    return 'nexhire_draft_resume_builder_' + keyPart;
+}
+
+let nhResumeDraftTimer = null;
+function saveResumeDraftNow() {
+    if (window.__nhResumeHydrating) return;
+    try {
+        const titleEl = document.getElementById('resumeTitleInput');
+        const titleGroup = document.getElementById('resumeTitleGroup');
+        if (titleEl && titleGroup && titleGroup.style.display !== 'none' && titleEl.value.trim()) {
+            resumeState.title = titleEl.value.trim();
+        }
+        localStorage.setItem(getResumeDraftKey(), JSON.stringify({
+            updatedAt: Date.now(),
+            state: resumeState
+        }));
+    } catch (e) {}
+}
+
+function clearResumeDraftNow() {
+    try {
+        localStorage.removeItem(getResumeDraftKey());
+        localStorage.removeItem('nexhire_draft_resume_builder_profile');
+        localStorage.removeItem('nexhire_draft_resume_builder_new');
+    } catch (e) {}
+    const banner = document.getElementById('nhResumeDraftBanner');
+    if (banner) banner.remove();
+}
+
+function applySavedResumeDraftIfNewer() {
+    try {
+        const key = getResumeDraftKey();
+        const raw = localStorage.getItem(key);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (!parsed || !parsed.state || (Date.now() - (parsed.updatedAt || 0) > 7 * 86400 * 1000)) {
+            localStorage.removeItem(key);
+            return;
+        }
+        const serverSnapshot = JSON.stringify(resumeState);
+        const draftSnapshot = JSON.stringify(parsed.state);
+        if (serverSnapshot === draftSnapshot) return;
+
+        const originalState = JSON.parse(serverSnapshot);
+        resumeState = parsed.state;
+        window.__nhResumeHydrating = true;
+        try {
+            const titleEl = document.getElementById('resumeTitleInput');
+            if (titleEl && resumeState.title) titleEl.value = resumeState.title;
+            populateFormFromState();
+            renderPreview();
+        } finally {
+            window.__nhResumeHydrating = false;
+        }
+
+        const host = document.querySelector('.dashboard-header');
+        if (host && !document.getElementById('nhResumeDraftBanner')) {
+            const banner = document.createElement('div');
+            banner.id = 'nhResumeDraftBanner';
+            banner.className = 'no-print';
+            banner.style.cssText = 'width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 14px;border-radius:10px;background:rgba(79,70,229,0.08);border:1px solid rgba(79,70,229,0.28);font-size:13px;';
+            banner.innerHTML = '<span><i class="fas fa-history nh-mr-6"></i> <strong>Unsaved resume edits restored</strong> from your browser session.</span>';
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'btn btn-outline btn-xs';
+            btn.textContent = 'Discard Unsaved Draft';
+            btn.addEventListener('click', function () {
+                resumeState = originalState;
+                clearResumeDraftNow();
+                window.__nhResumeHydrating = true;
+                try {
+                    populateFormFromState();
+                    renderPreview();
+                } finally {
+                    window.__nhResumeHydrating = false;
+                }
+            });
+            banner.appendChild(btn);
+            host.appendChild(banner);
+        }
+    } catch (e) {}
+}
+
 // Fetch default profile data (acting as the old resume)
 function fetchProfileDefault() {
     fetch(getResumeApiUrl('/api/v1/seeker/resumes/fetch-profile'))
         .then(r => r.json())
         .then(res => {
             if (res.success) {
-                resumeState.profile_data = res.data.profile_data;
-                resumeState.education_data = res.data.education_data;
-                resumeState.experience_data = res.data.experience_data;
-                resumeState.skills_data = res.data.skills_data;
-                
-                populateFormFromState();
-                renderPreview();
+                window.__nhResumeHydrating = true;
+                try {
+                    resumeState.profile_data = res.data.profile_data;
+                    resumeState.education_data = res.data.education_data;
+                    resumeState.experience_data = res.data.experience_data;
+                    resumeState.skills_data = res.data.skills_data;
+
+                    populateFormFromState();
+                    renderPreview();
+                } finally {
+                    window.__nhResumeHydrating = false;
+                }
+                applySavedResumeDraftIfNewer();
             }
         });
 }
@@ -146,10 +239,15 @@ function prepopulateTailoredData(data) {
                 // Display version name box immediately
                 document.getElementById('resumeSelector').value = 'new';
                 document.getElementById('resumeTitleGroup').style.display = 'block';
-                document.getElementById('resumeTitleInput').value = resumeState.title;
-                
-                populateFormFromState();
-                renderPreview();
+                window.__nhResumeHydrating = true;
+                try {
+                    document.getElementById('resumeTitleInput').value = resumeState.title;
+                    populateFormFromState();
+                    renderPreview();
+                } finally {
+                    window.__nhResumeHydrating = false;
+                }
+                applySavedResumeDraftIfNewer();
             }
         });
 }
@@ -853,9 +951,15 @@ function loadSelectedResume() {
                         fontFamily: 'inter'
                     };
                     
-                    document.getElementById('resumeTitleInput').value = resumeState.title;
-                    populateFormFromState();
-                    renderPreview();
+                    window.__nhResumeHydrating = true;
+                    try {
+                        document.getElementById('resumeTitleInput').value = resumeState.title;
+                        populateFormFromState();
+                        renderPreview();
+                    } finally {
+                        window.__nhResumeHydrating = false;
+                    }
+                    applySavedResumeDraftIfNewer();
                 }
             });
     }
@@ -894,28 +998,35 @@ function saveCurrentResume() {
     fd.append('settings_data', JSON.stringify(resumeState.settings_data));
     fd.append('_csrf_token', token);
     
+    saveResumeDraftNow();
     fetch(getResumeApiUrl('/api/v1/seeker/resumes/save'), {
         method: 'POST',
         headers: {
-            'X-Requested-With': 'XMLHttpRequest'
+            'X-Requested-With': 'XMLHttpRequest',
+            'Accept': 'application/json'
         },
         body: fd
     })
-    .then(r => r.json())
-    .then(res => {
-        if (res.success) {
+    .then(async r => {
+        const res = await r.json().catch(() => null);
+        if (r.ok && res && res.success) {
             resumeState.id = res.id;
+            clearResumeDraftNow();
             alert(res.message);
             fetchResumesList();
-            
+
             // Show delete button
             document.getElementById('deleteResumeBtn').style.display = 'block';
+        } else if (r.status === 419 || r.status === 401 || r.status === 403) {
+            saveResumeDraftNow();
+            alert('Your session or security token expired (HTTP ' + r.status + '). Your resume edits are preserved locally — please log in or refresh the page and click Save again.');
         } else {
-            alert(res.error || 'Failed to save resume.');
+            alert((res && res.error) ? res.error : 'Failed to save resume. Your local draft has been kept.');
         }
     })
     .catch(err => {
-        alert('Error saving resume.');
+        saveResumeDraftNow();
+        alert('Error saving resume. Your resume edits have been preserved locally.');
     });
 }
 
@@ -951,6 +1062,10 @@ function deleteCurrentResume() {
 
 // Render dynamic resume template into preview sheet
 function renderPreview() {
+    if (!window.__nhResumeHydrating) {
+        clearTimeout(nhResumeDraftTimer);
+        nhResumeDraftTimer = setTimeout(saveResumeDraftNow, 350);
+    }
     const sheet = document.getElementById('resume-sheet');
     
     // Clear class template names

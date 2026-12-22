@@ -76,7 +76,7 @@ if ($hasContactCms && trim((string)($cmsPage['content'] ?? '')) !== '') {
                     <h2 class="nh-mb-28 nh-ff-heading nh-d-flex nh-ai-center nh-gap-12 nh-fs-20 nh-fw-700 nh-c-text">
                         <i class="fas fa-paper-plane nh-c-primary"></i> Send us a Message
                     </h2>
-                    <form method="POST" action="<?= url('/contact') ?>" id="contactForm" data-ajax-form="true" data-success-title="Message Sent Successfully!" data-success-message="Thank you! Your message has been sent successfully. Our support team will review your inquiry shortly." data-action-text="Browse Jobs" data-action-url="<?= url('/jobs') ?>">
+                    <form method="POST" action="<?= url('/contact') ?>" id="contactForm" data-ajax-form="true" data-autosave="public_contact_form" data-success-title="Message Sent Successfully!" data-success-message="Thank you! Your message has been sent successfully. Our support team will review your inquiry shortly." data-action-text="Browse Jobs" data-action-url="<?= url('/jobs') ?>">
                         <?= csrf_field() ?>
                         
                         <div class="contact-form-group">

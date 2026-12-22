@@ -23,7 +23,7 @@ $presetStatus = (string)($cmsPage['status'] ?? 'published');
     </div>
 </div>
 
-<form method="POST" action="<?= e($actionUrl) ?>" class="glass-card nh-p-28">
+<form method="POST" action="<?= e($actionUrl) ?>" class="glass-card nh-p-28" data-autosave="admin_page_<?= $isEdit ? (int)$cmsPage['id'] : 'new' ?>">
     <?= csrf_field() ?>
     <?php if ($isEdit && !empty($cmsPage['updated_at'])): ?>
         <input type="hidden" name="expected_updated_at" value="<?= e((string)$cmsPage['updated_at']) ?>">

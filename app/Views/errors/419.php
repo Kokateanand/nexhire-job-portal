@@ -23,7 +23,7 @@ $pageTitle = 'Page Expired (419) | ' . (function_exists('siteBrandName') ? siteB
         </div>
         <h1>Security Token Expired</h1>
         <p>
-            Your session security token (CSRF) has expired or was not recognized. This standard security safeguard protects your account from unauthorized third-party cross-site submissions.
+            Your session security token (CSRF) has expired or was not recognized. This standard security safeguard protects your account from unauthorized third-party cross-site submissions. Any form draft you were typing in this browser stays preserved locally.
         </p>
         <div class="btn-group">
             <button type="button" id="btn419Refresh" class="btn btn-primary">
@@ -41,6 +41,7 @@ $pageTitle = 'Page Expired (419) | ' . (function_exists('siteBrandName') ? siteB
         </div>
     </div>
     <script nonce="<?= cspNonce() ?>">
+        try { sessionStorage.removeItem('nh_pending_draft_clear'); } catch (e) {}
         document.addEventListener('DOMContentLoaded', function() {
             var r = document.getElementById('btn419Refresh');
             if (r) r.addEventListener('click', function() { window.location.reload(); });

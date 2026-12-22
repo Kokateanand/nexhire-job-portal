@@ -1269,6 +1269,37 @@ class AppStateStore {
         } catch (e) {}
     }
 
+    reconcilePendingDraftClear() {
+        try {
+            const raw = sessionStorage.getItem('nh_pending_draft_clear');
+            if (!raw) return;
+            const pending = JSON.parse(raw);
+            const path = (window.location.pathname || '').toLowerCase();
+            const body = document.body;
+            const isErrorPage = !!(body && Array.from(body.classList).some(c => c.startsWith('nh-err-')));
+            const isAuthPage = /\/(login|admin-login|register|verify-otp|forgot-password|reset-password|2fa)/.test(path);
+            const hasErrorSignal = !!document.querySelector('.alert-danger, .alert-error, .toast.alert-danger, .toast.alert-error, .form-error, .is-invalid');
+
+            if (isErrorPage || isAuthPage || hasErrorSignal) {
+                sessionStorage.removeItem('nh_pending_draft_clear');
+                return;
+            }
+
+            const successNodes = document.querySelectorAll('.toast.alert-success, .alert.alert-success:not(.keep-draft), .toast-success');
+            const hasNonAuthSuccess = Array.from(successNodes).some(node => {
+                const txt = (node.textContent || '').trim();
+                return txt !== '' && !/welcome back|logged in|signed in|two-factor/i.test(txt);
+            });
+
+            if (hasNonAuthSuccess && pending && pending.key) {
+                this.clearDraft(pending.key);
+            }
+            sessionStorage.removeItem('nh_pending_draft_clear');
+        } catch (e) {
+            try { sessionStorage.removeItem('nh_pending_draft_clear'); } catch (ignored) {}
+        }
+    }
+
     _getByPath(obj, path) {
         const segments = path.split('.');
         let current = obj;
@@ -1394,6 +1425,10 @@ window.NexHireSkeletons = {
    Core Initialization & Intelligent Chunk Auto-Loading
    ============================================ */
 function initCore() {
+    if (window.AppState && typeof window.AppState.reconcilePendingDraftClear === 'function') {
+        window.AppState.reconcilePendingDraftClear();
+    }
+
     // Navbar scroll effect
     initNavbarScroll();
 
@@ -1447,6 +1482,10 @@ function initCore() {
 
     if (!window.NEXHIRE_DISABLE_LAZYLOAD && document.querySelector('[data-src], [data-bg], [data-background], img[data-lazy], iframe[data-src]')) {
         NexHire.loadChunk('lazyload');
+    }
+
+    if (document.querySelector('form[data-autosave]')) {
+        NexHire.loadChunk('forms');
     }
 
     // Schedule optional interactive enhancement chunks cleanly after first paint

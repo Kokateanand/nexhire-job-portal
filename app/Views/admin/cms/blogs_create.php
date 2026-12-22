@@ -15,7 +15,7 @@
     </div>
 </div>
 
-<form action="<?= e(isset($blog) ? url('/admin/cms/blogs/update/' . (int)$blog['id']) : url('/admin/cms/blogs/add')) ?>" method="POST" enctype="multipart/form-data" id="blogEditorForm">
+<form action="<?= e(isset($blog) ? url('/admin/cms/blogs/update/' . (int)$blog['id']) : url('/admin/cms/blogs/add')) ?>" method="POST" enctype="multipart/form-data" id="blogEditorForm" data-autosave="admin_blog_<?= isset($blog['id']) ? (int)$blog['id'] : 'new' ?>">
     <?= csrf_field() ?>
     <?php if (isset($blog['updated_at'])): ?>
         <input type="hidden" name="expected_updated_at" value="<?= e((string)$blog['updated_at']) ?>">
@@ -411,9 +411,39 @@
             });
         });
 
+        var nhSyncingBlogQuill = false;
         quill.on('text-change', function() {
+            if (!nhSyncingBlogQuill && contentInput) {
+                nhSyncingBlogQuill = true;
+                contentInput.value = quill.root.innerHTML;
+                var blogForm = document.getElementById('blogEditorForm');
+                if (blogForm) {
+                    blogForm.dispatchEvent(new Event('input', { bubbles: true }));
+                }
+                nhSyncingBlogQuill = false;
+            }
             runSeoCheck();
         });
+
+        var form = document.getElementById('blogEditorForm');
+        if (form) {
+            form.addEventListener('nh:draft-restored', function() {
+                if (!contentInput) return;
+                nhSyncingBlogQuill = true;
+                quill.root.innerHTML = contentInput.value || '';
+                nhSyncingBlogQuill = false;
+                updateSnippetPreview();
+                runSeoCheck();
+            });
+            form.addEventListener('nh:draft-discarded', function() {
+                if (!contentInput) return;
+                nhSyncingBlogQuill = true;
+                quill.root.innerHTML = contentInput.value || '';
+                nhSyncingBlogQuill = false;
+                updateSnippetPreview();
+                runSeoCheck();
+            });
+        }
 
         const blogSnippetBaseUrl = <?= json_encode($blogSnippetBaseUrl ?? (rtrim((string) url('/blogs'), '/') . '/'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 
@@ -536,9 +566,9 @@
         // -------------------------------------------------------------
         // 5. Form Submit Sync
         // -------------------------------------------------------------
-        var form = document.getElementById('blogEditorForm');
-        if (form) {
-            form.addEventListener('submit', function(e) {
+        var blogFormEl = document.getElementById('blogEditorForm');
+        if (blogFormEl && contentInput) {
+            blogFormEl.addEventListener('submit', function(e) {
                 // Save Quill html to hidden field
                 contentInput.value = quill.root.innerHTML;
             });

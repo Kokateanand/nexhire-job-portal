@@ -148,7 +148,7 @@ $isVerified = !empty($company['is_verified']) && (int)$company['is_verified'] ==
 
     <!-- Right Column: Full Company Details Form -->
     <div class="grid-col-2">
-        <form action="<?= url('/recruiter/company') ?>" method="POST" enctype="multipart/form-data">
+        <form action="<?= url('/recruiter/company') ?>" method="POST" enctype="multipart/form-data" data-autosave="recruiter_company_profile">
             <?= csrf_field() ?>
 
             <!-- 1. Basics & Business Entity Type -->

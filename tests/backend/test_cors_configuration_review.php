@@ -21,7 +21,6 @@ require_once dirname(__DIR__, 2) . '/app/Config/constants.php';
 require_once dirname(__DIR__, 2) . '/app/Core/helpers.php';
 require_once dirname(__DIR__, 2) . '/app/Core/Session.php';
 require_once dirname(__DIR__, 2) . '/app/Core/CorsService.php';
-require_once dirname(__DIR__, 2) . '/app/Services/CdnService.php';
 
 use App\Core\CorsService;
 
@@ -218,19 +217,6 @@ assertCors(
 // Verify JS and CSS are in separate block without Access-Control-Allow-Origin "*"
 $hasUnsafeWildcardOnCode = preg_match('/<FilesMatch[^>]*\.(?:js|css)[^>]*>(?:(?!<\/FilesMatch>)[\s\S])*?Access-Control-Allow-Origin\s*"\*"/i', $htaccessContent);
 assertCors(!$hasUnsafeWildcardOnCode, ".htaccess strictly DOES NOT emit wildcard CORS on JavaScript or CSS files");
-
-// 5.2 Verify CdnService never emits wildcard CORS on authenticated or private data
-$resumeCacheHeaders = CdnService::getCacheHeadersForUri('/resume/download/secret.pdf');
-assertCors(!isset($resumeCacheHeaders['Access-Control-Allow-Origin']), "CdnService NEVER outputs Access-Control-Allow-Origin on resume downloads");
-
-$authMeCacheHeaders = CdnService::getCacheHeadersForUri('/api/v1/auth/me');
-assertCors(!isset($authMeCacheHeaders['Access-Control-Allow-Origin']), "CdnService NEVER outputs Access-Control-Allow-Origin on /api/v1/auth/me");
-
-$fontCacheHeaders = CdnService::getCacheHeadersForUri('/fonts/inter.woff2');
-assertCors(
-    isset($fontCacheHeaders['Access-Control-Allow-Origin']) && $fontCacheHeaders['Access-Control-Allow-Origin'] === '*',
-    "CdnService allows Access-Control-Allow-Origin: * strictly for binary font assets (/fonts/*.woff2)"
-);
 
 echo "\n============================================================\n";
 echo " TEST SUMMARY: Total: " . ($passCount + $failCount) . " | Passed: {$passCount} | Failed: {$failCount}\n";

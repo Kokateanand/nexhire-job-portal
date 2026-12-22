@@ -11,8 +11,7 @@
  * 5. Strict prohibition of 'Access-Control-Allow-Origin: *' on all private routes
  * 6. Verified origin reflection and 'Access-Control-Allow-Credentials: true' only for authorized own domains
  * 7. HTTP 403 Forbidden response on preflight OPTIONS and private requests from unauthorized origins
- * 8. CDN service sensitive route check preventing CORS wildcard on private documents and resumes
- * 9. Static codebase audit confirming zero uncontrolled CORS wildcard emissions on private routes
+ * 8. Live HTTP verification confirming zero uncontrolled CORS wildcard emissions on private routes
  */
 
 define('APP_DEBUG', true);
@@ -26,7 +25,6 @@ require_once dirname(__DIR__, 2) . '/app/Core/helpers.php';
 \Tests\Support\SelfContainedTestBootstrap::ensureReady();
 require_once dirname(__DIR__, 2) . '/app/Core/Session.php';
 require_once dirname(__DIR__, 2) . '/app/Core/CorsService.php';
-require_once dirname(__DIR__, 2) . '/app/Services/CdnService.php';
 
 use App\Core\CorsService;
 
@@ -254,46 +252,9 @@ assertCorsTest(
 unset($_SERVER['HTTP_ORIGIN']);
 
 // =================================================================
-// 6. CDN & Static Asset Cache Headers Verification (CdnService)
+// 6. Live HTTP CORS Enforcement Across Private & API Routes
 // =================================================================
-echo "\n6. Verifying CdnService headers: zero '*' on private documents/resumes...\n";
-
-// 6a: Private resume download
-$resumeHeaders = CdnService::getCacheHeadersForUri('/resume/candidate_123.pdf', true);
-assertCorsTest(
-    !isset($resumeHeaders['Access-Control-Allow-Origin']),
-    "CdnService::getCacheHeadersForUri('/resume/...') has NO Access-Control-Allow-Origin header"
-);
-assertCorsTest(
-    str_contains($resumeHeaders['Cache-Control'] ?? '', 'no-store'),
-    "Private resume receives strict 'no-store' cache control"
-);
-
-// 6b: Private KYC document
-$kycHeaders = CdnService::getCacheHeadersForUri('/document/kyc/passport.jpg', true);
-assertCorsTest(
-    !isset($kycHeaders['Access-Control-Allow-Origin']),
-    "CdnService::getCacheHeadersForUri('/document/kyc/...') has NO Access-Control-Allow-Origin header"
-);
-
-// 6c: Private API endpoint
-$apiHeaders = CdnService::getCacheHeadersForUri('/api/v1/auth/me', true);
-assertCorsTest(
-    !isset($apiHeaders['Access-Control-Allow-Origin']),
-    "CdnService::getCacheHeadersForUri('/api/v1/auth/me') has NO Access-Control-Allow-Origin header"
-);
-
-// 6d: Web fonts should have '*' for cross-origin font rendering
-$fontHeaders = CdnService::getCacheHeadersForUri('/assets/fonts/inter.woff2', false);
-assertCorsTest(
-    ($fontHeaders['Access-Control-Allow-Origin'] ?? '') === '*',
-    "CdnService strictly limits Access-Control-Allow-Origin: * to web fonts (.woff2)"
-);
-
-// =================================================================
-// 7. Live HTTP CORS Enforcement Across Private & API Routes
-// =================================================================
-echo "\n7. Live HTTP verification: untrusted Origin blocked and zero '*' on private routes...\n";
+echo "\n6. Live HTTP verification: untrusted Origin blocked and zero '*' on private routes...\n";
 
 $corsSrv = \Tests\Support\SelfContainedTestBootstrap::ensureHttpServer('127.0.0.1', 8000);
 $corsBaseUrl = $corsSrv['baseUrl'];

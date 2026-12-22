@@ -33,9 +33,15 @@ class PaymentReconciliationService {
             $cacheDir = rtrim(ROOT_PATH, '/\\') . '/writable/cache';
             if (is_dir($cacheDir) && is_writable($cacheDir)) {
                 $batchLockPath = $cacheDir . '/reconcile_batch_run.lock';
-                $batchLockFp = @fopen($batchLockPath, 'c+');
-                if (is_resource($batchLockFp) && !@flock($batchLockFp, LOCK_EX | LOCK_NB)) {
-                    @fclose($batchLockFp);
+                $lockOpenErr = null;
+                $openedFp = nhStreamCall(static fn () => fopen($batchLockPath, 'c+'), $lockOpenErr);
+                $batchLockFp = is_resource($openedFp) ? $openedFp : null;
+                if ($batchLockFp === null && $lockOpenErr !== null) {
+                    error_log('[PaymentReconciliationService] Failed opening lock file: ' . $lockOpenErr);
+                }
+                $lockWouldBlock = false;
+                if (is_resource($batchLockFp) && !flock($batchLockFp, LOCK_EX | LOCK_NB, $lockWouldBlock)) {
+                    fclose($batchLockFp);
                     return [
                         'checked'       => 0,
                         'fulfilled'     => 0,
@@ -241,8 +247,12 @@ class PaymentReconciliationService {
         return $report;
         } finally {
             if (is_resource($batchLockFp)) {
-                @flock($batchLockFp, LOCK_UN);
-                @fclose($batchLockFp);
+                if (!flock($batchLockFp, LOCK_UN)) {
+                    error_log('[PaymentReconciliationService] Failed releasing reconciliation batch lock.');
+                }
+                if (!fclose($batchLockFp)) {
+                    error_log('[PaymentReconciliationService] Failed closing reconciliation batch lock.');
+                }
             }
         }
     }

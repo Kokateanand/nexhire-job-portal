@@ -220,7 +220,9 @@ foreach ($smtpSettings as $s) {
         if (!$chk->fetch()) {
             $db->prepare("INSERT INTO site_settings (setting_group, setting_key, setting_value, setting_label) VALUES (?, ?, ?, ?)")->execute($s);
         }
-    } catch (PDOException $e) { /* ignore */ }
+    } catch (PDOException $e) {
+        error_log('[migrate_phase4] SMTP seed note: ' . $e->getMessage());
+    }
 }
 echo "  ✅ SMTP settings\n";
 

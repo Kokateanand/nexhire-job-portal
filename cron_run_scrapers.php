@@ -11,7 +11,20 @@ if (PHP_SAPI !== 'cli') {
 
 $lockDir = __DIR__ . '/writable/cache';
 if (!is_dir($lockDir)) {
-    @mkdir($lockDir, 0755, true);
+    $mkErr = null;
+    set_error_handler(static function (int $severity, string $message) use (&$mkErr): bool {
+        $mkErr = $message;
+        return true;
+    });
+    try {
+        mkdir($lockDir, 0755, true);
+    } finally {
+        restore_error_handler();
+    }
+    if (!is_dir($lockDir)) {
+        fwrite(STDERR, date('Y-m-d H:i:s') . " - Unable to create cron cache dir ({$lockDir}): " . ($mkErr ?? 'mkdir failed') . "\n");
+        exit(1);
+    }
 }
 $lockFile = fopen($lockDir . '/cron_scrapers.lock', 'c+');
 if (!$lockFile || !flock($lockFile, LOCK_EX | LOCK_NB)) {

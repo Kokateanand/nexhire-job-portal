@@ -82,7 +82,7 @@ return [
         try {
             $db->exec("ALTER TABLE `fraud_reports` ADD UNIQUE KEY `uk_fraud_reference` (`report_reference`)");
         } catch (Exception $e) {
-            // Already indexed
+            error_log('[migration 2026_09_14_001] uk_fraud_reference note: ' . $e->getMessage());
         }
 
         // 6. Job applications status updates

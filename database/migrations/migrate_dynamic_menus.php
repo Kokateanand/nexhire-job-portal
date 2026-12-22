@@ -43,7 +43,7 @@ try {
         $db->exec("ALTER TABLE menus ADD UNIQUE KEY uk_group_label_path (menu_group, label, link_path)");
         echo "✅ Added unique constraint uk_group_label_path to table 'menus'.\n";
     } catch (PDOException $e) {
-        // Unique key already exists, ignore
+        error_log('[migrate_dynamic_menus] uk_group_label_path check: ' . $e->getMessage());
     }
 
     $menus = [

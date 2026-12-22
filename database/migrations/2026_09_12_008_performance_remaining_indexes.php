@@ -118,7 +118,7 @@ return [
                     $db->exec("ALTER TABLE `{$table}` DROP INDEX `{$indexName}`");
                 }
             } catch (\Throwable $e) {
-                // Table may not exist
+                error_log("[migration 008] Index drop skipped on {$table}.{$indexName}: " . $e->getMessage());
             }
         };
 
@@ -141,7 +141,7 @@ return [
                 $db->exec("ALTER TABLE `email_queue` DROP COLUMN `template_key`");
             }
         } catch (\Throwable $e) {
-            // Ignore
+            error_log('[migration 008] template_key drop note: ' . $e->getMessage());
         }
 
         return true;

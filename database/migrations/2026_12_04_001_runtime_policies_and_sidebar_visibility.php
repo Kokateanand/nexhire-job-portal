@@ -65,7 +65,9 @@ return [
             if ($menuCol) {
                 $db->exec("ALTER TABLE `menus` DROP COLUMN `visibility_scope`");
             }
-        } catch (\Throwable $e) {}
+        } catch (\Throwable $e) {
+            error_log('[migration 2026_12_04_001] Rollback menus column drop note: ' . $e->getMessage());
+        }
 
         foreach (['sidebar_hidden_links', 'admin_scope_json', 'admin_tier'] as $col) {
             try {
@@ -73,7 +75,9 @@ return [
                 if ($exists) {
                     $db->exec("ALTER TABLE `users` DROP COLUMN `{$col}`");
                 }
-            } catch (\Throwable $e) {}
+            } catch (\Throwable $e) {
+                error_log("[migration 2026_12_04_001] Rollback users column {$col} note: " . $e->getMessage());
+            }
         }
     }
 ];

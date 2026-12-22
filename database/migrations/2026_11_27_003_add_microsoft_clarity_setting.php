@@ -46,7 +46,7 @@ return [
         try {
             $db->exec("DELETE FROM seo_integrations WHERE provider = 'microsoft_clarity'");
         } catch (\Throwable $e) {
-            // Ignored on rollback
+            error_log('[migration 2026_11_27_003] Rollback note on seo_integrations: ' . $e->getMessage());
         }
     }
 ];

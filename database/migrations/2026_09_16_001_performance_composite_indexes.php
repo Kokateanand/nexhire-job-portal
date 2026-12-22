@@ -64,7 +64,7 @@ return [
             try {
                 $db->exec("ALTER TABLE `{$table}` DROP INDEX `{$indexName}`");
             } catch (\Throwable $e) {
-                // Ignore if not exists
+                error_log("[migration 2026_09_16_001] Drop index {$table}.{$indexName}: " . $e->getMessage());
             }
         };
 

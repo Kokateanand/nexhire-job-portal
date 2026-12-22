@@ -60,7 +60,9 @@ try {
             if ($idx['Key_name'] !== 'PRIMARY') {
                 try {
                     $db->exec("ALTER TABLE `job_alerts` DROP INDEX `{$idx['Key_name']}`");
-                } catch (\Throwable $ex) {}
+                } catch (\Throwable $ex) {
+                    error_log('[migration 006] Notice dropping location_id index: ' . $ex->getMessage());
+                }
             }
         }
         $db->exec("ALTER TABLE `job_alerts` DROP COLUMN `location_id`");

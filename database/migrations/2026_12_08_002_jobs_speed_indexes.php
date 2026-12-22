@@ -70,6 +70,7 @@ return [
                     $db->exec("ALTER TABLE `{$table}` DROP INDEX `{$name}`");
                 }
             } catch (\Throwable $e) {
+                error_log("[migration 2026_12_08_002] Rollback drop {$table}.{$name}: " . $e->getMessage());
             }
         }
     },

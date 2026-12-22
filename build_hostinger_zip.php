@@ -28,8 +28,24 @@ $root = str_replace('\\', '/', __DIR__);
 $zipFile = $root . '/nexhire_deploy.zip';
 $hostingerLiveDir = $root . '/hostinger_live';
 
+function buildHostingerQuietCall(callable $fn, ?string &$errMsg = null): mixed {
+    $errMsg = null;
+    set_error_handler(static function (int $severity, string $message) use (&$errMsg): bool {
+        $errMsg = $message;
+        return true;
+    });
+    try {
+        return $fn();
+    } finally {
+        restore_error_handler();
+    }
+}
+
 if (file_exists($zipFile)) {
-    @unlink($zipFile);
+    $unlinkErr = null;
+    if (!buildHostingerQuietCall(static fn (): bool => unlink($zipFile), $unlinkErr)) {
+        fwrite(STDERR, "WARNING: Could not remove previous archive '{$zipFile}': " . ($unlinkErr ?? 'unlink failed') . "\n");
+    }
 }
 
 echo "========================================================\n";
@@ -270,7 +286,7 @@ try {
 
         $zip->close();
     } catch (Throwable $e) {
-        @$zip->close();
+        buildHostingerQuietCall(static fn (): bool => $zip->close(), $_);
         throw $e;
     }
 
@@ -693,11 +709,16 @@ function clearDirectoryContents(string $dir): void {
     );
     foreach ($items as $item) {
         $p = $item->getPathname();
-        @chmod($p, 0777);
+        $fsErr = null;
+        buildHostingerQuietCall(static fn (): bool => chmod($p, 0777), $fsErr);
         if ($item->isDir()) {
-            @rmdir($p);
+            if (!buildHostingerQuietCall(static fn (): bool => rmdir($p), $fsErr)) {
+                fwrite(STDERR, "WARNING: Could not remove directory '{$p}': " . ($fsErr ?? 'rmdir failed') . "\n");
+            }
         } else {
-            @unlink($p);
+            if (!buildHostingerQuietCall(static fn (): bool => unlink($p), $fsErr)) {
+                fwrite(STDERR, "WARNING: Could not remove file '{$p}': " . ($fsErr ?? 'unlink failed') . "\n");
+            }
         }
     }
 }
@@ -707,5 +728,8 @@ function removeDirectoryRecursive(string $dir): void {
         return;
     }
     clearDirectoryContents($dir);
-    @rmdir($dir);
+    $rmErr = null;
+    if (!buildHostingerQuietCall(static fn (): bool => rmdir($dir), $rmErr)) {
+        fwrite(STDERR, "WARNING: Could not remove directory '{$dir}': " . ($rmErr ?? 'rmdir failed') . "\n");
+    }
 }

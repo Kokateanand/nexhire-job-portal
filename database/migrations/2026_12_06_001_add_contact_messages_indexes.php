@@ -25,7 +25,9 @@ return [
                 if ($exists) {
                     $db->exec("ALTER TABLE `contact_messages` DROP INDEX `{$name}`");
                 }
-            } catch (\Throwable $e) {}
+            } catch (\Throwable $e) {
+                error_log("[migration 2026_12_06_001] Drop index {$name}: " . $e->getMessage());
+            }
         }
     }
 ];

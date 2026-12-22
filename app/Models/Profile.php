@@ -439,14 +439,6 @@ class Profile extends Model {
         return $this->query("SELECT * FROM jobseeker_languages WHERE profile_id = :pid ORDER BY language_name ASC", ['pid' => $profileId]);
     }
 
-    public function findLanguageById(int $id, int $profileId): ?array {
-        $rows = $this->query("SELECT * FROM jobseeker_languages WHERE id = :id AND profile_id = :pid LIMIT 1", [
-            'id' => $id,
-            'pid' => $profileId
-        ]);
-        return !empty($rows) ? $rows[0] : null;
-    }
-
     public function addLanguage(int $profileId, array $data): int {
         $data['profile_id'] = $profileId;
         $fields = ['profile_id', 'language_name', 'can_read', 'can_write', 'can_speak', 'proficiency'];

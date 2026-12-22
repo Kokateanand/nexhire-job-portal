@@ -142,21 +142,4 @@ class PasswordReset extends Model {
 
         return true;
     }
-
-    /**
-     * Purge obsolete or consumed reset tokens older than retention limit.
-     *
-     * @param int $days Retention days
-     * @return int Number of deleted rows
-     */
-    public function purgeOldTokens(int $days = 7): int {
-        $db = $this->db;
-        $stmt = $db->prepare("
-            DELETE FROM {$this->table}
-            WHERE created_at < NOW() - INTERVAL ? DAY
-               OR (is_used = 1 AND created_at < NOW() - INTERVAL 1 DAY)
-        ");
-        $stmt->execute([$days]);
-        return $stmt->rowCount();
-    }
 }

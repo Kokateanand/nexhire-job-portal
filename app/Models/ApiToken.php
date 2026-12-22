@@ -159,14 +159,6 @@ class ApiToken extends Model {
     }
 
     /**
-     * Revoke a token by ID and User ID (owner verification).
-     */
-    public function revokeTokenById(int $tokenId, int $userId): bool {
-        $stmt = $this->db->prepare("DELETE FROM `personal_access_tokens` WHERE `id` = :id AND `tokenable_id` = :uid AND `tokenable_type` = 'User'");
-        return $stmt->execute([':id' => $tokenId, ':uid' => $userId]);
-    }
-
-    /**
      * Create a cryptographically random revocable refresh token linked to a token family.
      */
     public function createRefreshToken(int $userId, string $familyId, array $abilities = ['*'], ?int $expiresInSeconds = null, ?string $linkedJti = null): array {

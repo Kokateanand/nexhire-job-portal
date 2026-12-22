@@ -41,22 +41,6 @@ class IndexingService {
     }
 
     /**
-     * Bulk enqueue an array of URLs
-     */
-    public static function bulkEnqueue(array $items): int {
-        $count = 0;
-        foreach ($items as $item) {
-            $url = is_array($item) ? ($item['url'] ?? '') : (string)$item;
-            $title = is_array($item) ? ($item['title'] ?? null) : null;
-            $type = is_array($item) ? ($item['type'] ?? 'page') : 'page';
-            if (self::enqueue($url, $title, $type) > 0) {
-                $count++;
-            }
-        }
-        return $count;
-    }
-
-    /**
      * Process pending items in the queue with safety rate limiting
      */
     public static function processQueue(int $batchSize = 25): array {
@@ -156,14 +140,6 @@ class IndexingService {
     public static function submitToGoogleIndexingApi(string|array $urls, string $type = 'URL_UPDATED'): array {
         require_once __DIR__ . '/MultiSearchEngineService.php';
         return MultiSearchEngineService::submitToGoogleIndexingApi($urls, $type);
-    }
-
-    /**
-     * Batch submission via IndexNow Protocol
-     */
-    public static function submitBatchToIndexNow(array $urls): array {
-        require_once __DIR__ . '/MultiSearchEngineService.php';
-        return MultiSearchEngineService::submitUrlsViaIndexNow($urls);
     }
 
     /**

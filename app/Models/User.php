@@ -442,22 +442,6 @@ class User extends Model {
             'user' => $user,
         ];
     }
-    
-    /**
-     * Get users by role with pagination
-     */
-    public function getByRole(string $role, int $page = 1, ?int $perPage = null): array {
-        $resolvedPerPage = $perPage ?? (function_exists('getAdminItemsPerPage') ? getAdminItemsPerPage() : (defined('ADMIN_ITEMS_PER_PAGE') ? (int)ADMIN_ITEMS_PER_PAGE : 20));
-        return $this->paginate($page, $resolvedPerPage, "role = :role", ['role' => $role], 'created_at DESC');
-    }
-    
-    /**
-     * Count by role
-     */
-    public function countByRole(string $role): int {
-        return $this->count("role = :role", ['role' => $role]);
-    }
-    
     /**
      * Search users with role, status, verification, and temporal filtering
      */
@@ -588,17 +572,6 @@ class User extends Model {
         $stmt->bindValue(':lim', $limit, PDO::PARAM_INT);
         $stmt->execute();
         return self::decryptRecords($stmt->fetchAll(PDO::FETCH_ASSOC));
-    }
-    
-    /**
-     * Count new registrations in period
-     */
-    public function countNewInPeriod(string $from, string $to = ''): int {
-        $to = $to ?: date('Y-m-d H:i:s');
-        return $this->count(
-            "created_at >= :from AND created_at <= :to",
-            ['from' => $from, 'to' => $to]
-        );
     }
     
     /**

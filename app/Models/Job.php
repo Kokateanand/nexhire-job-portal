@@ -620,13 +620,6 @@ class Job extends Model {
     }
 
     /**
-     * Get related jobs (alias for getRelated)
-     */
-    public function getRelatedJobs(int $jobId, int $categoryId, int $limit = 4): array {
-        return $this->getRelated($jobId, $categoryId, $limit);
-    }
-    
-    /**
      * Count active non-expired jobs
      */
     public function countActive(): int {

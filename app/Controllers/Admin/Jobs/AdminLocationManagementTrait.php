@@ -166,13 +166,6 @@ trait AdminLocationManagementTrait {
         $this->redirect(url('/admin/locations'));
     }
 
-    /**
-     * Auto-compile location cache and clear in-memory and static caches
-     */
-    protected function autoCompileLocationCache(): void {
-        $this->locationService()->clearCache();
-    }
-
     public function addState(): void {
         if (!$this->guardLocationAjaxRequest()) return;
 

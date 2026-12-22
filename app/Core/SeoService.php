@@ -563,29 +563,6 @@ class SeoService {
     }
 
     /**
-     * Resolve non-local canonical domain for SEO preview fallbacks.
-     */
-    public static function getPublicStaticBaseUrl(): string {
-        $candidates = [
-            function_exists('env') ? (string) env('PRODUCTION_URL', '') : '',
-            function_exists('getSetting') ? (string) getSetting('canonical_url', '') : '',
-            function_exists('getSetting') ? (string) getSetting('site_url', '') : '',
-            defined('BASE_URL') ? (string) BASE_URL : '',
-        ];
-        foreach ($candidates as $cand) {
-            $clean = rtrim(trim($cand), '/');
-            if ($clean === '') {
-                continue;
-            }
-            $host = strtolower((string) (parse_url($clean, PHP_URL_HOST) ?: ''));
-            if ($host !== '' && $host !== 'localhost' && $host !== '127.0.0.1' && !str_ends_with($host, '.local')) {
-                return $clean;
-            }
-        }
-        return defined('BASE_URL') ? rtrim((string) BASE_URL, '/') : 'https://yourdomain.com';
-    }
-
-    /**
      * Build standard XML <urlset> document from entries array.
      */
     public static function buildUrlsetXml(array $entries): string {
@@ -883,30 +860,6 @@ class SeoService {
             'url'      => $url,
             'engines'  => $notifiedEngines
         ];
-    }
-
-    /**
-     * Helper to ping an external endpoint safely and return HTTP status code
-     */
-    protected static function pingUrl(string $pingUrl): int {
-        if (!function_exists('curl_init')) return 0;
-        try {
-            $ch = curl_init($pingUrl);
-            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-            curl_setopt($ch, CURLOPT_TIMEOUT, 3);
-            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
-            curl_setopt($ch, CURLOPT_USERAGENT, 'NexHire-SeoPinger/1.0');
-            $pingRes = curl_exec($ch);
-            if ($pingRes === false) {
-                error_log('[SeoService] pingUrl failed for ' . $pingUrl . ': ' . curl_error($ch));
-            }
-            $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            curl_close($ch);
-            return $code;
-        } catch (\Throwable $e) {
-            error_log('[SeoService::pingUrl] ' . $e->getMessage());
-            return 0;
-        }
     }
 
     /**
@@ -1692,27 +1645,11 @@ class SeoService {
     }
 
     /**
-     * Render schema HTML script block
-     */
-    public static function renderSchemaHtml(array $schema): string {
-        require_once __DIR__ . '/SchemaService.php';
-        return SchemaService::renderHtml($schema);
-    }
-
-    /**
      * Submit URL or Batch of URLs to Google Indexing API
      */
     public static function submitToGoogleIndexingApi(string|array $urls, string $type = 'URL_UPDATED'): array {
         require_once __DIR__ . '/MultiSearchEngineService.php';
         return MultiSearchEngineService::submitToGoogleIndexingApi($urls, $type);
-    }
-
-    /**
-     * Batch submit URLs to IndexNow protocol
-     */
-    public static function submitBatchToIndexNow(array $urls): array {
-        require_once __DIR__ . '/MultiSearchEngineService.php';
-        return MultiSearchEngineService::submitUrlsViaIndexNow($urls);
     }
 }
 }

@@ -552,7 +552,7 @@ $completenessLink = $completenessLink ?? '';
 
             <!-- Admin CAPTCHA / Bot Protection Warning Banner across Admin Modules -->
             <?php
-            $hideAdminCaptchaBanner = in_array($currentDashPath, ['/admin/dashboard', '/admin/security'], true);
+            $hideAdminCaptchaBanner = in_array($currentDashPath, ['/admin', '/admin/dashboard', '/admin/security'], true);
             $globalAdminCaptchaWarn = (Session::isRole(ROLE_ADMIN) && !$hideAdminCaptchaBanner && class_exists('CaptchaService'))
                 ? CaptchaService::getAdminWarning()
                 : null;

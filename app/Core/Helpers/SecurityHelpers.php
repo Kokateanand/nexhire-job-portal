@@ -451,12 +451,6 @@ if (!function_exists('sanitizeHtml')) {
     }
 }
 
-if (!function_exists('purifyHtml')) {
-    function purifyHtml(?string $html, array $allowedTags = []): string {
-        return sanitizeHtml($html, $allowedTags);
-    }
-}
-
 if (!function_exists('safeJson')) {
     function safeJson(mixed $value): string {
         return json_encode($value, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES);

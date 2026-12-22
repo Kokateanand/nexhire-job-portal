@@ -176,15 +176,6 @@ if (!function_exists('formatSalaryRange')) {
     }
 }
 
-if (!function_exists('formatExperience')) {
-    function formatExperience(?float $min, ?float $max): string {
-        if ($min === null && $max === null) return 'Any';
-        if ($min !== null && $max !== null) return $min . ' - ' . $max . ' years';
-        if ($min !== null) return $min . '+ years';
-        return '0 - ' . $max . ' years';
-    }
-}
-
 if (!function_exists('slugify')) {
     function slugify(string $text): string {
         $text = preg_replace('~[^\pL\d]+~u', '-', $text) ?? $text;
@@ -321,15 +312,6 @@ if (!function_exists('component')) {
     }
 }
 
-if (!function_exists('renderComponent')) {
-    /**
-     * Alias for component with explicit string return
-     */
-    function renderComponent(string $name, array $data = []): string {
-        return component($name, $data, true);
-    }
-}
-
 if (!function_exists('state')) {
     /**
      * Retrieve a value from application state using dot notation
@@ -339,17 +321,6 @@ if (!function_exists('state')) {
             return \App\Core\StateManager::get($key, $default);
         }
         return $default;
-    }
-}
-
-if (!function_exists('setState')) {
-    /**
-     * Store a value into application state
-     */
-    function setState(string $key, mixed $value): void {
-        if (class_exists('App\\Core\\StateManager')) {
-            \App\Core\StateManager::set($key, $value);
-        }
     }
 }
 

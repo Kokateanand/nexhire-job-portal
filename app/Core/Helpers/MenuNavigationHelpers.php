@@ -287,18 +287,6 @@ if (!function_exists('utm_share_url')) {
     }
 }
 
-/**
- * Get active UTM marketing attribution helper
- */
-if (!function_exists('utm_attribution')) {
-    function utm_attribution(): array {
-        if (class_exists('UtmTrackingService')) {
-            return UtmTrackingService::getAttribution();
-        }
-        return ['first_touch' => null, 'last_touch' => null];
-    }
-}
-
 if (!function_exists('getMenuVisibilityOptions')) {
 function getMenuVisibilityOptions(): array {
     return [

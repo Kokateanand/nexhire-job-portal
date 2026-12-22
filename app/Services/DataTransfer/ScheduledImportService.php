@@ -22,24 +22,6 @@ class ScheduledImportService {
     ];
 
     /**
-     * List all configured scheduled import jobs (most recent first).
-     *
-     * @return array<int, array<string, mixed>>
-     */
-    public static function listSchedules(): array {
-        $db = getDB();
-        $stmt = $db->query("
-            SELECT s.*, u.full_name AS creator_name, b.batch_code AS last_batch_code
-            FROM data_import_schedules s
-            LEFT JOIN users u ON u.id = s.created_by
-            LEFT JOIN data_import_batches b ON b.id = s.last_batch_id
-            ORDER BY s.id DESC
-            LIMIT 100
-        ");
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
-    }
-
-    /**
      * Fetch a single scheduled import job by ID.
      */
     public static function getSchedule(int $id): ?array {

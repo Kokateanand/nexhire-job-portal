@@ -68,13 +68,6 @@ class NotificationService {
     }
 
     /**
-     * Get paginated notifications for user
-     */
-    public function getUserNotifications(int $userId, int $page = 1, int $limit = 20): array {
-        return $this->notificationModel->getForUser($userId, $limit);
-    }
-
-    /**
      * Check if user has opted-in for notification category using real profile preference JSON
      */
     public function isPreferenceEnabled(int $userId, string $notificationType): bool {

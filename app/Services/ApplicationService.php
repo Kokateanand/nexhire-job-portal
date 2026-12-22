@@ -752,18 +752,4 @@ class ApplicationService {
     public function hasApplied(int $jobId, int $userId): bool {
         return $this->applicationModel->hasApplied($jobId, $userId);
     }
-
-    /**
-     * Get applications for job seeker
-     */
-    public function getSeekerApplications(int $userId, int $page = 1, int $perPage = 10): array {
-        return $this->applicationModel->getBySeeker($userId, $page, $perPage);
-    }
-
-    /**
-     * Get applicants for a job
-     */
-    public function getApplicantsForJob(int $jobId, int $page = 1, string $status = '', int $perPage = 15): array {
-        return $this->applicationModel->getByJob($jobId, $page, $status, $perPage);
-    }
 }

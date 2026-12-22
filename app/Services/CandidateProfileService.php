@@ -553,53 +553,6 @@ class CandidateProfileService {
     }
 
     /**
-     * Project a candidate profile safely for recruiter view, masking sensitive/hidden fields.
-     *
-     * @param array $profile
-     * @param array $user
-     * @param int $recruiterUserId
-     * @return array
-     */
-    public static function formatForRecruiter(array $profile, array $user, int $recruiterUserId): array {
-        $candidateUserId = (int) $user['id'];
-        $hideContact = self::isContactHiddenForRecruiter($profile, $candidateUserId, $recruiterUserId);
-
-        // Sanitize base user record
-        $safeUser = [
-            'id'              => $user['id'],
-            'full_name'       => $user['full_name'],
-            'profile_photo'   => $user['profile_photo'] ?? null,
-            'role'            => 'jobseeker',
-            'created_at'      => $user['created_at'] ?? null,
-        ];
-
-        if ($hideContact) {
-            $safeUser['email'] = '[Protected by Candidate]';
-            $safeUser['mobile'] = '[Protected by Candidate]';
-            $safeUser['contact_hidden'] = true;
-        } else {
-            $safeUser['email'] = $user['email'];
-            $safeUser['mobile'] = $user['mobile'] ?? '';
-            $safeUser['contact_hidden'] = false;
-        }
-
-        // Sanitize profile record
-        $safeProfile = $profile;
-        if ($hideContact) {
-            $safeProfile['address'] = '[Protected]';
-            $safeProfile['contact_hidden'] = true;
-        } else {
-            $safeProfile['contact_hidden'] = false;
-        }
-
-        return [
-            'user'           => $safeUser,
-            'profile'        => $safeProfile,
-            'contact_hidden' => $hideContact
-        ];
-    }
-
-    /**
      * Execute a candidate personal profile update inside a row-locked transaction with optimistic concurrency check.
      *
      * @param callable(Profile): void $updater

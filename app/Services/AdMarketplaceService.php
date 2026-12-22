@@ -1964,11 +1964,4 @@ class AdMarketplaceService {
         $db = getDB();
         $db->prepare("UPDATE ads SET clicks_count = clicks_count + 1 WHERE id = ? AND is_active = 1")->execute([$adId]);
     }
-
-    /**
-     * Backward-compatible bot detection alias.
-     */
-    public static function isBot(?string $ua): bool {
-        return self::isAutomatedRequest($ua, false);
-    }
 }

@@ -337,54 +337,6 @@ Ensure all keys are populated as accurately as possible. If a section or field i
         return false;
     }
 
-    public static function parseDateRange(string $line, &$from, &$to, &$isCurrent): bool {
-        $isCurrent = 0;
-        $from = "";
-        $to = "";
-        
-        $lineNormalized = str_replace(['–', '—'], '-', $line);
-        
-        if (preg_match('/(present|ongoing|current|now)/i', $lineNormalized)) {
-            $isCurrent = 1;
-        }
-        
-        preg_match_all('/\b(0\d|1[0-2]|\d)\/?((?:19|20)\d{2})\b/', $lineNormalized, $matches);
-        if (count($matches[0]) >= 2) {
-            $from = $matches[2][0] . '-' . str_pad($matches[1][0], 2, '0', STR_PAD_LEFT) . '-01';
-            if ($isCurrent) {
-                $to = "";
-            } else {
-                $to = $matches[2][1] . '-' . str_pad($matches[1][1], 2, '0', STR_PAD_LEFT) . '-01';
-            }
-            return true;
-        } elseif (count($matches[0]) === 1) {
-            $from = $matches[2][0] . '-' . str_pad($matches[1][0], 2, '0', STR_PAD_LEFT) . '-01';
-            if ($isCurrent) {
-                $to = "";
-            }
-            return true;
-        }
-        
-        preg_match_all('/\b((?:19|20)\d{2})\b/', $lineNormalized, $matches);
-        if (count($matches[0]) >= 2) {
-            $from = $matches[1][0] . '-01-01';
-            if ($isCurrent) {
-                $to = "";
-            } else {
-                $to = $matches[1][1] . '-01-01';
-            }
-            return true;
-        } elseif (count($matches[0]) === 1) {
-            $from = $matches[1][0] . '-01-01';
-            if ($isCurrent) {
-                $to = "";
-            }
-            return true;
-        }
-        
-        return false;
-    }
-
     public static function parseResumeTextFallback(string $text): array {
         // Detect if this is a Maharashtra BOCW Building Worker Certificate
         if (preg_match('/(?:बांधकाम|कामगार|कल्याणकारी|मंडळ|BOCW)/iu', $text) && preg_match('/(?:नोंदणी|नोदणीं|नाव)/iu', $text)) {

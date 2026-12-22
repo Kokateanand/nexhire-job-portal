@@ -115,13 +115,6 @@ class UtmTrackingService {
     }
 
     /**
-     * Get initial discovery first-touch campaign data
-     */
-    public static function getFirstTouch(): ?array {
-        return Session::get('utm_first_touch') ?: self::getCookieData('nexhire_utm_first') ?: self::getLastTouch();
-    }
-
-    /**
      * Build URL with appended UTM parameters safely
      */
     public static function buildUrl(string $url, array $params = []): string {

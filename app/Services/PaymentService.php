@@ -378,14 +378,6 @@ class PaymentService {
         return $this->getGateway()->fetchPayment($paymentId);
     }
 
-    /**
-     * Static helper for backward compatibility
-     */
-    public static function verifyRazorpaySignature(string $orderId, string $paymentId, string $signature, ?string $secret = null): bool {
-        $service = new self();
-        return $service->verifySignature($orderId, $paymentId, $signature, $secret);
-    }
-
     // Checkout preparation & verification methods moved to Payment/PaymentGatewayCheckoutTrait.php
 
     /**
@@ -542,17 +534,6 @@ class PaymentService {
     }
 
     // Refund methods moved to Payment/PaymentRefundTrait.php
-
-    /**
-     * Get transaction by transaction/order ID
-     */
-    public function getByOrderId(string $orderId): ?array {
-        $db = $this->getDb();
-        $stmt = $db->prepare("SELECT * FROM payments WHERE transaction_id = :oid LIMIT 1");
-        $stmt->execute(['oid' => $orderId]);
-        $row = $stmt->fetch(PDO::FETCH_ASSOC);
-        return $row ?: null;
-    }
 
     /**
      * Record and deduplicate an incoming webhook event atomically.

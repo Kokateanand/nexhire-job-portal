@@ -19,18 +19,6 @@ class JobMatchService {
     }
 
     /**
-     * Invalidate cached ATS matches for a specific candidate
-     */
-    public static function invalidateCandidate(int $userId): void {
-        unset(self::$seekerDataCache[$userId]);
-        foreach (self::$cache as $k => $v) {
-            if (str_ends_with($k, "_{$userId}")) {
-                unset(self::$cache[$k]);
-            }
-        }
-    }
-
-    /**
      * Invalidate cached ATS matches for a specific job
      */
     public static function invalidateJob(int $jobId): void {

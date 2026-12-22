@@ -88,20 +88,6 @@ class SubscriptionService {
     }
 
     /**
-     * Increment resume view count for active subscription
-     */
-    public function recordResumeView(int $userId): void {
-        $db = $this->getDb();
-        $stmt = $db->prepare("
-            UPDATE user_subscriptions 
-            SET resumes_viewed = resumes_viewed + 1 
-            WHERE user_id = :uid AND status = 'active' AND ends_at > NOW()
-            ORDER BY id DESC LIMIT 1
-        ");
-        $stmt->execute(['uid' => $userId]);
-    }
-
-    /**
      * Synchronize and expire overdue subscriptions for a user
      */
     public function syncExpiredSubscriptions(int $userId): int {

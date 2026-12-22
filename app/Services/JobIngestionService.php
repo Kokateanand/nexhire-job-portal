@@ -255,61 +255,6 @@ class JobIngestionService {
     }
 
     /**
-     * Safely fetch and parse HTML markup with resilient error handling
-     */
-    public static function parseHtmlJobsSafely(string $html, string $sourceUrl, string $companyName): array {
-        if (empty(trim($html))) {
-            return [];
-        }
-
-        // Suppress libxml errors and warnings on malformed HTML
-        $prevErrors = libxml_use_internal_errors(true);
-        $dom = new DOMDocument();
-        // UTF-8 encoding hint (already guarded by libxml_use_internal_errors(true))
-        $dom->loadHTML('<?xml encoding="UTF-8">' . $html, LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
-        libxml_clear_errors();
-        libxml_use_internal_errors($prevErrors);
-
-        $xpath = new DOMXPath($dom);
-        $links = $xpath->query('//a[@href]');
-
-        $jobs = [];
-        if ($links) {
-            foreach ($links as $link) {
-                if (!$link instanceof DOMElement) {
-                    continue;
-                }
-                $text = trim($link->textContent);
-                $href = trim($link->getAttribute('href'));
-
-                // Look for common job titles / career patterns
-                if (preg_match('/(developer|engineer|designer|manager|specialist|lead|architect|analyst|intern|officer)/i', $text)) {
-                    // Resolve relative URLs
-                    if (str_starts_with($href, '/')) {
-                        $parsed = parse_url($sourceUrl);
-                        $href = ($parsed['scheme'] ?? 'https') . '://' . ($parsed['host'] ?? '') . $href;
-                    } elseif (!str_starts_with($href, 'http://') && !str_starts_with($href, 'https://')) {
-                        $parsed = parse_url($sourceUrl);
-                        $href = ($parsed['scheme'] ?? 'https') . '://' . ($parsed['host'] ?? '') . '/' . ltrim($href, '/');
-                    }
-
-                    $jobs[] = [
-                        'title' => $text,
-                        'url' => $href,
-                        'company_name' => $companyName,
-                        'description' => "Career opening for {$text} at {$companyName}. Review full requirements on the official careers page.",
-                        'location' => 'Remote',
-                        'work_type' => 'remote',
-                        'job_type' => 'full_time'
-                    ];
-                }
-            }
-        }
-
-        return $jobs;
-    }
-
-    /**
      * Rate-limited HTTP fetch with SSRF verification
      */
     public static function fetchUrlSafely(string $url, array $options = []): ?string {

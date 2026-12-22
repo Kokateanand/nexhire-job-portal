@@ -30,22 +30,6 @@ class EmailService {
     }
 
     /**
-     * Send direct email synchronously
-     */
-    public function sendDirect(string $to, string $subject, string $htmlBody, string $textBody = ''): bool {
-        try {
-            if (!class_exists('Mailer')) {
-                return false;
-            }
-
-            return Mailer::send($to, $subject, $htmlBody, $textBody);
-        } catch (\Throwable $e) {
-            error_log("[EmailService::sendDirect Error] " . $e->getMessage());
-            return false;
-        }
-    }
-
-    /**
      * Send Welcome Email
      */
     public function sendWelcomeEmail(string $email, string $name, string $role = 'jobseeker'): bool {

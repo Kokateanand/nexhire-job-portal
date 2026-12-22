@@ -107,7 +107,7 @@ class LLMService {
             if ($limit > 0) {
                 Cache::set($cacheKey, $current + 1, 86400);
             }
-            if ($actorKey !== null && $perUserLimit > 0) {
+            if ($actorKey !== null) {
                 Cache::set($actorKey, $actorCurrent + 1, 86400);
             }
         }

@@ -443,14 +443,15 @@ trait PasswordRecoveryTrait {
         
         $userModel = new User();
         $db = getDB();
-        $startedTx = !$db->inTransaction();
-        if ($startedTx) {
+        $startedTx = false;
+        if (!$db->inTransaction()) {
             $db->beginTransaction();
+            $startedTx = true;
         }
         try {
             // 1. Atomically claim reset token first so concurrent replays cannot double-reset
             if (!empty($token) && !$resetModel->consumeToken($token, $userId)) {
-                if ($startedTx && $db->inTransaction()) {
+                if ($startedTx && nhInTransaction($db)) {
                     $db->rollBack();
                 }
                 $this->flash('error', 'This password reset link has already been used or expired. Please request a new one.');
@@ -462,11 +463,11 @@ trait PasswordRecoveryTrait {
             $userModel->changePassword($userId, $this->input('password'));
             $userModel->update($userId, ['remember_token' => null]);
 
-            if ($startedTx && $db->inTransaction()) {
+            if ($startedTx && nhInTransaction($db)) {
                 $db->commit();
             }
         } catch (\Throwable $e) {
-            if ($startedTx && $db->inTransaction()) {
+            if ($startedTx && nhInTransaction($db)) {
                 $db->rollBack();
             }
             error_log('[PasswordRecoveryTrait::resetPassword] failed: ' . $e->getMessage());

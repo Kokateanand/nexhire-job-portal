@@ -93,7 +93,7 @@ class OTP extends Model {
             );
 
             if (empty($record)) {
-                if ($startedTx && $this->db->inTransaction()) $this->db->commit();
+                if ($startedTx && nhInTransaction($this->db)) $this->db->commit();
                 $this->lastFailureReason = 'not_found';
                 return false;
             }
@@ -102,21 +102,21 @@ class OTP extends Model {
             // Check max attempts
             if ((int)$record['attempts'] >= 5) {
                 $this->execute("UPDATE otp_codes SET is_used = 1 WHERE id = :id", ['id' => $record['id']]);
-                if ($startedTx && $this->db->inTransaction()) $this->db->commit();
+                if ($startedTx && nhInTransaction($this->db)) $this->db->commit();
                 $this->lastFailureReason = 'max_attempts';
                 return false;
             }
 
             // Check already used
             if ((int)$record['is_used'] === 1) {
-                if ($startedTx && $this->db->inTransaction()) $this->db->commit();
+                if ($startedTx && nhInTransaction($this->db)) $this->db->commit();
                 $this->lastFailureReason = 'already_used';
                 return false;
             }
 
             // Check expiry
             if (strtotime($record['expires_at']) < time()) {
-                if ($startedTx && $this->db->inTransaction()) $this->db->commit();
+                if ($startedTx && nhInTransaction($this->db)) $this->db->commit();
                 $this->lastFailureReason = 'expired';
                 return false;
             }
@@ -137,20 +137,20 @@ class OTP extends Model {
 
             // Verify OTP (hashed comparison)
             if (!password_verify($otp, $record['otp_code'])) {
-                if ($startedTx && $this->db->inTransaction()) $this->db->commit();
+                if ($startedTx && nhInTransaction($this->db)) $this->db->commit();
                 $this->lastFailureReason = ($newAttempts >= 5) ? 'max_attempts' : 'invalid';
                 return false;
             }
 
             // Mark as used atomically inside same FOR UPDATE lock
             $this->execute("UPDATE otp_codes SET is_used = 1 WHERE id = :id", ['id' => $record['id']]);
-            if ($startedTx && $this->db->inTransaction()) {
+            if ($startedTx && nhInTransaction($this->db)) {
                 $this->db->commit();
             }
             $this->lastFailureReason = null;
             return true;
         } catch (\Throwable $e) {
-            if ($startedTx && $this->db->inTransaction()) {
+            if ($startedTx && nhInTransaction($this->db)) {
                 $this->db->rollBack();
             }
             throw $e;

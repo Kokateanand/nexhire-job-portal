@@ -24,6 +24,8 @@ require_once __DIR__ . '/../../app/Models/Application.php';
 require_once __DIR__ . '/../../app/Models/Profile.php';
 require_once __DIR__ . '/../../app/Models/Notification.php';
 require_once __DIR__ . '/../../app/Models/OTP.php';
+require_once __DIR__ . '/../../app/Models/PasswordReset.php';
+require_once __DIR__ . '/../../app/Core/HostingerCronService.php';
 require_once __DIR__ . '/../../app/Services/ApplicationService.php';
 require_once __DIR__ . '/../../app/Services/NotificationService.php';
 require_once __DIR__ . '/../../app/Services/FileManager.php';
@@ -274,6 +276,84 @@ try {
         $resendHitLimit ? ('OTP::canResend blocked hourly burst: ' . ($otpModel->getLastFailureReason() ?? 'blocked')) : 'OTP::canResend allowed >10 resends within 1 hour once 60s cooldown elapsed'
     );
 
+    // 1c: OTP expiry, 5-guess lockout, and concurrent/single-use replay lock
+    $otpSecId = "wc_otp_lock_{$uniq}@example.test";
+    $validCode = $otpModel->generateOTP($otpSecId, 'verify_email', $seekerId);
+    for ($g = 0; $g < 5; $g++) {
+        $otpModel->verifyOTP($otpSecId, '000000', 'verify_email');
+    }
+    $burnedAfter5 = !$otpModel->verifyOTP($otpSecId, $validCode, 'verify_email') && ($otpModel->getLastFailureReason() === 'max_attempts' || $otpModel->getLastFailureReason() === 'already_used');
+    $expiredCode = $otpModel->generateOTP($otpSecId, 'verify_email', $seekerId);
+    $db->prepare("UPDATE otp_codes SET expires_at = DATE_SUB(NOW(), INTERVAL 5 MINUTE) WHERE identifier = ? ORDER BY id DESC LIMIT 1")->execute([$otpSecId]);
+    $expiredRejected = !$otpModel->verifyOTP($otpSecId, $expiredCode, 'verify_email') && $otpModel->getLastFailureReason() === 'expired';
+    $replayCode = $otpModel->generateOTP($otpSecId, 'verify_email', $seekerId);
+    $firstOk = $otpModel->verifyOTP($otpSecId, $replayCode, 'verify_email');
+    $secondBlocked = !$otpModel->verifyOTP($otpSecId, $replayCode, 'verify_email') && $otpModel->getLastFailureReason() === 'already_used';
+    wcRecord(
+        'M1-03',
+        'Auth',
+        'OTP::verifyOTP enforces 5-guess burn, expiration check, and single-use replay lock',
+        ($burnedAfter5 && $expiredRejected && $firstOk && $secondBlocked),
+        ($burnedAfter5 && $expiredRejected && $firstOk && $secondBlocked)
+            ? 'Burned on 5th wrong guess, expired rejected, single-use replay blocked atomically'
+            : "burn={$burnedAfter5}, exp={$expiredRejected}, first={$firstOk}, replayBlocked={$secondBlocked}"
+    );
+
+    // 1d: Two-tab duplicate registration guard (AuthController::register)
+    RateLimiter::clear('reg_ip_' . RateLimiter::getClientIp());
+    $twoTabMock = new class extends AuthController {
+        public array $flashes = [];
+        public string $redirected = '';
+        public function __construct() {}
+        public function redirect(string $url): void { $this->redirected = $url; }
+        public function flash(string $type, string $message): void { $this->flashes[] = [$type, $message]; }
+        protected function validateCsrf(): bool { return true; }
+    };
+    $trapTs = (string)(time() - 5);
+    CaptchaService::setMockResponse(['success' => true]);
+    $_POST = [
+        'full_name'        => 'Two Tab Seeker',
+        'email'            => $otpIdentifier,
+        'mobile'           => '9876543210',
+        'password'         => 'StrongPass#2026!',
+        'confirm_password' => 'StrongPass#2026!',
+        '_form_ts'         => $trapTs,
+        '_form_sig'        => CaptchaService::signFormTimestamp('candidate_register', $trapTs),
+        '_form_key'        => 'candidate_register',
+        'website_hp'       => '',
+    ];
+    $preUserCnt = (int)$db->query("SELECT COUNT(*) FROM users WHERE email = " . $db->quote($otpIdentifier))->fetchColumn();
+    $twoTabMock->register();
+    $_POST = [];
+    CaptchaService::setMockResponse(null);
+    $postUserCnt = (int)$db->query("SELECT COUNT(*) FROM users WHERE email = " . $db->quote($otpIdentifier))->fetchColumn();
+    $twoTabFlash = implode(' ', array_map(static fn ($f) => $f[1] ?? '', $twoTabMock->flashes));
+    $twoTabHandled = ($preUserCnt === 1 && $postUserCnt === 1) && str_contains($twoTabMock->redirected, '/register') && $twoTabFlash !== '';
+    wcRecord(
+        'M1-04',
+        'Auth',
+        'Two-tab duplicate registration rejects duplicate email cleanly without creating second user row',
+        $twoTabHandled,
+        $twoTabHandled ? ("Blocked duplicate email cleanly ({$twoTabFlash})") : "pre={$preUserCnt}, post={$postUserCnt}, redir={$twoTabMock->redirected}"
+    );
+
+    // 1e: Password reset link used twice (single-use invalidation)
+    $prModel = new PasswordReset();
+    $rawResetTok = $prModel->createToken($seekerId, $otpIdentifier, 60);
+    $verifiedBefore = $prModel->verifyToken($rawResetTok);
+    $consumedFirst = $prModel->consumeToken($rawResetTok, $seekerId);
+    $verifiedSecond = $prModel->verifyToken($rawResetTok);
+    $consumedSecond = $prModel->consumeToken($rawResetTok, $seekerId);
+    $db->prepare("DELETE FROM password_resets WHERE user_id = ?")->execute([$seekerId]);
+    $resetSingleUseOk = is_array($verifiedBefore) && $consumedFirst === true && $verifiedSecond === null && $consumedSecond === false;
+    wcRecord(
+        'M1-05',
+        'Auth',
+        'PasswordReset token is strictly single-use and rejects replay after first consumption',
+        $resetSingleUseOk,
+        $resetSingleUseOk ? 'Token verified + consumed once, second verify/consume rejected' : json_encode(['v1' => (bool)$verifiedBefore, 'c1' => $consumedFirst, 'v2' => $verifiedSecond, 'c2' => $consumedSecond])
+    );
+
     // ------------------------------------------------------------------
     // MODULE 2: SEEKER
     // ------------------------------------------------------------------
@@ -473,6 +553,29 @@ try {
         ($postEmailCount > $preEmailCount) ? "Queued seeker confirmation email (delta=" . ($postEmailCount - $preEmailCount) . ")" : "No email queued for seeker (email_queue count stayed {$preEmailCount})"
     );
 
+    // 3e: Partial upload (UPLOAD_ERR_PARTIAL) + Apply flood RateLimiter check
+    $partialRes = FileManager::upload([
+        'name'     => 'interrupted.pdf',
+        'type'     => 'application/pdf',
+        'tmp_name' => '',
+        'error'    => UPLOAD_ERR_PARTIAL,
+        'size'     => 1024,
+    ], 'resumes', ALLOWED_RESUME_TYPES, MAX_RESUME_SIZE);
+    $partialBlocked = empty($partialRes['success']) && str_contains(strtolower((string)($partialRes['error'] ?? '')), 'partially uploaded');
+    $floodKey = 'wc_apply_flood_' . $uniq;
+    $f1 = RateLimiter::check($floodKey, 3, 60);
+    $f2 = RateLimiter::check($floodKey, 3, 60);
+    $f3 = RateLimiter::check($floodKey, 3, 60);
+    $f4 = RateLimiter::check($floodKey, 3, 60);
+    RateLimiter::clear($floodKey);
+    wcRecord(
+        'M3-05',
+        'Apply',
+        'Cut-halfway resume upload (UPLOAD_ERR_PARTIAL) is rejected cleanly and apply burst rate-limiter throttles floods',
+        ($partialBlocked && $f1 && $f2 && $f3 && !$f4),
+        ($partialBlocked && !$f4) ? ('Partial upload rejected: ' . $partialRes['error'] . '; 4th burst request throttled') : "partial={$partialBlocked}, f4={$f4}"
+    );
+
     // ------------------------------------------------------------------
     // MODULE 4: JOB POSTING
     // ------------------------------------------------------------------
@@ -533,6 +636,47 @@ try {
         'storeJob row-lock rejects active job publish when subscription expires mid-posting',
         $blockedExpiredTx,
         $blockedExpiredTx ? 'Mid-TX expired subscription aborted cleanly without inserting job' : "pre={$preExpJobs}, post={$postExpJobs}, flash={$expFlashed}"
+    );
+
+    // 4c: Double-submit on storeJob within 10 seconds creates only ONE job row
+    $db->prepare("INSERT INTO subscription_plans (name, slug, price, duration_days, job_post_limit, resume_view_limit, is_active) VALUES (?, ?, 499.00, 30, 50, 50, 1)")
+       ->execute(['WC Dbl Plan ' . $uniq, 'wc-dbl-plan-' . $uniq]);
+    $dblPlanId = (int)$db->lastInsertId();
+    $db->prepare("INSERT INTO user_subscriptions (user_id, plan_id, status, jobs_posted, resumes_viewed, starts_at, ends_at, created_at) VALUES (?, ?, 'active', 0, 0, DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_ADD(NOW(), INTERVAL 10 DAY), NOW())")
+       ->execute([$recOwnerId, $dblPlanId]);
+    $dblSubId = (int)$db->lastInsertId();
+    $dblTitle = 'WC Rapid Double Submit ' . $uniq;
+    $dblPostPayload = [
+        'title'       => $dblTitle,
+        'category_id' => $catId,
+        'work_type'   => 'onsite',
+        'job_type'    => 'full_time',
+        'description' => 'Testing rapid double-submit protection.',
+        'openings'    => 1,
+        'action'      => 'publish',
+    ];
+    $_POST = $dblPostPayload;
+    $dblMock1 = new WcRecruiterJobMock();
+    $dblMock1->mockPost = $dblPostPayload;
+    $dblMock1->storeJob();
+    $dblMock2 = new WcRecruiterJobMock();
+    $dblMock2->mockPost = $dblPostPayload;
+    $dblMock2->storeJob();
+    $_POST = [];
+    $dblCountStmt = $db->prepare("SELECT COUNT(*) FROM jobs WHERE recruiter_id = ? AND title = ?");
+    $dblCountStmt->execute([$recOwnerId, $dblTitle]);
+    $dblJobCount = (int)$dblCountStmt->fetchColumn();
+    $dblWarnFlash = implode(' ', array_map(static fn ($f) => $f[1] ?? '', $dblMock2->flashes));
+    $db->prepare("DELETE FROM jobs WHERE recruiter_id = ? AND title = ?")->execute([$recOwnerId, $dblTitle]);
+    $db->prepare("DELETE FROM user_subscriptions WHERE id = ?")->execute([$dblSubId]);
+    $db->prepare("DELETE FROM subscription_plans WHERE id = ?")->execute([$dblPlanId]);
+    $dblGuardOk = ($dblJobCount === 1) && str_contains(strtolower($dblWarnFlash), 'already been received');
+    wcRecord(
+        'M4-03',
+        'JobPosting',
+        'Rapid double-submit on storeJob deduplicates cleanly into a single job row',
+        $dblGuardOk,
+        $dblGuardOk ? "Single row created; 2nd rapid submit warned '{$dblWarnFlash}'" : "count={$dblJobCount}, flash2={$dblWarnFlash}"
     );
 
     // ------------------------------------------------------------------
@@ -690,6 +834,44 @@ try {
             : ("BUG: Allowed cancelling completed ad booking #{$completedAdId}, status became '{$adStatusAfter}'")
     );
 
+    // 7b: Two recruiters claiming the final slot (max_concurrent = 1) on overlapping dates
+    $slotPlacementRow = $db->query("SELECT id, max_concurrent FROM ad_placements WHERE is_active = 1 AND FIND_IN_SET('sponsored_job', REPLACE(COALESCE(allowed_ad_types, 'sponsored_job'), ' ', '')) ORDER BY id ASC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+    if (!$slotPlacementRow) {
+        $slotPlacementRow = $db->query("SELECT id, max_concurrent FROM ad_placements WHERE is_active = 1 ORDER BY id ASC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+    }
+    $slotPlacementId = (int)($slotPlacementRow['id'] ?? 0);
+    $origSlotMax = (int)($slotPlacementRow['max_concurrent'] ?? 4);
+    $slotPackageId = (int)($db->query("SELECT id FROM ad_packages WHERE is_active = 1 ORDER BY duration_days ASC, id ASC LIMIT 1")->fetchColumn() ?: 1);
+    $farFutureDeadline = date('Y-m-d', strtotime('+460 days'));
+    $adJob1 = $createJob($recOwnerId, $companyId, 'active', $farFutureDeadline);
+    $adJob2 = $createJob($recMateId, $companyId, 'active', $farFutureDeadline);
+    $slotStart = date('Y-m-d', strtotime('+400 days'));
+    $hold1 = ['success' => false];
+    $hold2 = ['success' => false];
+    if ($slotPlacementId > 0) {
+        $db->prepare("UPDATE ad_placements SET max_concurrent = 1 WHERE id = ?")->execute([$slotPlacementId]);
+        try {
+            $hold1 = AdMarketplaceService::createSoftHold($recOwnerId, $slotPlacementId, 'job', $adJob1, $slotPackageId, $slotStart, ['ad_type' => 'sponsored_job']);
+            $hold2 = AdMarketplaceService::createSoftHold($recMateId, $slotPlacementId, 'job', $adJob2, $slotPackageId, $slotStart, ['ad_type' => 'sponsored_job']);
+        } finally {
+            $db->prepare("UPDATE ad_placements SET max_concurrent = ? WHERE id = ?")->execute([$origSlotMax, $slotPlacementId]);
+            foreach ([$hold1['booking']['id'] ?? ($hold1['booking_id'] ?? 0), $hold2['booking']['id'] ?? ($hold2['booking_id'] ?? 0)] as $cleanBkId) {
+                if ((int)$cleanBkId > 0) {
+                    $db->prepare("DELETE FROM ad_status_history WHERE booking_id = ?")->execute([(int)$cleanBkId]);
+                    $db->prepare("DELETE FROM ad_bookings WHERE id = ?")->execute([(int)$cleanBkId]);
+                }
+            }
+        }
+    }
+    $adContentionOk = !empty($hold1['success']) && empty($hold2['success']);
+    wcRecord(
+        'M7-02',
+        'Ads',
+        'Simultaneous ad slot competition blocks second recruiter cleanly when max_concurrent slot is full',
+        $adContentionOk,
+        $adContentionOk ? ('Slot 1 reserved; second recruiter rejected: ' . ($hold2['error'] ?? '')) : json_encode(['h1' => $hold1, 'h2' => $hold2])
+    );
+
     // ------------------------------------------------------------------
     // MODULE 8: SUBSCRIPTIONS
     // ------------------------------------------------------------------
@@ -800,6 +982,48 @@ try {
         $hasCaptchaSelfLockGuard ? 'Captcha empty-key lockout guard enforced cleanly' : "savedCap={$savedCapAfter} flashes={$maintFlashes}"
     );
 
+    // 9d: Two-admin concurrent edit optimistic lock (Controller::assertOptimisticLock)
+    $optSlug = 'wc-opt-blog-' . $uniq;
+    $db->prepare("INSERT INTO blogs (author_id, title, slug, content, excerpt, status, created_at, updated_at) VALUES (?, 'Opt Lock Blog', ?, '<p>Body</p>', 'Ex', 'draft', NOW(), NOW())")
+       ->execute([$adminId, $optSlug]);
+    $optBlogId = (int)$db->lastInsertId();
+    $curOptUpdated = (string)$db->query("SELECT updated_at FROM blogs WHERE id = {$optBlogId}")->fetchColumn();
+    $optLockMock = new class extends Controller {
+        public array $jsonOut = [];
+        public int $statusCode = 200;
+        public array $flashes = [];
+        public string $redirected = '';
+        public array $mockPost = [];
+        public bool $mockAjax = false;
+        public function __construct() {}
+        public function json(array $data, int $code = 200): void { $this->jsonOut = $data; $this->statusCode = $code; }
+        public function redirect(string $url): void { $this->redirected = $url; }
+        public function flash(string $type, string $message): void { $this->flashes[] = [$type, $message]; }
+        protected function input(string $key, $default = null, bool $allowHtml = false): mixed { return $this->mockPost[$key] ?? $default; }
+        protected function isAjax(): bool { return $this->mockAjax; }
+        public function checkLock(\PDO $conn, int $id): bool {
+            return $this->assertOptimisticLock($conn, 'blogs', $id, '/admin/cms/blogs', 'Blog post', true);
+        }
+    };
+    $optLockMock->mockPost = ['expected_updated_at' => '2000-01-01 00:00:00'];
+    $optLockMock->mockAjax = true;
+    $staleAjaxBlocked = ($optLockMock->checkLock($db, $optBlogId) === false && $optLockMock->statusCode === 409 && !empty($optLockMock->jsonOut['conflict']));
+    $optLockMock->mockAjax = false;
+    $optLockMock->flashes = [];
+    $stalePostBlocked = ($optLockMock->checkLock($db, $optBlogId) === false && str_contains(strtolower((string)($optLockMock->flashes[0][1] ?? '')), 'conflict'));
+    $optLockMock->mockPost = ['expected_updated_at' => $curOptUpdated];
+    $freshPassed = ($optLockMock->checkLock($db, $optBlogId) === true);
+    $db->prepare("DELETE FROM blogs WHERE id = ?")->execute([$optBlogId]);
+    wcRecord(
+        'M9-04',
+        'Admin',
+        'Two-admin concurrent edit optimistic lock rejects stale expected_updated_at (409 JSON & POST flash) and passes current timestamp',
+        ($staleAjaxBlocked && $stalePostBlocked && $freshPassed),
+        ($staleAjaxBlocked && $stalePostBlocked && $freshPassed)
+            ? 'Stale AJAX 409 + POST conflict flash enforced; current updated_at permitted'
+            : "ajax={$staleAjaxBlocked}, post={$stalePostBlocked}, fresh={$freshPassed}"
+    );
+
     // ------------------------------------------------------------------
     // MODULE 10: SCRAPERS
     // ------------------------------------------------------------------
@@ -841,6 +1065,27 @@ try {
         'LLMService sanitizes untrusted resume/job text against prompt injection and enforces global daily cap',
         ($injectionNeutralized && $budgetBlocked),
         ($injectionNeutralized && $budgetBlocked) ? 'Injection directives stripped and daily ceiling enforced' : "inj={$injectionNeutralized}, cap={$budgetBlocked}"
+    );
+
+    // 11b: Per-user AI daily quota isolates heavy user without blocking other active users
+    $todayUtcKey = gmdate('Y_m_d');
+    Cache::forget('llm_daily_calls_' . $todayUtcKey);
+    $uSeekerCache = "llm_user_calls_{$seekerId}_{$todayUtcKey}";
+    $uOtherCache = "llm_user_calls_{$recOwnerId}_{$todayUtcKey}";
+    Cache::set($uSeekerCache, 999999, 60);
+    Cache::forget($uOtherCache);
+    $seekerBlocked = !LLMService::checkAndConsumeDailyBudget($db, $seekerId);
+    $otherAllowed = LLMService::checkAndConsumeDailyBudget($db, $recOwnerId);
+    Cache::forget($uSeekerCache);
+    Cache::forget($uOtherCache);
+    wcRecord(
+        'M11-02',
+        'AI/LLM',
+        'LLMService enforces per-user daily AI limit independently without blocking other users',
+        ($seekerBlocked && $otherAllowed),
+        ($seekerBlocked && $otherAllowed)
+            ? "Over-quota user #{$seekerId} blocked cleanly while unaffected user #{$recOwnerId} allowed"
+            : "seekerBlocked={$seekerBlocked}, otherAllowed={$otherAllowed}"
     );
 
     // ------------------------------------------------------------------
@@ -919,6 +1164,41 @@ try {
         'bin/cron_backup.php & cron_match_alerts.php respect active flock(LOCK_EX) and CronHeartbeat detects late jobs',
         ($hasCronLocks && $hbDetectedLate),
         ($hasCronLocks && $hbDetectedLate) ? 'Concurrent flock skip verified + CronHeartbeat overdue detection confirmed' : "backupLock={$backupLockedOk}, matchLock={$matchLockedOk}, late={$hbDetectedLate}"
+    );
+
+    // 13b: AdminHealthService surfaces never-run cron alert and HostingerCronService::run respects active flock
+    $hbPathLive = ROOT_PATH . CronHeartbeat::HEARTBEAT_FILE;
+    $hbBackupJson = is_file($hbPathLive) ? file_get_contents($hbPathLive) : null;
+    if (is_file($hbPathLive)) {
+        unlink($hbPathLive);
+    }
+    $neverRunReport = \App\Services\AdminHealthService::getHealthReport($db);
+    if ($hbBackupJson !== null) {
+        nhWriteFileAtomic($hbPathLive, $hbBackupJson, 0644);
+    }
+    $neverRunAlertTitles = array_column($neverRunReport['alerts'] ?? [], 'title');
+    $neverRunWarnOk = ((int)($neverRunReport['cron']['never_run_count'] ?? 0) >= 1)
+        && in_array('Cron Jobs Have Never Run', $neverRunAlertTitles, true)
+        && ($neverRunReport['overall_status'] === 'warning' || $neverRunReport['overall_status'] === 'critical');
+
+    $masterLockFp = fopen(ROOT_PATH . '/writable/cache/hostinger_cron.lock', 'c+');
+    $masterLockedOk = false;
+    if ($masterLockFp && flock($masterLockFp, LOCK_EX | LOCK_NB)) {
+        $masterRes = HostingerCronService::run();
+        $masterLockedOk = (($masterRes['status'] ?? '') === 'skipped');
+        flock($masterLockFp, LOCK_UN);
+        fclose($masterLockFp);
+    } elseif (is_resource($masterLockFp)) {
+        fclose($masterLockFp);
+    }
+    wcRecord(
+        'M13-02',
+        'Cron',
+        'AdminHealthService warns when crons have never run and HostingerCronService::run skips overlapping lock',
+        ($neverRunWarnOk && $masterLockedOk),
+        ($neverRunWarnOk && $masterLockedOk)
+            ? ("Never-run alert surfaced (count=" . ($neverRunReport['cron']['never_run_count'] ?? 0) . "); overlapping HostingerCronService skipped")
+            : "neverRunWarnOk={$neverRunWarnOk}, masterLockedOk={$masterLockedOk}"
     );
 
     // ------------------------------------------------------------------
@@ -1012,6 +1292,8 @@ try {
             $db->prepare("DELETE FROM jobs WHERE id = ?")->execute([$jid]);
         }
         foreach ($cleanupUserIds as $uid) {
+            $db->prepare("DELETE FROM ad_status_history WHERE booking_id IN (SELECT id FROM ad_bookings WHERE user_id = ?)")->execute([$uid]);
+            $db->prepare("DELETE FROM ad_bookings WHERE user_id = ?")->execute([$uid]);
             $db->prepare("DELETE FROM otp_codes WHERE user_id = ?")->execute([$uid]);
             $db->prepare("DELETE FROM notifications WHERE user_id = ?")->execute([$uid]);
             $db->prepare("DELETE FROM recruiter_profiles WHERE user_id = ?")->execute([$uid]);

@@ -16,6 +16,12 @@ if (!$matchLockFile || !flock($matchLockFile, LOCK_EX | LOCK_NB)) {
 
 $matchStart = microtime(true);
 try {
+    if (file_exists(__DIR__ . '/app/Core/BackupManager.php')) {
+        require_once __DIR__ . '/app/Core/BackupManager.php';
+        if (class_exists('BackupManager')) {
+            BackupManager::applyLongRunningGuards(300, '256M');
+        }
+    }
     require_once __DIR__ . '/cron_send_emails.php';
     if (file_exists(__DIR__ . '/app/Core/CronHeartbeat.php')) {
         require_once __DIR__ . '/app/Core/CronHeartbeat.php';

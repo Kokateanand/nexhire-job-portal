@@ -26,6 +26,9 @@ class HostingerCronService {
         $lockPath = self::$cacheDir . '/hostinger_cron.lock';
         $lockFile = fopen($lockPath, 'c+');
         if (!$lockFile || !flock($lockFile, LOCK_EX | LOCK_NB)) {
+            if (is_resource($lockFile)) {
+                fclose($lockFile);
+            }
             return [
                 'status' => 'skipped',
                 'message' => 'Another instance of HostingerCronService is already running.',
@@ -33,7 +36,22 @@ class HostingerCronService {
             ];
         }
 
+        if (!class_exists('BackupManager') && file_exists(ROOT_PATH . '/app/Core/BackupManager.php')) {
+            require_once ROOT_PATH . '/app/Core/BackupManager.php';
+        }
+        if (class_exists('BackupManager')) {
+            BackupManager::applyLongRunningGuards(300, '512M');
+        }
+
         $now = time();
+        $timeBudgetSeconds = 220;
+        $report = [
+            'status' => 'success',
+            'started_at' => date('Y-m-d H:i:s', $now),
+            'tasks' => []
+        ];
+
+        try {
         $state = [];
         if (file_exists(self::$stateFile)) {
             $raw = nhReadFile(self::$stateFile);
@@ -42,12 +60,6 @@ class HostingerCronService {
         if (!is_array($state)) {
             $state = [];
         }
-
-        $report = [
-            'status' => 'success',
-            'started_at' => date('Y-m-d H:i:s', $now),
-            'tasks' => []
-        ];
 
         $db = getDB();
 
@@ -272,20 +284,27 @@ class HostingerCronService {
         // -------------------------------------------------------------
         // Task 7: SEO Automation Engine, Indexing Queue & Anomaly Detector
         // -------------------------------------------------------------
-        try {
-            if (file_exists(ROOT_PATH . '/app/Core/SeoAutomationService.php')) {
-                require_once ROOT_PATH . '/app/Core/SeoAutomationService.php';
-                $seoResults = SeoAutomationService::runAllWorkflows();
+        if ((time() - $now) >= $timeBudgetSeconds) {
+            $report['tasks']['seo_automation'] = [
+                'status' => 'skipped',
+                'reason' => 'Execution time budget exceeded (' . $timeBudgetSeconds . 's); deferred to next cron run.',
+            ];
+        } else {
+            try {
+                if (file_exists(ROOT_PATH . '/app/Core/SeoAutomationService.php')) {
+                    require_once ROOT_PATH . '/app/Core/SeoAutomationService.php';
+                    $seoResults = SeoAutomationService::runAllWorkflows();
+                    $report['tasks']['seo_automation'] = [
+                        'status'  => 'executed',
+                        'details' => $seoResults
+                    ];
+                }
+            } catch (Throwable $e) {
                 $report['tasks']['seo_automation'] = [
-                    'status'  => 'executed',
-                    'details' => $seoResults
+                    'status' => 'error',
+                    'error'  => $e->getMessage()
                 ];
             }
-        } catch (Throwable $e) {
-            $report['tasks']['seo_automation'] = [
-                'status' => 'error',
-                'error'  => $e->getMessage()
-            ];
         }
 
         // -------------------------------------------------------------
@@ -324,7 +343,12 @@ class HostingerCronService {
         // Task 9: Scheduled URL / Google Sheet Data Imports (>= 5 min check)
         // -------------------------------------------------------------
         $lastSchedImports = $state['last_scheduled_imports'] ?? 0;
-        if (($now - $lastSchedImports) >= 300) {
+        if ((time() - $now) >= $timeBudgetSeconds) {
+            $report['tasks']['scheduled_imports'] = [
+                'status' => 'skipped',
+                'reason' => 'Execution time budget exceeded (' . $timeBudgetSeconds . 's); deferred to next cron run.',
+            ];
+        } elseif (($now - $lastSchedImports) >= 300) {
             try {
                 require_once ROOT_PATH . '/app/Services/DataTransferService.php';
                 require_once ROOT_PATH . '/app/Services/DataTransfer/ScheduledImportService.php';
@@ -372,13 +396,15 @@ class HostingerCronService {
             }
         }
 
-        // Release file lock
-        flock($lockFile, LOCK_UN);
-        fclose($lockFile);
-
-        // Explicitly close database connection to free Hostinger MySQL connection slot immediately
-        if (function_exists('closeDB')) {
-            closeDB();
+        } finally {
+            // Release file lock and database handle even when a task throws
+            if (is_resource($lockFile)) {
+                flock($lockFile, LOCK_UN);
+                fclose($lockFile);
+            }
+            if (function_exists('closeDB')) {
+                closeDB();
+            }
         }
 
         return $report;

@@ -109,6 +109,7 @@ echo "--------------------------------------------------------\n";
 echo "Executing backup generation...\n";
 
 $startTime = microtime(true);
+BackupManager::applyLongRunningGuards(600, '512M');
 BackupManager::setRetentionLimit($retention);
 $backupOpts = ['encrypt' => $encryptArchive];
 if ($remoteMode !== null) {

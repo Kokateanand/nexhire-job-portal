@@ -106,6 +106,7 @@ if (!empty($jobStatusStats)) {
     $shFailedEmails = (int)($systemHealth['email_queue']['failed'] ?? 0);
     $shPayAttn = (int)($systemHealth['payments']['needs_attention'] ?? 0) + (int)($systemHealth['payments']['refund_failed'] ?? 0);
     $shOverdueCrons = (int)($systemHealth['cron']['overdue_count'] ?? 0);
+    $shNeverRunCrons = (int)($systemHealth['cron']['never_run_count'] ?? 0);
     $shLogErrs = (int)($systemHealth['logs']['recent_errors_24h'] ?? 0);
 ?>
 <div class="dashboard-card nh-mb-20 animate-slide-up" id="adminSystemHealthPanel" style="border:1px solid <?= e($shBorder) ?>; background:var(--bg-card);">
@@ -125,8 +126,8 @@ if (!empty($jobStatusStats)) {
             <a href="<?= url('/admin/payments/attention') ?>" class="<?= $shPayAttn > 0 ? 'nh-c-danger nh-fw-700' : 'nh-c-muted' ?>">
                 <i class="fas fa-exclamation-triangle"></i> Payment Alerts: <?= (int)$shPayAttn ?>
             </a>
-            <a href="<?= url('/admin/maintenance') ?>" class="<?= $shOverdueCrons > 0 ? 'nh-c-warning nh-fw-700' : 'nh-c-muted' ?>">
-                <i class="fas fa-clock"></i> Overdue Crons: <?= (int)$shOverdueCrons ?>
+            <a href="<?= url('/admin/maintenance') ?>" class="<?= ($shOverdueCrons > 0 || $shNeverRunCrons > 0) ? 'nh-c-warning nh-fw-700' : 'nh-c-muted' ?>">
+                <i class="fas fa-clock"></i> Overdue Crons: <?= (int)$shOverdueCrons ?><?= $shNeverRunCrons > 0 ? ' · Never Run: ' . (int)$shNeverRunCrons : '' ?>
             </a>
             <a href="<?= url('/admin/system-logs') ?>" class="<?= $shLogErrs > 0 ? 'nh-c-warning nh-fw-700' : 'nh-c-muted' ?>">
                 <i class="fas fa-file-alt"></i> 24h Log Errors: <?= (int)$shLogErrs ?>

@@ -60,12 +60,20 @@ class AdminHealthService {
             }
         }
 
-        // 4. Cron Heartbeats & Overdue / Late Alerts
+        // 4. Cron Heartbeats & Overdue / Never-Run / Late Alerts
         if (!class_exists('CronHeartbeat') && file_exists($root . '/app/Core/CronHeartbeat.php')) {
             require_once $root . '/app/Core/CronHeartbeat.php';
         }
         $cronStatuses = class_exists('CronHeartbeat') ? \CronHeartbeat::getAllStatuses() : [];
         $overdueCrons = class_exists('CronHeartbeat') ? \CronHeartbeat::getOverdueJobs() : [];
+        $neverRunCrons = array_values(array_filter(
+            $cronStatuses,
+            static fn(array $c): bool => !empty($c['never_run'])
+        ));
+        $coreNeverRun = array_values(array_filter(
+            $neverRunCrons,
+            static fn(array $c): bool => in_array((string)($c['job'] ?? ''), ['hostinger_master', 'send_emails', 'reconcile_payments', 'expire_jobs'], true)
+        ));
 
         // 5. Log Errors Summary (writable/logs)
         $logDir = $root . '/writable/logs';
@@ -122,6 +130,11 @@ class AdminHealthService {
             $names = implode(', ', array_map(static fn($c) => (string)$c['label'], array_slice($overdueCrons, 0, 3)));
             $alerts[] = ['severity' => 'warning', 'title' => 'Overdue or Failed Cron Jobs', 'message' => count($overdueCrons) . " job(s) late/errored: {$names}.", 'url' => '/admin/maintenance'];
         }
+        if (!empty($coreNeverRun) || (!empty($cronStatuses) && count($neverRunCrons) === count($cronStatuses))) {
+            $missingList = !empty($coreNeverRun) ? $coreNeverRun : $neverRunCrons;
+            $names = implode(', ', array_map(static fn($c) => (string)$c['label'], array_slice($missingList, 0, 3)));
+            $alerts[] = ['severity' => 'warning', 'title' => 'Cron Jobs Have Never Run', 'message' => count($missingList) . " scheduled job(s) have no recorded heartbeat yet ({$names}). Verify cron setup.", 'url' => '/admin/maintenance'];
+        }
         if ($recentLogErrors > 0) {
             $alerts[] = ['severity' => 'info', 'title' => 'Recent Error Logs', 'message' => "{$recentLogErrors} recent error line(s) logged in last 24h.", 'url' => '/admin/system-logs'];
         }
@@ -147,9 +160,11 @@ class AdminHealthService {
             'email_queue'       => $emailStats,
             'payments'          => $paymentStats,
             'cron'              => [
-                'jobs'          => $cronStatuses,
-                'overdue_count' => count($overdueCrons),
-                'overdue_jobs'  => $overdueCrons,
+                'jobs'            => $cronStatuses,
+                'overdue_count'   => count($overdueCrons),
+                'overdue_jobs'    => $overdueCrons,
+                'never_run_count' => count($neverRunCrons),
+                'never_run_jobs'  => $neverRunCrons,
             ],
             'logs'              => [
                 'files_count'       => $logFilesCount,

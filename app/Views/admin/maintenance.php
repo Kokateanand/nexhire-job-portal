@@ -45,6 +45,7 @@
     <?php
         $mhCrons = $systemHealth['cron']['jobs'] ?? [];
         $mhOverdue = (int)($systemHealth['cron']['overdue_count'] ?? 0);
+        $mhNeverRun = (int)($systemHealth['cron']['never_run_count'] ?? 0);
         $mhFreeMb = $systemHealth['disk']['free_mb'] ?? null;
     ?>
     <div class="nh-bg-card nh-b-border nh-br-12 nh-p-20 nh-mb-20" id="maintSystemHealthCard">
@@ -56,6 +57,7 @@
                 <span>Attention Payments: <strong class="<?= ((int)($systemHealth['payments']['needs_attention'] ?? 0) + (int)($systemHealth['payments']['refund_failed'] ?? 0)) > 0 ? 'nh-c-danger' : '' ?>"><?= (int)($systemHealth['payments']['needs_attention'] ?? 0) + (int)($systemHealth['payments']['refund_failed'] ?? 0) ?></strong></span>
                 <span>24h Log Errors: <strong><?= (int)($systemHealth['logs']['recent_errors_24h'] ?? 0) ?></strong></span>
                 <span>Overdue Crons: <strong class="<?= $mhOverdue > 0 ? 'nh-c-warning' : '' ?>"><?= (int)$mhOverdue ?></strong></span>
+                <span>Never-Run Crons: <strong class="<?= $mhNeverRun > 0 ? 'nh-c-warning' : '' ?>"><?= (int)$mhNeverRun ?></strong></span>
             </div>
         </div>
         <div class="table-responsive" tabindex="0">
@@ -79,7 +81,7 @@
                             <?php elseif (($cj['status'] ?? '') === 'ok'): ?>
                                 <span class="badge" style="background:#ecfdf5; color:#047857;">OK</span>
                             <?php elseif (($cj['status'] ?? '') === 'never_run'): ?>
-                                <span class="badge" style="background:#f3f4f6; color:#374151;">PENDING</span>
+                                <span class="badge" style="background:#fffbeb; color:#92400e;">NEVER RUN</span>
                             <?php else: ?>
                                 <span class="badge" style="background:#fef2f2; color:#b91c1c;"><?= e(strtoupper((string)($cj['status'] ?? 'ERROR'))) ?></span>
                             <?php endif; ?>

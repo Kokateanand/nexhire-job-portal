@@ -39,7 +39,7 @@ class SeoAutomationService {
      */
     public static function getAlerts(?string $severity = null, bool $unreadOnly = false, int $limit = 50): array {
         $db = getDB();
-        $query = "SELECT * FROM seo_notifications WHERE 1=1";
+        $query = "SELECT id, alert_type, title, message, severity, is_read, created_at FROM seo_notifications WHERE 1=1";
         $params = [];
 
         if (!empty($severity)) {
@@ -97,7 +97,7 @@ class SeoAutomationService {
      */
     public static function getJobs(): array {
         $db = getDB();
-        return $db->query("SELECT * FROM seo_automation_jobs ORDER BY id ASC")->fetchAll(PDO::FETCH_ASSOC);
+        return $db->query("SELECT id, job_key, job_name, frequency, last_run_at, status, result_summary, next_due_at, created_at, updated_at FROM seo_automation_jobs ORDER BY id ASC")->fetchAll(PDO::FETCH_ASSOC);
     }
 
     /**

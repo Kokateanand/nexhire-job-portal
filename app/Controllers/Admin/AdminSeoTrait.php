@@ -175,7 +175,7 @@ trait AdminSeoTrait {
         $type = trim((string)$this->input('type', ''));
         $grade = trim((string)$this->input('grade', ''));
 
-        $query = "SELECT * FROM seo_page_metadata WHERE 1=1";
+        $query = "SELECT id, page_url, page_title, page_type, seo_title, focus_keyword, meta_robots, seo_score, is_indexed, last_crawled_at, last_analyzed_at, updated_at FROM seo_page_metadata WHERE 1=1";
         $params = [];
 
         if (!empty($search)) {
@@ -779,7 +779,7 @@ trait AdminSeoTrait {
         $statusFilter = trim((string)$this->input('status', ''));
         $stats = IndexingService::getQueueStats();
 
-        $query = "SELECT * FROM seo_indexing_queue WHERE 1=1";
+        $query = "SELECT id, url, page_title, page_type, search_engine, status, http_code, error_details, retry_count, last_submission_date, created_at FROM seo_indexing_queue WHERE 1=1";
         $params = [];
         if (!empty($statusFilter)) {
             $query .= " AND status = :st";
@@ -792,7 +792,7 @@ trait AdminSeoTrait {
         $queueItems = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         // Recent live logs
-        $logs = $db->query("SELECT * FROM seo_indexing_logs ORDER BY id DESC LIMIT 15")->fetchAll(PDO::FETCH_ASSOC);
+        $logs = $db->query("SELECT id, url, page_type, title, status, engines_notified, http_code, response_message, created_at FROM seo_indexing_logs ORDER BY id DESC LIMIT 15")->fetchAll(PDO::FETCH_ASSOC);
 
         $this->view('admin.seo.indexing', [
             'pageTitle' => 'Search Engine Indexing Queue & URL Inspection',
@@ -1006,7 +1006,7 @@ trait AdminSeoTrait {
         $db = getDB();
 
         $latestAudit = SeoAuditCrawler::getLatestAudit();
-        $allRuns = $db->query("SELECT * FROM seo_audit_runs ORDER BY id DESC LIMIT 10")->fetchAll(PDO::FETCH_ASSOC);
+        $allRuns = $db->query("SELECT id, crawl_started_at, crawl_ended_at, total_pages_scanned, critical_issues_count, high_issues_count, medium_issues_count, low_issues_count, info_issues_count, health_score, status, created_at FROM seo_audit_runs ORDER BY id DESC LIMIT 10")->fetchAll(PDO::FETCH_ASSOC);
 
         $severityFilter = trim((string)$this->input('severity', ''));
         $issues = $latestAudit['issues'] ?? [];
@@ -1593,7 +1593,7 @@ trait AdminSeoTrait {
 
         $platforms = MultiSearchEngineService::getAllPlatforms($category);
         $indexNowKeyInfo = MultiSearchEngineService::verifyIndexNowKeyFile();
-        $recentLogs = getDB()->query("SELECT * FROM seo_indexing_logs ORDER BY id DESC LIMIT 10")->fetchAll(PDO::FETCH_ASSOC);
+        $recentLogs = getDB()->query("SELECT id, url, page_type, title, status, engines_notified, http_code, response_message, created_at FROM seo_indexing_logs ORDER BY id DESC LIMIT 10")->fetchAll(PDO::FETCH_ASSOC);
         $aiChecklist = SeoService::getAiVisibilityChecklist();
         $botVisits = SeoService::getBotVisits(50);
         $botStats = SeoService::getBotStats();

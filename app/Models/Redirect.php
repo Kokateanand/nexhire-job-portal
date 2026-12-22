@@ -30,6 +30,6 @@ class Redirect extends Model {
     }
 
     public function getAllOrdered(): array {
-        return $this->db->query("SELECT * FROM {$this->table} ORDER BY hits_count DESC, id DESC")->fetchAll(PDO::FETCH_ASSOC);
+        return $this->db->query("SELECT id, source_url, target_url, status_code, hits_count, last_accessed_at, created_at, updated_at FROM {$this->table} ORDER BY hits_count DESC, id DESC")->fetchAll(PDO::FETCH_ASSOC);
     }
 }

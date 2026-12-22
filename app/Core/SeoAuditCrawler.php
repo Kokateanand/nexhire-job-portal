@@ -665,10 +665,10 @@ class SeoAuditCrawler {
      */
     public static function getLatestAudit(): ?array {
         $db = getDB();
-        $run = $db->query("SELECT * FROM seo_audit_runs ORDER BY id DESC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+        $run = $db->query("SELECT id, crawl_started_at, crawl_ended_at, total_pages_scanned, critical_issues_count, high_issues_count, medium_issues_count, low_issues_count, info_issues_count, health_score, status, created_at FROM seo_audit_runs ORDER BY id DESC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
         if (!$run) return null;
 
-        $issues = $db->prepare("SELECT * FROM seo_audit_issues WHERE audit_run_id = ? ORDER BY CASE severity WHEN 'Critical' THEN 1 WHEN 'High' THEN 2 WHEN 'Medium' THEN 3 WHEN 'Low' THEN 4 ELSE 5 END, id DESC");
+        $issues = $db->prepare("SELECT id, audit_run_id, url, issue_type, severity, description, recommendation, is_resolved, resolved_at, created_at FROM seo_audit_issues WHERE audit_run_id = ? ORDER BY CASE severity WHEN 'Critical' THEN 1 WHEN 'High' THEN 2 WHEN 'Medium' THEN 3 WHEN 'Low' THEN 4 ELSE 5 END, id DESC");
         $issues->execute([$run['id']]);
         $run['issues'] = $issues->fetchAll(PDO::FETCH_ASSOC);
 

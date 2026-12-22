@@ -550,10 +550,10 @@ trait AdminBillingTrait {
         $planRevenue = $db->query("SELECT p.name, SUM(pay.amount) as total FROM user_subscriptions s JOIN subscription_plans p ON s.plan_id = p.id JOIN payments pay ON s.payment_id = pay.id WHERE pay.status IN ('paid', 'success') GROUP BY p.name")->fetchAll();
         
         // Load all non-deleted plans for management CRUD
-        $plans = $db->query("SELECT * FROM subscription_plans WHERE deleted_at IS NULL ORDER BY sort_order ASC, id ASC")->fetchAll();
+        $plans = $db->query("SELECT id, name, slug, description, price, duration_days, job_post_limit, resume_view_limit, featured_jobs, urgent_jobs, max_team_seats, features, is_popular, is_active, sort_order, updated_at, plan_name FROM subscription_plans WHERE deleted_at IS NULL ORDER BY sort_order ASC, id ASC")->fetchAll();
         
         // Load coupons
-        $coupons = $db->query("SELECT * FROM coupons ORDER BY created_at DESC")->fetchAll();
+        $coupons = $db->query("SELECT id, code, user_id, discount_percent, starts_at, max_uses, max_uses_per_user, used_count, expires_at, is_active, created_at FROM coupons ORDER BY created_at DESC")->fetchAll();
         
         // Auto-renew adoption rate
         $autoRenewCount = $db->query("SELECT COUNT(*) as c FROM user_subscriptions WHERE status = 'active' AND ends_at > NOW() AND auto_renew = 1")->fetch()['c'] ?? 0;

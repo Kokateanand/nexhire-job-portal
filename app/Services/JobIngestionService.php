@@ -354,7 +354,7 @@ class JobIngestionService {
      */
     public static function listCareerPortals(): array {
         $db = getDB();
-        $stmt = $db->query("SELECT * FROM career_portals ORDER BY company_name ASC");
+        $stmt = $db->query("SELECT id, company_name, portal_url, parser_type, is_active, consecutive_failures, last_error, auto_paused_at, last_scraped_at, created_at FROM career_portals ORDER BY company_name ASC");
         return $stmt ? $stmt->fetchAll(\PDO::FETCH_ASSOC) : [];
     }
 

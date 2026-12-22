@@ -57,7 +57,7 @@ trait RecruiterBillingTrait {
         
         $db = getDB();
         // Load active non-deleted plans
-        $stmt = $db->query("SELECT * FROM subscription_plans WHERE is_active = 1 AND deleted_at IS NULL ORDER BY sort_order ASC");
+        $stmt = $db->query("SELECT id, name, slug, description, price, duration_days, job_post_limit, resume_view_limit, featured_jobs, urgent_jobs, max_team_seats, features, is_popular, plan_name FROM subscription_plans WHERE is_active = 1 AND deleted_at IS NULL ORDER BY sort_order ASC");
         $plans = $stmt->fetchAll();
         
         $quota = $this->getSubscriptionQuota($userId);

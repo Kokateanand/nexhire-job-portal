@@ -20,7 +20,7 @@ class AssessmentService {
      */
     public static function getListingData(int $userId): array {
         $db = getDB();
-        $stmt = $db->query('SELECT * FROM skill_assessments WHERE is_active = 1 ORDER BY id ASC');
+        $stmt = $db->query('SELECT id, title, slug, description, duration_minutes, passing_score, is_active, created_at, cooldown_minutes FROM skill_assessments WHERE is_active = 1 ORDER BY id ASC');
         $assessments = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
         $attStmt = $db->prepare('

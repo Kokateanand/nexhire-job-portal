@@ -14,7 +14,7 @@ class AdvancedSeoService {
      */
     public static function getKeywords(array $filters = []): array {
         $db = getDB();
-        $query = "SELECT * FROM seo_keywords WHERE 1=1";
+        $query = "SELECT id, keyword, group_name, search_intent, target_page_url, monthly_volume, difficulty, cpc, current_rank, created_at, updated_at FROM seo_keywords WHERE 1=1";
         $params = [];
 
         if (!empty($filters['group'])) {
@@ -91,7 +91,7 @@ class AdvancedSeoService {
      */
     public static function getCompetitors(): array {
         $db = getDB();
-        return $db->query("SELECT * FROM seo_competitors ORDER BY id DESC")->fetchAll(PDO::FETCH_ASSOC);
+        return $db->query("SELECT id, domain_name, competitor_name, strengths, content_gaps, target_keywords, created_at FROM seo_competitors ORDER BY id DESC")->fetchAll(PDO::FETCH_ASSOC);
     }
 
     /**

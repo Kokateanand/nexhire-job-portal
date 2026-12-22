@@ -15,7 +15,7 @@ trait AdminAdsTrait {
 
         AdMarketplaceService::cleanupExpiredHolds();
 
-        $houseAds = $db->query("SELECT * FROM ads ORDER BY id DESC")->fetchAll(PDO::FETCH_ASSOC);
+        $houseAds = $db->query("SELECT id, title, placement, ad_type, image_path, link_url, ad_code, is_active, clicks_count, impressions_count, created_at FROM ads ORDER BY id DESC")->fetchAll(PDO::FETCH_ASSOC);
 
         $pendingBookings   = $this->fetchAdBookingsByStatus($db, 'paid_pending_review', 'b.id ASC');
         $activeBookings    = $this->fetchAdBookingsByStatus($db, 'active', 'b.id DESC');
@@ -34,7 +34,7 @@ trait AdminAdsTrait {
             ORDER BY b.id DESC LIMIT 50
         ")->fetchAll(PDO::FETCH_ASSOC);
 
-        $placements = $db->query("SELECT * FROM ad_placements ORDER BY id ASC")->fetchAll(PDO::FETCH_ASSOC);
+        $placements = $db->query("SELECT id, slug, name, page_module, position, desktop_dimensions, mobile_dimensions, description, max_concurrent, priority, allowed_ad_types, fallback_type, is_active FROM ad_placements ORDER BY id ASC")->fetchAll(PDO::FETCH_ASSOC);
         $packages = $db->query("SELECT pkg.*, p.name as placement_name FROM ad_packages pkg LEFT JOIN ad_placements p ON pkg.placement_id = p.id ORDER BY pkg.id ASC")->fetchAll(PDO::FETCH_ASSOC);
         $blockedDates = $db->query("SELECT b.*, p.name as placement_name FROM ad_blocked_dates b JOIN ad_placements p ON b.placement_id = p.id ORDER BY b.start_date DESC")->fetchAll(PDO::FETCH_ASSOC);
 

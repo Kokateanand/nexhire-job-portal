@@ -478,7 +478,7 @@ trait AdminCmsSupportBlogTrait {
         $db = getDB();
         $blog = $this->findBlogOrRedirect($db, (int)$id);
         if (!$blog) return;
-        $categories = $db->query("SELECT * FROM blog_categories ORDER BY name ASC")->fetchAll();
+        $categories = $db->query("SELECT id, name, slug FROM blog_categories ORDER BY name ASC")->fetchAll();
         $this->view('admin.cms.blogs_create', [
             'pageTitle' => 'Edit Blog Post',
             'blog' => $blog,

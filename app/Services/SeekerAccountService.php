@@ -470,7 +470,7 @@ class SeekerAccountService {
             error_log("SeekerSettingsTrait: interview_schedules export query error: " . $e->getMessage());
         }
 
-        $stmt = $this->db->prepare("SELECT * FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 200");
+        $stmt = $this->db->prepare("SELECT id, user_id, title, message, type, icon, link, is_read, read_at, created_at FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 200");
         $stmt->execute([$userId]);
         $notifications = $stmt->fetchAll(PDO::FETCH_ASSOC);
 

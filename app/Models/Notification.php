@@ -39,7 +39,7 @@ class Notification extends Model {
     
     public function getForUser(int $userId, int $limit = 20): array {
         $limit = max(1, (int) $limit);
-        $stmt = $this->db->prepare("SELECT * FROM notifications WHERE user_id = :uid ORDER BY created_at DESC LIMIT :lim");
+        $stmt = $this->db->prepare("SELECT id, user_id, title, message, type, icon, link, is_read, read_at, created_at FROM notifications WHERE user_id = :uid ORDER BY created_at DESC LIMIT :lim");
         $stmt->bindValue(':uid', $userId, PDO::PARAM_INT);
         $stmt->bindValue(':lim', $limit, PDO::PARAM_INT);
         $stmt->execute();

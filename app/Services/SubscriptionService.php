@@ -83,7 +83,7 @@ class SubscriptionService {
      */
     public function getActivePlans(): array {
         $db = $this->getDb();
-        $stmt = $db->query("SELECT * FROM subscription_plans WHERE is_active = 1 AND deleted_at IS NULL ORDER BY price ASC");
+        $stmt = $db->query("SELECT id, name, slug, description, price, duration_days, job_post_limit, resume_view_limit, featured_jobs, urgent_jobs, max_team_seats, features, is_popular, is_active, sort_order, plan_name FROM subscription_plans WHERE is_active = 1 AND deleted_at IS NULL ORDER BY price ASC");
         return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
     }
 

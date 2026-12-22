@@ -29,7 +29,7 @@ trait AdminFaqCommunityTrait {
         $stmt->execute();
         $faqs = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-        $categories = $db->query("SELECT * FROM faq_categories ORDER BY name ASC")->fetchAll();
+        $categories = $db->query("SELECT id, name, slug FROM faq_categories ORDER BY name ASC")->fetchAll();
         $this->view('admin.cms.faqs_index', [
             'pageTitle'    => 'Manage FAQs',
             'faqs'         => $faqs,
@@ -45,7 +45,7 @@ trait AdminFaqCommunityTrait {
     public function createFaqView(): void {
         $this->requireRole(ROLE_ADMIN);
         if (!AdminScopeService::assertAnyModuleAccess(['cms'])) return;
-        $categories = getDB()->query("SELECT * FROM faq_categories ORDER BY name ASC")->fetchAll();
+        $categories = getDB()->query("SELECT id, name, slug FROM faq_categories ORDER BY name ASC")->fetchAll();
         $this->view('admin.cms.faqs_create', [
             'pageTitle' => 'Add New FAQ',
             'categories' => $categories
@@ -420,7 +420,7 @@ trait AdminFaqCommunityTrait {
             return;
         }
         $db = getDB();
-        $stmt = $db->query("SELECT * FROM menus ORDER BY menu_group, sort_order ASC");
+        $stmt = $db->query("SELECT id, menu_group, label, link_path, icon_class, sort_order, is_active, visibility_scope FROM menus ORDER BY menu_group, sort_order ASC");
         $allMenus = $stmt->fetchAll();
         
         $grouped = [

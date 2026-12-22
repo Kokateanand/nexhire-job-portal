@@ -1151,7 +1151,7 @@ class SeoService {
             'health_score'         => $healthPct . '%',
             'health_pct'           => $healthPct,
             'engines_monitored'    => ['Google', 'Microsoft Bing', 'Yahoo! Search', 'DuckDuckGo', 'Yandex', 'Baidu'],
-            'recent_logs'          => $db->query("SELECT * FROM seo_indexing_logs ORDER BY id DESC LIMIT 20")->fetchAll(),
+            'recent_logs'          => $db->query("SELECT id, url, page_type, title, status, engines_notified, http_code, response_message, created_at FROM seo_indexing_logs ORDER BY id DESC LIMIT 20")->fetchAll(),
             'errors_404'           => self::get404Stats(),
             'pages'                => $reportList
         ];
@@ -1502,7 +1502,7 @@ class SeoService {
     public static function getRedirects(): array {
         try {
             $db = getDB();
-            return $db->query("SELECT * FROM redirects ORDER BY id DESC")->fetchAll(PDO::FETCH_ASSOC);
+            return $db->query("SELECT id, source_url, target_url, status_code, hits_count, last_accessed_at, created_at, updated_at FROM redirects ORDER BY id DESC")->fetchAll(PDO::FETCH_ASSOC);
         } catch (\Throwable $e) {
             self::logException($e, 'SeoService::getRedirects');
             return [];

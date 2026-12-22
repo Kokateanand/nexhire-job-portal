@@ -473,7 +473,7 @@ class LLMService {
      */
     public static function getProviders(): array {
         $db = getDB();
-        $stmt = $db->query("SELECT * FROM llm_providers ORDER BY is_active DESC, is_fallback DESC, id ASC");
+        $stmt = $db->query("SELECT id, provider_key, name, logo_icon, model, default_model, available_models, api_key, api_endpoint, is_active, is_fallback, is_connected, latency_ms, total_requests, total_tokens, error_count, last_tested_at, last_error, updated_at FROM llm_providers ORDER BY is_active DESC, is_fallback DESC, id ASC");
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         $activeProvider = getSetting('ai_provider', 'gemini');
@@ -665,7 +665,7 @@ class LLMService {
      */
     public static function getRecentLogs(int $limit = 30): array {
         $db = getDB();
-        $stmt = $db->prepare("SELECT * FROM llm_logs ORDER BY id DESC LIMIT ?");
+        $stmt = $db->prepare("SELECT id, provider_key, model, feature, prompt_preview, response_preview, prompt_tokens, completion_tokens, latency_ms, status, error_message, user_id, created_at FROM llm_logs ORDER BY id DESC LIMIT ?");
         $stmt->bindValue(1, $limit, PDO::PARAM_INT);
         $stmt->execute();
         return $stmt->fetchAll(PDO::FETCH_ASSOC);

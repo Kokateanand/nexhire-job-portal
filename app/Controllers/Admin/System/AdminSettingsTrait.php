@@ -132,7 +132,7 @@ trait AdminSettingsTrait {
             return;
         }
         $db = getDB();
-        $stmt = $db->query("SELECT * FROM site_settings WHERE setting_group IN ('branding', 'appearance', 'header', 'homepage', 'chatbot', 'footer', 'contact', 'seo', 'mail', 'security') ORDER BY setting_group, id ASC");
+        $stmt = $db->query("SELECT setting_key, setting_value, setting_group, setting_type, description FROM site_settings WHERE setting_group IN ('branding', 'appearance', 'header', 'homepage', 'chatbot', 'footer', 'contact', 'seo', 'mail', 'security') ORDER BY setting_group, id ASC");
         $allSettings = $stmt->fetchAll();
         $grouped = [];
         foreach ($allSettings as $s) {

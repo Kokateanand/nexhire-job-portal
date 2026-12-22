@@ -115,7 +115,7 @@ class AdMarketplaceService {
      */
     public static function getPlacements(bool $onlyActive = true): array {
         $db = getDB();
-        $sql = "SELECT * FROM ad_placements" . ($onlyActive ? " WHERE is_active = 1" : "") . " ORDER BY priority DESC, id ASC";
+        $sql = "SELECT id, slug, name, page_module, position, desktop_dimensions, mobile_dimensions, description, max_concurrent, priority, allowed_ad_types, fallback_type, is_active FROM ad_placements" . ($onlyActive ? " WHERE is_active = 1" : "") . " ORDER BY priority DESC, id ASC";
         return $db->query($sql)->fetchAll(PDO::FETCH_ASSOC);
     }
 
@@ -235,7 +235,7 @@ class AdMarketplaceService {
             $params[] = $placementId;
         }
         $whereSql = !empty($where) ? " WHERE " . implode(" AND ", $where) : "";
-        $stmt = $db->prepare("SELECT * FROM ad_packages {$whereSql} ORDER BY priority DESC, duration_days ASC");
+        $stmt = $db->prepare("SELECT id, placement_id, ad_type, name, duration_days, included_impressions, included_clicks, price, priority, is_active FROM ad_packages {$whereSql} ORDER BY priority DESC, duration_days ASC");
         $stmt->execute($params);
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
@@ -1840,7 +1840,7 @@ class AdMarketplaceService {
      */
     public static function getDailyAnalytics(int $bookingId): array {
         $db = getDB();
-        $stmt = $db->prepare("SELECT * FROM ad_analytics_daily WHERE booking_id = ? ORDER BY date ASC");
+        $stmt = $db->prepare("SELECT id, booking_id, date, impressions, clicks FROM ad_analytics_daily WHERE booking_id = ? ORDER BY date ASC");
         $stmt->execute([$bookingId]);
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }

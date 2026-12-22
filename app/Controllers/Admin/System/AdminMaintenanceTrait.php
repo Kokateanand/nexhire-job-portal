@@ -1164,7 +1164,7 @@ trait AdminMaintenanceTrait {
             return;
         }
         $db = getDB();
-        $settings = $db->query("SELECT * FROM site_settings WHERE setting_group IN ('security', 'auth')")->fetchAll();
+        $settings = $db->query("SELECT setting_key, setting_value FROM site_settings WHERE setting_group IN ('security', 'auth')")->fetchAll();
         $grouped = [];
         foreach ($settings as $s) {
             $grouped[$s['setting_key']] = $s['setting_value'];
@@ -1196,7 +1196,7 @@ trait AdminMaintenanceTrait {
         ];
 
         // Fetch last 15 security-relevant activity logs
-        $logs = $db->query("SELECT * FROM activity_log WHERE action IN ('auth.login_failed', 'login_failed', 'admin_captcha_failed', 'bot_attempt_blocked', 'security_fix', 'settings_updated', 'security_settings_updated', 'admin_login_path_changed') ORDER BY id DESC LIMIT 15")->fetchAll();
+        $logs = $db->query("SELECT id, user_id, actor_email, action, description, ip_address, created_at FROM activity_log WHERE action IN ('auth.login_failed', 'login_failed', 'admin_captcha_failed', 'bot_attempt_blocked', 'security_fix', 'settings_updated', 'security_settings_updated', 'admin_login_path_changed') ORDER BY id DESC LIMIT 15")->fetchAll();
         
         $this->view('admin.security', [
             'pageTitle'   => 'Security Shield Panel', 

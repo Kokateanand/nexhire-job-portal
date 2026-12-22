@@ -428,7 +428,7 @@ class ReferralService {
         $referrals = $refStmt->fetchAll(PDO::FETCH_ASSOC);
 
         $txStmt = $db->prepare("
-            SELECT * FROM credit_transactions
+            SELECT id, user_id, type, amount, balance_after, reference_type, reference_id, description, created_by, created_at FROM credit_transactions
             WHERE user_id = ?
             ORDER BY id DESC LIMIT 50
         ");

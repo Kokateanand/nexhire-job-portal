@@ -75,7 +75,7 @@ class PaymentReconciliationService {
         }
 
         $lim = max(1, min(200, $limit));
-        $sql = "SELECT * FROM payments WHERE " . implode(' AND ', $where) . " ORDER BY created_at ASC LIMIT {$lim}";
+        $sql = "SELECT id, user_id, subscription_id, entity_type, entity_id, amount, currency, payment_method, gateway, gateway_order_id, transaction_id, invoice_number, metadata_json, status, needs_attention, attention_reason, reconciled_at, created_at, updated_at, coupon_code, discount_amount FROM payments WHERE " . implode(' AND ', $where) . " ORDER BY created_at ASC LIMIT {$lim}";
         $stmt = $db->prepare($sql);
         $stmt->execute($params);
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];

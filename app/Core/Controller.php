@@ -90,6 +90,9 @@ class Controller {
         // Load layout
         $layoutFile = VIEWS_PATH . '/layouts/' . $layout . '.php';
         if (file_exists($layoutFile)) {
+            if (($layout === 'dashboard' || $layout === 'auth') && !headers_sent()) {
+                header('X-Robots-Tag: noindex, nofollow');
+            }
             // Provide dashboard layout completeness data cleanly without view-level queries
             if ($layout === 'dashboard' && Session::isLoggedIn()) {
                 if (!isset($showCompletenessWarning) || !isset($completenessPct)) {
@@ -1026,6 +1029,7 @@ class Controller {
     protected function render403(string $message = 'Access Denied', array $context = []): void {
         if (!headers_sent()) {
             http_response_code(403);
+            header('X-Robots-Tag: noindex, nofollow');
         }
         $currentUri = $_SERVER['REQUEST_URI'] ?? '';
         $userRole = Session::get('user_role') ?? 'guest';
@@ -1110,6 +1114,7 @@ class Controller {
             header("X-RateLimit-Limit: {$limit}");
             header("X-RateLimit-Remaining: 0");
             header("X-RateLimit-Reset: {$reset}");
+            header('X-Robots-Tag: noindex, nofollow');
         }
 
         if ($this->isAjax() || (!empty($_SERVER['HTTP_ACCEPT']) && str_contains($_SERVER['HTTP_ACCEPT'], 'application/json')) || (isset($_SERVER['REQUEST_URI']) && (str_starts_with($_SERVER['REQUEST_URI'], '/api/') || str_contains($_SERVER['REQUEST_URI'], '/api/v1/')))) {
@@ -1146,6 +1151,7 @@ class Controller {
         $context = (isset($args[2]) && is_array($args[2])) ? $args[2] : [];
         if (!headers_sent()) {
             http_response_code(404);
+            header('X-Robots-Tag: noindex, nofollow');
         }
         $currentUri = $_SERVER['REQUEST_URI'] ?? '';
         

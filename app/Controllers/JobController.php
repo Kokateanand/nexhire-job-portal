@@ -108,7 +108,9 @@ class JobController extends Controller {
         }
 
         $siteName = function_exists('getSetting') ? getSetting('site_name', APP_NAME) : APP_NAME;
-        $this->view('jobs.search', [
+        $jobsReqPath = rtrim((string)(parse_url($_SERVER['REQUEST_URI'] ?? '/jobs', PHP_URL_PATH) ?: '/jobs'), '/');
+        $isJobsSearchAlias = ($jobsReqPath === '/jobs/search');
+        $viewPayload = [
             'pageTitle'              => 'Browse Jobs | ' . $siteName,
             'metaDescription'        => 'Explore active job vacancies, employment opportunities, and careers across top companies. Filter by role, location, salary, and experience on ' . $siteName . '.',
             'metaKeywords'           => 'find jobs, search job vacancies, latest jobs in India, software developer jobs, remote IT jobs, corporate careers, walk-in interviews',
@@ -126,7 +128,12 @@ class JobController extends Controller {
             'seekerContext'          => $seekerContext,
             'isPersonalizedFeed'     => $isPersonalizedFeed,
             'allJobsMode'            => $allJobsMode,
-        ]);
+        ];
+        if ($isJobsSearchAlias) {
+            $viewPayload['canonicalUrl'] = url('/jobs');
+            $viewPayload['metaRobots'] = 'noindex, follow';
+        }
+        $this->view('jobs.search', $viewPayload);
     }
     
     public function search(): void { $this->index(); }

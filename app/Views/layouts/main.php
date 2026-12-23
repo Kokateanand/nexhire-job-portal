@@ -146,6 +146,23 @@
     </style>
     
     <?php
+    // Detect active search / filter / sort query parameters before canonical and robots resolution
+    $filterQueryKeys = [
+        'sort', 'q', 'filter', 'search', 'keyword', 'order', 'by',
+        'salary_min', 'salary_max', 'salary', 'exp_level', 'experience_max', 'experience',
+        'work_type', 'work_mode', 'job_type', 'employment_type', 'category', 'category_id',
+        'location', 'state_id', 'state', 'district_id', 'district', 'city',
+        'education', 'all_jobs', 'is_urgent', 'is_walk_in', 'industry', 'letter',
+        'tag', 'level', 'tab', 'type', 'remote'
+    ];
+    $hasFilterParams = false;
+    foreach ($filterQueryKeys as $filterKey) {
+        if (isset($_GET[$filterKey]) && $_GET[$filterKey] !== '') {
+            $hasFilterParams = true;
+            break;
+        }
+    }
+
     $rawCanonical = $canonicalUrl ?? ($_SERVER['REQUEST_URI'] ?? '/');
     $parsedCanonical = parse_url($rawCanonical);
     $canonicalPath = $parsedCanonical['path'] ?? '/';
@@ -161,7 +178,7 @@
             unset($queryParams[$param]);
         }
         $allowedParams = [];
-        if (!empty($queryParams['page']) && is_numeric($queryParams['page']) && (int)$queryParams['page'] > 1) {
+        if (!$hasFilterParams && !empty($queryParams['page']) && is_numeric($queryParams['page']) && (int)$queryParams['page'] > 1) {
             $allowedParams['page'] = (int)$queryParams['page'];
         }
         if (!empty($allowedParams)) {
@@ -176,32 +193,9 @@
     ?>
     <!-- SEO Optimization -->
     <?php
-    $robotsDirective = (getSetting('seo_robots_index', '1') == '0' || getSetting('seo_robots_indexing', '') === 'noindex, nofollow') 
-        ? 'noindex, nofollow' 
+    $robotsDirective = (getSetting('seo_robots_index', '1') == '0' || getSetting('seo_robots_indexing', '') === 'noindex, nofollow')
+        ? 'noindex, nofollow'
         : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
-
-    // Disallow indexing on authenticated dashboards and private application paths
-    if (str_starts_with($currentRequestPath, '/admin') ||
-        str_starts_with($currentRequestPath, '/seeker') ||
-        str_starts_with($currentRequestPath, '/recruiter') ||
-        str_starts_with($currentRequestPath, '/user') ||
-        str_starts_with($currentRequestPath, '/checkout') ||
-        str_starts_with($currentRequestPath, '/payment') ||
-        in_array($currentRequestPath, ['/login', '/register', '/verify-otp', '/reset-password', '/forgot-password'], true)) {
-        $robotsDirective = 'noindex, nofollow';
-    }
-
-    // Disallow indexing on search / filter / sort query parameters (prevent parameter bloat & duplicate content)
-    $hasFilterParams = false;
-    foreach (['sort', 'q', 'filter', 'search', 'keyword', 'order', 'by', 'salary_min', 'salary_max', 'exp_level', 'work_type', 'job_type', 'category', 'location'] as $filterKey) {
-        if (!empty($_GET[$filterKey])) {
-            $hasFilterParams = true;
-            break;
-        }
-    }
-    if ($hasFilterParams) {
-        $robotsDirective = 'noindex, follow';
-    }
 
     $googleVerification = getSetting('seo_google_verification', '');
     $bingVerification = getSetting('seo_bing_verification', '');
@@ -210,14 +204,35 @@
     if (!empty($customShareImage)) {
         $shareImgUrl = getSettingMediaUrl($customShareImage);
     }
-    if (!empty($pageSeoMeta['canonical_url'])) {
+    if (!empty($pageSeoMeta['canonical_url']) && empty($canonicalUrl) && !$hasFilterParams) {
         $cleanCanonicalUrl = $pageSeoMeta['canonical_url'];
     }
     if (!empty($pageSeoMeta['meta_robots'])) {
         $robotsDirective = $pageSeoMeta['meta_robots'];
     }
-    if ((int) http_response_code() >= 400 || !empty($isErrorPage)) {
+    if (!empty($metaRobots)) {
+        $robotsDirective = (string)$metaRobots;
+    }
+    // Filtered / sorted parameter pages must never be indexed (prevent parameter bloat & duplicate content)
+    if ($hasFilterParams) {
+        $robotsDirective = 'noindex, follow';
+    }
+    // Disallow indexing on authenticated dashboards, auth screens, and private application paths
+    $isPrivateSeoPath = false;
+    foreach (['/admin', '/seeker', '/jobseeker', '/recruiter', '/user', '/checkout', '/payment', '/messages', '/notifications', '/interview', '/account', '/resume-builder'] as $privPrefix) {
+        if ($currentRequestPath === $privPrefix || str_starts_with($currentRequestPath, $privPrefix . '/')) {
+            $isPrivateSeoPath = true;
+            break;
+        }
+    }
+    if (!$isPrivateSeoPath && in_array($currentRequestPath, ['/login', '/login/otp', '/login/2fa', '/register', '/register/recruiter', '/admin-login', '/verify-account', '/verify-otp', '/reset-password', '/forgot-password'], true)) {
+        $isPrivateSeoPath = true;
+    }
+    if ($isPrivateSeoPath || (int) http_response_code() >= 400 || !empty($isErrorPage)) {
         $robotsDirective = 'noindex, nofollow';
+    }
+    if (!headers_sent() && str_starts_with($robotsDirective, 'noindex')) {
+        header('X-Robots-Tag: ' . $robotsDirective);
     }
 ?>
     <link rel="canonical" href="<?= e($cleanCanonicalUrl) ?>">

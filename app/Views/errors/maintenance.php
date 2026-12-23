@@ -1,8 +1,14 @@
+<?php
+if (!headers_sent()) {
+    header('X-Robots-Tag: noindex, nofollow');
+}
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="robots" content="noindex, nofollow">
     <title><?= function_exists('formatPageTitle') ? formatPageTitle('Scheduled Maintenance - Back Soon') : 'Scheduled Maintenance' ?></title>
     <?= function_exists('renderFaviconTags') ? renderFaviconTags() : '<link rel="icon" href="/favicon.ico">' ?>
     <link rel="preconnect" href="https://fonts.googleapis.com">

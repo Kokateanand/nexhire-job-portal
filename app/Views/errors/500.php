@@ -4,12 +4,16 @@ $isDbDown = ($errCode === 503);
 $errHeadingText = !empty($errorHeading) ? (string)$errorHeading : 'HTTP 500 • High-Availability Resilience';
 $errTitleText = !empty($errorTitle) ? (string)$errorTitle : 'Temporary Platform Hiccup';
 $errDescText = !empty($errorMessage) ? (string)$errorMessage : 'Our high-scale resilience system safely contained this event. Our engineers have been automatically notified. Please try returning to your dashboard or homepage.';
+if (!headers_sent()) {
+    header('X-Robots-Tag: noindex, nofollow');
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="robots" content="noindex, nofollow">
     <title><?= (!$isDbDown && function_exists('formatPageTitle')) ? formatPageTitle($errCode . ' - ' . $errTitleText) : htmlspecialchars($errCode . ' - ' . $errTitleText, ENT_QUOTES, 'UTF-8') ?></title>
     <?= (!$isDbDown && function_exists('renderFaviconTags')) ? renderFaviconTags() : '<link rel="icon" href="/favicon.ico">' ?>
     <link rel="preconnect" href="https://fonts.googleapis.com">

@@ -229,7 +229,23 @@
             return;
         }
 
-        selectEl.style.display = 'none';
+        // Visually hide native <select> without display:none so HTML5 required validation remains focusable
+        selectEl.classList.add('modern-select-hidden');
+        selectEl.style.display = '';
+        selectEl.style.position = 'absolute';
+        selectEl.style.left = '12px';
+        selectEl.style.top = '50%';
+        selectEl.style.opacity = '0';
+        selectEl.style.width = '1px';
+        selectEl.style.height = '1px';
+        selectEl.style.padding = '0';
+        selectEl.style.margin = '0';
+        selectEl.style.border = '0';
+        selectEl.style.overflow = 'hidden';
+        selectEl.style.pointerEvents = 'none';
+        selectEl.style.zIndex = '-1';
+        selectEl.tabIndex = -1;
+        selectEl.setAttribute('aria-hidden', 'true');
 
         wrapper = document.createElement('div');
         wrapper.className = 'searchable-select-wrapper';
@@ -439,7 +455,18 @@
         });
         observer.observe(selectEl, { attributes: true, attributeFilter: ['disabled'] });
 
+        selectEl.addEventListener('invalid', function () {
+            trigger.classList.add('is-invalid');
+            trigger.style.borderColor = '#e74c3c';
+            trigger.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            setTimeout(() => {
+                if (typeof trigger.focus === 'function') trigger.focus({ preventScroll: true });
+            }, 0);
+        });
+
         selectEl.addEventListener('change', function () {
+            trigger.classList.remove('is-invalid');
+            trigger.style.borderColor = '';
             labelSpan.textContent = selectEl.options[selectEl.selectedIndex]?.textContent || placeholder;
         });
     }
@@ -550,9 +577,20 @@
             });
         }
 
+        function syncManualSelectRequired(selectEl, isManual) {
+            if (!selectEl) return;
+            if (isManual) {
+                if (selectEl.required) selectEl.dataset.locWasRequired = '1';
+                selectEl.required = false;
+            } else if (selectEl.dataset.locWasRequired === '1') {
+                selectEl.required = true;
+            }
+        }
+
         // Mode controller functions
         function setVillageMode(isManual, canBack = true) {
             if (!villageGroup) return;
+            syncManualSelectRequired(villageEl, isManual);
             if (isManual) {
                 if (villageSelectWrap) villageSelectWrap.style.display = 'none';
                 if (villageManualWrap) villageManualWrap.style.display = 'block';
@@ -587,6 +625,7 @@
 
         function setTalukaMode(isManual, canBack = true) {
             if (!talukaGroup) return;
+            syncManualSelectRequired(talukaEl, isManual);
             if (isManual) {
                 if (talukaSelectWrap) talukaSelectWrap.style.display = 'none';
                 if (talukaManualWrap) talukaManualWrap.style.display = 'block';
@@ -610,6 +649,7 @@
 
         function setDistrictMode(isManual, canBack = true) {
             if (!districtGroup) return;
+            syncManualSelectRequired(districtEl, isManual);
             if (isManual) {
                 if (districtSelectWrap) districtSelectWrap.style.display = 'none';
                 if (districtManualWrap) districtManualWrap.style.display = 'block';
@@ -633,6 +673,7 @@
 
         function setStateMode(isManual) {
             if (!stateGroup) return;
+            syncManualSelectRequired(stateEl, isManual);
             if (isManual) {
                 if (stateSelectWrap) stateSelectWrap.style.display = 'none';
                 if (stateManualWrap) stateManualWrap.style.display = 'block';

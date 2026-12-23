@@ -1381,7 +1381,8 @@ main.dashboard-content {
     position: relative;
     width: 100%;
     aspect-ratio: 16 / 9;
-    max-height: 200px;
+    min-height: 215px;
+    max-height: 245px;
     background: #090814;
     border: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: 16px;
@@ -1404,6 +1405,7 @@ main.dashboard-content {
     align-items: center;
     justify-content: center;
     gap: 10px;
+    padding-bottom: 58px;
 }
 
 .prejoin-avatar-circle {

@@ -43,7 +43,8 @@
 .media-search-wrap { flex: 1; min-width: 280px; position: relative; }
 .media-search-ico { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--text-secondary); }
 .media-search-input { width: 100%; padding: 10px 16px 10px 42px; border-radius: 10px; background: var(--bg-secondary); border: 1px solid var(--border-color); color: var(--text-primary); font-size: 14px; outline: none; transition: border-color 0.3s; }
-.media-filter-select { padding: 8px 12px; border-radius: 8px; background: rgba(0,0,0,0.25); border: 1px solid var(--border-color); color: var(--text-primary); font-size: 13px; outline: none; }
+.media-filter-select { padding: 8px 12px; border-radius: 8px; background: var(--bg-secondary); border: 1px solid var(--border-color); color: var(--text-primary); font-size: 13px; outline: none; }
+.nh-shrink-0[data-csp-click="applyServerMediaFilters"] { flex-shrink: 0; min-width: max-content; }
 
 .media-btn-opt-disabled { padding: 8px 16px; border-radius: 8px; display: flex; align-items: center; gap: 8px; background: var(--bg-secondary); color: var(--text-muted); border: 1px solid var(--border-color); font-size: 13px; cursor: not-allowed; }
 .media-btn-opt-accent { padding: 8px 16px; border-radius: 8px; display: flex; align-items: center; gap: 8px; background: var(--accent); color: #000; border: none; cursor: pointer; font-weight: 700; font-size: 13px; }

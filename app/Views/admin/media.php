@@ -179,7 +179,7 @@ if (!isset($totalSizeBytes)) {
                     <option value="pdf" <?= ($filterCategory ?? 'all') === 'pdf' ? 'selected' : '' ?>>PDFs</option>
                     <option value="document" <?= ($filterCategory ?? 'all') === 'document' ? 'selected' : '' ?>>Other Docs</option>
                 </select>
-                <button type="button" data-csp-click="applyServerMediaFilters" class="btn btn-secondary btn-sm nh-br-8 nh-ws-nowrap">Apply</button>
+                <button type="button" data-csp-click="applyServerMediaFilters" class="btn btn-secondary btn-sm nh-br-8 nh-ws-nowrap nh-shrink-0">Apply</button>
             </div>
         </div>
     </div>

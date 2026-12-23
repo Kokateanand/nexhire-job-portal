@@ -5,6 +5,7 @@ html .nh-d-block[class] { display: block; }
 html .nh-d-iblock[class] { display: inline-block; }
 html .nh-d-inline[class] { display: inline; }
 html .nh-d-grid[class] { display: grid; }
+html .nh-d-none[class] { display: none; }
 html .nh-flex-col[class] { flex-direction: column; }
 html .nh-flex-row[class] { flex-direction: row; }
 html .nh-flex-wrap[class] { flex-wrap: wrap; }

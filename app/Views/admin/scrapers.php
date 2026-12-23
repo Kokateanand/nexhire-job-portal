@@ -11,7 +11,7 @@
     </div>
 </div>
 
-<div style="display:grid; grid-template-columns: 1fr 2fr; gap:24px; align-items:start;">
+<div class="scrapers-layout-grid">
     <!-- Left Column: Add Scraper Link -->
     <div class="nh-min-w-0">
         <div class="dashboard-card">

@@ -211,7 +211,8 @@ class CMSController extends Controller {
             'categories' => $categories,
             'faqs' => $faqs,
             'groupedFaqs' => $groupedFaqs,
-            'searchQuery' => $search
+            'searchQuery' => $search,
+            'extraCss' => ['pages-home.css', 'jobs-cards.css']
         ], 'main');
     }
 }

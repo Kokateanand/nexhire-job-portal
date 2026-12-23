@@ -122,7 +122,7 @@ class SecurityHeaders {
             . "font-src 'self' data:{$cdnOrigin} https://fonts.gstatic.com https://cdnjs.cloudflare.com{$devOrigins}; "
             . "img-src 'self'{$cdnOrigin} data: https: blob:{$devOrigins}; "
             . "media-src 'self'{$cdnOrigin} blob: data:{$devOrigins}; "
-            . "connect-src 'self' https://nominatim.openstreetmap.org https://www.google-analytics.com https://analytics.google.com https://www.google.com https://api.stripe.com https://api.razorpay.com https://challenges.cloudflare.com https://*.peerjs.com wss://*.peerjs.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://*.clarity.ms https://www.clarity.ms{$customOriginsStr}{$devOrigins}; "
+            . "connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com https://nominatim.openstreetmap.org https://www.google-analytics.com https://analytics.google.com https://www.google.com https://api.stripe.com https://api.razorpay.com https://challenges.cloudflare.com https://*.peerjs.com wss://*.peerjs.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://*.clarity.ms https://www.clarity.ms{$customOriginsStr}{$devOrigins}; "
             . "frame-src 'self' blob: data: https://challenges.cloudflare.com https://www.google.com https://maps.google.com https://checkout.razorpay.com https://api.razorpay.com https://js.stripe.com https://www.youtube.com https://www.youtube-nocookie.com; "
             . "frame-ancestors 'self'; "
             . "object-src 'none'; "

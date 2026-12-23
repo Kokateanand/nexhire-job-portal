@@ -94,7 +94,7 @@ if (!empty($job['salary_min']) || !empty($job['salary_max'])) {
         ?>
         <a href="https://wa.me/?text=<?= e($shareText) ?>" target="_blank" rel="noopener noreferrer" aria-label="Share this job on WhatsApp"><i class="fas fa-share-alt"></i></a>
         <?php $detSiteName = getSetting('site_name', APP_NAME); ?>
-        <a href="<?= url('/') ?>" class="install-app-btn" data-csp-click="promptInstallApp" data-csp-args='["__EVENT__"]' aria-label="Install <?= e($detSiteName) ?> App">Install app</a>
+        <a href="<?= url('/') ?>" class="install-app-btn" data-csp-click="promptInstallApp" data-csp-args='["__EVENT__"]' aria-label="Install app: <?= e($detSiteName) ?>">Install app</a>
     </div>
 </div>
 

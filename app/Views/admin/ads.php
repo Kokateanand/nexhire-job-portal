@@ -398,7 +398,7 @@ $curCode = function_exists('currencyCode') ? currencyCode() : 'INR';
 <!-- ========================================== -->
 <div id="tab-house" class="tab-pane nh-d-none">
     <div class="card nh-ads-pane-card">
-        <div class="nh-d-flex nh-jc-between nh-ai-center nh-mb-16">
+        <div class="nh-d-flex nh-jc-between nh-ai-center nh-mb-16 nh-flex-wrap nh-gap-12">
             <h3 class="nh-fs-16 nh-fw-700 nh-m-0">Platform House Ads &amp; Custom Scripts</h3>
             <button type="button" class="btn btn-primary btn-sm" data-csp-click="openAddModal">
                 <i class="fas fa-plus"></i> Add Advertisement
@@ -488,7 +488,7 @@ $curCode = function_exists('currencyCode') ? currencyCode() : 'INR';
         
         <!-- Placements Capacity Table -->
         <div class="card nh-ads-pane-card">
-            <div class="nh-d-flex nh-jc-between nh-ai-center nh-mb-16">
+            <div class="nh-d-flex nh-jc-between nh-ai-center nh-mb-16 nh-flex-wrap nh-gap-12">
                 <div>
                     <h3 class="nh-fs-16 nh-fw-700 nh-m-0">Placement Slot Capacity</h3>
                     <p class="nh-ads-pane-sub--sm">Manage advertising placements, dimensions, and capacity.</p>
@@ -1161,6 +1161,7 @@ $adminTaxLabel = rtrim(rtrim(number_format($adminTaxPct, 2), '0'), '.');
 <script nonce="<?= cspNonce() ?>">
 function showTab(tabId, btn) {
     document.querySelectorAll('.tab-pane').forEach(function(pane) {
+        pane.classList.add('nh-d-none');
         pane.style.display = 'none';
     });
     document.querySelectorAll('.tab-btn').forEach(function(b) {
@@ -1170,7 +1171,10 @@ function showTab(tabId, btn) {
     });
 
     const activePane = document.getElementById(tabId);
-    if (activePane) activePane.style.display = 'block';
+    if (activePane) {
+        activePane.classList.remove('nh-d-none');
+        activePane.style.display = 'block';
+    }
 
     btn.style.color = 'var(--primary)';
     btn.style.borderBottomColor = 'var(--primary)';

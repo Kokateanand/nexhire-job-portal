@@ -223,6 +223,77 @@ function webpAsset(string $path): string {
 }
 
 /**
+ * Resolve responsive AVIF/WebP srcset variants on disk for raster images.
+ *
+ * @param array<int, int> $widths
+ * @return array{avif_srcset: string, webp_srcset: string, fallback_url: string, preload_href: string, preload_srcset: string, preload_type: string}
+ */
+if (!function_exists('responsiveImageSources')) {
+function responsiveImageSources(string $path, array $widths = [540, 768]): array {
+    $trimmed = trim($path);
+    $fallbackUrl = webpAsset($trimmed);
+    $result = [
+        'avif_srcset'    => '',
+        'webp_srcset'    => '',
+        'fallback_url'   => $fallbackUrl,
+        'preload_href'   => $fallbackUrl,
+        'preload_srcset' => '',
+        'preload_type'   => str_contains($fallbackUrl, '.webp') ? 'image/webp' : '',
+    ];
+    if ($trimmed === '' || str_starts_with($trimmed, 'http://') || str_starts_with($trimmed, 'https://') || str_starts_with($trimmed, 'data:')) {
+        return $result;
+    }
+
+    $cleanPath = ltrim($trimmed, '/');
+    $baseNoExt = preg_replace('/\.(webp|avif|png|jpe?g)$/i', '', $cleanPath);
+    $pubDir = defined('PUBLIC_PATH') ? rtrim(PUBLIC_PATH, '/\\') : (defined('ROOT_PATH') ? ROOT_PATH . '/public' : '');
+    if ($baseNoExt === null || $baseNoExt === '' || $pubDir === '') {
+        return $result;
+    }
+
+    $avifParts = [];
+    $webpParts = [];
+    sort($widths);
+    foreach ($widths as $w) {
+        $wInt = (int)$w;
+        if ($wInt <= 0) {
+            continue;
+        }
+        $aRel = "{$baseNoExt}-{$wInt}.avif";
+        if (is_file($pubDir . '/' . $aRel)) {
+            $avifParts[] = asset($aRel) . " {$wInt}w";
+        }
+        $wRel = "{$baseNoExt}-{$wInt}.webp";
+        if (is_file($pubDir . '/' . $wRel)) {
+            $webpParts[] = asset($wRel) . " {$wInt}w";
+        }
+    }
+
+    if (is_file($pubDir . '/' . $baseNoExt . '.avif')) {
+        $avifParts[] = asset($baseNoExt . '.avif') . ' 1024w';
+    }
+    if (is_file($pubDir . '/' . $baseNoExt . '.webp')) {
+        $webpParts[] = asset($baseNoExt . '.webp') . ' 1024w';
+        $result['fallback_url'] = asset($baseNoExt . '.webp');
+    }
+
+    $result['avif_srcset'] = implode(', ', $avifParts);
+    $result['webp_srcset'] = implode(', ', $webpParts);
+    if ($result['avif_srcset'] !== '') {
+        $firstAvifRel = is_file($pubDir . '/' . $baseNoExt . '-768.avif') ? ($baseNoExt . '-768.avif') : ($baseNoExt . '.avif');
+        $result['preload_href'] = asset($firstAvifRel);
+        $result['preload_srcset'] = $result['avif_srcset'];
+        $result['preload_type'] = 'image/avif';
+    } elseif ($result['webp_srcset'] !== '') {
+        $result['preload_srcset'] = $result['webp_srcset'];
+        $result['preload_type'] = 'image/webp';
+    }
+
+    return $result;
+}
+}
+
+/**
  * Generate a CSRF token field
  */
 if (!function_exists('csrf_field')) {

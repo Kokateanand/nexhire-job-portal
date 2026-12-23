@@ -22,22 +22,25 @@ class PageController extends Controller {
             'seekers'   => $livePortal['total_seekers'],
         ];
         
-        // Compute hero image URL for LCP preload (prefer optimized WebP when available)
+        // Compute hero image URL & responsive srcset for LCP preload (prefer AVIF/WebP when available)
         $heroSectionVisible = !function_exists('isHomepageSectionEnabled') || isHomepageSectionEnabled('hero');
         $heroImageUrl = null;
+        $heroPreloadSrcset = '';
+        $heroPreloadType = '';
+        $heroPreloadSizes = '(max-width: 768px) 1px, 400px';
         if ($heroSectionVisible) {
-            $heroImageSetting = getSetting('homepage_hero_image', 'images/hero_premium.webp');
+            $heroImageSetting = getSetting('hero_image') ?: getSetting('homepage_hero_image', 'images/hero_premium.webp');
             $resolvedHeroPath = (str_starts_with($heroImageSetting, 'images/') && file_exists(PUBLIC_PATH . '/' . $heroImageSetting))
                 ? $heroImageSetting
-                : 'uploads/' . ltrim($heroImageSetting, '/');
-            $heroWebpCandidate = preg_replace('/\.(png|jpe?g)$/i', '.webp', $resolvedHeroPath);
-            if ($heroWebpCandidate !== $resolvedHeroPath && file_exists(PUBLIC_PATH . '/' . $heroWebpCandidate)) {
-                $heroImageUrl = asset($heroWebpCandidate);
-            } elseif (file_exists(PUBLIC_PATH . '/' . $resolvedHeroPath)) {
-                $heroImageUrl = asset($resolvedHeroPath);
-            } else {
-                $heroImageUrl = asset('images/hero_premium.webp');
-            }
+                : (file_exists(PUBLIC_PATH . '/uploads/' . ltrim($heroImageSetting, '/'))
+                    ? ('uploads/' . ltrim($heroImageSetting, '/'))
+                    : 'images/hero_premium.webp');
+            $heroSources = function_exists('responsiveImageSources')
+                ? responsiveImageSources($resolvedHeroPath, [540, 768])
+                : ['preload_href' => webpAsset($resolvedHeroPath), 'preload_srcset' => '', 'preload_type' => 'image/webp'];
+            $heroImageUrl = $heroSources['preload_href'];
+            $heroPreloadSrcset = $heroSources['preload_srcset'];
+            $heroPreloadType = $heroSources['preload_type'];
         }
         
         $homepageFeaturedAds = [];
@@ -80,6 +83,9 @@ class PageController extends Controller {
             'faqs'                 => $faqs,
             'extraCss'             => ['pages-home.css', 'jobs-cards.css'],
             'preloadHeroImage'     => $heroImageUrl,
+            'preloadHeroSrcset'    => $heroPreloadSrcset,
+            'preloadHeroType'      => $heroPreloadType,
+            'preloadHeroSizes'     => $heroPreloadSizes,
         ];
         
         $this->view('pages.home', $data);

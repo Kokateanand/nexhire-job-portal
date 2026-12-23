@@ -94,30 +94,24 @@ foreach ($orderedHomeSections as $homeSectionKey):
                         <div class="mockup-glass-card">
                             <?php 
                             $rawHero = getSetting('hero_image') ?: getSetting('homepage_hero_image') ?: 'images/hero_premium.webp';
-                            if (str_starts_with($rawHero, 'images/') && file_exists(PUBLIC_PATH . '/' . $rawHero)) {
-                                $heroImageUrl = asset($rawHero);
-                                $heroWebpPath = preg_replace('/\.(png|jpg|jpeg)$/i', '.webp', $rawHero);
-                                $heroWebpExists = ($heroWebpPath !== $rawHero) && file_exists(PUBLIC_PATH . '/' . $heroWebpPath);
-                            } elseif (file_exists(PUBLIC_PATH . '/uploads/' . $rawHero)) {
-                                $heroImageUrl = asset('uploads/' . $rawHero);
-                                $heroWebpPath = preg_replace('/\.(png|jpg|jpeg)$/i', '.webp', 'uploads/' . $rawHero);
-                                $heroWebpExists = file_exists(PUBLIC_PATH . '/' . $heroWebpPath);
-                            } elseif (file_exists(PUBLIC_PATH . '/images/hero_premium.webp')) {
-                                $heroImageUrl = asset('images/hero_premium.webp');
-                                $heroWebpPath = '';
-                                $heroWebpExists = false;
-                            } else {
-                                $heroImageUrl = asset('images/hero_hiring_banner.webp');
-                                $heroWebpPath = '';
-                                $heroWebpExists = false;
-                            }
+                            $resolvedHeroRel = (str_starts_with($rawHero, 'images/') && file_exists(PUBLIC_PATH . '/' . $rawHero))
+                                ? $rawHero
+                                : (file_exists(PUBLIC_PATH . '/uploads/' . ltrim($rawHero, '/'))
+                                    ? ('uploads/' . ltrim($rawHero, '/'))
+                                    : (file_exists(PUBLIC_PATH . '/images/hero_premium.webp') ? 'images/hero_premium.webp' : 'images/hero_hiring_banner.webp'));
+                            $heroMedia = function_exists('responsiveImageSources')
+                                ? responsiveImageSources($resolvedHeroRel, [540, 768])
+                                : ['avif_srcset' => '', 'webp_srcset' => '', 'fallback_url' => webpAsset($resolvedHeroRel)];
                             ?>
                             <picture>
                                 <source media="(max-width: 768px)" srcset="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
-                                <?php if ($heroWebpExists && !empty($heroWebpPath)): ?>
-                                <source srcset="<?= e(asset($heroWebpPath)) ?>" type="image/webp">
+                                <?php if (!empty($heroMedia['avif_srcset'])): ?>
+                                <source srcset="<?= e($heroMedia['avif_srcset']) ?>" sizes="(max-width: 768px) 1px, 400px" type="image/avif">
                                 <?php endif; ?>
-                                <img loading="eager" decoding="async" src="<?= e(($heroWebpExists && !empty($heroWebpPath)) ? asset($heroWebpPath) : $heroImageUrl) ?>" alt="<?= e(getSetting('site_name', APP_NAME)) ?> Platform Dashboard Preview" width="1024" height="1024" fetchpriority="high" class="hero-preview-img">
+                                <?php if (!empty($heroMedia['webp_srcset'])): ?>
+                                <source srcset="<?= e($heroMedia['webp_srcset']) ?>" sizes="(max-width: 768px) 1px, 400px" type="image/webp">
+                                <?php endif; ?>
+                                <img loading="eager" decoding="async" src="<?= e($heroMedia['fallback_url']) ?>" alt="<?= e(getSetting('site_name', APP_NAME)) ?> Platform Dashboard Preview" width="1024" height="1024" fetchpriority="high" class="hero-preview-img">
                             </picture>
                             <div class="mockup-sheen"></div>
                         </div>
@@ -233,19 +227,26 @@ foreach ($orderedHomeSections as $homeSectionKey):
             <!-- Right Side: Graphic/Illustration -->
             <?php
             $hiringBannerPath = trim((string)getSetting('hiring_banner_image', ''));
-            $hiringBannerSrc = ($hiringBannerPath !== '' && $hiringBannerPath !== 'images/hero_hiring_banner.webp')
-                ? getSettingMediaUrl($hiringBannerPath)
-                : asset('images/hero_hiring_banner.webp');
+            $isDefaultBanner = ($hiringBannerPath === '' || $hiringBannerPath === 'images/hero_hiring_banner.webp');
+            $bannerMedia = $isDefaultBanner && function_exists('responsiveImageSources')
+                ? responsiveImageSources('images/hero_hiring_banner.webp', [540, 768])
+                : ['avif_srcset' => '', 'webp_srcset' => '', 'fallback_url' => ($isDefaultBanner ? asset('images/hero_hiring_banner.webp') : getSettingMediaUrl($hiringBannerPath))];
             $hiringBannerAlt = siteBrandName() . ' Hiring Hub';
+            $bannerSizes = '(max-width: 768px) calc(100vw - 32px), 540px';
             ?>
             <div class="hiring-right-col nh-flex-min-260">
                 <picture>
-                    <?php if (str_ends_with(strtolower($hiringBannerSrc), '.webp')): ?>
-                    <source srcset="<?= e($hiringBannerSrc) ?>" type="image/webp">
+                    <?php if (!empty($bannerMedia['avif_srcset'])): ?>
+                    <source srcset="<?= e($bannerMedia['avif_srcset']) ?>" sizes="<?= e($bannerSizes) ?>" type="image/avif">
+                    <?php endif; ?>
+                    <?php if (!empty($bannerMedia['webp_srcset'])): ?>
+                    <source srcset="<?= e($bannerMedia['webp_srcset']) ?>" sizes="<?= e($bannerSizes) ?>" type="image/webp">
+                    <?php elseif (str_ends_with(strtolower($bannerMedia['fallback_url']), '.webp')): ?>
+                    <source srcset="<?= e($bannerMedia['fallback_url']) ?>" type="image/webp">
                     <?php endif; ?>
                     <img loading="lazy" decoding="async" 
                         class="hiring-banner-img"
-                        src="<?= e($hiringBannerSrc) ?>" 
+                        src="<?= e($bannerMedia['fallback_url']) ?>" 
                         alt="<?= e($hiringBannerAlt) ?>" 
                         width="540" height="540"
                     >

@@ -110,15 +110,17 @@ Options -Indexes -ExecCGI
 </FilesMatch>
 
 # Enable Brotli (mod_brotli) & Gzip (mod_deflate) Compression
-<IfModule mod_brotli.c>
-    AddOutputFilterByType BROTLI_COMPRESS text/html text/plain text/xml text/css application/javascript text/javascript application/x-javascript application/json application/manifest+json application/xml image/svg+xml font/ttf font/otf font/woff font/woff2
-</IfModule>
-<IfModule mod_deflate.c>
-    AddOutputFilterByType DEFLATE text/html text/plain text/xml text/css application/javascript text/javascript application/x-javascript application/json application/manifest+json application/xml image/svg+xml font/ttf font/otf font/woff font/woff2
+<IfModule mod_filter.c>
+    <IfModule mod_brotli.c>
+        AddOutputFilterByType BROTLI_COMPRESS text/html text/plain text/xml text/css application/javascript text/javascript application/x-javascript application/json application/manifest+json application/xml image/svg+xml font/ttf font/otf font/woff font/woff2
+    </IfModule>
+    <IfModule mod_deflate.c>
+        AddOutputFilterByType DEFLATE text/html text/plain text/xml text/css application/javascript text/javascript application/x-javascript application/json application/manifest+json application/xml image/svg+xml font/ttf font/otf font/woff font/woff2
+    </IfModule>
 </IfModule>
 
 # Static Asset Edge & Browser Caching Headers (1 Year Immutable)
-<FilesMatch "\.(ico|jpg|jpeg|png|gif|webp|svg|js|css)$">
+<FilesMatch "\.(ico|jpg|jpeg|png|gif|webp|avif|svg|js|css)$">
     <IfModule mod_headers.c>
         Header set Cache-Control "public, max-age=31536000, s-maxage=31536000, immutable"
     </IfModule>
@@ -138,6 +140,7 @@ Options -Indexes -ExecCGI
     ExpiresByType image/jpeg "access plus 1 year"
     ExpiresByType image/png "access plus 1 year"
     ExpiresByType image/webp "access plus 1 year"
+    ExpiresByType image/avif "access plus 1 year"
     ExpiresByType image/svg+xml "access plus 1 year"
     ExpiresByType image/x-icon "access plus 1 year"
     ExpiresByType image/gif "access plus 1 year"

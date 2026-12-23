@@ -498,7 +498,13 @@
     
     <?php if (!empty($preloadHeroImage)): ?>
     <!-- Preload desktop LCP hero image without contending against mobile 4G critical CSS -->
-    <link rel="preload" as="image" href="<?= e($preloadHeroImage) ?>"<?= str_contains($preloadHeroImage, '.webp') ? ' type="image/webp"' : '' ?> media="(min-width: 769px)" fetchpriority="high">
+    <?php
+        $preloadTypeAttr = !empty($preloadHeroType) ? ' type="' . e($preloadHeroType) . '"' : (str_contains($preloadHeroImage, '.webp') ? ' type="image/webp"' : '');
+        $preloadSrcsetAttr = !empty($preloadHeroSrcset)
+            ? ' imagesrcset="' . e($preloadHeroSrcset) . '" imagesizes="' . e($preloadHeroSizes ?? '(max-width: 768px) 1px, 400px') . '"'
+            : '';
+    ?>
+    <link rel="preload" as="image" href="<?= e($preloadHeroImage) ?>"<?= $preloadTypeAttr ?><?= $preloadSrcsetAttr ?> media="(min-width: 769px)" fetchpriority="high">
     <?php endif; ?>
     
     <?php 

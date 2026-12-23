@@ -957,7 +957,8 @@ class PageController extends Controller {
         require_once APP_PATH . '/Core/SeoService.php';
 
         $resolvedType = $type !== '' ? $type : \SeoService::getSitemapMode();
-        $cacheKey = 'public_sitemap_' . $resolvedType . '_xml';
+        $originTag = substr(md5(rtrim(url('/'), '/')), 0, 12);
+        $cacheKey = 'public_sitemap_' . $resolvedType . '_' . $originTag . '_xml';
         $xml = Cache::remember($cacheKey, 1800, function() use ($resolvedType) {
             return match($resolvedType) {
                 'jobs'        => \SeoService::generateJobsSitemap(),
@@ -1420,7 +1421,7 @@ class PageController extends Controller {
         if ($customRobots !== '') {
             $liveBase = rtrim(url('/'), '/');
             $normalizedRobots = preg_replace_callback(
-                '/^((?:Sitemap:|#\s*LLM Knowledge Index:)\s*)https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?(.*)$/im',
+                '/^((?:Sitemap:|#\s*LLM Knowledge Index:)\s*)https?:\/\/(?:localhost|127\.0\.0\.1|yourdomain\.com|www\.yourdomain\.com|example\.com|www\.example\.com|job\.ansoftio\.com)(?::\d+)?(.*)$/im',
                 static fn($m) => $m[1] . $liveBase . $m[2],
                 $customRobots
             ) ?? $customRobots;

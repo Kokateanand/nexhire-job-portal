@@ -453,9 +453,6 @@ class SeoService {
                         ['path' => '/tools/mock-interview', 'freq' => 'weekly', 'priority' => '0.8'],
                     ];
                 }
-                if (!function_exists('isModuleEnabled') || isModuleEnabled('module_resume_builder_enabled')) {
-                    $toolPages[] = ['path' => '/resume-builder', 'freq' => 'weekly', 'priority' => '0.8'];
-                }
                 foreach ($toolPages as $tp) {
                     $addEntry(url($tp['path']), $today, $tp['freq'], $tp['priority']);
                 }

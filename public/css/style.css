@@ -3378,8 +3378,8 @@ html {
 .pub-search-submit { height: 50px; padding: 0 28px; border-radius: 14px; font-weight: 700; font-size: 15px; display: inline-flex; align-items: center; gap: 8px; }
 .pub-search-tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 24px; scrollbar-width: thin; }
 .pub-search-tab {
-    padding: 8px 16px; border-radius: 30px; font-size: 14px; font-weight: 600;
-    text-decoration: none; white-space: nowrap; transition: all 0.2s;
+    flex-shrink: 0; min-height: 44px; padding: 8px 16px; border-radius: 30px; font-size: 14px; font-weight: 600;
+    text-decoration: none; white-space: nowrap; transition: background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s;
     display: inline-flex; align-items: center; gap: 6px;
     background: var(--bg-card, #ffffff); color: var(--text-secondary); border: 1px solid var(--border-color);
 }

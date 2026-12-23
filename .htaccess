@@ -129,3 +129,8 @@ Options -Indexes
     ExpiresByType text/javascript "access plus 1 year"
     ExpiresByType application/manifest+json "access plus 1 day"
 </IfModule>
+
+<IfModule mod_mime.c>
+    AddType image/avif .avif
+    AddType image/webp .webp
+</IfModule>

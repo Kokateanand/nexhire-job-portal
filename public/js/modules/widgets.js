@@ -324,7 +324,9 @@
             window.requestAnimationFrame(update);
         }, { passive: true });
 
-        update();
+        if ((window.scrollY || document.documentElement.scrollTop || 0) > 10) {
+            window.requestAnimationFrame(update);
+        }
     }
 
     /**

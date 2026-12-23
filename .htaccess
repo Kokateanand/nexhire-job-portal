@@ -4,7 +4,11 @@ Options -Indexes
 <IfModule mod_rewrite.c>
     RewriteEngine On
     
-    # Security: Force HTTPS (301 Permanent Redirect) for all non-local hosts
+    # SEO & Security: Force Canonical HTTPS + non-www in a single 301 hop (exempt localhost/127.0.0.1)
+    RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
+    RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:[0-9]+)?$ [NC]
+    RewriteRule ^(.*)$ https://%1/$1 [R=301,L]
+
     RewriteCond %{HTTPS} off
     RewriteCond %{HTTP:X-Forwarded-Proto} !https
     RewriteCond %{HTTP:X-Forwarded-SSL} !on [NC]

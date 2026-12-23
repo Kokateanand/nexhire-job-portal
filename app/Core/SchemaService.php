@@ -119,7 +119,15 @@ class SchemaService {
         $title = $job['title'] ?? 'Job Opening';
         $desc = self::stripHtmlSafely($job['description'] ?? '');
         $datePosted = !empty($job['created_at']) ? date('c', strtotime($job['created_at'])) : date('c');
-        $validThrough = !empty($job['deadline']) ? date('c', strtotime($job['deadline'])) : date('c', strtotime('+60 days'));
+        $rawDeadline = trim((string)($job['deadline'] ?? ''));
+        if ($rawDeadline !== '') {
+            if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $rawDeadline)) {
+                $rawDeadline .= ' 23:59:59';
+            }
+            $validThrough = date('c', strtotime($rawDeadline));
+        } else {
+            $validThrough = date('c', strtotime('+60 days'));
+        }
         
         $companyName = $job['company_name'] ?? getSetting('site_name', APP_NAME);
         $location = $job['city'] ?? ($job['location_text'] ?? ($job['location'] ?? 'India'));
@@ -340,7 +348,7 @@ class SchemaService {
             return '';
         }
         $noExec = preg_replace('/<(script|style)\b[^>]*>.*?<\/\1>/is', ' ', $raw);
-        $plain = strip_tags((string)$noExec);
+        $plain = html_entity_decode(strip_tags((string)$noExec), ENT_QUOTES | ENT_HTML5, 'UTF-8');
         return trim((string)preg_replace('/\s+/', ' ', $plain));
     }
 

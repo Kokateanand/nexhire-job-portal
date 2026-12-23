@@ -34,16 +34,25 @@ if (php_sapi_name() === 'cli-server' && is_string($reqPath)) {
     }
 }
 
-// Early HTTPS check & security interceptors (zero heavy bootstrap until allowed)
+// Early HTTPS & canonical non-www 301 redirect check (single hop, exempt localhost/127.0.0.1)
 require_once __DIR__ . '/../app/Core/SecurityHeaders.php';
 $hostHeader = $_SERVER['HTTP_HOST'] ?? '';
 $isLocalRequest = empty($hostHeader) || str_starts_with($hostHeader, 'localhost') || str_starts_with($hostHeader, '127.0.0.1');
-if (!$isLocalRequest && php_sapi_name() !== 'cli' && !\App\Core\SecurityHeaders::isHttps()) {
-    if (!headers_sent()) {
-        header('Location: https://' . $hostHeader . ($_SERVER['REQUEST_URI'] ?? '/'), true, 301);
-        header('Strict-Transport-Security: max-age=31536000; includeSubDomains; preload');
+if (!$isLocalRequest && php_sapi_name() !== 'cli') {
+    $isHttpsReq = \App\Core\SecurityHeaders::isHttps();
+    $targetHost = $hostHeader;
+    $needsRedirect = !$isHttpsReq;
+    if (stripos($hostHeader, 'www.') === 0) {
+        $targetHost = substr($hostHeader, 4);
+        $needsRedirect = true;
     }
-    exit;
+    if ($needsRedirect) {
+        if (!headers_sent()) {
+            header('Location: https://' . $targetHost . ($_SERVER['REQUEST_URI'] ?? '/'), true, 301);
+            header('Strict-Transport-Security: max-age=31536000; includeSubDomains; preload');
+        }
+        exit;
+    }
 }
 
 // Security: Block direct requests to sensitive files, dotfiles, dumps, backups, source maps, and configs (CWE-200 / CWE-540)

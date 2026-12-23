@@ -4,75 +4,9 @@ $seekerProfile = $seekerProfile ?? null;
 $seekerUser = $seekerUser ?? null;
 $seekerSkills = $seekerSkills ?? [];
 
-// Real approved company review stats (no synthetic/simulated ratings)
+// Real approved company review stats (no synthetic/simulated ratings); active JobPosting JSON-LD is rendered in main layout via SchemaService
 $compReviews = (int)($job['company_reviews_count'] ?? 0);
 $compRating = ($compReviews > 0 && isset($job['company_rating'])) ? number_format((float)$job['company_rating'], 1) : null;
-
-// Build Google JobPosting JSON-LD Schema
-$employmentTypeMap = [
-    'full_time' => 'FULL_TIME',
-    'part_time' => 'PART_TIME',
-    'contract'  => 'CONTRACT',
-    'internship'=> 'INTERN',
-    'remote'    => 'FULL_TIME',
-    'freelance' => 'CONTRACT',
-];
-$schemaEmploymentType = $employmentTypeMap[$job['job_type'] ?? $job['work_type'] ?? 'full_time'] ?? 'FULL_TIME';
-
-$datePosted = !empty($job['created_at']) ? date('c', strtotime($job['created_at'])) : date('c');
-$validThrough = !empty($job['deadline']) ? date('c', strtotime($job['deadline'])) : date('c', strtotime('+60 days', strtotime($datePosted)));
-
-$isRemote = (($job['work_mode'] ?? '') === 'remote') || (!empty($job['is_remote'])) || (($job['job_type'] ?? '') === 'remote');
-$logoUrl = !empty($job['company_logo']) ? (str_starts_with($job['company_logo'], 'http') ? $job['company_logo'] : asset($job['company_logo'])) : asset('images/og-share.webp');
-
-$jobPostingSchema = [
-    '@context' => 'https://schema.org',
-    '@type' => 'JobPosting',
-    'title' => $job['title'] ?? 'Job Opening',
-    'description' => cleanSnippet($job['description'] ?? '', 300),
-    'datePosted' => $datePosted,
-    'validThrough' => $validThrough,
-    'employmentType' => $schemaEmploymentType,
-    'hiringOrganization' => [
-        '@type' => 'Organization',
-        'name' => $job['company_name'] ?? 'Company',
-        'sameAs' => !empty($job['company_website']) ? $job['company_website'] : (defined('BASE_URL') ? BASE_URL : ''),
-        'logo' => $logoUrl,
-    ],
-    'jobLocation' => [
-        '@type' => 'Place',
-        'address' => [
-            '@type' => 'PostalAddress',
-            'addressLocality' => $job['city'] ?? $job['location_text'] ?? 'India',
-            'addressRegion' => $job['state'] ?? 'India',
-            'addressCountry' => 'IN',
-        ],
-    ],
-];
-
-if ($isRemote) {
-    $jobPostingSchema['jobLocationType'] = 'TELECOMMUTE';
-    $jobPostingSchema['applicantLocationRequirements'] = [
-        '@type' => 'Country',
-        'name' => 'IN',
-    ];
-}
-
-if (!empty($job['salary_min']) || !empty($job['salary_max'])) {
-    $salaryPeriod = strtolower($job['salary_period'] ?? $job['salary_type'] ?? 'month');
-    $unitText = str_contains($salaryPeriod, 'year') || str_contains($salaryPeriod, 'ann') ? 'YEAR' : (str_contains($salaryPeriod, 'hour') ? 'HOUR' : 'MONTH');
-    
-    $jobPostingSchema['baseSalary'] = [
-        '@type' => 'MonetaryAmount',
-        'currency' => (function_exists('currencyCode') ? currencyCode() : 'INR'),
-        'value' => [
-            '@type' => 'QuantitativeValue',
-            'minValue' => (float)($job['salary_min'] ?? $job['salary_max']),
-            'maxValue' => (float)($job['salary_max'] ?? $job['salary_min']),
-            'unitText' => $unitText,
-        ],
-    ];
-}
 ?>
 
 <!-- Mobile Top Navigation Bar -->

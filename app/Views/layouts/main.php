@@ -378,38 +378,23 @@
     <meta name="twitter:image:alt" content="<?= e($ogTitle) ?>">
     
     <!-- BreadcrumbList Structured Data (SEO) -->
-    <script type="application/ld+json">
-    {
-        "@context": "https://schema.org",
-        "@type": "BreadcrumbList",
-        "itemListElement": [
-            {
-                "@type": "ListItem",
-                "position": 1,
-                "name": "Home",
-                "item": "<?= e(BASE_URL) ?>"
-            }<?php
-            $requestPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?? '/';
-            $segments = array_filter(explode('/', trim($requestPath, '/')));
-            $pos = 2;
-            $breadcrumbPath = BASE_URL;
-            foreach ($segments as $seg):
-                $breadcrumbPath .= '/' . $seg;
-                $label = ucwords(str_replace(['-', '_'], ' ', $seg));
-            ?>,
-            {
-                "@type": "ListItem",
-                "position": <?= (int)($pos++) ?>,
-                "name": "<?= e($label) ?>",
-                "item": "<?= e($breadcrumbPath) ?>"
-            }<?php endforeach; ?>
-        ]
+    <?php
+    require_once APP_PATH . '/Core/SchemaService.php';
+    $breadcrumbItems = [['name' => 'Home', 'url' => url('/')]];
+    $breadcrumbSegs = array_filter(explode('/', trim((string)(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/'), '/')));
+    $breadcrumbAccum = '';
+    foreach ($breadcrumbSegs as $seg) {
+        $breadcrumbAccum .= '/' . $seg;
+        $breadcrumbItems[] = [
+            'name' => ucwords(str_replace(['-', '_'], ' ', $seg)),
+            'url'  => url($breadcrumbAccum),
+        ];
     }
-    </script>
+    echo SchemaService::renderHtml(SchemaService::getBreadcrumbSchema($breadcrumbItems));
+    ?>
 
     <!-- Schema.org Dynamic JSON-LD Structured Data -->
     <?php
-    require_once APP_PATH . '/Core/SchemaService.php';
     // WebSite and Organization on ALL public pages
     if (SchemaService::isEnabled('website')) {
         echo SchemaService::renderHtml(SchemaService::getWebSiteSchema());

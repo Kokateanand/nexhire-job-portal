@@ -4,17 +4,16 @@ Options -Indexes -ExecCGI
 <IfModule mod_rewrite.c>
     RewriteEngine On
     
-    # Security: Force HTTPS (301 Permanent Redirect) for all non-local hosts
+    # SEO & Security: Force Canonical HTTPS + non-www in a single 301 hop (exempt localhost/127.0.0.1)
+    RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
+    RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:[0-9]+)?$ [NC]
+    RewriteRule ^(.*)$ https://%1/$1 [R=301,L]
+
     RewriteCond %{HTTPS} off
     RewriteCond %{HTTP:X-Forwarded-Proto} !https
     RewriteCond %{HTTP:X-Forwarded-SSL} !on [NC]
     RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:[0-9]+)?$ [NC]
     RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
-
-    # SEO: Force Canonical non-www (301 Permanent Redirect)
-    RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
-    RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:[0-9]+)?$ [NC]
-    RewriteRule ^(.*)$ https://%1/$1 [R=301,L]
     
     # Security: Block all source map requests with HTTP 403 Forbidden
     RewriteRule \.(map|map\..*)$ - [F,L]

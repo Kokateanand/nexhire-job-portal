@@ -520,7 +520,7 @@
                             <i class="fas fa-map-marked-alt nh-c-primary nh-mr-6"></i>System Feature Directory
                         </h4>
                         <div class="maint-search-wrap">
-                            <input type="text" data-csp-keyup="filterFeatures" data-csp-arg0-type="value" placeholder="Search features..." class="maint-search-input">
+                            <input type="text" id="maintFeatureSearchInput" aria-label="Search features" data-csp-keyup="filterFeatures" data-csp-arg0-type="value" placeholder="Search features..." class="maint-search-input">
                             <i class="fas fa-search maint-search-icon"></i>
                         </div>
                     </div>

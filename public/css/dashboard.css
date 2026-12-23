@@ -1488,9 +1488,15 @@ img[loading="lazy"] {
 /* Source: app/Views/recruiter/plans.php */
 .checkout-modal {
     display: none;
+    padding: 16px;
 }
 .checkout-modal.active {
     display: flex !important;
+}
+.checkout-modal-container {
+    max-width: calc(100vw - 32px);
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
 }
 
 /* ============================================
@@ -1895,7 +1901,7 @@ img[loading="lazy"] {
 @media (max-width: 960px) {
     .nh-ads-inv-grid { grid-template-columns: 1fr; }
 }
-.form-control.nh-ads-max-input { width: 60px; padding: 4px 6px; border-radius: 6px; font-size: 13px; }
+.form-control.nh-ads-max-input { width: 68px; min-width: 68px; min-height: 44px; flex-shrink: 0; padding: 4px 6px; border-radius: 6px; font-size: 13px; }
 .nh-ads-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
 .nh-ads-grid-2--lg { gap: 12px; margin-bottom: 14px; }
 .nh-ads-blackout-row {
@@ -1919,7 +1925,7 @@ img[loading="lazy"] {
 }
 .modal-wrapper.nh-ads-modal-backdrop--preview { background: rgba(0, 0, 0, 0.65); padding: 16px; }
 .modal-wrapper.nh-ads-modal-backdrop--history { background: rgba(0, 0, 0, 0.6); padding: 16px; }
-.modal-content.nh-ads-modal-card { padding: 28px; border-radius: 18px; position: relative; background: var(--bg-card); }
+.modal-content.nh-ads-modal-card { padding: 28px; border-radius: 18px; position: relative; background: var(--bg-card); max-height: calc(100dvh - 32px); overflow-y: auto; }
 .modal-close-btn.nh-ads-modal-close { position: absolute; top: 20px; right: 20px; }
 .nh-ads-modal-title-danger { margin: 0 0 8px 0; color: #ef4444; font-size: 18px; font-weight: 800; padding-right: 40px; }
 .nh-ads-modal-desc { font-size: 13px; color: var(--text-muted); margin: 0 0 16px 0; }

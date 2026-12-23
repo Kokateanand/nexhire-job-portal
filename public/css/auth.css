@@ -1889,8 +1889,12 @@ select.auth-input {
 }
 
 @media (max-width: 480px) {
+    .auth-topbar {
+        height: auto;
+        min-height: 58px;
+    }
     .auth-topbar-inner {
-        padding: 0 12px;
+        padding: 6px 12px;
         gap: 8px;
     }
     .auth-brand span {
@@ -1898,8 +1902,12 @@ select.auth-input {
     }
     .auth-topbar-right {
         font-size: 0.76rem;
-        white-space: nowrap;
-        flex-shrink: 0;
+        white-space: normal;
+        text-align: right;
+        line-height: 1.25;
+        min-width: 0;
+        flex-shrink: 1;
+        margin-left: auto;
     }
 }
 

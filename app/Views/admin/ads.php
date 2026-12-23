@@ -526,8 +526,8 @@ $curCode = function_exists('currencyCode') ? currencyCode() : 'INR';
                             <td class="nh-p-12">
                                 <form action="<?= e(url('/admin/ads/placements/update/' . $p['id'])) ?>" method="POST" class="nh-d-flex nh-ai-center nh-gap-8">
                                     <?= csrf_field() ?>
-                                    <input type="number" name="max_concurrent" value="<?= (int)$p['max_concurrent'] ?>" min="1" max="50" class="form-control nh-ads-max-input" title="Max Concurrent Slots">
-                                    <label class="nh-fs-11 nh-d-flex nh-ai-center nh-gap-4 nh-m-0 nh-cur-pointer">
+                                    <input type="number" name="max_concurrent" value="<?= (int)$p['max_concurrent'] ?>" min="1" max="50" class="form-control nh-ads-max-input" aria-label="Max Concurrent Slots for <?= e($p['name']) ?>" title="Max Concurrent Slots">
+                                    <label class="nh-fs-11 nh-d-flex nh-ai-center nh-gap-4 nh-m-0 nh-cur-pointer nh-touch-check-wrap">
                                         <input type="checkbox" name="is_active" value="1" <?= $p['is_active'] ? 'checked' : '' ?>> Active
                                     </label>
                                     <button type="submit" class="btn btn-outline btn-sm nh-ads-btn-mini">Save</button>

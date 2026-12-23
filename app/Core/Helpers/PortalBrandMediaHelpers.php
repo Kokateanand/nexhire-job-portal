@@ -848,24 +848,39 @@ function renderDynamicGoogleFontsLink(bool $async = true, string $display = 'swa
     $pubDir = defined('PUBLIC_PATH') ? rtrim(PUBLIC_PATH, '/\\') : (defined('ROOT_PATH') ? ROOT_PATH . '/public' : '');
     $hasLocalInter = $pubDir !== '' && is_file($pubDir . '/fonts/inter-latin.woff2');
     $hasLocalOutfit = $pubDir !== '' && is_file($pubDir . '/fonts/outfit-latin.woff2');
+    $hasLocalPlusJakarta = $pubDir !== '' && is_file($pubDir . '/fonts/plus-jakarta-sans-latin.woff2');
     $disp = in_array($display, ['swap', 'optional', 'fallback'], true) ? $display : 'swap';
     $nonceAttr = class_exists(\App\Core\SecurityHeaders::class)
         ? \App\Core\SecurityHeaders::nonceAttr()
         : (function_exists('cspNonce') ? ' nonce="' . htmlspecialchars((string)cspNonce(), ENT_QUOTES, 'UTF-8') . '"' : '');
 
     $out = [];
-    if ($hasLocalInter || $hasLocalOutfit) {
+    if ($hasLocalInter || $hasLocalOutfit || $hasLocalPlusJakarta) {
         $uniLatin = 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD';
         $css = '';
+        $usesOutfit = str_contains($combined, 'outfit');
+        $usesPlusJakarta = str_contains($combined, 'plus jakarta sans');
+        $usesInter = str_contains($combined, 'inter') || (!$usesOutfit && !$usesPlusJakarta);
         if ($hasLocalInter) {
             $iUrl = htmlspecialchars(function_exists('asset') ? asset('fonts/inter-latin.woff2') : '/fonts/inter-latin.woff2', ENT_QUOTES, 'UTF-8');
-            $out[] = '<link rel="preload" as="font" type="font/woff2" href="' . $iUrl . '" crossorigin>';
+            if ($usesInter) {
+                $out[] = '<link rel="preload" as="font" type="font/woff2" href="' . $iUrl . '" crossorigin>';
+            }
             $css .= "@font-face{font-family:'Inter';font-style:normal;font-weight:300 800;font-display:{$disp};src:url('{$iUrl}') format('woff2');unicode-range:{$uniLatin}}";
         }
         if ($hasLocalOutfit) {
             $oUrl = htmlspecialchars(function_exists('asset') ? asset('fonts/outfit-latin.woff2') : '/fonts/outfit-latin.woff2', ENT_QUOTES, 'UTF-8');
-            $out[] = '<link rel="preload" as="font" type="font/woff2" href="' . $oUrl . '" crossorigin>';
+            if ($usesOutfit) {
+                $out[] = '<link rel="preload" as="font" type="font/woff2" href="' . $oUrl . '" crossorigin>';
+            }
             $css .= "@font-face{font-family:'Outfit';font-style:normal;font-weight:400 800;font-display:{$disp};src:url('{$oUrl}') format('woff2');unicode-range:{$uniLatin}}";
+        }
+        if ($hasLocalPlusJakarta) {
+            $pUrl = htmlspecialchars(function_exists('asset') ? asset('fonts/plus-jakarta-sans-latin.woff2') : '/fonts/plus-jakarta-sans-latin.woff2', ENT_QUOTES, 'UTF-8');
+            if ($usesPlusJakarta) {
+                $out[] = '<link rel="preload" as="font" type="font/woff2" href="' . $pUrl . '" crossorigin>';
+            }
+            $css .= "@font-face{font-family:'Plus Jakarta Sans';font-style:normal;font-weight:400 800;font-display:{$disp};src:url('{$pUrl}') format('woff2');unicode-range:{$uniLatin}}";
         }
         $out[] = '<style id="selfhosted-fonts"' . $nonceAttr . '>' . $css . '</style>';
     }
@@ -874,10 +889,13 @@ function renderDynamicGoogleFontsLink(bool $async = true, string $display = 'swa
     if (!$hasLocalInter) {
         $externalFamilies[] = $specs['inter'];
     }
-    if (!$hasLocalOutfit) {
+    if (!$hasLocalOutfit && str_contains($combined, 'outfit')) {
         $externalFamilies[] = $specs['outfit'];
     }
-    foreach (['plus jakarta sans', 'poppins', 'roboto'] as $extraNeedle) {
+    if (!$hasLocalPlusJakarta && str_contains($combined, 'plus jakarta sans')) {
+        $externalFamilies[] = $specs['plus jakarta sans'];
+    }
+    foreach (['poppins', 'roboto'] as $extraNeedle) {
         if (str_contains($combined, $extraNeedle)) {
             $externalFamilies[] = $specs[$extraNeedle];
         }

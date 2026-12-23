@@ -410,7 +410,7 @@ class SeoService {
                 $pageLastMod = [];
                 $customCmsPages = [];
                 try {
-                    $cmsRows = $db->query("SELECT slug, updated_at FROM pages WHERE status = 'published'")->fetchAll(\PDO::FETCH_ASSOC);
+                    $cmsRows = $db->query("SELECT slug, content, updated_at FROM pages WHERE status = 'published'")->fetchAll(\PDO::FETCH_ASSOC);
                     $builtinMap = function_exists('cmsBuiltInRouteMap') ? cmsBuiltInRouteMap() : [
                         'about' => '/about',
                         'contact' => '/contact',
@@ -424,7 +424,7 @@ class SeoService {
                         $lm = !empty($cr['updated_at']) ? date('Y-m-d', strtotime((string)$cr['updated_at'])) : $today;
                         if (isset($builtinMap[$s])) {
                             $pageLastMod[$builtinMap[$s]] = $lm;
-                        } elseif ($s !== '') {
+                        } elseif ($s !== '' && trim(strip_tags((string)($cr['content'] ?? ''))) !== '') {
                             $customCmsPages[] = ['path' => '/page/' . $s, 'lastmod' => $lm];
                         }
                     }

@@ -938,5 +938,20 @@ function siteOpenGraphLocale(): string {
 }
 }
 
+if (!function_exists('getConfiguredGa4Id')) {
+/**
+ * Resolve configured GA4 Measurement ID while ignoring seeded G-XXXX placeholder values.
+ */
+function getConfiguredGa4Id(): string {
+    foreach (['google_analytics_id', 'seo_ga_id'] as $key) {
+        $val = trim((string) getSetting($key, ''));
+        if ($val !== '' && !preg_match('/^G-X+$/i', $val)) {
+            return $val;
+        }
+    }
+    return '';
+}
+}
+
 
 

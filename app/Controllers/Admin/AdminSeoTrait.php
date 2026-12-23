@@ -1130,8 +1130,8 @@ trait AdminSeoTrait {
         $gaIntegration = IndexingService::getIntegration('google_analytics');
 
         $isGscConnected = !empty($gscIntegration['is_connected']) && !empty(getSetting('seo_google_verification'));
-        $gaId = getSetting('google_analytics_id', getSetting('seo_ga_id', ''));
-        $isGaConnected = !empty($gaId);
+        $gaId = function_exists('getConfiguredGa4Id') ? getConfiguredGa4Id() : '';
+        $isGaConnected = ($gaId !== '');
 
         $this->view('admin.seo.analytics', [
             'pageTitle' => 'Search Console & Organic Traffic Analytics',
@@ -1151,7 +1151,7 @@ trait AdminSeoTrait {
         if (!AdminScopeService::assertAnyModuleAccess(['seo', 'cms'])) return;
         if (!$this->validateCsrf()) return;
 
-        $activeGaId = getSetting('google_analytics_id') ?: getSetting('seo_ga_id', '');
+        $activeGaId = function_exists('getConfiguredGa4Id') ? getConfiguredGa4Id() : '';
         $consentEnabled = (getSetting('cookie_consent_enabled', '1') === '1');
 
         // 1. Verify admin layout compliance (must NEVER track admin)

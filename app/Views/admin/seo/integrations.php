@@ -234,7 +234,7 @@
                 <label for="gaVerificationTag" class="nh-fw-700 nh-fs-13 nh-c-text nh-d-block nh-mb-6">
                     GA4 Measurement ID
                 </label>
-                <input id="gaVerificationTag" type="text" name="verification_tag" value="<?= e(getSetting('google_analytics_id', getSetting('seo_ga_id', $ga['credentials']['verification_tag'] ?? ''))) ?>" placeholder="e.g. G-XXXXXXXXXX" class="form-control nh-w-100 nh-br-8 nh-p-10-14 nh-b-border nh-bg-main nh-c-text">
+                <input id="gaVerificationTag" type="text" name="verification_tag" value="<?= e((function_exists('getConfiguredGa4Id') && getConfiguredGa4Id() !== '') ? getConfiguredGa4Id() : (preg_match('/^G-X+$/i', (string)($ga['credentials']['verification_tag'] ?? '')) ? '' : ($ga['credentials']['verification_tag'] ?? ''))) ?>" placeholder="e.g. G-XXXXXXXXXX" class="form-control nh-w-100 nh-br-8 nh-p-10-14 nh-b-border nh-bg-main nh-c-text">
                 <span class="nh-fs-115 nh-c-muted nh-d-block nh-mt-4">Automatically injects the official Google tag script into all public page headers.</span>
             </div>
 

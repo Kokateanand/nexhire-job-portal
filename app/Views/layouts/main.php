@@ -199,7 +199,7 @@
 
     $googleVerification = getSetting('seo_google_verification', '');
     $bingVerification = getSetting('seo_bing_verification', '');
-    $gaId = getSetting('seo_ga_id') ?: getSetting('google_analytics_id', '');
+    $gaId = function_exists('getConfiguredGa4Id') ? getConfiguredGa4Id() : '';
     $customShareImage = getSetting('seo_share_image');
     if (!empty($customShareImage)) {
         $shareImgUrl = getSettingMediaUrl($customShareImage);
@@ -502,7 +502,7 @@
     <?php endif; ?>
     
     <?php 
-    $activeGaId = getSetting('google_analytics_id') ?: getSetting('seo_ga_id', ''); 
+    $activeGaId = function_exists('getConfiguredGa4Id') ? getConfiguredGa4Id() : '';
     $consent = $_COOKIE['cookie_consent_accepted'] ?? '';
     if (!$isAdminVisitor):
     if (!empty($activeGaId)): 

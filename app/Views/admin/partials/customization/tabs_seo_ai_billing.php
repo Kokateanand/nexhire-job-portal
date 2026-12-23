@@ -84,7 +84,7 @@
                         Tracks real-time visitor traffic, candidate job applications, recruiter postings, and page views across the platform.
                     </p>
                     <label class="cust-input-label">GA4 Measurement ID</label>
-                    <input aria-label="Seo Ga Id" type="text" name="seo_ga_id" value="<?= htmlspecialchars(getSetting('seo_ga_id') ?: getSetting('google_analytics_id', '')) ?>" class="form-control nh-br-8" placeholder="G-XXXXXXXXXX">
+                    <input aria-label="Seo Ga Id" type="text" name="seo_ga_id" value="<?= htmlspecialchars(function_exists('getConfiguredGa4Id') ? getConfiguredGa4Id() : '') ?>" class="form-control nh-br-8" placeholder="G-XXXXXXXXXX">
                     <div class="cust-hint">Format: <code>G-XXXXXXXXXX</code> (Found in GA4 Admin → Data Streams).</div>
                 </div>
 

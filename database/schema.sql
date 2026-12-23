@@ -1489,6 +1489,7 @@ CREATE TABLE `jobs` (
   KEY `approved_by` (`approved_by`),
   KEY `idx_created` (`created_at`),
   KEY `idx_jobs_company` (`company_id`),
+  KEY `idx_jobs_comp_status_del` (`company_id`,`status`,`deleted_at`),
   KEY `idx_jobs_recruiter_created` (`recruiter_id`,`created_at`),
   KEY `idx_jobs_location` (`state_id`,`district_id`,`taluka_id`),
   KEY `idx_jobs_bulk_import_id` (`bulk_import_id`),

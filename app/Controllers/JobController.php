@@ -223,11 +223,11 @@ class JobController extends Controller {
             $sidebarAds = Cache::remember('jobs_detail_sidebar_ads', 300, function() {
                 return AdMarketplaceService::getActivePromotionsForPlacement('sidebar_banner', 3);
             }, ['ads']);
-            $clientIp = RateLimiter::getClientIp();
-            $ua = $_SERVER['HTTP_USER_AGENT'] ?? null;
-            foreach ($sidebarAds as $sAd) {
-                AdMarketplaceService::recordImpression((int)$sAd['id'], $clientIp, $ua);
-            }
+            AdMarketplaceService::recordImpressionsDeferred(
+                $sidebarAds,
+                RateLimiter::getClientIp(),
+                $_SERVER['HTTP_USER_AGENT'] ?? null
+            );
         }
 
         $jobKws = array_filter([

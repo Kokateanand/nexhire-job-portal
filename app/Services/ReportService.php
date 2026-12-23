@@ -268,8 +268,7 @@ class ReportService {
                    COALESCE(jc.name, 'General') as category_name,
                    COALESCE(c.name, j.client_company_name, 'Direct Employer') as company_name,
                    u.full_name as recruiter_name,
-                   u.email as recruiter_email,
-                   (SELECT COUNT(*) FROM job_applications ja WHERE ja.job_id = j.id) as applications_count
+                   u.email as recruiter_email
             FROM jobs j
             LEFT JOIN companies c ON j.company_id = c.id
             LEFT JOIN job_categories jc ON j.category_id = jc.id
@@ -281,6 +280,25 @@ class ReportService {
         $stmt = $db->prepare($sql);
         $stmt->execute($params);
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        // Batch-load application counts per job ID in one indexed query instead of correlated subqueries
+        $jobIds = array_values(array_unique(array_filter(array_map(
+            static fn(array $r): int => (int)($r['id'] ?? 0),
+            $rows
+        ))));
+        $appCounts = [];
+        if (!empty($jobIds)) {
+            $ph = implode(',', array_fill(0, count($jobIds), '?'));
+            $cntStmt = $db->prepare("SELECT job_id, COUNT(*) AS cnt FROM job_applications WHERE job_id IN ({$ph}) GROUP BY job_id");
+            $cntStmt->execute($jobIds);
+            foreach ($cntStmt->fetchAll(PDO::FETCH_ASSOC) as $ac) {
+                $appCounts[(int)$ac['job_id']] = (int)$ac['cnt'];
+            }
+        }
+        foreach ($rows as &$jRow) {
+            $jRow['applications_count'] = $appCounts[(int)($jRow['id'] ?? 0)] ?? 0;
+        }
+        unset($jRow);
 
         // Compute exact totals directly from rows
         $totalJobs = count($rows);

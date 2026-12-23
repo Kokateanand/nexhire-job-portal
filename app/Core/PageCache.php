@@ -46,9 +46,12 @@ class PageCache {
 
     private const SAFE_QUERY_KEYS = [
         'page' => true, 'q' => true, 'search' => true, 'keyword' => true,
-        'category' => true, 'location' => true, 'state' => true, 'district' => true,
-        'job_type' => true, 'work_type' => true, 'exp_level' => true,
+        'category' => true, 'category_id' => true, 'location' => true,
+        'state' => true, 'state_id' => true, 'district' => true, 'district_id' => true,
+        'job_type' => true, 'work_type' => true, 'exp_level' => true, 'experience_max' => true,
+        'education' => true, 'is_urgent' => true, 'is_walk_in' => true, 'all_jobs' => true,
         'salary_min' => true, 'salary_max' => true, 'sort' => true,
+        'last_id' => true, 'cursor' => true,
         'industry' => true, 'letter' => true, 'tag' => true,
     ];
 

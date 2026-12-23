@@ -284,7 +284,7 @@ class PageController extends Controller {
         $perPage = 12;
         $offset = ($page - 1) * $perPage;
 
-        $conditions = ["c.is_active = 1", "c.status = 'active'"];
+        $conditions = ["c.is_active = 1", "c.status = 'active'", "c.deleted_at IS NULL"];
         $params = [];
         $orderBy = "open_jobs DESC, c.is_verified DESC, c.name ASC";
 
@@ -310,10 +310,8 @@ class PageController extends Controller {
         $countStmt->execute($countParams);
         $total = (int)$countStmt->fetch()['total'];
 
-        $stmt = $db->prepare("SELECT c.*, 
-                                     (SELECT COUNT(*) FROM jobs j WHERE j.company_id = c.id AND j.status = 'active') as open_jobs,
-                                     (SELECT AVG(cr.overall_rating) FROM company_reviews cr WHERE cr.company_id = c.id AND cr.status = 'approved') as avg_rating,
-                                     (SELECT COUNT(*) FROM company_reviews cr WHERE cr.company_id = c.id AND cr.status = 'approved') as review_count
+        $stmt = $db->prepare("SELECT c.*,
+                                     (SELECT COUNT(*) FROM jobs j WHERE j.company_id = c.id AND j.status = 'active' AND j.deleted_at IS NULL) as open_jobs
                                FROM companies c
                                WHERE {$where}
                                ORDER BY {$orderBy}
@@ -324,9 +322,39 @@ class PageController extends Controller {
         $stmt->bindValue(':lim', (int)$perPage, PDO::PARAM_INT);
         $stmt->bindValue(':off', (int)$offset, PDO::PARAM_INT);
         $stmt->execute();
+        $companies = $stmt->fetchAll();
+
+        // Batch-load approved review aggregates for only this page's companies (avoids correlated N*2 subqueries)
+        $companyIds = array_values(array_unique(array_filter(array_map(
+            static fn(array $r): int => (int)($r['id'] ?? 0),
+            $companies
+        ))));
+        $reviewStats = [];
+        if (!empty($companyIds)) {
+            $ph = implode(',', array_fill(0, count($companyIds), '?'));
+            $revStmt = $db->prepare(
+                "SELECT company_id, AVG(overall_rating) AS avg_rating, COUNT(*) AS review_count
+                 FROM company_reviews
+                 WHERE company_id IN ({$ph}) AND status = 'approved'
+                 GROUP BY company_id"
+            );
+            $revStmt->execute($companyIds);
+            foreach ($revStmt->fetchAll(PDO::FETCH_ASSOC) as $agg) {
+                $reviewStats[(int)$agg['company_id']] = [
+                    'avg_rating'   => $agg['avg_rating'],
+                    'review_count' => (int)$agg['review_count'],
+                ];
+            }
+        }
+        foreach ($companies as &$compRow) {
+            $cid = (int)($compRow['id'] ?? 0);
+            $compRow['avg_rating'] = $reviewStats[$cid]['avg_rating'] ?? null;
+            $compRow['review_count'] = $reviewStats[$cid]['review_count'] ?? 0;
+        }
+        unset($compRow);
 
         $industries = Cache::remember('active_company_industries', 3600, function() use ($db) {
-            return $db->query("SELECT DISTINCT industry FROM companies WHERE industry IS NOT NULL AND industry != '' AND is_active = 1 AND status = 'active' ORDER BY industry")->fetchAll();
+            return $db->query("SELECT DISTINCT industry FROM companies WHERE industry IS NOT NULL AND industry != '' AND is_active = 1 AND status = 'active' AND deleted_at IS NULL ORDER BY industry")->fetchAll();
         });
 
         $siteName = function_exists('getSetting') ? getSetting('site_name', APP_NAME) : APP_NAME;
@@ -334,7 +362,7 @@ class PageController extends Controller {
             'pageTitle'       => 'Top Companies Hiring | ' . $siteName,
             'metaDescription' => 'Explore top hiring IT companies, startups, and enterprises. Read detailed employee reviews, overall salary guidelines, and apply directly to active job vacancies.',
             'metaKeywords'    => 'top hiring companies, IT companies India, startup careers, tech enterprises, company reviews, employee salaries, verified companies',
-            'companies'       => $stmt->fetchAll(),
+            'companies'       => $companies,
             'total'           => $total,
             'totalPages'      => ceil($total / $perPage),
             'currentPage'     => $page,

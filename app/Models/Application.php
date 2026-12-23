@@ -83,6 +83,56 @@ class Application extends Model {
         return $this->count("job_id = :jid AND jobseeker_id = :sid", ['jid' => $jobId, 'sid' => $seekerId]) > 0;
     }
     
+    /**
+     * Batch-load the latest interview schedule row per application ID using an indexed IN lookup,
+     * avoiding full-table GROUP BY derived scans across interview_schedules.
+     *
+     * @param array<int, array<string, mixed>> $rows
+     * @return array<int, array<string, mixed>>
+     */
+    private function attachLatestInterviews(array $rows): array {
+        if (empty($rows)) {
+            return $rows;
+        }
+        $appIds = array_values(array_unique(array_filter(array_map(
+            static fn(array $r): int => (int)($r['id'] ?? 0),
+            $rows
+        ))));
+        $byAppId = [];
+        if (!empty($appIds)) {
+            $ph = implode(',', array_fill(0, count($appIds), '?'));
+            $ivStmt = $this->db->prepare(
+                "SELECT i.application_id, i.id AS interview_id, i.interview_date, i.interview_time,
+                        i.type AS interview_type, i.location AS interview_location,
+                        i.meeting_link AS interview_link, i.notes AS interview_notes, i.status AS interview_status
+                 FROM interview_schedules i
+                 INNER JOIN (
+                     SELECT application_id, MAX(id) AS max_id
+                     FROM interview_schedules
+                     WHERE application_id IN ({$ph})
+                     GROUP BY application_id
+                 ) latest ON latest.max_id = i.id"
+            );
+            $ivStmt->execute($appIds);
+            foreach ($ivStmt->fetchAll(PDO::FETCH_ASSOC) as $ivRow) {
+                $byAppId[(int)$ivRow['application_id']] = $ivRow;
+            }
+        }
+        foreach ($rows as &$r) {
+            $iv = $byAppId[(int)($r['id'] ?? 0)] ?? null;
+            $r['interview_date']     = $iv['interview_date'] ?? null;
+            $r['interview_time']     = $iv['interview_time'] ?? null;
+            $r['interview_type']     = $iv['interview_type'] ?? null;
+            $r['interview_location'] = $iv['interview_location'] ?? null;
+            $r['interview_link']     = $iv['interview_link'] ?? null;
+            $r['interview_notes']    = $iv['interview_notes'] ?? null;
+            $r['interview_status']   = $iv['interview_status'] ?? null;
+            $r['interview_id']       = $iv['interview_id'] ?? null;
+        }
+        unset($r);
+        return $rows;
+    }
+
     public function getBySeeker(int $seekerId, int $page = 1, ?int $perPage = null): array {
         $resolvedPerPage = $perPage !== null && $perPage > 0 ? $perPage : (function_exists('getItemsPerPage') ? getItemsPerPage() : (int)ITEMS_PER_PAGE);
         $perPage = max(1, min(100, (int)$resolvedPerPage));
@@ -90,17 +140,10 @@ class Application extends Model {
         $offset = (int)(($page - 1) * $perPage);
         $total = $this->count("jobseeker_id = :sid", ['sid' => $seekerId]);
         $sql = "SELECT a.*, j.title as job_title, j.slug as job_slug, j.work_type, c.name as company_name, c.logo_path as company_logo,
-                       j.description as job_description, j.requirements as job_requirements, j.skills_required as job_skills_required, j.qualification as job_qualification, j.experience_min as job_experience_min, j.experience_max as job_experience_max,
-                       i.interview_date, i.interview_time, i.type as interview_type, i.location as interview_location, i.meeting_link as interview_link, i.notes as interview_notes, i.status as interview_status, i.id as interview_id
+                       j.description as job_description, j.requirements as job_requirements, j.skills_required as job_skills_required, j.qualification as job_qualification, j.experience_min as job_experience_min, j.experience_max as job_experience_max
                 FROM job_applications a
                 JOIN jobs j ON a.job_id = j.id
                 LEFT JOIN companies c ON j.company_id = c.id
-                LEFT JOIN (
-                    SELECT application_id, MAX(id) as max_id 
-                    FROM interview_schedules 
-                    GROUP BY application_id
-                ) latest_is ON latest_is.application_id = a.id
-                LEFT JOIN interview_schedules i ON i.id = latest_is.max_id
                 WHERE a.jobseeker_id = :sid AND a.deleted_at IS NULL
                 ORDER BY a.applied_at DESC LIMIT :lim OFFSET :off";
         $stmt = $this->db->prepare($sql);
@@ -108,9 +151,10 @@ class Application extends Model {
         $stmt->bindValue(':lim', (int)$perPage, PDO::PARAM_INT);
         $stmt->bindValue(':off', (int)$offset, PDO::PARAM_INT);
         $stmt->execute();
+        $rows = $this->attachLatestInterviews($stmt->fetchAll());
         $totalPages = max(1, (int) ceil($total / $perPage));
         return [
-            'data'         => $stmt->fetchAll(),
+            'data'         => $rows,
             'total'        => $total,
             'current_page' => $page,
             'total_pages'  => $totalPages,
@@ -130,17 +174,10 @@ class Application extends Model {
         $where = implode(' AND ', $conditions);
         $total = $this->count(str_replace('a.', '', $where), $params);
         
-        $sql = "SELECT a.*, u.full_name, u.email, u.mobile, u.profile_photo, p.current_company, p.current_designation, p.total_experience_years, p.resume_path as profile_resume,
-                       i.interview_date, i.interview_time, i.type as interview_type, i.location as interview_location, i.meeting_link as interview_link, i.notes as interview_notes, i.status as interview_status, i.id as interview_id
+        $sql = "SELECT a.*, u.full_name, u.email, u.mobile, u.profile_photo, p.current_company, p.current_designation, p.total_experience_years, p.resume_path as profile_resume
                 FROM job_applications a
                 JOIN users u ON a.jobseeker_id = u.id
                 LEFT JOIN jobseeker_profiles p ON u.id = p.user_id
-                LEFT JOIN (
-                    SELECT application_id, MAX(id) as max_id 
-                    FROM interview_schedules 
-                    GROUP BY application_id
-                ) latest_is ON latest_is.application_id = a.id
-                LEFT JOIN interview_schedules i ON i.id = latest_is.max_id
                 WHERE {$where} AND a.deleted_at IS NULL
                 ORDER BY a.applied_at DESC LIMIT :lim OFFSET :off";
         $stmt = $this->db->prepare($sql);
@@ -150,7 +187,7 @@ class Application extends Model {
         $stmt->bindValue(':lim', (int)$perPage, PDO::PARAM_INT);
         $stmt->bindValue(':off', (int)$offset, PDO::PARAM_INT);
         $stmt->execute();
-        $rows = $stmt->fetchAll();
+        $rows = $this->attachLatestInterviews($stmt->fetchAll());
         foreach ($rows as &$r) {
             if (!empty($r['mobile']) && is_string($r['mobile'])) {
                 $r['mobile'] = \App\Core\Crypto::decryptField($r['mobile'], 'users.mobile', false);
@@ -169,22 +206,15 @@ class Application extends Model {
     }
     
     public function getAllByJob(int $jobId): array {
-        $sql = "SELECT a.*, u.full_name, u.email, u.mobile, u.profile_photo, p.current_company, p.current_designation, p.total_experience_years, p.resume_path as profile_resume,
-                       i.interview_date, i.interview_time, i.type as interview_type, i.location as interview_location, i.meeting_link as interview_link, i.notes as interview_notes, i.status as interview_status, i.id as interview_id
+        $sql = "SELECT a.*, u.full_name, u.email, u.mobile, u.profile_photo, p.current_company, p.current_designation, p.total_experience_years, p.resume_path as profile_resume
                 FROM job_applications a
                 JOIN users u ON a.jobseeker_id = u.id
                 LEFT JOIN jobseeker_profiles p ON u.id = p.user_id
-                LEFT JOIN (
-                    SELECT application_id, MAX(id) as max_id 
-                    FROM interview_schedules 
-                    GROUP BY application_id
-                ) latest_is ON latest_is.application_id = a.id
-                LEFT JOIN interview_schedules i ON i.id = latest_is.max_id
                 WHERE a.job_id = :jid AND a.deleted_at IS NULL
                 ORDER BY a.applied_at DESC";
         $stmt = $this->db->prepare($sql);
         $stmt->execute(['jid' => $jobId]);
-        $rows = $stmt->fetchAll();
+        $rows = $this->attachLatestInterviews($stmt->fetchAll());
         foreach ($rows as &$r) {
             if (!empty($r['mobile']) && is_string($r['mobile'])) {
                 $r['mobile'] = \App\Core\Crypto::decryptField($r['mobile'], 'users.mobile', false);

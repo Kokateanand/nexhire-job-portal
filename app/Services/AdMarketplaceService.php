@@ -1687,20 +1687,25 @@ class AdMarketplaceService {
             SELECT b.*, p.name as placement_name, p.slug as placement_slug, p.desktop_dimensions, p.mobile_dimensions, p.fallback_type,
                    pkg.priority as package_priority,
                    j.title as job_title, j.slug as job_slug, j.salary_min, j.salary_max, j.location_text, j.category_id as job_category_id,
-                   c.id as company_id, c.name as company_name, c.slug as company_slug, c.logo_path as company_logo, c.is_verified as company_verified,
+                   COALESCE(c_job.id, c_spot.id) as company_id,
+                   COALESCE(c_job.name, c_spot.name) as company_name,
+                   COALESCE(c_job.slug, c_spot.slug) as company_slug,
+                   COALESCE(c_job.logo_path, c_spot.logo_path) as company_logo,
+                   COALESCE(c_job.is_verified, c_spot.is_verified) as company_verified,
                    u_cand.full_name as candidate_name, sp.current_designation as candidate_title
             FROM ad_bookings b
             JOIN ad_placements p ON b.placement_id = p.id
             LEFT JOIN ad_packages pkg ON b.package_id = pkg.id
             LEFT JOIN jobs j ON b.promoted_id = j.id AND b.promoted_type = 'job'
-            LEFT JOIN companies c ON (j.company_id = c.id OR (b.promoted_type = 'company_spotlight' AND b.promoted_id = c.id))
+            LEFT JOIN companies c_job ON b.promoted_type = 'job' AND j.company_id = c_job.id
+            LEFT JOIN companies c_spot ON b.promoted_type = 'company_spotlight' AND b.promoted_id = c_spot.id
             LEFT JOIN users u_cand ON (b.promoted_type = 'candidate_profile' AND b.promoted_id = u_cand.id)
             LEFT JOIN jobseeker_profiles sp ON (b.promoted_type = 'candidate_profile' AND b.promoted_id = sp.user_id)
             WHERE p.slug = :slug
               AND b.status = 'active'
               AND (b.is_paused IS NULL OR b.is_paused = 0)
               AND CURDATE() BETWEEN b.start_date AND b.end_date
-              AND (j.id IS NULL OR (j.status = 'active' AND (c.id IS NULL OR c.is_active = 1)))
+              AND (j.id IS NULL OR (j.status = 'active' AND (c_job.id IS NULL OR c_job.is_active = 1)))
             ORDER BY COALESCE(pkg.priority, 0) DESC, COALESCE(p.priority, 0) DESC, b.id DESC
         ");
         $stmt->execute(['slug' => $placementSlug]);

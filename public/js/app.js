@@ -224,7 +224,9 @@ function initNavbarScroll() {
         }
     }, { passive: true });
 
-    update();
+    if ((window.scrollY || 0) > 20) {
+        window.requestAnimationFrame(update);
+    }
 }
 
 /**
@@ -1429,11 +1431,11 @@ function initCore() {
         window.AppState.reconcilePendingDraftClear();
     }
 
+    // Mobile navigation drawer & backdrop (read viewport before navbar class writes to prevent forced reflow)
+    initNavToggle();
+
     // Navbar scroll effect
     initNavbarScroll();
-
-    // Mobile navigation drawer & backdrop
-    initNavToggle();
 
     // Dark / Light Theme Controller
     initThemeToggle();

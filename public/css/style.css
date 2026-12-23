@@ -3515,3 +3515,78 @@ html {
 .hiw-trust-h3 { font-size: 1rem; font-weight: 700; color: var(--text-primary); margin: 0 0 6px; }
 .hiw-trust-bolt { color: #00d2d3; font-size: 20px; margin-bottom: 8px; }
 .hiw-faq-ans { margin: 12px 0 0; font-size: 13.5px; color: var(--text-secondary); line-height: 1.6; }
+
+/* Universal Last Updated Date Component (critical above-the-fold CLS stability) */
+.last-updated-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 24px;
+}
+
+.last-updated-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 14px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    background: var(--bg-secondary, rgba(0, 0, 0, 0.04));
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-full, 9999px);
+    transition: all var(--transition-fast);
+    line-height: 1.4;
+    text-decoration: none;
+}
+
+.last-updated-badge i {
+    color: var(--primary);
+    font-size: 13.5px;
+}
+
+.last-updated-badge:hover {
+    border-color: var(--primary);
+    background: rgba(108, 99, 255, 0.08);
+    color: var(--text-primary);
+    transform: translateY(-1px);
+}
+
+.last-updated-badge .last-updated-date {
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.last-updated-version {
+    font-size: 12.5px;
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 500;
+}
+
+.last-updated-version i {
+    color: #10b981;
+    font-size: 11px;
+}
+
+[data-theme="dark"] .last-updated-badge,
+html[data-theme="dark"] .last-updated-badge {
+    background: rgba(255, 255, 255, 0.05);
+    border-color: rgba(255, 255, 255, 0.12);
+    color: #cbd5e1;
+}
+
+[data-theme="dark"] .last-updated-badge .last-updated-date,
+html[data-theme="dark"] .last-updated-badge .last-updated-date {
+    color: #f1f5f9;
+}
+
+[data-theme="dark"] .last-updated-badge:hover,
+html[data-theme="dark"] .last-updated-badge:hover {
+    background: rgba(108, 99, 255, 0.18);
+    border-color: rgba(108, 99, 255, 0.4);
+    color: #ffffff;
+}

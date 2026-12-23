@@ -23,7 +23,9 @@ if (function_exists('canShowWidget') && !canShowWidget('cookie_banner')) {
 
 
 <script nonce="<?= cspNonce() ?>">
-function syncCookieBannerOffset() {
+let lastCookieBannerHeight = 0;
+
+function applyCookieBannerOffset(measuredHeight) {
     const banner = document.getElementById("cookie-consent-banner");
     const hasFloatingWidgets = Boolean(document.querySelector('#floatingContactWrapper, .floating-contact-wrapper, .chatbot-fab, #backToTopBtn, .back-to-top-btn'));
     if (!banner || banner.style.display === "none" || !hasFloatingWidgets) {
@@ -31,9 +33,16 @@ function syncCookieBannerOffset() {
         document.documentElement.style.removeProperty("--cookie-banner-offset");
         return;
     }
-    const h = banner.offsetHeight || 110;
-    document.documentElement.style.setProperty("--cookie-banner-offset", h + "px");
+    const h = Math.round(measuredHeight || lastCookieBannerHeight || 110);
+    if (h > 0 && h !== lastCookieBannerHeight) {
+        lastCookieBannerHeight = h;
+    }
+    document.documentElement.style.setProperty("--cookie-banner-offset", (lastCookieBannerHeight || 110) + "px");
     document.body.classList.add("cookie-banner-visible");
+}
+
+function syncCookieBannerOffset() {
+    applyCookieBannerOffset(lastCookieBannerHeight || 110);
 }
 
 (function() {
@@ -41,21 +50,27 @@ function syncCookieBannerOffset() {
     if (!consent) {
         const banner = document.getElementById("cookie-consent-banner");
         if (banner) {
-            banner.style.display = "block";
-            banner.classList.add("show");
-            const scheduleSync = function () {
-                if (typeof requestAnimationFrame === 'function') {
-                    requestAnimationFrame(syncCookieBannerOffset);
-                } else {
-                    syncCookieBannerOffset();
-                }
-            };
-            if (document.readyState === "loading") {
-                document.addEventListener("DOMContentLoaded", scheduleSync, { once: true });
-            } else {
-                scheduleSync();
+            const hasFloatingWidgets = Boolean(document.querySelector('#floatingContactWrapper, .floating-contact-wrapper, .chatbot-fab, #backToTopBtn, .back-to-top-btn'));
+            if (typeof ResizeObserver === 'function') {
+                const ro = new ResizeObserver(function (entries) {
+                    const entry = entries[0];
+                    const bSize = entry && entry.borderBoxSize && entry.borderBoxSize[0]
+                        ? entry.borderBoxSize[0].blockSize
+                        : (entry && entry.contentRect ? entry.contentRect.height : 0);
+                    if (bSize > 0) {
+                        requestAnimationFrame(function () { applyCookieBannerOffset(bSize); });
+                    }
+                });
+                ro.observe(banner);
             }
-            window.addEventListener("resize", syncCookieBannerOffset, { passive: true });
+            requestAnimationFrame(function () {
+                if (hasFloatingWidgets) {
+                    document.documentElement.style.setProperty("--cookie-banner-offset", "110px");
+                    document.body.classList.add("cookie-banner-visible");
+                }
+                banner.style.display = "block";
+                banner.classList.add("show");
+            });
         }
     }
 })();

@@ -1,5 +1,5 @@
 /*! NexHire Lean Above-the-Fold Critical Inline CSS */
-.fas,.far,.fab,.fa{display:inline-block;min-width:1em}
+.fas,.far,.fab,.fa{display:inline-block;min-width:1em;min-height:1em;line-height:1}
 .hiring-banner-section,main>section.section,.premium-job-card:nth-child(n+5){content-visibility:auto;contain-intrinsic-size:auto 480px}
 html .nh-d-flex[class] { display: flex; }
 html .nh-d-iflex[class] { display: inline-flex; }

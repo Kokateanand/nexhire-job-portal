@@ -794,8 +794,8 @@ select.auth-input {
 .terms-agreement input[type="checkbox"],
 .auth-remember-row input[type="checkbox"] {
     margin-top: 2px;
-    width: 16px;
-    height: 16px;
+    width: 20px;
+    height: 20px;
     accent-color: #4f46e5;
     cursor: pointer;
     flex-shrink: 0;
@@ -1662,6 +1662,7 @@ select.auth-input {
     .auth-role-pill {
         padding: 8px 10px;
         font-size: 0.78rem;
+        min-height: 44px;
     }
 
     .btn-auth-pill {
@@ -1853,6 +1854,10 @@ select.auth-input {
 
 
 @media (max-width: 1024px) {
+    .auth-role-pill {
+        min-height: 44px;
+    }
+
     .form-control,
     input[type="text"],
     input[type="password"],
@@ -1880,6 +1885,21 @@ select.auth-input {
         min-height: 44px;
         display: inline-flex;
         align-items: center;
+    }
+}
+
+@media (max-width: 480px) {
+    .auth-topbar-inner {
+        padding: 0 12px;
+        gap: 8px;
+    }
+    .auth-brand span {
+        font-size: 1.05rem;
+    }
+    .auth-topbar-right {
+        font-size: 0.76rem;
+        white-space: nowrap;
+        flex-shrink: 0;
     }
 }
 

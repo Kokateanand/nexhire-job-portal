@@ -167,7 +167,9 @@ $hasFilters = ($searchQuery ?? '') !== ''
                 <thead>
                     <tr class="nh-bb-border nh-c-muted">
                         <th scope="col" style="padding:14px 12px; width:36px;">
-                            <input type="checkbox" id="selectAllUsers" aria-label="Select all users on page" style="width:16px; height:16px; margin:0; cursor:pointer;">
+                            <label class="nh-d-iflex nh-ai-center nh-jc-center nh-m-0 nh-cur-pointer nh-touch-check-wrap">
+                                <input type="checkbox" id="selectAllUsers" aria-label="Select all users on page" style="width:16px; height:16px; margin:0; cursor:pointer;">
+                            </label>
                         </th>
                         <th scope="col" style="padding:14px 12px">User Details</th>
                         <th scope="col" style="padding:14px 12px">Role</th>
@@ -196,12 +198,14 @@ $hasFilters = ($searchQuery ?? '') !== ''
                     ?>
                         <tr class="nh-bb-border">
                             <td style="padding:14px 12px" data-label="Select">
-                                <input type="checkbox"
-                                    class="user-row-checkbox"
-                                    value="<?= (int)$u['id'] ?>"
-                                    aria-label="Select <?= e($u['full_name']) ?>"
-                                    style="width:16px; height:16px; margin:0; cursor:pointer;"
-                                    <?= $isSelfRow ? 'disabled title="Your active admin account cannot be modified in bulk"' : '' ?>>
+                                <label class="nh-d-iflex nh-ai-center nh-jc-center nh-m-0 nh-cur-pointer nh-touch-check-wrap">
+                                    <input type="checkbox"
+                                        class="user-row-checkbox"
+                                        value="<?= (int)$u['id'] ?>"
+                                        aria-label="Select <?= e($u['full_name']) ?>"
+                                        style="width:16px; height:16px; margin:0; cursor:pointer;"
+                                        <?= $isSelfRow ? 'disabled title="Your active admin account cannot be modified in bulk"' : '' ?>>
+                                </label>
                             </td>
                             <td style="padding:14px 12px" data-label="User Details">
                                 <div class="nh-d-flex nh-ai-center nh-gap-12">

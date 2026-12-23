@@ -115,7 +115,7 @@ input, select, textarea, button {
     display: flex;
     align-items: center;
     gap: 12px;
-    transition: all 0.3s ease;
+    transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
     color: var(--text-secondary);
 }
 
@@ -1297,16 +1297,27 @@ body.dashboard-body .floating-contact-wrapper,
     display: none !important;
 }
 
-/* Hide all floating actions when modal, search, or mobile menu drawer is open */
+/* Hide all floating actions & cookie banner when modal, search, or mobile menu drawer is open */
+body.mobile-menu-open #mobileMenuBtn {
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+}
 body.mobile-menu-open .chatbot-fab,
 body.mobile-menu-open .back-to-top-btn,
 body.mobile-menu-open .floating-contact-wrapper,
+body.mobile-menu-open #cookie-consent-banner,
+body.mobile-menu-open .simple-cookie-banner,
 body.site-search-open .chatbot-fab,
 body.site-search-open .back-to-top-btn,
 body.site-search-open .floating-contact-wrapper,
+body.site-search-open #cookie-consent-banner,
+body.site-search-open .simple-cookie-banner,
 body.modal-open .chatbot-fab,
 body.modal-open .back-to-top-btn,
-body.modal-open .floating-contact-wrapper {
+body.modal-open .floating-contact-wrapper,
+body.modal-open #cookie-consent-banner,
+body.modal-open .simple-cookie-banner {
     display: none !important;
     opacity: 0 !important;
     pointer-events: none !important;
@@ -1595,8 +1606,15 @@ button, .btn, input[type="button"], input[type="submit"], input[type="reset"], a
 @media (max-width: 1024px) {
     button, .btn, input[type="button"], input[type="submit"], input[type="reset"], a.btn,
     .cust-horizontal-btn, .reports-nav-tabs a, .reports-nav-tabs button, .pagination a, .pagination button,
-    .pagination-btn, .sidebar-link, .nav-link, .dropdown-item, .tab-btn, .profile-tab {
-        min-height: 44px;
+    .pagination-btn, .sidebar-link, .nav-link, .dropdown-item, .tab-btn, .profile-tab,
+    .entity-tab-btn, .community-filter-btn, .media-tab-btn, .nh-ads-tab-btn,
+    .nh-touch-check-wrap {
+        min-height: 44px !important;
+    }
+
+    .profile-tab,
+    .nh-touch-check-wrap {
+        min-width: 44px !important;
     }
 
     .modal-close,
@@ -1613,9 +1631,12 @@ button, .btn, input[type="button"], input[type="submit"], input[type="reset"], a
     }
 
     .btn-sm {
-        min-height: 44px;
+        min-height: 44px !important;
         min-width: 44px;
-        padding: 8px 14px !important;
+        padding: 10px 14px !important;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
     }
 
     button:not(.tag):not(.chip):not(.badge),

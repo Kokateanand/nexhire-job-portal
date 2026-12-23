@@ -85,7 +85,9 @@
                     <!-- Header: Checkbox, Avatar, Name, and Status -->
                     <div class="nh-appl-card-head">
                         <div class="nh-d-flex nh-gap-12 nh-ai-center">
-                            <input type="checkbox" class="applicant-checkbox nh-appl-item-check" aria-label="Select applicant <?= e($app['full_name']) ?>" value="<?= (int)$app['id'] ?>" data-csp-change="updateSelectedCount">
+                            <label class="nh-d-iflex nh-ai-center nh-jc-center nh-m-0 nh-cur-pointer nh-touch-check-wrap">
+                                <input type="checkbox" class="applicant-checkbox nh-appl-item-check" aria-label="Select applicant <?= e($app['full_name']) ?>" value="<?= (int)$app['id'] ?>" data-csp-change="updateSelectedCount">
+                            </label>
                             <div class="applicant-avatar nh-appl-avatar">
                                 <?php if (!empty($app['profile_photo'])): ?>
                                     <img loading="lazy" decoding="async" src="<?= e(asset('uploads/' . $app['profile_photo'])) ?>" alt="<?= e($app['full_name']) ?> profile photo" width="48" height="48" class="nh-w-100 nh-h-100 nh-obj-cover">

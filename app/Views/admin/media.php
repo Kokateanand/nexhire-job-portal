@@ -198,7 +198,9 @@ if (!isset($totalSizeBytes)) {
             <thead>
                 <tr class="media-thead-row">
                     <th scope="col" class="media-th media-th--check">
-                        <input type="checkbox" id="selectAllMedia" aria-label="Select all media files on this page" data-csp-click="toggleSelectAllMedia" data-csp-arg0-type="this" class="media-checkbox">
+                        <label class="nh-d-iflex nh-ai-center nh-jc-center nh-m-0 nh-cur-pointer nh-touch-check-wrap">
+                            <input type="checkbox" id="selectAllMedia" aria-label="Select all media files on this page" data-csp-click="toggleSelectAllMedia" data-csp-arg0-type="this" class="media-checkbox">
+                        </label>
                     </th>
                     <th scope="col" class="media-th media-th--file">File</th>
                     <th scope="col" class="media-th media-th--usage">Usage &amp; Placement</th>
@@ -229,7 +231,9 @@ if (!isset($totalSizeBytes)) {
                 ?>
                 <tr class="media-row" data-name="<?= e(strtolower($file['name'])) ?>" data-path="<?= e(strtolower($file['path'])) ?>" data-type="<?= e($typeCategory) ?>" data-uploader="<?= e(strtolower($file['uploader']['name'] . ' ' . $file['uploader']['email'] . ' ' . $file['uploader']['role'])) ?>" data-attached="<?= empty($file['used_in']) ? 'false' : 'true' ?>" data-csp-click="openDetailsModalFromRow" data-csp-arg0-type="event" data-csp-arg1="<?= htmlspecialchars(json_encode($file), ENT_QUOTES, 'UTF-8') ?>" data-csp-arg1-type="json">
                     <td class="media-td media-td--center" data-stop-prop="1">
-                        <input type="checkbox" class="media-select-check media-checkbox" aria-label="Select media file <?= e($file['name']) ?>" value="<?= e($file['path']) ?>" data-csp-change="onMediaSelectChange">
+                        <label class="nh-d-iflex nh-ai-center nh-jc-center nh-m-0 nh-cur-pointer nh-touch-check-wrap">
+                            <input type="checkbox" class="media-select-check media-checkbox" aria-label="Select media file <?= e($file['name']) ?>" value="<?= e($file['path']) ?>" data-csp-change="onMediaSelectChange">
+                        </label>
                     </td>
                     <td class="media-td media-td--file">
                         <!-- Thumbnail or Icon -->

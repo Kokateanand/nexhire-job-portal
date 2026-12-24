@@ -63,10 +63,15 @@ $isVerified = !empty($company['is_verified']) && (int)$company['is_verified'] ==
                 </a>
             <?php endif; ?>
 
-            <?php if (!empty($company['slug'])): ?>
+            <?php $isCompanyPublic = !empty($company['slug']) && ($company['status'] ?? '') === 'active' && (int)($company['is_active'] ?? 1) === 1; ?>
+            <?php if ($isCompanyPublic): ?>
                 <a href="<?= e(url('/companies/' . $company['slug'])) ?>" target="_blank" class="btn btn-outline btn-block btn-sm nh-fs-12">
                     <i class="fas fa-eye"></i> View Public Profile
                 </a>
+            <?php elseif (!empty($company['slug'])): ?>
+                <button type="button" class="btn btn-outline btn-block btn-sm nh-fs-12" disabled title="Public profile goes live after admin approval">
+                    <i class="fas fa-eye-slash"></i> Public Profile Pending Approval
+                </button>
             <?php endif; ?>
 
             <?php if (!empty($company['logo_path'])): ?>

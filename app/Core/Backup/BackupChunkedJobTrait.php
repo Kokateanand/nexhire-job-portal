@@ -317,7 +317,7 @@ trait BackupChunkedJobTrait {
                 $state['percent'] = $pct;
                 $state['message'] = $msg;
                 $state['updated_at'] = time();
-                nhWriteFileAtomic($statePath, json_encode($state, JSON_UNESCAPED_SLASHES), 0640);
+                self::persistChunkJobState($statePath, $state);
                 return [
                     'success' => true,
                     'completed' => false,
@@ -383,7 +383,7 @@ trait BackupChunkedJobTrait {
                 $state['percent'] = $pct;
                 $state['message'] = $msg;
                 $state['updated_at'] = time();
-                nhWriteFileAtomic($statePath, json_encode($state, JSON_UNESCAPED_SLASHES), 0640);
+                self::persistChunkJobState($statePath, $state);
                 return [
                     'success' => true,
                     'completed' => false,
@@ -821,6 +821,7 @@ trait BackupChunkedJobTrait {
                 'phase' => $initialPhase,
                 'sql_size' => $sqlSize,
                 'sql_offset' => 0,
+                'slice_in_progress' => false,
                 'statements' => 0,
                 'created_tables' => [],
                 'post_swap_fks' => [],
@@ -907,15 +908,23 @@ trait BackupChunkedJobTrait {
                 $stgTables = is_array($state['stg_tables'] ?? null) ? $state['stg_tables'] : [];
 
                 $nextOffset = (int)($state['sql_offset'] ?? 0);
+                $replaySafe = !empty($state['slice_in_progress']);
                 $hitEof = true;
+
+                // Mark SQL slice active before executing statements so unexpected kills/timeouts replay safely
+                if (!$replaySafe) {
+                    $state['slice_in_progress'] = true;
+                    $state['updated_at'] = time();
+                    self::persistChunkJobState($statePath, $state);
+                }
 
                 $ran = self::streamSqlStatements(
                     $sqlPath,
-                    function (string $stmt) use ($db, $mode, &$createdTables, &$postSwapFks, &$stgTables): void {
+                    function (string $stmt) use ($db, $mode, $replaySafe, &$createdTables, &$postSwapFks, &$stgTables): void {
                         if ($mode === 'replace') {
-                            self::executeAtomicReplaceStatement($stmt, $db, $createdTables, $postSwapFks);
+                            self::executeAtomicReplaceStatement($stmt, $db, $createdTables, $postSwapFks, $replaySafe);
                         } else {
-                            self::executeStagingStatement($stmt, $db, $stgTables);
+                            self::executeStagingStatement($stmt, $db, $stgTables, $replaySafe);
                         }
                     },
                     $nextOffset,
@@ -925,7 +934,26 @@ trait BackupChunkedJobTrait {
                     $hitEof
                 );
 
+                // Discover any staged/temp tables created prior to an interrupted uncheckpointed slice
+                if ($replaySafe) {
+                    $pfx = ($mode === 'replace') ? 'tmp_rst_' : 'stg_rst_';
+                    foreach ($db->query("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'")->fetchAll(PDO::FETCH_COLUMN) as $tblName) {
+                        $tStr = (string)$tblName;
+                        if (str_starts_with($tStr, $pfx)) {
+                            $orig = substr($tStr, strlen($pfx));
+                            if ($orig !== '') {
+                                if ($mode === 'replace') {
+                                    $createdTables[$orig] = $tStr;
+                                } else {
+                                    $stgTables[$orig] = $tStr;
+                                }
+                            }
+                        }
+                    }
+                }
+
                 $state['sql_offset'] = $nextOffset;
+                $state['slice_in_progress'] = false;
                 $state['statements'] = (int)($state['statements'] ?? 0) + $ran;
                 $state['created_tables'] = $createdTables;
                 $state['post_swap_fks'] = $postSwapFks;
@@ -947,7 +975,7 @@ trait BackupChunkedJobTrait {
                 $state['percent'] = $pct;
                 $state['message'] = $msg;
                 $state['updated_at'] = time();
-                nhWriteFileAtomic($statePath, json_encode($state, JSON_UNESCAPED_SLASHES), 0640);
+                self::persistChunkJobState($statePath, $state);
 
                 return [
                     'success' => true,
@@ -1021,7 +1049,7 @@ trait BackupChunkedJobTrait {
                 $state['percent'] = $pct;
                 $state['message'] = $msg;
                 $state['updated_at'] = time();
-                nhWriteFileAtomic($statePath, json_encode($state, JSON_UNESCAPED_SLASHES), 0640);
+                self::persistChunkJobState($statePath, $state);
 
                 return [
                     'success' => true,
@@ -1078,6 +1106,18 @@ trait BackupChunkedJobTrait {
                 'rolled_back_to' => $rbOk ? $safetyFile : 'failed',
                 'error' => 'Chunked restore failed: ' . $e->getMessage() . ($rbOk ? " (Rolled back automatically to {$safetyFile}.)" : ''),
             ];
+        }
+    }
+
+    /**
+     * Persist chunked backup/restore job state atomically or fail loudly rather than dropping offset progress.
+     *
+     * @param array<string, mixed> $state
+     */
+    private static function persistChunkJobState(string $statePath, array $state): void {
+        $encoded = json_encode($state, JSON_UNESCAPED_SLASHES);
+        if (!is_string($encoded) || !nhWriteFileAtomic($statePath, $encoded, 0640)) {
+            throw new RuntimeException('Unable to persist chunked backup/restore state checkpoint.');
         }
     }
 

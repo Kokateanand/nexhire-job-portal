@@ -680,8 +680,24 @@ function nhWriteFileAtomic(string $destPath, string $contents, int $mode = 0640)
     }
     nhStreamCall(static fn (): bool => chmod($tmp, $mode), $_);
     $renameErr = null;
-    $renamed = nhStreamCall(static fn (): bool => rename($tmp, $destPath), $renameErr);
+    $renamed = false;
+    for ($attempt = 0; $attempt < 6; $attempt++) {
+        $renamed = nhStreamCall(static fn (): bool => rename($tmp, $destPath), $renameErr);
+        if ($renamed) {
+            break;
+        }
+        // Windows NTFS / Defender brief file handle contention on active destination files
+        if ($attempt < 5) {
+            usleep(5000 * ($attempt + 1));
+        }
+    }
     if (!$renamed) {
+        $fbErr = null;
+        $fbWritten = nhStreamCall(static fn (): int|false => file_put_contents($destPath, $contents, LOCK_EX), $fbErr);
+        if ($fbWritten !== false) {
+            nhSafeUnlink($tmp);
+            return true;
+        }
         nhSafeUnlink($tmp);
         if ($renameErr !== null) {
             error_log("[nhWriteFileAtomic] Failed renaming '{$tmp}' -> '{$destPath}': {$renameErr}");

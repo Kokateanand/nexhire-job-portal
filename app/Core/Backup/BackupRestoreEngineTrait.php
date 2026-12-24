@@ -352,17 +352,39 @@ trait BackupRestoreEngineTrait {
             return false;
         }
         $ok = false;
-        $outFp = nhStreamCall(static fn () => fopen($destPath, 'wb'), $_);
+        $partPath = $destPath . '.part_' . bin2hex(random_bytes(4));
+        $outFp = nhStreamCall(static fn () => fopen($partPath, 'wb'), $_);
         if ($outFp) {
+            $writeFailed = false;
             while (!feof($stream)) {
                 $buf = fread($stream, 65536);
-                if ($buf === false || $buf === '') {
+                if ($buf === false) {
+                    $writeFailed = true;
                     break;
                 }
-                fwrite($outFp, $buf);
+                if ($buf === '') {
+                    break;
+                }
+                if (fwrite($outFp, $buf) === false) {
+                    $writeFailed = true;
+                    break;
+                }
             }
             fclose($outFp);
-            $ok = true;
+            if (!$writeFailed) {
+                $moved = false;
+                for ($att = 0; $att < 4; $att++) {
+                    if (nhStreamCall(static fn (): bool => rename($partPath, $destPath), $_)) {
+                        $moved = true;
+                        break;
+                    }
+                    usleep(5000);
+                }
+                $ok = $moved;
+            }
+            if (!$ok) {
+                nhSafeUnlink($partPath);
+            }
         }
         fclose($stream);
         return $ok;
@@ -502,7 +524,7 @@ trait BackupRestoreEngineTrait {
         }
 
         $fkSkipCount = 0;
-        foreach ($postSwapFks as $fkSql) {
+        foreach (array_values(array_unique($postSwapFks)) as $fkSql) {
             try {
                 $db->exec($fkSql);
             } catch (Exception $fke) {
@@ -730,7 +752,7 @@ trait BackupRestoreEngineTrait {
     /**
      * Rewrite statements for atomic replace (redirecting CREATE/INSERT to tmp_rst_{table})
      */
-    private static function executeAtomicReplaceStatement(string $stmt, PDO $db, array &$createdTables, array &$postSwapFks): void {
+    private static function executeAtomicReplaceStatement(string $stmt, PDO $db, array &$createdTables, array &$postSwapFks, bool $replaySafe = false): void {
         self::assertSafeRestoreStatement($stmt);
 
         // Ignore session switches inside stream to preserve FOREIGN_KEY_CHECKS=0 until all swaps complete
@@ -771,11 +793,12 @@ trait BackupRestoreEngineTrait {
             return;
         }
 
-        // Rewrite INSERT INTO `table` -> INSERT INTO `tmp_rst_table`
+        // Rewrite INSERT INTO `table` -> INSERT [IGNORE] INTO `tmp_rst_table`
         if (preg_match('/^INSERT\s+INTO\s+`?([a-zA-Z0-9_]+)`?/i', $stmt, $m)) {
             $origTable = $m[1];
             $tmpTable = 'tmp_rst_' . $origTable;
-            $rewritten = preg_replace('/^INSERT\s+INTO\s+`?' . preg_quote($origTable, '/') . '`?/i', "INSERT INTO `{$tmpTable}`", $stmt, 1);
+            $insertKw = $replaySafe ? 'INSERT IGNORE INTO' : 'INSERT INTO';
+            $rewritten = preg_replace('/^INSERT\s+INTO\s+`?' . preg_quote($origTable, '/') . '`?/i', "{$insertKw} `{$tmpTable}`", $stmt, 1);
             $db->exec($rewritten);
             return;
         }
@@ -816,6 +839,17 @@ trait BackupRestoreEngineTrait {
         $db->exec("SET FOREIGN_KEY_CHECKS = 0;");
         // Keep UNIQUE_CHECKS = 1 during merge so InnoDB strictly enforces secondary UNIQUE keys on INSERT IGNORE.
         $db->exec("SET UNIQUE_CHECKS = 1;");
+
+        // Ensure merge works cleanly even when restoring onto a completely empty database (0 live tables)
+        $liveSet = [];
+        foreach ($db->query("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'")->fetchAll(PDO::FETCH_COLUMN) as $lt) {
+            $liveSet[strtolower((string)$lt)] = true;
+        }
+        foreach ($stgTables as $origT => $stgT) {
+            if (!isset($liveSet[strtolower((string)$origT)]) && preg_match('/^[a-zA-Z0-9_]+$/', (string)$origT)) {
+                $db->exec("CREATE TABLE IF NOT EXISTS `{$origT}` LIKE `{$stgT}`;");
+            }
+        }
 
         // Step 2: Relational ID Remapping State
         // $idMap[tableName][backupId] = liveId
@@ -1218,7 +1252,7 @@ trait BackupRestoreEngineTrait {
     /**
      * Staging table statement handler for Merge mode
      */
-    private static function executeStagingStatement(string $stmt, PDO $db, array &$stgTables): void {
+    private static function executeStagingStatement(string $stmt, PDO $db, array &$stgTables, bool $replaySafe = false): void {
         self::assertSafeRestoreStatement($stmt);
         if (preg_match('/^SET\s+(FOREIGN_KEY_CHECKS|UNIQUE_CHECKS)/i', $stmt)) {
             return;
@@ -1252,7 +1286,8 @@ trait BackupRestoreEngineTrait {
         if (preg_match('/^INSERT\s+INTO\s+`?([a-zA-Z0-9_]+)`?/i', $stmt, $m)) {
             $origTable = $m[1];
             $stgTable = 'stg_rst_' . $origTable;
-            $rewritten = preg_replace('/^INSERT\s+INTO\s+`?' . preg_quote($origTable, '/') . '`?/i', "INSERT INTO `{$stgTable}`", $stmt, 1);
+            $insertKw = $replaySafe ? 'INSERT IGNORE INTO' : 'INSERT INTO';
+            $rewritten = preg_replace('/^INSERT\s+INTO\s+`?' . preg_quote($origTable, '/') . '`?/i', "{$insertKw} `{$stgTable}`", $stmt, 1);
             $db->exec($rewritten);
             return;
         }

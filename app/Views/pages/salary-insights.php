@@ -173,6 +173,7 @@ if (empty($searchRole)):
             </div>
 
             <!-- Resume Optimization Box -->
+            <?php if (canViewSeekerCta()): ?>
             <div class="sal-resume-cta">
                 <p class="sal-resume-cta-p">
                     Build a resume optimized for higher-paying roles
@@ -181,6 +182,7 @@ if (empty($searchRole)):
                     Build Your Resume Free <i class="fas fa-magic nh-ml-8"></i>
                 </a>
             </div>
+            <?php endif; ?>
         </div>
     </div>
 </div>
@@ -520,7 +522,9 @@ else:
         <h2 class="sal-bottom-h2">Build Your Resume for a Target Higher Salary</h2>
         <p class="nh-maxw-600 sal-bottom-sub">Use our ATS Optimizer to tailor your summary, align core keywords, and land high-paying job opportunities.</p>
         <div class="nh-d-flex nh-jc-center nh-gap-12">
+            <?php if (canViewSeekerCta()): ?>
             <a href="<?= url('/seeker/resume-builder') ?>" class="btn btn-primary nh-fw-600"><i class="fas fa-file-invoice"></i> Build Resume Now</a>
+            <?php endif; ?>
             <a href="<?= url('/tools/resume-checker') ?>" class="btn btn-secondary nh-fw-600">Scan Existing Resume</a>
         </div>
     </div>

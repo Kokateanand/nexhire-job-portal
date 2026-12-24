@@ -127,7 +127,9 @@
                             
                             <div style="display:flex;gap:15px">
                                 <button type="button" class="btn btn-outline btn-sm" data-print="1"><i class="fas fa-print"></i> Print Report</button>
+                                <?php if (canViewSeekerCta()): ?>
                                 <a href="<?= url('/seeker/resume-builder') ?>" class="btn btn-accent btn-sm"><i class="fas fa-tools"></i> Tailor in Builder</a>
+                                <?php endif; ?>
                             </div>
                         </div>
                     </div>
@@ -483,7 +485,9 @@ function escapeHtml(str) {
                             <div style="font-size:13px;color:var(--text-primary);margin-top:2px">${escapeHtml(rec.tip)}</div>
                         </div>
                     </div>
+                    <?php if (canViewSeekerCta()): ?>
                     <a href="<?= url('/seeker/resume-builder') ?>" class="btn btn-accent btn-xs" style="padding:4px 10px;font-size:11px;white-space:nowrap"><i class="fas fa-wrench"></i> Fix in Builder</a>
+                    <?php endif; ?>
                 </div>
             `);
         });

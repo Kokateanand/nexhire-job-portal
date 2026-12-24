@@ -186,6 +186,7 @@
                 </div>
 
                 <!-- Job Alert Notification Bar for Search Page -->
+                <?php if (canViewSeekerCta()): ?>
                 <div class="glass-card mb-3 jobs-alert-bar">
                     <div class="nh-d-flex nh-ai-center nh-gap-10">
                         <i class="fas fa-bell nh-c-primary nh-fs-16"></i>
@@ -197,6 +198,7 @@
                         <i class="fas fa-plus-circle"></i> Manage / Create Alert
                     </a>
                 </div>
+                <?php endif; ?>
 
                 <?php if (!empty($seekerContext)): 
                     $isStrictExpFilter = isset($filters['experience_max']) && $filters['experience_max'] !== '';

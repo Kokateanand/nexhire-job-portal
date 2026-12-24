@@ -422,3 +422,16 @@ if (!function_exists('secureDocumentExists')) {
         return $parts !== null && is_file($parts['disk_path']);
     }
 }
+
+if (!function_exists('canViewSeekerCta')) {
+    /**
+     * Return true for unauthenticated visitors and job seekers so logged-in
+     * non-seeker roles (recruiters, admins) are not shown 403 /seeker/* CTAs.
+     */
+    function canViewSeekerCta(): bool {
+        if (!class_exists('Session', false) || !Session::isLoggedIn()) {
+            return true;
+        }
+        return Session::isRole(ROLE_JOBSEEKER);
+    }
+}

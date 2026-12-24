@@ -176,7 +176,9 @@
         <h2 style="font-family:var(--font-heading); font-size:1.8rem; margin-bottom:10px; color:var(--text-primary)">Applying to <?= e($company['name']) ?>?</h2>
         <p class="nh-maxw-600" style="color:var(--text-secondary); margin:0 auto 20px; font-size:14px">Get your resume score checked and tailored for the job keywords to cross the ATS screening criteria easily.</p>
         <div class="nh-d-flex nh-jc-center nh-gap-12 nh-flex-wrap">
+            <?php if (canViewSeekerCta()): ?>
             <a href="<?= url('/seeker/ai-tailor-wizard') ?>" class="btn btn-primary nh-fw-600"><i class="fas fa-wand-magic-sparkles"></i> Tailor Resume with AI</a>
+            <?php endif; ?>
             <a href="<?= e(url('/jobs?company=' . urlencode($company['name']))) ?>" class="btn btn-secondary nh-fw-600">View Open Positions</a>
         </div>
     </div>

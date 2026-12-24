@@ -63,8 +63,10 @@
                             <div class="nh-fs-12 nh-c-sec">
                                 <?php if (!empty($resumeKey)): ?>
                                     <span class="nh-c-success nh-fw-600"><i class="fas fa-check-circle"></i> Profile loaded.</span> Systems will dynamically align questions to your background.
-                                <?php else: ?>
+                                <?php elseif (canViewSeekerCta()): ?>
                                     <a href="<?= url('/seeker/profile') ?>" class="nh-c-primary-l nh-fw-600">Complete your profile</a> to enable personalized resume question mapping.
+                                <?php else: ?>
+                                    Use a job seeker account to enable personalized resume question mapping.
                                 <?php endif; ?>
                             </div>
                         </div>
@@ -240,7 +242,9 @@
                 <!-- Bottom CTA row -->
                 <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border-color); padding-top: 25px; flex-wrap: wrap; gap: 15px">
                     <button type="button" data-csp-click="resetSession" class="btn btn-secondary nh-fw-600">Start Another Session</button>
+                    <?php if (canViewSeekerCta()): ?>
                     <a href="<?= url('/seeker/resume-builder') ?>" class="btn btn-primary nh-fw-700">Improve Resume Alignment</a>
+                    <?php endif; ?>
                 </div>
 
             </div>

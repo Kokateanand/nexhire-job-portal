@@ -16,7 +16,12 @@ const httpCredentials =
 
 export default defineConfig({
   testDir: __dirname,
-  testMatch: /(crawl|authz|flows|responsive|a11y|seo|perf)\.spec\.ts/,
+  testMatch:
+    process.env.PW_SUITE === 'f2'
+      ? /f2-.*\.spec\.ts/
+      : process.env.PW_SUITE === 'f3'
+        ? /f3-.*\.spec\.ts/
+        : /(crawl|authz|flows|responsive|a11y|seo|perf)\.spec\.ts/,
   fullyParallel: false,
   workers: 1,
   forbidOnly: Boolean(process.env.CI),

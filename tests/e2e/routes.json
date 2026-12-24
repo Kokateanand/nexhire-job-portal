@@ -1,5 +1,5 @@
 {
-    "generated_at": "2026-12-24T15:35:04+05:30",
+    "generated_at": "2026-12-24T19:02:53+05:30",
     "source": "app/Config/routes.php",
     "total": 761,
     "by_method": {
@@ -9,9 +9,9 @@
         "PUT": 1
     },
     "by_auth_level": {
-        "public": 186,
+        "public": 185,
         "auth": 26,
-        "role:jobseeker": 105,
+        "role:jobseeker": 106,
         "role:recruiter": 83,
         "role:admin": 344,
         "auth:api": 14,
@@ -1298,24 +1298,6 @@
         },
         {
             "method": "GET",
-            "path": "/resume-builder",
-            "name": "resume.builder.alias",
-            "controller": "AIController",
-            "action": "resumeBuilder",
-            "middleware": [],
-            "allowed_roles": [
-                "anonymous",
-                "jobseeker",
-                "recruiter_approved",
-                "recruiter_pending",
-                "admin"
-            ],
-            "auth_level": "public",
-            "is_api": false,
-            "params": []
-        },
-        {
-            "method": "GET",
             "path": "/communities",
             "name": "communities.index",
             "controller": "CommunityController",
@@ -2176,6 +2158,23 @@
             "method": "GET",
             "path": "/seeker/resume-builder",
             "name": "seeker.resume.builder",
+            "controller": "AIController",
+            "action": "resumeBuilder",
+            "middleware": [
+                "auth",
+                "role:jobseeker"
+            ],
+            "allowed_roles": [
+                "jobseeker"
+            ],
+            "auth_level": "role:jobseeker",
+            "is_api": false,
+            "params": []
+        },
+        {
+            "method": "GET",
+            "path": "/resume-builder",
+            "name": "resume.builder.alias",
             "controller": "AIController",
             "action": "resumeBuilder",
             "middleware": [

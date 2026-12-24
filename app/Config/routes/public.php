@@ -117,7 +117,6 @@ $router->get('/tools/pdf-compressor', 'PageController', 'redirectToolPdfCompress
 $router->get('/tools/image-compressor', 'PageController', 'redirectToolImageCompressor', 'tools.legacy.image');
 $router->get('/tools/ats-checker', 'PageController', 'redirectToolAtsChecker', 'tools.legacy.ats');
 $router->get('/tools/interview-practice', 'PageController', 'redirectToolInterviewPractice', 'tools.legacy.interview');
-$router->get('/resume-builder', 'AIController', 'resumeBuilder', 'resume.builder.alias');
 
 // API v1 Versioned Public Tools Routes
 $router->post('/api/v1/tools/resume-checker/analyze', 'ToolsController', 'analyzeResume', 'api.v1.tools.resume.analyze')->middleware(['throttle:10,1']);

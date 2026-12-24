@@ -81,6 +81,7 @@ $router->post('/seeker/ai-tools/tailor-for-job', 'AIController', 'tailorForJob',
 $router->post('/seeker/ai-tools/import-url', 'AIController', 'importUrl', 'seeker.ai.import-url')->middleware(['throttle:15,1']);
 $router->get('/seeker/ai-tailor-wizard', 'AIController', 'tailorWizard', 'seeker.ai.tailor-wizard');
 $router->get('/seeker/resume-builder', 'AIController', 'resumeBuilder', 'seeker.resume.builder');
+$router->get('/resume-builder', 'AIController', 'resumeBuilder', 'resume.builder.alias');
 $router->get('/seeker/resumes/list', 'AIController', 'listResumes', 'seeker.resumes.list');
 $router->get('/seeker/resumes/get/{id}', 'AIController', 'getResume', 'seeker.resumes.get');
 $router->post('/seeker/resumes/save', 'AIController', 'saveResume', 'seeker.resumes.save');

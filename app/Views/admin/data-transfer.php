@@ -1138,6 +1138,16 @@ foreach ($entities as $def) {
         });
     }
 
+    const urlParams = new URLSearchParams(window.location.search || '');
+    const reqEntity = urlParams.get('entity');
+    if (reqEntity && ENTITIES[reqEntity]) {
+        state.activeEntity = reqEntity;
+    }
+    const reqWorkspace = urlParams.get('workspace');
+    if (reqWorkspace && document.getElementById('workspace_' + reqWorkspace)) {
+        switchMainWorkspace(reqWorkspace);
+    }
+
     if (Object.keys(ENTITIES).length > 0) {
         selectTransferEntity(state.activeEntity);
     }

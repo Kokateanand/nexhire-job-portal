@@ -28,6 +28,10 @@
             </div>
         </div>
         <div class="loc-bulk-actions">
+            <a href="<?= url('/admin/data-exchange?entity=locations') ?>" class="btn btn-outline-secondary loc-btn-action">
+                <i class="fas fa-exchange-alt"></i>
+                <span>Data Exchange (XLSX / Mapping / Undo)</span>
+            </a>
             <a href="<?= url('/admin/locations/download-template') ?>" class="btn btn-outline-secondary loc-btn-action">
                 <i class="fas fa-download"></i>
                 <span>Download Template</span>

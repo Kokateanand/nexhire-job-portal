@@ -931,12 +931,12 @@
                 <div class="nh-fs-115 nh-c-muted nh-mt-4">Generates a single-use HMAC-signed download URL expiring in 120 seconds.</div>
             </div>
             <div>
-                <label class="nh-fs-12 nh-fw-700 nh-c-sec nh-d-block nh-mb-4">Re-enter Super-Admin Password</label>
-                <input type="password" name="current_password" required autocomplete="current-password" class="maint-input">
+                <label for="downloadAuthPassword" class="nh-fs-12 nh-fw-700 nh-c-sec nh-d-block nh-mb-4">Re-enter Super-Admin Password</label>
+                <input id="downloadAuthPassword" type="password" name="current_password" required autocomplete="current-password" class="maint-input">
             </div>
             <div>
-                <label class="nh-fs-12 nh-fw-700 nh-c-sec nh-d-block nh-mb-4">2FA Authenticator Code (6 digits)</label>
-                <input type="text" name="two_factor_code" required pattern="[0-9]{6}" maxlength="6" inputmode="numeric" placeholder="123456" class="maint-input">
+                <label for="downloadAuthTwoFactor" class="nh-fs-12 nh-fw-700 nh-c-sec nh-d-block nh-mb-4">2FA Authenticator Code (6 digits)</label>
+                <input id="downloadAuthTwoFactor" type="text" name="two_factor_code" required pattern="[0-9]{6}" maxlength="6" inputmode="numeric" placeholder="123456" class="maint-input">
             </div>
             <div id="downloadAuthErrorBox" class="maint-info-box maint-hidden" style="color:#ef4444;"></div>
             <div class="nh-d-flex nh-jc-end nh-gap-10 nh-mt-4">

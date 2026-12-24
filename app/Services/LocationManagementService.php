@@ -100,7 +100,14 @@ class LocationManagementService {
      * @return array{ok: bool, message: string}
      */
     public function importCsvFile(string $filePath): array {
-        $handle = is_readable($filePath) ? nhStreamCall(static fn () => fopen($filePath, 'r'), $_) : false;
+        if (!is_file($filePath) || !is_readable($filePath)) {
+            return ['ok' => false, 'message' => 'Could not read the uploaded file.'];
+        }
+        $fileSize = (int)filesize($filePath);
+        if ($fileSize === 0 || $fileSize > 26214400) {
+            return ['ok' => false, 'message' => 'CSV file must be between 1 byte and 25 MB.'];
+        }
+        $handle = nhStreamCall(static fn () => fopen($filePath, 'r'), $_);
         if (!$handle) {
             return ['ok' => false, 'message' => 'Could not read the uploaded file.'];
         }

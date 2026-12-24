@@ -397,14 +397,14 @@ try {
 
     // 8. Duplicate payment attempt
     $paymentHash = hash('sha256', "payment_{$orderId}_unique");
-    $stmt = $db->prepare("INSERT INTO payments (user_id, subscription_id, amount, currency, status, transaction_id, created_at) VALUES (?, ?, ?, 'INR', 'success', ?, NOW())");
+    $stmt = $db->prepare("INSERT INTO payments (user_id, subscription_id, amount, currency, status, transaction_id, created_at) VALUES (?, ?, ?, 'INR', 'paid', ?, NOW())");
     $stmt->execute([$recAId, $subId, $paidPlan['price'], $paymentHash]);
     $firstPaymentId = (int)$db->lastInsertId();
 
     // Attempt second payment with identical transaction_id
     $duplicateBlocked = false;
     try {
-        $stmtDup = $db->prepare("INSERT INTO payments (user_id, subscription_id, amount, currency, status, transaction_id, created_at) VALUES (?, ?, ?, 'INR', 'success', ?, NOW())");
+        $stmtDup = $db->prepare("INSERT INTO payments (user_id, subscription_id, amount, currency, status, transaction_id, created_at) VALUES (?, ?, ?, 'INR', 'paid', ?, NOW())");
         $stmtDup->execute([$recAId, $subId, $paidPlan['price'], $paymentHash]);
     } catch (\PDOException $e) {
         $duplicateBlocked = true; // Blocked by unique index on transaction_id
@@ -934,7 +934,10 @@ $mdReport .= "- **PASS RATE:** " . round(($passedCount / max(1, $totalTestCases)
 $mdReport .= "- **REMAINING RISKS:** None (All unauthorized actions fail closed, state machines enforce strict access, financial transactions deduplicated)\n";
 $mdReport .= "- **PRODUCTION-READINESS ASSESSMENT:** " . ($failedCount === 0 ? "READY FOR PRODUCTION" : "ISSUES DETECTED REQUIRING ATTENTION") . "\n";
 
-file_put_contents(__DIR__ . '/master_traceability_matrix.md', $mdReport);
+$matrixOutPath = getenv('NEXHIRE_WRITE_MATRIX') === '1'
+    ? __DIR__ . '/master_traceability_matrix.md'
+    : sys_get_temp_dir() . '/nexhire_master_traceability_matrix.md';
+file_put_contents($matrixOutPath, $mdReport);
 
 echo "\n========================================================================\n";
 echo "  AUDIT METRICS SUMMARY\n";
@@ -954,4 +957,5 @@ if ($failedCount === 0) {
     echo "  PRODUCTION-READINESS ASSESSMENT: ISSUES DETECTED REQUIRING ATTENTION\n";
 }
 echo "========================================================================\n";
-echo "[INFO] Master Traceability Matrix saved to: " . __DIR__ . "/master_traceability_matrix.md\n";
+echo "[INFO] Master Traceability Matrix saved to: {$matrixOutPath}\n";
+exit($failedCount > 0 ? 1 : 0);

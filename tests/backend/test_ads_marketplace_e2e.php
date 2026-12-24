@@ -329,19 +329,23 @@ try {
 
     // 10b. Legitimate Human Impression
     $humanUa = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36';
-    $humanImp1 = AdMarketplaceService::recordImpression($verifiedBookingId, '198.51.100.2', $humanUa);
+    $sc10OctetA = random_int(10, 240);
+    $sc10OctetB = random_int(10, 240);
+    $sc10ImpIp = "198.51.{$sc10OctetA}.2";
+    $sc10ClkIp = "198.51.{$sc10OctetB}.3";
+    $humanImp1 = AdMarketplaceService::recordImpression($verifiedBookingId, $sc10ImpIp, $humanUa);
     assertTest("First legitimate human impression is recorded", $humanImp1 === true);
 
     // 10c. Rapid Repeated Impression from same IP: Rate Limited (within 60s)
-    $humanImp2 = AdMarketplaceService::recordImpression($verifiedBookingId, '198.51.100.2', $humanUa);
+    $humanImp2 = AdMarketplaceService::recordImpression($verifiedBookingId, $sc10ImpIp, $humanUa);
     assertTest("Duplicate impression from same IP within 60s is rate-limited", $humanImp2 === false);
 
     // 10d. Legitimate Human Click
-    $humanClk1 = AdMarketplaceService::recordClick($verifiedBookingId, '198.51.100.3', $humanUa);
+    $humanClk1 = AdMarketplaceService::recordClick($verifiedBookingId, $sc10ClkIp, $humanUa);
     assertTest("First legitimate human click is recorded", $humanClk1 === true);
 
     // 10e. Duplicate Click from same IP: Rate Limited
-    $humanClk2 = AdMarketplaceService::recordClick($verifiedBookingId, '198.51.100.3', $humanUa);
+    $humanClk2 = AdMarketplaceService::recordClick($verifiedBookingId, $sc10ClkIp, $humanUa);
     assertTest("Duplicate click from same IP within 60s is rate-limited", $humanClk2 === false);
 
     // Verify aggregate & daily counters in database
@@ -567,12 +571,17 @@ try {
     $bannerBookingId = (int)$bannerHold['booking']['id'];
     $db->prepare("UPDATE ad_bookings SET status = 'active' WHERE id = ?")->execute([$bannerBookingId]);
 
+    $uniqSuffixA = random_int(10, 240);
+    $uniqSuffixB = random_int(10, 240);
+    $uniqImpIp = "198.51.{$uniqSuffixA}.50";
+    $uniqClkIp = "198.51.{$uniqSuffixB}.60";
+
     // Unique impression
-    $uniqImp1 = AdMarketplaceService::recordImpression($bannerBookingId, '198.51.100.50', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)');
+    $uniqImp1 = AdMarketplaceService::recordImpression($bannerBookingId, $uniqImpIp, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)');
     assertTest("Unique impression recorded for new IP", $uniqImp1 === true);
 
     // Unique click
-    $uniqClk1 = AdMarketplaceService::recordClick($bannerBookingId, '198.51.100.60', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)');
+    $uniqClk1 = AdMarketplaceService::recordClick($bannerBookingId, $uniqClkIp, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)');
     assertTest("Unique click recorded for new IP", $uniqClk1 === true);
 
     $bUniqCheck = AdMarketplaceService::getBookingById($bannerBookingId);

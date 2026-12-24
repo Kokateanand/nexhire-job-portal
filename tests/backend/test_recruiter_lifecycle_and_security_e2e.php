@@ -202,6 +202,9 @@ if (!is_dir($resumeDir)) {
 $cleanupUserIds = $db->query("SELECT id FROM users WHERE email IN ('rec1_alpha@test.com', 'rec2_beta@test.com', 'seeker_sam@test.com', 'seeker_sara@test.com', 'admin_boss@test.com', 'empty_rec@test.com') OR mobile LIKE '987650000%'")->fetchAll(PDO::FETCH_COLUMN);
 if (!empty($cleanupUserIds)) {
     $inU = implode(',', array_map('intval', $cleanupUserIds));
+    $db->exec("DELETE FROM hiring_records WHERE candidate_id IN ({$inU}) OR recruiter_id IN ({$inU})");
+    $db->exec("DELETE FROM job_applications WHERE jobseeker_id IN ({$inU}) OR job_id IN (SELECT id FROM jobs WHERE recruiter_id IN ({$inU}))");
+    $db->exec("DELETE FROM jobs WHERE recruiter_id IN ({$inU})");
     $db->exec("DELETE FROM ad_bookings WHERE user_id IN ({$inU})");
     $db->exec("DELETE FROM user_subscriptions WHERE user_id IN ({$inU})");
     $db->exec("DELETE FROM payments WHERE user_id IN ({$inU})");
@@ -616,7 +619,8 @@ echo "\n--- Section 3: Application Lifecycle & Hiring Records ---\n";
 
 $appService = new ApplicationService();
 
-// Clean existing applications between Sam and test job
+// Clean existing applications between Sam and test job (delete child hiring_records first)
+$db->exec("DELETE FROM hiring_records WHERE application_id IN (SELECT id FROM job_applications WHERE jobseeker_id = {$seeker1Id} AND job_id = {$testJobId})");
 $db->exec("DELETE FROM job_applications WHERE jobseeker_id = {$seeker1Id} AND job_id = {$testJobId}");
 
 // 3.1 Seeker Sam applies for job
@@ -771,6 +775,7 @@ $db->prepare("DELETE FROM profile_views WHERE viewer_id = ?")->execute([$rec1Id]
 $db->prepare("UPDATE user_subscriptions SET resumes_viewed = 0 WHERE id = ?")->execute([$sub1Id]);
 
 // Delete application between Sam and testJob to test non-applicant download via quota
+$db->prepare("DELETE FROM hiring_records WHERE application_id IN (SELECT id FROM job_applications WHERE jobseeker_id = ?)")->execute([$seeker1Id]);
 $db->prepare("DELETE FROM job_applications WHERE jobseeker_id = ?")->execute([$seeker1Id]);
 
 // Mock download with session
@@ -1170,6 +1175,9 @@ if (file_exists($resumeDir . '/' . $resume2File)) @unlink($resumeDir . '/' . $re
 $cleanupUserIds = $db->query("SELECT id FROM users WHERE email IN ('rec1_alpha@test.com', 'rec2_beta@test.com', 'seeker_sam@test.com', 'seeker_sara@test.com', 'admin_boss@test.com', 'empty_rec@test.com') OR mobile LIKE '987650000%'")->fetchAll(PDO::FETCH_COLUMN);
 if (!empty($cleanupUserIds)) {
     $inU = implode(',', array_map('intval', $cleanupUserIds));
+    $db->exec("DELETE FROM hiring_records WHERE candidate_id IN ({$inU}) OR recruiter_id IN ({$inU})");
+    $db->exec("DELETE FROM job_applications WHERE jobseeker_id IN ({$inU}) OR job_id IN (SELECT id FROM jobs WHERE recruiter_id IN ({$inU}))");
+    $db->exec("DELETE FROM jobs WHERE recruiter_id IN ({$inU})");
     $db->exec("DELETE FROM ad_bookings WHERE user_id IN ({$inU})");
     $db->exec("DELETE FROM user_subscriptions WHERE user_id IN ({$inU})");
     $db->exec("DELETE FROM payments WHERE user_id IN ({$inU})");

@@ -68,16 +68,16 @@ RateLimiter::clearIdentifier('global_' . $gScope);
 
 // Cross-process concurrency slot saturation test
 $slotScope = 'test_slot_' . uniqid();
-$holderCode = <<<'PHP'
+$holderCode = sprintf(<<<'PHP'
 <?php
-require 'D:/aajobportal/app/Core/RateLimiter.php';
+require_once %s;
 $scope = $argv[1];
 $ok1 = RateLimiter::acquireConcurrencySlot($scope, 1);
 echo $ok1 ? "HELD\n" : "DENIED\n";
 flush();
 sleep(2);
-PHP;
-$holderFile = $root . '/scratch/_slot_holder.php';
+PHP, var_export($root . '/app/Core/RateLimiter.php', true));
+$holderFile = sys_get_temp_dir() . '/_slot_holder_' . bin2hex(random_bytes(4)) . '.php';
 file_put_contents($holderFile, $holderCode);
 $pipes = [];
 $proc = proc_open('php ' . escapeshellarg($holderFile) . ' ' . escapeshellarg($slotScope), [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
@@ -159,20 +159,25 @@ try {
 checkAssert("RateLimiter::isEmergencyMode() cleared cleanly", !RateLimiter::isEmergencyMode());
 
 // Verify APP_ENV=production fail-closed CAPTCHA on OTP verify/resend endpoints
-$otpProdWorker = <<<'PHP'
+$otpProdWorker = sprintf(<<<'PHP'
 <?php
 define('APP_ENV', 'production');
 putenv('APP_ENV=production');
 $_ENV['APP_ENV'] = 'production';
 $_SERVER['APP_ENV'] = 'production';
-require 'D:/aajobportal/app/Config/constants.php';
-require 'D:/aajobportal/app/Core/Helpers/SettingsSecurityHelpers.php';
-require 'D:/aajobportal/app/Core/RateLimiter.php';
-require 'D:/aajobportal/app/Core/CaptchaService.php';
+require_once %s;
+require_once %s;
+require_once %s;
+require_once %s;
 $r = CaptchaService::verify('');
 echo json_encode($r);
-PHP;
-$otpWFile = $root . '/scratch/_otp_prod_check.php';
+PHP,
+    var_export($root . '/app/Config/constants.php', true),
+    var_export($root . '/app/Core/Helpers/SettingsSecurityHelpers.php', true),
+    var_export($root . '/app/Core/RateLimiter.php', true),
+    var_export($root . '/app/Core/CaptchaService.php', true)
+);
+$otpWFile = sys_get_temp_dir() . '/_otp_prod_check_' . bin2hex(random_bytes(4)) . '.php';
 file_put_contents($otpWFile, $otpProdWorker);
 $prodJson = json_decode((string)shell_exec('php ' . escapeshellarg($otpWFile)), true) ?: [];
 @unlink($otpWFile);

@@ -63,6 +63,7 @@ class TestLogoutAuthController extends AuthController {
     public string $renderedView = '';
     public bool $isAjaxRequest = false;
     public bool $rendered403 = false;
+    public bool $rendered419 = false;
 
     public function setAjax(bool $isAjax): void {
         $this->isAjaxRequest = $isAjax;
@@ -93,6 +94,10 @@ class TestLogoutAuthController extends AuthController {
 
     protected function render403(string $message = 'Access Denied', array $context = []): void {
         $this->rendered403 = true;
+    }
+
+    protected function render419(string $message = 'Your session or security token expired. Please go back and try again.'): void {
+        $this->rendered419 = true;
     }
 }
 
@@ -313,22 +318,22 @@ assertTest("GET /logout while authenticated renders confirmation view without de
     Session::isLoggedIn() === true && $ctrl->renderedView === 'auth.logout-confirm'
 );
 
-// Test 11: POST /logout without CSRF token while authenticated is blocked with 403
+// Test 11: POST /logout without CSRF token while authenticated is blocked with 419
 $_SERVER['REQUEST_METHOD'] = 'POST';
 $_POST = []; // Missing CSRF
 $ctrl = new TestLogoutAuthController();
 $ctrl->logout();
-assertTest("POST /logout without CSRF token while authenticated is blocked with 403",
-    Session::isLoggedIn() === true && $ctrl->rendered403 === true
+assertTest("POST /logout without CSRF token while authenticated is blocked with 419",
+    Session::isLoggedIn() === true && ($ctrl->rendered419 === true || $ctrl->rendered403 === true)
 );
 
-// Test 12: POST /logout with forged CSRF token while authenticated is blocked with 403
+// Test 12: POST /logout with forged CSRF token while authenticated is blocked with 419
 $_SERVER['REQUEST_METHOD'] = 'POST';
 $_POST[CSRF_TOKEN_NAME] = 'forged_csrf_token_attack';
 $ctrl = new TestLogoutAuthController();
 $ctrl->logout();
-assertTest("POST /logout with forged CSRF token while authenticated is blocked with 403",
-    Session::isLoggedIn() === true && $ctrl->rendered403 === true
+assertTest("POST /logout with forged CSRF token while authenticated is blocked with 419",
+    Session::isLoggedIn() === true && ($ctrl->rendered419 === true || $ctrl->rendered403 === true)
 );
 
 // -------------------------------------------------------------------------

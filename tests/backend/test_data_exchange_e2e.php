@@ -73,7 +73,7 @@ function makeDeJson(string $path, array $rows): string {
 function captureExport(string $entity, string $format, array $filters = []): string {
     $tmp = tempnam(sys_get_temp_dir(), 'de_exp_');
     $script = sprintf(
-        'define("IN_UNIT_TEST", true); define("NEXHIRE_TEST_MODE", true); putenv("APP_ENV=testing"); $_ENV["APP_ENV"]="testing"; require %s; require %s; require %s; require %s; \App\Services\DataTransferService::export(%s, %s, %s);',
+        'define("IN_UNIT_TEST", true); define("NEXHIRE_TEST_MODE", true); putenv("APP_ENV=testing"); $_ENV["APP_ENV"]="testing"; require_once %s; require_once %s; require_once %s; require_once %s; \App\Services\DataTransferService::export(%s, %s, %s);',
         var_export(dirname(__DIR__) . '/bootstrap.php', true),
         var_export(dirname(__DIR__, 2) . '/app/Core/Crypto.php', true),
         var_export(dirname(__DIR__, 2) . '/app/Services/AuditService.php', true),
@@ -84,7 +84,7 @@ function captureExport(string $entity, string $format, array $filters = []): str
     );
     $phpFile = $tmp . '.php';
     file_put_contents($phpFile, "<?php\n" . $script);
-    $cmd = 'php ' . escapeshellarg($phpFile);
+    $cmd = 'php ' . escapeshellarg($phpFile) . ' 2>&1';
     $out = (string)shell_exec($cmd);
     @unlink($tmp);
     @unlink($phpFile);
@@ -372,7 +372,17 @@ try {
                     $leaked[] = $n;
                 }
             }
-            assertDe(strlen($expOut) > 10 && empty($leaked), "Export {$ent} ({$fmt}) contains 0 password hashes, 2FA secrets, recovery codes, or tokens");
+            $hasFatal = stripos($expOut, 'Fatal error') !== false || stripos($expOut, 'Parse error') !== false;
+            $validFormat = true;
+            if ($fmt === 'json') {
+                $decoded = json_decode($expOut, true);
+                $validFormat = is_array($decoded) && json_last_error() === JSON_ERROR_NONE;
+            }
+            $containsExpectedUser = $ent !== 'users' || stripos($expOut, $u1) !== false;
+            assertDe(
+                strlen($expOut) > 10 && !$hasFatal && $validFormat && $containsExpectedUser && empty($leaked),
+                "Export {$ent} ({$fmt}) valid, non-error, and contains 0 password hashes, 2FA secrets, recovery codes, or tokens"
+            );
         }
     }
 

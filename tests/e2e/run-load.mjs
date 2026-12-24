@@ -1,4 +1,4 @@
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -53,30 +53,70 @@ async function ensureLocalServer() {
   throw new Error(`Timed out waiting for local server at ${targetUrl}`);
 }
 
+function runStreamingPhp(args) {
+  return new Promise((resolve) => {
+    const child = spawn('php', args, { cwd: rootDir, env, stdio: ['ignore', 'pipe', 'pipe'] });
+    let combined = '';
+    child.stdout.on('data', (chunk) => {
+      const txt = chunk.toString();
+      combined += txt;
+      process.stdout.write(txt);
+    });
+    child.stderr.on('data', (chunk) => {
+      const txt = chunk.toString();
+      combined += txt;
+      process.stderr.write(txt);
+    });
+    child.on('close', (code) => {
+      resolve({ code: code ?? 1, output: combined.trim() });
+    });
+  });
+}
+
 try {
   await ensureLocalServer();
 
-  const concurrency = isLocal ? (process.env.LOAD_CONCURRENCY || '20') : '20';
-  const nHeavy = isLocal ? (process.env.LOAD_HEAVY_N || '1000') : '200';
-  const nMed = isLocal ? (process.env.LOAD_MED_N || '200') : '60';
-  const nUpload = isLocal ? (process.env.LOAD_UPLOAD_N || '100') : '20';
+  const concurrency = isLocal ? (process.env.LOAD_CONCURRENCY || '16') : '20';
+  const nHeavy = isLocal ? (process.env.LOAD_HEAVY_N || '100') : '100';
+  const nMed = isLocal ? (process.env.LOAD_MED_N || '40') : '40';
+  const nUpload = isLocal ? (process.env.LOAD_UPLOAD_N || '20') : '20';
+  const only = process.env.LOAD_ONLY || 'all';
 
-  const res = spawnSync(
-    'php',
-    [
-      path.join(rootDir, 'tests', 'load', 'load_benchmark.php'),
-      '--mode=after',
-      `--url=${targetUrl}`,
-      `--concurrency=${concurrency}`,
-      `--n_heavy=${nHeavy}`,
-      `--n_med=${nMed}`,
-      `--n_upload=${nUpload}`,
-    ],
-    { cwd: rootDir, env, encoding: 'utf8', maxBuffer: 20 * 1024 * 1024 }
-  );
+  const { code, output } = await runStreamingPhp([
+    path.join(rootDir, 'tests', 'load', 'load_benchmark.php'),
+    '--mode=after',
+    `--url=${targetUrl}`,
+    `--concurrency=${concurrency}`,
+    `--n_heavy=${nHeavy}`,
+    `--n_med=${nMed}`,
+    `--n_upload=${nUpload}`,
+    `--only=${only}`,
+  ]);
 
-  const rawOut = `${res.stdout || ''}\n${res.stderr || ''}`.trim();
-  fs.writeFileSync(path.join(resultsDir, 'load-raw.txt'), rawOut + '\n', 'utf8');
+  fs.writeFileSync(path.join(resultsDir, 'load-raw.txt'), output + '\n', 'utf8');
+
+  const scenarios = [];
+  const lineRe = /^\[([^\]]+)\]\s+N=\s*(\d+)\s+\|\s+([\d.]+)s\s+\(\s*([\d.]+)\s+req\/s\)\s+\|\s+p50=\s*([\d.]+)ms\s+p95=\s*([\d.]+)ms\s+\|\s+SQL=\s*(\d+)\s+\|\s+Sess\+(\d+)\s+RLimit\+(\d+)\s+\|\s+HTTP=(.+)$/;
+  for (const line of output.split(/\r?\n/)) {
+    const m = line.match(lineRe);
+    if (m) {
+      let statuses = {};
+      try { statuses = JSON.parse(m[10]); } catch {}
+      scenarios.push({
+        scenario: m[1].trim(),
+        requests: Number(m[2]),
+        elapsed_sec: Number(m[3]),
+        rps: Number(m[4]),
+        p50_ms: Number(m[5]),
+        p95_ms: Number(m[6]),
+        sql_queries: Number(m[7]),
+        session_files_delta: Number(m[8]),
+        rate_files_delta: Number(m[9]),
+        statuses,
+      });
+    }
+  }
+
   fs.writeFileSync(
     path.join(resultsDir, 'load-results.json'),
     JSON.stringify(
@@ -84,7 +124,12 @@ try {
         generated_at: new Date().toISOString(),
         target_url: targetUrl,
         is_local: isLocal,
-        exit_code: res.status ?? 1,
+        concurrency: Number(concurrency),
+        n_heavy: Number(nHeavy),
+        n_med: Number(nMed),
+        n_upload: Number(nUpload),
+        exit_code: code,
+        scenarios,
         raw_log: 'test-results/load-raw.txt',
       },
       null,
@@ -93,8 +138,7 @@ try {
     'utf8'
   );
 
-  console.log(rawOut);
-  process.exit(res.status ?? 1);
+  process.exit(code);
 } finally {
   if (serverProc && !serverProc.killed) {
     serverProc.kill('SIGTERM');

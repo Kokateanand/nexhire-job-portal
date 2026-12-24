@@ -1,9 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const ROOT_DIR = path.resolve(__dirname, '../..');
+export const ROOT_DIR = path.resolve(__dirname, '../../..');
 export const RESULTS_DIR = path.join(ROOT_DIR, 'test-results');
-export const E2E_DIR = __dirname;
+export const E2E_DIR = path.resolve(__dirname, '..');
 
 export function ensureResultsDir(subDir = ''): string {
   const dir = subDir ? path.join(RESULTS_DIR, subDir) : RESULTS_DIR;

@@ -142,7 +142,10 @@ class ReportExportService {
      */
     public static function sanitizeCell(mixed $value): string {
         $str = (string)($value ?? '');
-        if ($str !== '' && in_array($str[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+        $trimmed = ltrim($str, " \t\r\n\0\x0B");
+        if ((isset($str[0]) && in_array($str[0], ['=', '+', '-', '@', "\t", "\r", "\n"], true))
+            || (isset($trimmed[0]) && in_array($trimmed[0], ['=', '+', '-', '@'], true))
+        ) {
             return "'" . $str;
         }
         return $str;

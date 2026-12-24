@@ -146,7 +146,10 @@ class SpreadsheetXlsxService {
         $str = self::scalarToSafeString($val);
         // Strip XML-forbidden control characters except tab, LF, CR
         $str = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $str) ?? $str;
-        if (isset($str[0]) && in_array($str[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+        $trimmed = ltrim($str, " \t\r\n\0\x0B");
+        if ((isset($str[0]) && in_array($str[0], ['=', '+', '-', '@', "\t", "\r", "\n"], true))
+            || (isset($trimmed[0]) && in_array($trimmed[0], ['=', '+', '-', '@'], true))
+        ) {
             return "'" . $str;
         }
         return $str;

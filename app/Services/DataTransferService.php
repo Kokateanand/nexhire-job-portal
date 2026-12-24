@@ -504,7 +504,10 @@ class DataTransferService {
         if ($str === false) {
             return '';
         }
-        if (isset($str[0]) && in_array($str[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+        $trimmed = ltrim($str, " \t\r\n\0\x0B");
+        if ((isset($str[0]) && in_array($str[0], ['=', '+', '-', '@', "\t", "\r", "\n"], true))
+            || (isset($trimmed[0]) && in_array($trimmed[0], ['=', '+', '-', '@'], true))
+        ) {
             return "'" . $str;
         }
         return $str;
@@ -1500,11 +1503,11 @@ class DataTransferService {
     /**
      * Fetch basic batch metadata needed for chunking, permissions, revert, and error exports.
      *
-     * @return array{entity_type: string, file_format: string, staging_key: ?string}|null
+     * @return array{entity_type: string, file_format: string, staging_key: ?string, duplicate_rule: string}|null
      */
     public static function findBatchMeta(int $batchId): ?array {
         $db = getDB();
-        $stmt = $db->prepare("SELECT entity_type, file_format, staging_key FROM data_import_batches WHERE id = ? LIMIT 1");
+        $stmt = $db->prepare("SELECT entity_type, file_format, staging_key, duplicate_rule FROM data_import_batches WHERE id = ? LIMIT 1");
         $stmt->execute([$batchId]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
         return $row ?: null;

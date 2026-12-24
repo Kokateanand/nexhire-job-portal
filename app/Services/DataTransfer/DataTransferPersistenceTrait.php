@@ -161,7 +161,7 @@ trait DataTransferPersistenceTrait {
     private static function createEntityRecord(string $entity, array $data, int $currentUserId, PDO $db, bool $sendWelcomeEmail = false, array &$createdMeta = [], array &$runtimeCache = []): int {
         switch ($entity) {
             case 'users':
-                $defaultPass = password_hash(bin2hex(random_bytes(12)) . '!A1', PASSWORD_BCRYPT, ['cost' => 4]);
+                $defaultPass = self::generatePlaceholderPasswordHash();
                 $stmt = $db->prepare("
                     INSERT INTO users 
                     (full_name, email, mobile, mobile_hash, password_hash, role, status, job_title, bio, preferred_language, created_at, updated_at)
@@ -232,7 +232,7 @@ trait DataTransferPersistenceTrait {
                 }
 
                 // 2. Create User account with role recruiter
-                $defaultPass = password_hash(bin2hex(random_bytes(12)) . '!A1', PASSWORD_BCRYPT, ['cost' => 4]);
+                $defaultPass = self::generatePlaceholderPasswordHash();
                 $uStmt = $db->prepare("
                     INSERT INTO users 
                     (full_name, email, mobile, mobile_hash, password_hash, role, status, job_title, bio, created_at, updated_at)
@@ -313,7 +313,7 @@ trait DataTransferPersistenceTrait {
                             $recruiterId = (int)$rUser['id'];
                         } else {
                             // Auto-create recruiter account for this email linked to the company
-                            $defaultPass = password_hash(bin2hex(random_bytes(12)) . '!A1', PASSWORD_BCRYPT, ['cost' => 4]);
+                            $defaultPass = self::generatePlaceholderPasswordHash();
                             $insR = $db->prepare("
                                 INSERT INTO users (full_name, email, password_hash, role, status, created_at, updated_at)
                                 VALUES (?, ?, ?, 'recruiter', 'active', NOW(), NOW())
@@ -344,7 +344,7 @@ trait DataTransferPersistenceTrait {
                         if ($fallback) {
                             $recruiterId = (int)$fallback;
                         } else {
-                            $defaultPass = password_hash(bin2hex(random_bytes(12)) . '!A1', PASSWORD_BCRYPT, ['cost' => 4]);
+                            $defaultPass = self::generatePlaceholderPasswordHash();
                             $sysDomain = function_exists('siteDomainHost') ? siteDomainHost() : 'example.invalid';
                             $sysRecEmail = 'system.recruiter@' . $sysDomain;
                             $sysRecStmt = $db->prepare("INSERT INTO users (full_name, email, password_hash, role, status, created_at, updated_at) VALUES ('System Recruiter', ?, ?, 'recruiter', 'active', NOW(), NOW())");
@@ -635,5 +635,28 @@ trait DataTransferPersistenceTrait {
         }
 
         return ['sql' => $sql, 'params' => $params];
+    }
+
+    /**
+     * Generate a random unguessable placeholder hash using User::hashPassword (Argon2id OWASP parameters).
+     */
+    private static function generatePlaceholderPasswordHash(): string {
+        $raw = bin2hex(random_bytes(16)) . '!A1';
+        $userModelPath = dirname(__DIR__, 2) . '/Models/User.php';
+        if (!class_exists('User') && is_file($userModelPath)) {
+            $baseModel = dirname(__DIR__, 2) . '/Core/Model.php';
+            if (!class_exists('Model') && is_file($baseModel)) {
+                require_once $baseModel;
+            }
+            require_once $userModelPath;
+        }
+        if (class_exists('User') && method_exists('User', 'hashPassword')) {
+            return \User::hashPassword($raw);
+        }
+        $algo = (defined('PASSWORD_ARGON2ID') && in_array('argon2id', password_algos(), true)) ? PASSWORD_ARGON2ID : PASSWORD_BCRYPT;
+        $opts = ($algo === (defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : -1))
+            ? ['memory_cost' => 19456, 'time_cost' => 2, 'threads' => 1]
+            : ['cost' => 12];
+        return password_hash($raw, $algo, $opts);
     }
 }

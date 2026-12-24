@@ -5,7 +5,16 @@
   "main": "index.js",
   "scripts": {
     "test": "playwright test",
-    "test:a11y": "playwright test tests/a11y",
+    "test:a11y": "playwright test --config=tests/e2e/playwright.config.ts tests/e2e/a11y.spec.ts",
+    "test:crawl": "playwright test --config=tests/e2e/playwright.config.ts tests/e2e/crawl.spec.ts",
+    "test:authz": "playwright test --config=tests/e2e/playwright.config.ts tests/e2e/authz.spec.ts",
+    "test:flows": "playwright test --config=tests/e2e/playwright.config.ts tests/e2e/flows.spec.ts",
+    "test:responsive": "playwright test --config=tests/e2e/playwright.config.ts tests/e2e/responsive.spec.ts",
+    "test:seo": "playwright test --config=tests/e2e/playwright.config.ts tests/e2e/seo.spec.ts",
+    "test:perf": "playwright test --config=tests/e2e/playwright.config.ts tests/e2e/perf.spec.ts",
+    "test:load": "node tests/e2e/run-load.mjs",
+    "test:coverage": "node tests/e2e/coverage-report.mjs",
+    "test:all": "node tests/e2e/run-all.mjs",
     "test:e2e": "playwright test tests/e2e",
     "test:visual": "playwright test tests/visual"
   },

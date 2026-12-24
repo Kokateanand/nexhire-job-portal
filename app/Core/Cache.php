@@ -103,8 +103,9 @@ class Cache {
      * sharing writable/cache/ or Redis never overwrite or evict each other's keys.
      */
     private static function resolveScopePrefix(): string {
-        if (defined('DB_NAME') && DB_NAME !== '') {
-            return self::sanitizeKey((string) DB_NAME);
+        $constDb = defined('DB_NAME') ? (string) constant('DB_NAME') : '';
+        if ($constDb !== '') {
+            return self::sanitizeKey($constDb);
         }
         $isTesting = (defined('NEXHIRE_TEST_MODE') && NEXHIRE_TEST_MODE === true)
             || (getenv('APP_ENV') === 'testing')

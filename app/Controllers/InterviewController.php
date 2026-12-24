@@ -156,6 +156,10 @@ class InterviewController extends Controller {
             return;
         }
         if ($ctx['status'] !== 200) {
+            if (Session::has('user_id')) {
+                $this->render403('You are not authorized to join this interview room.');
+                return;
+            }
             $this->flash('error', 'You are not authorized to join this interview room.');
             $this->redirect(url('/login'));
             return;

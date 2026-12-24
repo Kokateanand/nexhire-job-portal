@@ -90,6 +90,8 @@ $excludeDirs = [
     '/.keys',
     '/scripts',
     '/update_packages',
+    '/hostinger_database',
+    '/database/seeds',
     '/vendor',
 ];
 
@@ -132,6 +134,7 @@ $excludeFiles = [
     'SETUP_CAPTCHA.md',
     'SITE_AUDIT.md',
     'UI_FIX_REPORT.md',
+    'LAUNCH-GUIDE.md',
     'schema.sql',
     'hostinger_ready_database.sql',
     'install.sql',
@@ -161,27 +164,75 @@ try {
     }
 
     try {
-        // 1. Package application workspace files (excluding vendor/, writable/, public/uploads/, dev/doc/AI/test/SQL-install artifacts)
-        $iterator = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator($root, RecursiveDirectoryIterator::SKIP_DOTS),
-            RecursiveIteratorIterator::SELF_FIRST
-        );
-
-        foreach ($iterator as $item) {
-            if ($item->isLink() || $item->isDir()) {
+        // 1. Package ONLY strict-allowlisted project root files and source directories
+        //    Allowed: app/, public/ (excl. uploads), database/migrations/ (+ .htaccess guard), bin/, cron_*.php,
+        //    .htaccess, .user.ini, composer.json, composer.lock, version_metadata.json, .env.example, .gitignore
+        $allowedRootFiles = [
+            '.htaccess',
+            '.user.ini',
+            'composer.json',
+            'composer.lock',
+            'version_metadata.json',
+            '.env.example',
+            '.gitignore',
+        ];
+        foreach (scandir($root) ?: [] as $entry) {
+            if ($entry === '.' || $entry === '..') {
                 continue;
             }
-            $fullPath = str_replace('\\', '/', $item->getPathname());
-            $relPath = ltrim(substr($fullPath, strlen($root)), '/');
-
-            if (shouldExcludePath($relPath, $excludeDirs, $excludeFiles, $excludeExtensions)) {
+            $entryFull = $root . '/' . $entry;
+            if (!is_file($entryFull) || is_link($entryFull)) {
                 continue;
             }
-
-            if ($item->isFile()) {
-                $zip->addFile($fullPath, $relPath);
+            $isAllowedRoot = in_array($entry, $allowedRootFiles, true)
+                || preg_match('/^cron_[a-z0-9_]+\.php$/i', $entry) === 1;
+            if (!$isAllowedRoot) {
+                continue;
+            }
+            if (!shouldExcludePath($entry, $excludeDirs, $excludeFiles, $excludeExtensions)) {
+                $zip->addFile($entryFull, $entry);
             }
         }
+
+        $allowedTreeDirs = [
+            'app',
+            'public',
+            'database/migrations',
+            'bin',
+        ];
+        foreach ($allowedTreeDirs as $subRoot) {
+            $subFullRoot = $root . '/' . $subRoot;
+            if (!is_dir($subFullRoot)) {
+                continue;
+            }
+            $iterator = new RecursiveIteratorIterator(
+                new RecursiveDirectoryIterator($subFullRoot, RecursiveDirectoryIterator::SKIP_DOTS),
+                RecursiveIteratorIterator::SELF_FIRST
+            );
+
+            foreach ($iterator as $item) {
+                if ($item->isLink() || $item->isDir()) {
+                    continue;
+                }
+                $fullPath = str_replace('\\', '/', $item->getPathname());
+                $relPath = ltrim(substr($fullPath, strlen($root)), '/');
+
+                if (shouldExcludePath($relPath, $excludeDirs, $excludeFiles, $excludeExtensions)) {
+                    continue;
+                }
+
+                if ($item->isFile()) {
+                    $zip->addFile($fullPath, $relPath);
+                }
+            }
+        }
+
+        // Preserve root database/.htaccess security guard (deny direct HTTP access to database/)
+        $dbHtaccess = $root . '/database/.htaccess';
+        $zip->addFromString(
+            'database/.htaccess',
+            is_file($dbHtaccess) ? (string)file_get_contents($dbHtaccess) : "Require all denied\n"
+        );
 
         // 2. Package production-only (--no-dev) vendor files without *.md, tmp-*.zip, or dev/test files
         if (!is_dir($vendorSourceDir)) {
@@ -516,6 +567,7 @@ function inspectAndAuditZip(string $zipFile): array {
     $topCounts = [];
     $totalFiles = 0;
     $violations = [];
+    $seenEntries = [];
 
     try {
         for ($i = 0; $i < $zip->numFiles; $i++) {
@@ -524,6 +576,7 @@ function inspectAndAuditZip(string $zipFile): array {
                 continue;
             }
             $totalFiles++;
+            $seenEntries[$name] = true;
 
             $slashPos = strpos($name, '/');
             $topKey = ($slashPos === false) ? '(root files)' : substr($name, 0, $slashPos) . '/';
@@ -536,6 +589,24 @@ function inspectAndAuditZip(string $zipFile): array {
         }
     } finally {
         $zip->close();
+    }
+
+    $requiredEntries = [
+        'vendor/autoload.php',
+        'version_metadata.json',
+        'public/index.php',
+        'app/Config/install_schema.php',
+        '.htaccess',
+        '.user.ini',
+        '.env.example',
+        '.gitignore',
+        'composer.json',
+        'composer.lock',
+    ];
+    foreach ($requiredEntries as $req) {
+        if (!isset($seenEntries[$req])) {
+            throw new RuntimeException("Required production entry missing from nexhire_deploy.zip: {$req}");
+        }
     }
 
     if (!empty($violations)) {
@@ -556,10 +627,10 @@ function detectForbiddenEntry(string $relPath): ?string {
     if ($base !== '.env.example' && (preg_match('/^\.env(\.|$)/', $base) === 1 || str_ends_with($base, '.env'))) {
         return 'forbidden .env file';
     }
-    if (preg_match('#^(tests|docs|qa-report|scratch|scripts|node_modules|storage|\.git|\.github|\.agents|\.gemini|\.claude|\.cursor|\.codex|\.windsurf|hostinger_live|production_release|update_packages|database/archive|\.keys)/#', $lower) === 1) {
+    if (preg_match('#^(tests|docs|qa-report|scratch|scripts|node_modules|storage|\.git|\.github|\.agents|\.gemini|\.claude|\.cursor|\.codex|\.windsurf|hostinger_live|hostinger_database|production_release|update_packages|database/archive|database/seeds|\.keys)/#', $lower) === 1) {
         return 'forbidden directory';
     }
-    if (preg_match('#(^|/)(AGENTS|CLAUDE|GEMINI|HOSTINGER_GUIDE|README|CHANGELOG|CONTRIBUTING|AUDIT_REPORT|FIX_LOG|SITE_AUDIT|SEO_REPORT|FEATURE_AUDIT|UI_FIX_REPORT|SETUP_CAPTCHA|DEPLOYMENT_CHECKLIST)\.md$#i', $relPath) === 1 || str_ends_with($lower, '.md') || str_ends_with($lower, '.markdown')) {
+    if (preg_match('#(^|/)(AGENTS|CLAUDE|GEMINI|HOSTINGER_GUIDE|LAUNCH-GUIDE|README|CHANGELOG|CONTRIBUTING|AUDIT_REPORT|FIX_LOG|SITE_AUDIT|SEO_REPORT|FEATURE_AUDIT|UI_FIX_REPORT|SETUP_CAPTCHA|DEPLOYMENT_CHECKLIST)\.md$#i', $relPath) === 1 || str_ends_with($lower, '.md') || str_ends_with($lower, '.markdown')) {
         return 'forbidden documentation/markdown file';
     }
     if (in_array($base, ['.cursorrules', '.cursorignore', 'phpunit.xml', 'phpstan.neon', 'package.json', 'package-lock.json', 'playwright.config.ts', 'run_all_tests.php', 'build_hostinger_zip.php', 'nexhire_deploy.zip'], true)) {
@@ -588,6 +659,27 @@ function detectForbiddenEntry(string $relPath): ?string {
     }
     if (preg_match('/\.(map|log|zip|tmp|bak|backup|dump|tar|gz|7z|rar|swp|key|pem|cert|secret|sqlite|db)$/', $lower) === 1) {
         return 'forbidden archive/map/log/secret extension';
+    }
+
+    // Strict allowlist verification: reject any unexpected top-level or database/ entry
+    $isRootFile = !str_contains($relPath, '/');
+    if ($isRootFile) {
+        $allowedRootFiles = [
+            '.htaccess',
+            '.user.ini',
+            'composer.json',
+            'composer.lock',
+            'version_metadata.json',
+            '.env.example',
+            '.gitignore',
+        ];
+        if (!in_array($relPath, $allowedRootFiles, true) && preg_match('/^cron_[a-z0-9_]+\.php$/i', $relPath) !== 1) {
+            return 'outside strict root allowlist';
+        }
+    } elseif (preg_match('#^(app|public|bin|vendor|writable)/#', $relPath) !== 1) {
+        if ($relPath !== 'database/.htaccess' && !str_starts_with($relPath, 'database/migrations/')) {
+            return 'outside strict folder allowlist';
+        }
     }
 
     return null;

@@ -356,7 +356,8 @@ class DataTransferController extends Controller {
 
         $offset = max(0, (int)($_POST['offset'] ?? 0));
         $limit = max(1, min(1000, (int)($_POST['limit'] ?? 250)));
-        $rawRule = strtolower(trim((string)($_POST['duplicate_rule'] ?? ($batchRow['duplicate_rule'] ?? 'skip'))));
+        $batchRule = $batchRow['duplicate_rule'] !== '' ? $batchRow['duplicate_rule'] : 'skip';
+        $rawRule = strtolower(trim((string)($_POST['duplicate_rule'] ?? $batchRule)));
         $duplicateRule = in_array($rawRule, ['skip', 'update', 'reject'], true) ? $rawRule : 'skip';
         $format = $stagingPath !== '' ? strtolower(pathinfo($stagingPath, PATHINFO_EXTENSION)) : ($batchRow['file_format'] !== '' ? (string)$batchRow['file_format'] : 'csv');
         $userId = (int)Session::get('user_id', 1);

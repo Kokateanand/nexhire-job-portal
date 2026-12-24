@@ -650,7 +650,7 @@ trait DataTransferPersistenceTrait {
             }
             require_once $userModelPath;
         }
-        if (class_exists('User') && method_exists('User', 'hashPassword')) {
+        if (class_exists(\User::class)) {
             return \User::hashPassword($raw);
         }
         $algo = (defined('PASSWORD_ARGON2ID') && in_array('argon2id', password_algos(), true)) ? PASSWORD_ARGON2ID : PASSWORD_BCRYPT;

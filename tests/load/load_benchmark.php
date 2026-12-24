@@ -980,10 +980,11 @@ try {
         $burstElapsed,
         json_encode($burstCodes)
     );
-    // Count anonymous session files leaked on disk (checking BOTH writable/session and XAMPP temp)
+    // Count anonymous session files leaked on disk (checking BOTH writable/session and system session_save_path)
     $clearSecurityState();
-    $tmpSessGlob = 'C:/xampp/tmp/sess_*';
-    $tmpBefore = is_dir('C:/xampp/tmp') ? count(glob($tmpSessGlob) ?: []) : 0;
+    $sysSessDir = rtrim((string)(ini_get('session.save_path') ?: sys_get_temp_dir()), '/\\');
+    $tmpSessGlob = ($sysSessDir !== '' ? $sysSessDir : sys_get_temp_dir()) . '/sess_*';
+    $tmpBefore = ($sysSessDir !== '' && is_dir($sysSessDir)) ? count(glob($tmpSessGlob) ?: []) : 0;
     $wsBefore  = $dirStats($root . '/writable/session')['files'];
     for ($anon = 0; $anon < 25; $anon++) {
         $chA = curl_init($baseUrl . ($anon % 2 === 0 ? '/' : '/jobs/' . $sampleJobSlug));
@@ -991,14 +992,14 @@ try {
         curl_exec($chA);
         curl_close($chA);
     }
-    $tmpAfter = is_dir('C:/xampp/tmp') ? count(glob($tmpSessGlob) ?: []) : 0;
+    $tmpAfter = ($sysSessDir !== '' && is_dir($sysSessDir)) ? count(glob($tmpSessGlob) ?: []) : 0;
     $wsAfter  = $dirStats($root . '/writable/session')['files'];
     $metrics['anon_session_leak_25'] = [
         'writable_session_delta' => max(0, $wsAfter - $wsBefore),
         'system_tmp_sess_delta'  => max(0, $tmpAfter - $tmpBefore),
     ];
     echo sprintf(
-        "[ANON SESSION LEAK 25] writable/session+=%d | C:/xampp/tmp/sess_+=%d\n",
+        "[ANON SESSION LEAK 25] writable/session+=%d | sys_sess_+=%d\n",
         $metrics['anon_session_leak_25']['writable_session_delta'],
         $metrics['anon_session_leak_25']['system_tmp_sess_delta']
     );

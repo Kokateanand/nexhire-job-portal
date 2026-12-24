@@ -41,7 +41,7 @@ try {
     $_SERVER['REQUEST_METHOD'] = 'POST';
 
     // Clear rate limits
-    $storageDir = dirname(__DIR__) . '/writable/rate_limits';
+    $storageDir = dirname(__DIR__, 2) . '/writable/rate_limits';
     if (is_dir($storageDir)) {
         array_map('unlink', glob("$storageDir/*.json"));
     }

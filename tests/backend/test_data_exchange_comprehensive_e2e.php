@@ -629,7 +629,8 @@ try {
     ScheduledImportService::deleteSchedule($fxSchedId);
     $fxSchedId = null;
 
-    exec('php D:/aajobportal/bin/cron_scheduled_imports.php 2>&1', $cOutLines, $cExit);
+    $cronScript = dirname(__DIR__, 2) . '/bin/cron_scheduled_imports.php';
+    exec(escapeshellarg(PHP_BINARY ?: 'php') . ' ' . escapeshellarg($cronScript) . ' 2>&1', $cOutLines, $cExit);
     assertComp(
         $gNorm === 'https://docs.google.com/spreadsheets/d/1AbCDefGhIjkLmNoPqRsTuVwXyZ/export?format=csv&gid=77'
         && $ssrfErr1 && $schedRun['imported_count'] === 1 && $schedDbExists === 1 && $cExit === 0,

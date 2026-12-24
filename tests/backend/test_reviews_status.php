@@ -1,5 +1,8 @@
 <?php
-require 'D:/aajobportal/app/Config/database.php';
+require_once dirname(__DIR__) . '/Support/SelfContainedTestBootstrap.php';
+\Tests\Support\SelfContainedTestBootstrap::prepareEnvironment();
+require_once dirname(__DIR__, 2) . '/app/Config/database.php';
+\Tests\Support\SelfContainedTestBootstrap::ensureReady();
 $db = getDB();
 
 // 1. Ensure foreign key targets exist

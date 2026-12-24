@@ -5,12 +5,22 @@
  * Compiles a consolidated report showing pass/fail status and run durations.
  */
 
+$args = $argv ?? [];
+if (in_array('--throwaway', $args, true)) {
+    putenv('NEXHIRE_THROWAWAY_DB=1');
+    $_ENV['NEXHIRE_THROWAWAY_DB'] = '1';
+}
+
 putenv('APP_ENV=testing');
 putenv('NEXHIRE_TEST_MODE=1');
 $_ENV['APP_ENV'] = 'testing';
 $_ENV['NEXHIRE_TEST_MODE'] = '1';
 
+require_once __DIR__ . '/tests/Support/SelfContainedTestBootstrap.php';
+\Tests\Support\SelfContainedTestBootstrap::prepareEnvironment();
 require_once __DIR__ . '/tests/bootstrap.php';
+\Tests\Support\SelfContainedTestBootstrap::ensureReady();
+\Tests\Support\SelfContainedTestBootstrap::snapshotBaseline();
 
 // Define color codes for CLI styling
 define('CLR_RESET', "\033[0m");
@@ -142,43 +152,28 @@ $testSuites = [
     'tests/backend/test_dynamic_admin_controls_e2e.php' => 'Dynamic Multi-Currency, PWA Manifest, White-Label, CMS Pages & Module Toggles E2E'
 ];
 
-// Ensure shared ephemeral test server is running for all HTTP/E2E test suites
-$serverProcess = null;
-$fp = @fsockopen('127.0.0.1', 8000, $errno, $errstr, 1);
-if ($fp) {
-    fclose($fp);
-} else {
-    $logFile = __DIR__ . '/writable/logs/test_server.log';
-    $desc = [0 => ['pipe', 'r'], 1 => ['file', $logFile, 'a'], 2 => ['file', $logFile, 'a']];
-    $serverProcess = proc_open('php -S 127.0.0.1:8000 -t public public/index.php', $desc, $pipes, __DIR__, null, ['bypass_shell' => true]);
-    if (isset($pipes[0]) && is_resource($pipes[0])) {
-        fclose($pipes[0]);
+// Automatically append any newer backend / navigation suites not explicitly listed above
+$discoveredSuites = glob(__DIR__ . '/tests/backend/*.php') ?: [];
+sort($discoveredSuites);
+if (is_file(__DIR__ . '/tests/audit_navigation_routes.php')) {
+    $discoveredSuites[] = __DIR__ . '/tests/audit_navigation_routes.php';
+}
+foreach ($discoveredSuites as $ds) {
+    $rel = ltrim(str_replace(['\\', str_replace('\\', '/', __DIR__)], ['/', ''], str_replace('\\', '/', $ds)), '/');
+    if (!isset($testSuites[$rel])) {
+        $testSuites[$rel] = 'Auto-discovered Suite (' . basename($rel) . ')';
     }
-    for ($i = 0; $i < 20; $i++) {
-        usleep(150000); // 150ms
-        $testFp = @fsockopen('127.0.0.1', 8000, $errno, $errstr, 0.5);
-        if ($testFp) {
-            fclose($testFp);
-            break;
-        }
-    }
-    register_shutdown_function(function() use (&$serverProcess) {
-        if ($serverProcess) {
-            $status = proc_get_status($serverProcess);
-            if (!empty($status['pid'])) {
-                exec("taskkill /F /T /PID " . $status['pid'] . " 2>&1");
-            }
-            proc_terminate($serverProcess);
-            proc_close($serverProcess);
-        }
-    });
 }
 
+// Ensure shared ephemeral test server is running for all HTTP/E2E test suites backed by the active test DB
+\Tests\Support\SelfContainedTestBootstrap::resetToBaseline();
+$srv = \Tests\Support\SelfContainedTestBootstrap::ensureHttpServer('127.0.0.1', 8000);
 $results = [];
 $totalStart = microtime(true);
 $failedCount = 0;
 
 foreach ($testSuites as $scriptPath => $description) {
+    \Tests\Support\SelfContainedTestBootstrap::resetToBaseline();
     $fullPath = __DIR__ . '/' . $scriptPath;
     echo "Running [" . CLR_BOLD . basename($scriptPath) . CLR_RESET . "] - $description...\n";
     

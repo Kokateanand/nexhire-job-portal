@@ -128,6 +128,16 @@ class SelfContainedTestBootstrap {
             $_ENV['DB_NAME'] = $targetDb;
             $_SERVER['DB_NAME'] = $targetDb;
         }
+
+        // Synchronize in-memory Env cache if autoloader initialized Env prior to prepareEnvironment()
+        if (class_exists(\App\Core\Env::class, false)) {
+            foreach (['APP_ENV', 'APP_DEBUG', 'DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_TEST_NAME', 'DB_USER', 'DB_PASS', 'APP_KEY', 'JWT_SECRET', 'CAPTCHA_LOCALHOST_BYPASS'] as $syncKey) {
+                $val = getenv($syncKey);
+                if ($val !== false) {
+                    \App\Core\Env::set($syncKey, $val);
+                }
+            }
+        }
     }
 
     public static function ensureReady(): void {
@@ -278,7 +288,7 @@ class SelfContainedTestBootstrap {
             ],
         ];
 
-        $appKey = (string)(getenv('APP_KEY') ?: ($_ENV['APP_KEY'] ?? ''));
+        $appKey = (string)(defined('APP_KEY') ? APP_KEY : (getenv('APP_KEY') ?: ($_ENV['APP_KEY'] ?? '')));
         $cryptoFile = dirname(__DIR__, 2) . '/app/Core/Crypto.php';
         if (is_file($cryptoFile)) {
             require_once $cryptoFile;
@@ -477,13 +487,36 @@ class SelfContainedTestBootstrap {
      * @return array{baseUrl:string, managed:bool}
      */
     public static function ensureHttpServer(string $host = '127.0.0.1', int $port = 8000): array {
-        $baseUrl = "http://{$host}:{$port}";
+        $activeDb = (string)(getenv('DB_TEST_NAME') ?: getenv('DB_NAME') ?: 'nexhire_testing');
+        $ciUrl = (string)(getenv('NEXHIRE_CI_HTTP_URL') ?: ($_ENV['NEXHIRE_CI_HTTP_URL'] ?? ''));
+        $ciDb = (string)(getenv('NEXHIRE_CI_HTTP_DB') ?: ($_ENV['NEXHIRE_CI_HTTP_DB'] ?? ''));
+
+        if ($ciUrl !== '' && $ciDb === $activeDb) {
+            $parsed = parse_url($ciUrl);
+            $cHost = (string)($parsed['host'] ?? $host);
+            $cPort = (int)($parsed['port'] ?? $port);
+            $fpCi = @fsockopen($cHost, $cPort, $e, $s, 0.3);
+            if ($fpCi) {
+                fclose($fpCi);
+                return ['baseUrl' => rtrim($ciUrl, '/'), 'managed' => false];
+            }
+        }
+
         $fp = @fsockopen($host, $port, $e, $s, 0.3);
         if ($fp) {
             fclose($fp);
-            return ['baseUrl' => $baseUrl, 'managed' => false];
+            // Port is busy by an external/unrelated process (or different DB) — bind an isolated free ephemeral port
+            $sock = @stream_socket_server("tcp://{$host}:0", $se, $ss);
+            if (is_resource($sock)) {
+                $sockName = (string)stream_socket_get_name($sock, false);
+                fclose($sock);
+                if (preg_match('/:(\d+)$/', $sockName, $pm)) {
+                    $port = (int)$pm[1];
+                }
+            }
         }
 
+        $baseUrl = "http://{$host}:{$port}";
         self::ensureReady();
         $rootDir = dirname(__DIR__, 2);
         $logDir = $rootDir . '/writable/logs';
@@ -509,6 +542,12 @@ class SelfContainedTestBootstrap {
         $cleanEnv['APP_ENV'] = 'testing';
         $cleanEnv['NEXHIRE_TEST_MODE'] = '1';
         $cleanEnv['APP_URL'] = $baseUrl;
+        $cleanEnv['NEXHIRE_CI_HTTP_URL'] = $baseUrl;
+        $cleanEnv['NEXHIRE_CI_HTTP_DB'] = $activeDb;
+        putenv('NEXHIRE_CI_HTTP_URL=' . $baseUrl);
+        putenv('NEXHIRE_CI_HTTP_DB=' . $activeDb);
+        $_ENV['NEXHIRE_CI_HTTP_URL'] = $baseUrl;
+        $_ENV['NEXHIRE_CI_HTTP_DB'] = $activeDb;
 
         $phpBin = PHP_BINARY ?: 'php';
         $cmd = '"' . $phpBin . '" -S ' . $host . ':' . $port . ' -t "' . $rootDir . '/public" "' . $rootDir . '/public/index.php"';

@@ -1,32 +1,15 @@
 <?php
-require 'D:/aajobportal/app/Config/constants.php';
-require 'D:/aajobportal/app/Config/database.php';
-require_once 'D:/aajobportal/app/Core/Cache.php';
-require_once 'D:/aajobportal/app/Core/helpers.php';
+require_once dirname(__DIR__) . '/Support/SelfContainedTestBootstrap.php';
+\Tests\Support\SelfContainedTestBootstrap::prepareEnvironment();
+require_once dirname(__DIR__, 2) . '/app/Config/constants.php';
+require_once dirname(__DIR__, 2) . '/app/Config/database.php';
+\Tests\Support\SelfContainedTestBootstrap::ensureReady();
+require_once dirname(__DIR__, 2) . '/app/Core/Cache.php';
+require_once dirname(__DIR__, 2) . '/app/Core/helpers.php';
 $db = getDB();
 
-$blogsServerProcess = null;
-$fpCheck = @fsockopen('127.0.0.1', 8000, $errno, $errstr, 1);
-if ($fpCheck) {
-    fclose($fpCheck);
-} else {
-    $desc = [0 => ['pipe', 'r'], 1 => ['file', 'nul', 'a'], 2 => ['file', 'nul', 'a']];
-    $blogsServerProcess = proc_open('php -S 127.0.0.1:8000 -t public public/index.php', $desc, $pipes, 'D:/aajobportal', null, ['bypass_shell' => true]);
-    if (isset($pipes[0]) && is_resource($pipes[0])) fclose($pipes[0]);
-    for ($i = 0; $i < 20; $i++) {
-        usleep(150000);
-        $probe = @fsockopen('127.0.0.1', 8000, $e1, $e2, 0.5);
-        if ($probe) { fclose($probe); break; }
-    }
-    register_shutdown_function(function () use (&$blogsServerProcess) {
-        if ($blogsServerProcess) {
-            $st = proc_get_status($blogsServerProcess);
-            if (!empty($st['pid'])) @exec('taskkill /F /T /PID ' . (int)$st['pid'] . ' 2>&1');
-            @proc_terminate($blogsServerProcess);
-            @proc_close($blogsServerProcess);
-        }
-    });
-}
+$srv = \Tests\Support\SelfContainedTestBootstrap::ensureHttpServer('127.0.0.1', 8000);
+$blogsBaseUrl = rtrim($srv['baseUrl'], '/');
 
 function updateSettings($columns, $rows) {
     global $db;
@@ -110,12 +93,12 @@ $ok = true;
 try {
     // 1. Test 2 columns by 1 row (Total 2 per page -> page 1 has 2 + Next, page 2 has >=1 + Prev)
     updateSettings(2, 1);
-    $ok = inspectPage('http://127.0.0.1:8000/blogs?page=1', 2, 2, true, false) && $ok;
-    $ok = inspectPage('http://127.0.0.1:8000/blogs?page=2', 2, 1, false, true) && $ok;
+    $ok = inspectPage($blogsBaseUrl . '/blogs?page=1', 2, 2, true, false) && $ok;
+    $ok = inspectPage($blogsBaseUrl . '/blogs?page=2', 2, 1, false, true) && $ok;
 
     // 2. Test 3 columns by 3 rows (Total 9 per page)
     updateSettings(3, 3);
-    $ok = inspectPage('http://127.0.0.1:8000/blogs?page=1', 3, 3, false, false) && $ok;
+    $ok = inspectPage($blogsBaseUrl . '/blogs?page=1', 3, 3, false, false) && $ok;
 
 } finally {
     if (!empty($seededIds)) {

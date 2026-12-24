@@ -40,30 +40,34 @@
  *    - Webhook amount tampering rejection (paise mismatch logged & rejected)
  */
 
-require_once 'D:/aajobportal/app/Config/constants.php';
-require_once 'D:/aajobportal/app/Config/database.php';
-require_once 'D:/aajobportal/app/Core/helpers.php';
-require_once 'D:/aajobportal/app/Core/Lang.php';
-require_once 'D:/aajobportal/app/Core/Session.php';
-require_once 'D:/aajobportal/app/Core/RateLimiter.php';
-require_once 'D:/aajobportal/app/Core/Model.php';
-require_once 'D:/aajobportal/app/Core/Controller.php';
-require_once 'D:/aajobportal/app/Core/Mailer.php';
-require_once 'D:/aajobportal/app/Models/User.php';
-require_once 'D:/aajobportal/app/Models/Job.php';
-require_once 'D:/aajobportal/app/Models/Company.php';
-require_once 'D:/aajobportal/app/Models/Application.php';
-require_once 'D:/aajobportal/app/Services/ApplicationService.php';
-require_once 'D:/aajobportal/app/Services/InterviewService.php';
-require_once 'D:/aajobportal/app/Services/RecruiterSubscriptionService.php';
-require_once 'D:/aajobportal/app/Controllers/PaymentWebhookController.php';
+$appBase = dirname(__DIR__, 2);
+require_once dirname(__DIR__) . '/Support/SelfContainedTestBootstrap.php';
+\Tests\Support\SelfContainedTestBootstrap::prepareEnvironment();
+require_once $appBase . '/app/Config/constants.php';
+require_once $appBase . '/app/Config/database.php';
+\Tests\Support\SelfContainedTestBootstrap::ensureReady();
+require_once $appBase . '/app/Core/helpers.php';
+require_once $appBase . '/app/Core/Lang.php';
+require_once $appBase . '/app/Core/Session.php';
+require_once $appBase . '/app/Core/RateLimiter.php';
+require_once $appBase . '/app/Core/Model.php';
+require_once $appBase . '/app/Core/Controller.php';
+require_once $appBase . '/app/Core/Mailer.php';
+require_once $appBase . '/app/Models/User.php';
+require_once $appBase . '/app/Models/Job.php';
+require_once $appBase . '/app/Models/Company.php';
+require_once $appBase . '/app/Models/Application.php';
+require_once $appBase . '/app/Services/ApplicationService.php';
+require_once $appBase . '/app/Services/InterviewService.php';
+require_once $appBase . '/app/Services/RecruiterSubscriptionService.php';
+require_once $appBase . '/app/Controllers/PaymentWebhookController.php';
 
 // Traits used by RecruiterController
-require_once 'D:/aajobportal/app/Controllers/Recruiter/RecruiterApplicantTrait.php';
-require_once 'D:/aajobportal/app/Controllers/Recruiter/RecruiterBillingTrait.php';
-require_once 'D:/aajobportal/app/Controllers/Recruiter/RecruiterJobTrait.php';
-require_once 'D:/aajobportal/app/Controllers/Recruiter/RecruiterProfileTrait.php';
-require_once 'D:/aajobportal/app/Controllers/RecruiterController.php';
+require_once $appBase . '/app/Controllers/Recruiter/RecruiterApplicantTrait.php';
+require_once $appBase . '/app/Controllers/Recruiter/RecruiterBillingTrait.php';
+require_once $appBase . '/app/Controllers/Recruiter/RecruiterJobTrait.php';
+require_once $appBase . '/app/Controllers/Recruiter/RecruiterProfileTrait.php';
+require_once $appBase . '/app/Controllers/RecruiterController.php';
 
 // Test Runner Harness
 $passed = 0;

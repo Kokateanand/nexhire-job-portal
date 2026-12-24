@@ -12,14 +12,17 @@
  * - subscriptions
  */
 
-require_once 'd:/aajobportal/app/Config/database.php';
-require_once 'd:/aajobportal/app/Config/constants.php';
-require_once 'd:/aajobportal/app/Core/helpers.php';
-require_once 'd:/aajobportal/app/Core/Model.php';
-require_once 'd:/aajobportal/app/Models/User.php';
-require_once 'd:/aajobportal/app/Models/Job.php';
-require_once 'd:/aajobportal/app/Models/Company.php';
-require_once 'd:/aajobportal/app/Models/Application.php';
+require_once dirname(__DIR__) . '/Support/SelfContainedTestBootstrap.php';
+\Tests\Support\SelfContainedTestBootstrap::prepareEnvironment();
+require_once dirname(__DIR__, 2) . '/app/Config/database.php';
+require_once dirname(__DIR__, 2) . '/app/Config/constants.php';
+require_once dirname(__DIR__, 2) . '/app/Core/helpers.php';
+\Tests\Support\SelfContainedTestBootstrap::ensureReady();
+require_once dirname(__DIR__, 2) . '/app/Core/Model.php';
+require_once dirname(__DIR__, 2) . '/app/Models/User.php';
+require_once dirname(__DIR__, 2) . '/app/Models/Job.php';
+require_once dirname(__DIR__, 2) . '/app/Models/Company.php';
+require_once dirname(__DIR__, 2) . '/app/Models/Application.php';
 
 $db = getDB();
 echo "--- Testing 9 Core Domain Queries ---\n";

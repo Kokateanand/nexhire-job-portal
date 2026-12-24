@@ -102,9 +102,15 @@ class Session {
             return true;
         }
 
+        $method = strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+        if ($method !== 'GET' && $method !== 'HEAD') {
+            // Valid existing sessions already returned true above. Never create new
+            // session files on cookie-less or forged-cookie POST/PUT/PATCH/DELETE requests.
+            return false;
+        }
+
         $rawUri = (string)($_SERVER['REQUEST_URI'] ?? '/');
         $path = '/' . trim((string)parse_url($rawUri, PHP_URL_PATH), '/');
-        $method = strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'));
 
         // Interactive / stateful / authenticated routes only
         $statefulPattern = '#^/(login|admin-login|admin/login|seeker/login|recruiter/login|register|forgot-password|reset-password|verify-otp|verify-account|contact|logout|install|admin|seeker|recruiter|dashboard|messages|notifications|interview|checkout|payment)(/|$)#i';
@@ -117,11 +123,6 @@ class Session {
             if ($customAdminPath !== '/' && ($path === $customAdminPath || str_starts_with($path, $customAdminPath . '/'))) {
                 return true;
             }
-        }
-
-        // State-changing web requests on non-public-stateless routes (never without cookie unless matched above or explicit controller flash)
-        if ($method !== 'GET' && $method !== 'HEAD') {
-            return self::hasIncomingSessionCookie();
         }
 
         return false;

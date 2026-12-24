@@ -55,19 +55,27 @@ function runPhase1SeoMigration(): void {
     // Populate initial default schema templates if empty
     $count = (int)$db->query("SELECT COUNT(*) FROM seo_schema_settings")->fetchColumn();
     if ($count === 0) {
+        $resolvedAppUrl = trim((string)(getenv('APP_URL') ?: ($_ENV['APP_URL'] ?? '')));
+        if ($resolvedAppUrl === '' && function_exists('url')) {
+            $resolvedAppUrl = (string)url('/');
+        }
+        if ($resolvedAppUrl === '' && defined('BASE_URL')) {
+            $resolvedAppUrl = (string)BASE_URL;
+        }
+        $schemaBaseUrl = rtrim($resolvedAppUrl !== '' ? $resolvedAppUrl : 'https://yourdomain.com', '/');
         $defaults = [
             'organization' => json_encode([
                 'name' => 'NexHire',
-                'url' => 'http://127.0.0.1:8000',
-                'logo' => 'http://127.0.0.1:8000/assets/images/logo.png',
+                'url' => $schemaBaseUrl,
+                'logo' => $schemaBaseUrl . '/assets/images/logo.png',
                 'contact_email' => '',
                 'contact_phone' => '',
                 'same_as' => []
             ], JSON_PRETTY_PRINT),
             'website' => json_encode([
                 'name' => 'NexHire Job Portal',
-                'url' => 'http://127.0.0.1:8000',
-                'search_action_url' => 'http://127.0.0.1:8000/jobs/search?q={search_term_string}'
+                'url' => $schemaBaseUrl,
+                'search_action_url' => $schemaBaseUrl . '/jobs/search?q={search_term_string}'
             ], JSON_PRETTY_PRINT),
             'job_posting' => json_encode([
                 'enabled' => true,

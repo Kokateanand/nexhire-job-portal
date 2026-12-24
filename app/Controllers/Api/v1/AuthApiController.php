@@ -387,6 +387,10 @@ class AuthApiController extends BaseApiController {
     public function revokeToken(): void {
         $token = $this->getBearerToken();
         if (!$token) {
+            if ($this->getAuthenticatedUser() !== null) {
+                $this->respondError('No Bearer or API token provided to revoke', 400, [], 'MISSING_TOKEN');
+                return;
+            }
             $this->respondUnauthorized('No Bearer token provided in request');
             return;
         }

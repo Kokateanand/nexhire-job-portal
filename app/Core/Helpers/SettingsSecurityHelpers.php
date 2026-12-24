@@ -131,7 +131,11 @@ function getSetting(string $key, mixed $default = '', bool $forceRefresh = false
     if (!class_exists('Cache')) {
         require_once dirname(__DIR__) . '/Cache.php';
     }
-    $settings =& $GLOBALS['_nexhire_site_settings_cache'];
+    $dbScope = defined('DB_NAME') && DB_NAME !== '' ? (string) DB_NAME : 'default';
+    if (!isset($GLOBALS['_nexhire_site_settings_cache']) || !is_array($GLOBALS['_nexhire_site_settings_cache'])) {
+        $GLOBALS['_nexhire_site_settings_cache'] = [];
+    }
+    $settings =& $GLOBALS['_nexhire_site_settings_cache'][$dbScope];
     if ($forceRefresh || !is_array($settings) || !Cache::has('site_settings_all')) {
         if ($forceRefresh) {
             Cache::forget('site_settings_all');

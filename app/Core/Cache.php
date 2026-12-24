@@ -99,10 +99,38 @@ class Cache {
     }
 
     /**
+     * Resolve active database scope prefix so separate databases or test DBs
+     * sharing writable/cache/ or Redis never overwrite or evict each other's keys.
+     */
+    private static function resolveScopePrefix(): string {
+        if (defined('DB_NAME') && DB_NAME !== '') {
+            return self::sanitizeKey((string) DB_NAME);
+        }
+        $isTesting = (defined('NEXHIRE_TEST_MODE') && NEXHIRE_TEST_MODE === true)
+            || (getenv('APP_ENV') === 'testing')
+            || (($_ENV['APP_ENV'] ?? '') === 'testing');
+        if ($isTesting) {
+            $testDb = (string) (getenv('DB_TEST_NAME') ?: ($_ENV['DB_TEST_NAME'] ?? ''));
+            if ($testDb !== '') {
+                return self::sanitizeKey($testDb);
+            }
+        }
+        $envDb = (string) (getenv('DB_NAME') ?: ($_ENV['DB_NAME'] ?? getenv('DB_DATABASE') ?: ($_ENV['DB_DATABASE'] ?? '')));
+        return self::sanitizeKey($envDb !== '' ? $envDb : 'default');
+    }
+
+    /**
+     * Compute the DB-scoped storage key used across memory, Redis, and disk tiers.
+     */
+    private static function scopedKey(string $key): string {
+        return self::resolveScopePrefix() . ':' . self::sanitizeKey($key);
+    }
+
+    /**
      * Get item from cache
      */
     public static function get(string $key, mixed $default = null): mixed {
-        $safeKey = self::sanitizeKey($key);
+        $safeKey = self::scopedKey($key);
 
         // Tier 1: Memory Cache (0ms)
         if (array_key_exists($safeKey, self::$memoryCache)) {
@@ -166,7 +194,7 @@ class Cache {
      * Set item in cache with TTL in seconds and optional entity tags
      */
     public static function set(string $key, mixed $value, int $ttl = 300, array $tags = []): bool {
-        $safeKey = self::sanitizeKey($key);
+        $safeKey = self::scopedKey($key);
         $expiresAt = $ttl > 0 ? (time() + $ttl) : 0;
 
         // Tier 1: Memory Cache
@@ -241,7 +269,7 @@ class Cache {
      * Remove an item from cache
      */
     public static function forget(string $key): bool {
-        $safeKey = self::sanitizeKey($key);
+        $safeKey = self::scopedKey($key);
         unset(self::$memoryCache[$safeKey]);
 
         if (defined('REDIS_ENABLED') && REDIS_ENABLED && class_exists('RedisClient') && RedisClient::connect()) {
@@ -267,7 +295,7 @@ class Cache {
      */
     public static function forgetByPrefix(string $prefix): int {
         self::init();
-        $cleanPrefix = self::sanitizeKey($prefix);
+        $cleanPrefix = self::scopedKey($prefix);
         $deleted = 0;
 
         // 1. Memory Tier
@@ -315,10 +343,14 @@ class Cache {
         }
 
         $tagSet = array_flip($tags);
+        $scopePrefix = self::resolveScopePrefix() . ':';
         $deleted = 0;
 
         // 1. Memory Tier
         foreach (self::$memoryCache as $k => $item) {
+            if (!str_starts_with((string)$k, $scopePrefix) && str_contains((string)$k, ':')) {
+                continue;
+            }
             $itemTags = $item['tags'] ?? [];
             foreach ($itemTags as $t) {
                 if (isset($tagSet[$t])) {
@@ -337,6 +369,10 @@ class Cache {
                 if ($content !== false) {
                     $data = function_exists('nhSafeUnserialize') ? nhSafeUnserialize($content) : unserialize($content, ['allowed_classes' => false]);
                     if (is_array($data) && !empty($data['tags']) && is_array($data['tags'])) {
+                        $entryKey = (string)($data['key'] ?? '');
+                        if ($entryKey !== '' && !str_starts_with($entryKey, $scopePrefix) && str_contains($entryKey, ':')) {
+                            continue;
+                        }
                         foreach ($data['tags'] as $t) {
                             if (isset($tagSet[$t])) {
                                 if (function_exists('nhSafeUnlink') ? nhSafeUnlink($file) : (is_file($file) && unlink($file))) {
@@ -362,18 +398,36 @@ class Cache {
     }
 
     /**
-     * Flush all filesystem cache files
+     * Flush filesystem cache files belonging to the active database scope
      */
     public static function flush(): bool {
-        self::$memoryCache = [];
-        self::init();
-        $files = glob(self::$cacheDir . '/*.cache');
-        if ($files) {
-            foreach ($files as $f) {
-                function_exists('nhSafeUnlink') ? nhSafeUnlink($f) : (is_file($f) && unlink($f));
+        $scopePrefix = self::resolveScopePrefix() . ':';
+        foreach (array_keys(self::$memoryCache) as $k) {
+            if (str_starts_with((string)$k, $scopePrefix) || !str_contains((string)$k, ':')) {
+                unset(self::$memoryCache[$k]);
             }
         }
-        self::$requestMetrics['forgets'] += count($files ?: []);
+        self::init();
+        $files = glob(self::$cacheDir . '/*.cache');
+        $removed = 0;
+        if ($files) {
+            foreach ($files as $f) {
+                $content = function_exists('nhReadFile') ? (nhReadFile($f) ?? false) : (is_readable($f) ? file_get_contents($f) : false);
+                if ($content !== false) {
+                    $data = function_exists('nhSafeUnserialize') ? nhSafeUnserialize($content) : unserialize($content, ['allowed_classes' => false]);
+                    if (is_array($data) && isset($data['key'])) {
+                        $entryKey = (string)$data['key'];
+                        if (!str_starts_with($entryKey, $scopePrefix) && str_contains($entryKey, ':')) {
+                            continue;
+                        }
+                    }
+                }
+                if (function_exists('nhSafeUnlink') ? nhSafeUnlink($f) : (is_file($f) && unlink($f))) {
+                    $removed++;
+                }
+            }
+        }
+        self::$requestMetrics['forgets'] += $removed;
         return true;
     }
 

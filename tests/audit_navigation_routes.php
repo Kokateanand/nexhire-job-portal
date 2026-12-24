@@ -1,62 +1,99 @@
 <?php
+declare(strict_types=1);
+
 /**
- * NexHire — Automated Navigation & Route Accessibility Integrity Audit
+ * NexHire — Live HTTP Navigation & Route Accessibility Integrity Audit
  *
- * Scans all registered dashboard routes for Seekers, Recruiters, and Admins
- * and verifies that every user-facing GET endpoint is reachable from navigation menus,
- * sidebars, action bars, or dashboard view files.
+ * Boots an isolated test server & self-contained users (Seeker, Recruiter, Admin),
+ * crawls live authenticated dashboard/menu HTML responses via DOMDocument, and probes
+ * every Seeker, Recruiter, and Admin GET route over HTTP to verify discoverability
+ * and zero 404/500 responses.
  */
-require_once dirname(__DIR__) . '/app/Config/constants.php';
-require_once dirname(__DIR__) . '/app/Config/database.php';
-require_once dirname(__DIR__) . '/app/Core/helpers.php';
+
+if (!defined('TESTING')) {
+    define('TESTING', true);
+}
+if (!defined('IN_UNIT_TEST')) {
+    define('IN_UNIT_TEST', true);
+}
+
+require_once __DIR__ . '/Support/SelfContainedTestBootstrap.php';
+\Tests\Support\SelfContainedTestBootstrap::prepareEnvironment();
+require_once __DIR__ . '/../vendor/autoload.php';
+
+require_once __DIR__ . '/../app/Config/constants.php';
+require_once __DIR__ . '/../app/Config/database.php';
+\Tests\Support\SelfContainedTestBootstrap::ensureReady();
+
+require_once __DIR__ . '/../app/Core/helpers.php';
 
 echo "===============================================================\n";
-echo "  NexHire Dashboard Navigation & Feature Accessibility Audit  \n";
+echo "  NexHire Live HTTP Navigation & Feature Accessibility Audit  \n";
 echo "===============================================================\n\n";
 
 $db = getDB();
+\Tests\Support\SelfContainedTestBootstrap::flushRuntimeFiles();
+$srv = \Tests\Support\SelfContainedTestBootstrap::ensureHttpServer('127.0.0.1', 8000);
+$baseUrl = $srv['baseUrl'];
 
-// 1. Gather all dynamic menu paths from DB
-$stmt = $db->query("SELECT DISTINCT link_path FROM menus WHERE is_active = 1");
-$dbMenuPaths = $stmt->fetchAll(PDO::FETCH_COLUMN);
+$seekerJar = \Tests\Support\SelfContainedTestBootstrap::loginCookieJar($baseUrl, 'audit_seeker@example.test');
+$recJar = \Tests\Support\SelfContainedTestBootstrap::loginCookieJar($baseUrl, 'audit_rec_approved@example.test');
+$adminJar = \Tests\Support\SelfContainedTestBootstrap::loginCookieJar($baseUrl, 'audit_admin@example.test', 'TestPass#2026!', '/admin-login');
 
-// 2. Gather all fallback menu paths from helpers.php
+// Fail explicitly if any of the 3 role sessions failed to authenticate before auditing
+foreach ([
+    ['JOB SEEKER', '/seeker/dashboard', $seekerJar],
+    ['RECRUITER', '/recruiter/dashboard', $recJar],
+    ['ADMIN', '/admin/dashboard', $adminJar],
+] as [$rLabel, $dashPath, $jar]) {
+    $probeDash = \Tests\Support\SelfContainedTestBootstrap::httpRequest($baseUrl, $dashPath, 'GET', null, [], $jar);
+    if ($probeDash['code'] !== 200) {
+        fwrite(STDERR, "Failed to authenticate {$rLabel} session at {$dashPath} (HTTP {$probeDash['code']}, Location: {$probeDash['location']})\n");
+        exit(1);
+    }
+}
+
+$dbMenuPaths = $db->query("SELECT DISTINCT link_path FROM menus WHERE is_active = 1")->fetchAll(PDO::FETCH_COLUMN);
 $seekerFallback = array_column(getMenusByGroup('seeker_dashboard'), 'link_path');
 $recruiterFallback = array_column(getMenusByGroup('recruiter_dashboard'), 'link_path');
 
-// 3. Gather all admin sidebar paths from dashboard layout
-$dashboardLayout = file_get_contents(dirname(__DIR__) . '/app/Views/layouts/dashboard.php');
-preg_match_all('/href="<\?=\s*url\([\'"]([^\'"]+)[\'"]\)\s*\?>"/i', $dashboardLayout, $layoutMatches);
-$layoutLinks = array_unique($layoutMatches[1] ?? []);
-
-// 4. Gather all links and url expressions inside all views in app/Views
-$allViewLinks = [];
-$viewFiles = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(dirname(__DIR__) . '/app/Views'));
-foreach ($viewFiles as $file) {
-    if ($file->isFile() && $file->getExtension() === 'php') {
-        $content = file_get_contents($file->getPathname());
-        // Match simple string url('/path')
-        preg_match_all('/url\([\'"]([^\'"]+)[\'"]\)/i', $content, $vMatches);
-        if (!empty($vMatches[1])) {
-            foreach ($vMatches[1] as $lnk) {
-                $allViewLinks[] = $lnk;
-            }
+$liveLinks = [];
+$extractHrefPaths = static function (string $html) use (&$liveLinks): void {
+    if ($html === '') {
+        return;
+    }
+    $dom = new DOMDocument();
+    @$dom->loadHTML($html);
+    foreach ($dom->getElementsByTagName('a') as $a) {
+        $href = trim((string)$a->getAttribute('href'));
+        if ($href === '' || str_starts_with($href, '#') || str_starts_with($href, 'javascript:')) {
+            continue;
         }
-        // Match concatenated url('/prefix/' . $id . '/suffix')
-        preg_match_all('/url\([\'"]([^\'"]+)[\'"]\s*\.\s*[^,)]+\s*\.\s*[\'"]([^\'"]+)[\'"]\)/i', $content, $concatMatches, PREG_SET_ORDER);
-        foreach ($concatMatches as $cm) {
-            $allViewLinks[] = $cm[1] . '{id}' . $cm[2];
+        $path = (string)(parse_url($href, PHP_URL_PATH) ?? '');
+        if ($path !== '') {
+            $liveLinks[] = $path;
+        }
+    }
+};
+
+$rolePagesToCrawl = [
+    [$seekerJar, ['/seeker/dashboard', '/seeker/applications', '/seeker/profile', '/seeker/settings']],
+    [$recJar, ['/recruiter/dashboard', '/recruiter/jobs', '/recruiter/analytics', '/recruiter/company']],
+    [$adminJar, ['/admin/dashboard', '/admin/jobs', '/admin/users', '/admin/cms/blogs', '/admin/maintenance']],
+];
+
+foreach ($rolePagesToCrawl as [$jar, $pages]) {
+    foreach ($pages as $pg) {
+        $res = \Tests\Support\SelfContainedTestBootstrap::httpRequest($baseUrl, $pg, 'GET', null, [], $jar);
+        if ($res['code'] === 200) {
+            $extractHrefPaths($res['body']);
         }
     }
 }
-$allViewLinks = array_unique($allViewLinks);
 
-// Combine all link patterns
-$allNavLinks = array_unique(array_merge($dbMenuPaths, $seekerFallback, $recruiterFallback, $layoutLinks, $allViewLinks));
+$allNavLinks = array_unique(array_merge($dbMenuPaths, $seekerFallback, $recruiterFallback, $liveLinks));
 
-// 5. Define Dashboard User-Facing Routes to Audit
 $routesToAudit = [
-    // Seeker Dashboard Routes
     'JOB SEEKER' => [
         '/seeker/dashboard'         => 'Dashboard Overview',
         '/jobs'                     => 'Find Jobs Search',
@@ -76,10 +113,8 @@ $routesToAudit = [
         '/seeker/settings'          => 'Account Security & Settings',
         '/seeker/blocked-companies' => 'Privacy / Blocked Companies',
         '/seeker/fraud-reports'     => 'My Fraud & Scam Case Reports',
-        '/seeker/export-data'       => 'GDPR Account Data Export'
+        '/seeker/export-data'       => 'GDPR Account Data Export',
     ],
-
-    // Recruiter Dashboard Routes
     'RECRUITER' => [
         '/recruiter/dashboard'               => 'Recruiter Dashboard Overview',
         '/recruiter/jobs/create'             => 'Post a Job',
@@ -93,10 +128,8 @@ $routesToAudit = [
         '/recruiter/ads'                     => 'Promote Jobs / Self-Service Ads Marketplace',
         '/recruiter/billing'                 => 'Billing & GST Invoices',
         '/recruiter/settings'                => 'Recruiter 2FA & Notification Settings',
-        '/recruiter/applicants/{id}/export'  => 'Export Applicants to CSV'
+        '/recruiter/applicants/{id}/export'  => 'Export Applicants to CSV',
     ],
-
-    // Admin Dashboard Routes
     'ADMIN' => [
         '/admin/dashboard'           => 'Admin Overview & Statistics',
         '/admin/users'               => 'User Management & Status',
@@ -113,7 +146,7 @@ $routesToAudit = [
         '/admin/cms/blogs'           => 'CMS Blogs & Articles',
         '/admin/cms/faqs'            => 'CMS FAQs Help Desk',
         '/admin/menus'               => 'Dynamic Navigation Menus Builder',
-        '/admin/seo'                 => 'SEO Optimizer & Dynamic Sitemap Rebuilder',
+        '/admin/seo/dashboard'       => 'SEO Optimizer & Dynamic Sitemap Rebuilder',
         '/admin/media'               => 'Media & Asset Library',
         '/admin/communities'         => 'Communities Moderation',
         '/admin/interview-questions' => 'Interview Q&A Moderation',
@@ -121,9 +154,16 @@ $routesToAudit = [
         '/admin/hiring-reports'      => 'Hiring Funnel Analytics',
         '/admin/subscriptions'       => 'Subscriptions, Plans & Coupons CRUD',
         '/admin/activity-log'        => 'System Audit Activity Log',
-        '/admin/maintenance'         => 'Database Migrations & Maintenance Backup'
-    ]
+        '/admin/maintenance'         => 'Database Migrations & Maintenance Backup',
+    ],
 ];
+
+$roleJars = [
+    'JOB SEEKER' => $seekerJar,
+    'RECRUITER' => $recJar,
+    'ADMIN' => $adminJar,
+];
+$sampleJobId = (int)($db->query("SELECT id FROM jobs ORDER BY id ASC LIMIT 1")->fetchColumn() ?: 1);
 
 $totalTested = 0;
 $totalPassed = 0;
@@ -131,53 +171,50 @@ $failures = [];
 
 foreach ($routesToAudit as $role => $routes) {
     echo "--- Checking {$role} Routes ---\n";
+    $jar = $roleJars[$role];
     foreach ($routes as $route => $desc) {
         $totalTested++;
-        $matched = false;
-        $matchedVia = '';
-
-        // Check 1: Exact link in nav links
-        if (in_array($route, $allNavLinks, true)) {
-            $matched = true;
-            $matchedVia = 'Dynamic Menus / Layout Navigation';
-        }
-
-        // Check 2: Parameterized routes like /recruiter/applicants/{id}/export
+        $matched = in_array($route, $allNavLinks, true);
         if (!$matched && str_contains($route, '{id}')) {
             $prefix = explode('{id}', $route)[0];
             $suffix = explode('{id}', $route)[1] ?? '';
             foreach ($allNavLinks as $nl) {
                 if (str_starts_with($nl, $prefix) && ($suffix === '' || str_ends_with($nl, $suffix))) {
                     $matched = true;
-                    $matchedVia = 'Parameterized View Action Button';
                     break;
                 }
             }
         }
 
-        if ($matched) {
+        // Probe actual route over HTTP (forbid redirects back to login or 404/500 errors)
+        $probePath = str_replace('{id}', (string)$sampleJobId, $route);
+        $httpRes = \Tests\Support\SelfContainedTestBootstrap::httpRequest($baseUrl, $probePath, 'GET', null, [], $jar);
+        $isLoginRedirect = $httpRes['code'] === 302 && (str_contains($httpRes['location'], '/login') || str_contains($httpRes['location'], '/admin-login'));
+        $httpOk = in_array($httpRes['code'], [200, 302], true)
+            && !$isLoginRedirect
+            && !str_contains($httpRes['body'], 'Fatal error')
+            && !str_contains($httpRes['body'], 'Parse error');
+
+        if ($matched && $httpOk) {
             $totalPassed++;
-            echo "  [PASS] {$route} -> {$desc} (via {$matchedVia})\n";
+            echo "  [PASS] {$route} -> {$desc} (HTTP {$httpRes['code']}, linked)\n";
         } else {
-            $failures[] = "{$role}: {$route} ({$desc})";
-            echo "  [FAIL] {$route} -> {$desc} (NO INCOMING NAV LINK DETECTED)\n";
+            $why = !$matched ? 'NO INCOMING NAV LINK' : "HTTP {$httpRes['code']} (loc={$httpRes['location']})";
+            $failures[] = "{$role}: {$route} ({$why})";
+            echo "  [FAIL] {$route} -> {$desc} ({$why})\n";
         }
     }
     echo "\n";
 }
 
-echo "===============================================================\n";
-echo "Audit Summary: {$totalPassed}/{$totalTested} routes verified.\n";
-
-if (empty($failures)) {
-    echo "Result: ALL DASHBOARD ROUTES HAVE INCOMING DISCOVERABLE NAVIGATION LINKS! [100% ACCESSIBLE]\n";
-    echo "===============================================================\n";
-    exit(0);
-} else {
-    echo "Result: " . count($failures) . " ORPHAN ROUTE(S) DETECTED:\n";
-    foreach ($failures as $f) {
-        echo "  - {$f}\n";
+foreach ([$seekerJar, $recJar, $adminJar] as $jarFile) {
+    if (is_file($jarFile)) {
+        @unlink($jarFile);
     }
-    echo "===============================================================\n";
-    exit(1);
 }
+
+echo "===============================================================\n";
+echo "Audit Summary: {$totalPassed}/{$totalTested} routes verified over HTTP.\n";
+echo "===============================================================\n";
+
+exit(empty($failures) ? 0 : 1);

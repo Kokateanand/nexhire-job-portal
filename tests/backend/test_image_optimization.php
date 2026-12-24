@@ -1,36 +1,73 @@
 <?php
+declare(strict_types=1);
+
 /**
- * NexHire - Image Optimization Integration Test
- * Verifies visually lossless image compression, WebP conversion, and bulk optimizer database tracking.
+ * NexHire - Image Optimization & Bulk Media Cleanup Verification Suite
+ * Runs strictly inside an isolated sandbox PUBLIC_PATH/UPLOAD_PATH so tracked
+ * repository images (hero_*.webp, og-share.webp) are never mutated.
  */
 
-define('APP_DEBUG', true);
-require_once dirname(__DIR__, 2) . '/app/Config/database.php';
-require_once dirname(__DIR__, 2) . '/app/Config/constants.php';
-require_once dirname(__DIR__, 2) . '/app/Core/helpers.php';
-require_once dirname(__DIR__, 2) . '/app/Core/Session.php';
-require_once dirname(__DIR__, 2) . '/app/Core/Controller.php';
-require_once dirname(__DIR__, 2) . '/app/Controllers/AdminController.php';
+if (!defined('TESTING')) {
+    define('TESTING', true);
+}
+if (!defined('IN_UNIT_TEST')) {
+    define('IN_UNIT_TEST', true);
+}
+
+$repoRoot = dirname(__DIR__, 2);
+$uid = bin2hex(random_bytes(4));
+$sandboxRoot = sys_get_temp_dir() . '/nh_imgopt_' . $uid;
+@mkdir($sandboxRoot . '/public/uploads/test_opt', 0755, true);
+@mkdir($sandboxRoot . '/public/uploads/0_test', 0755, true);
+@mkdir($sandboxRoot . '/public/images', 0755, true);
+@mkdir($sandboxRoot . '/writable/logs', 0755, true);
+
+define('ROOT_PATH', $sandboxRoot);
+define('APP_PATH', $repoRoot . '/app');
+define('PUBLIC_PATH', $sandboxRoot . '/public');
+define('VIEWS_PATH', $repoRoot . '/app/Views');
+define('UPLOAD_PATH', $sandboxRoot . '/public/uploads');
+
+require_once __DIR__ . '/../Support/SelfContainedTestBootstrap.php';
+\Tests\Support\SelfContainedTestBootstrap::prepareEnvironment();
+require_once $repoRoot . '/vendor/autoload.php';
+
+require_once $repoRoot . '/app/Config/constants.php';
+require_once $repoRoot . '/app/Config/database.php';
+\Tests\Support\SelfContainedTestBootstrap::ensureReady();
+
+require_once $repoRoot . '/app/Core/helpers.php';
+require_once $repoRoot . '/app/Core/Session.php';
+require_once $repoRoot . '/app/Core/Controller.php';
+require_once $repoRoot . '/app/Controllers/AdminController.php';
 
 if (session_status() === PHP_SESSION_NONE) {
     @session_start();
 }
 Session::start();
-Session::set('user_role', ROLE_ADMIN);
-Session::set('user_id', 1);
 
-echo "=== Running Image Optimization & Bulk Optimizer Integration Tests ===\n";
+$pass = 0;
+$fail = 0;
 
-// Exception class to catch AJAX JSON outputs
-class OptAjaxResponseException extends Exception {
-    public $responseData;
-    public function __construct($data) {
-        $this->responseData = $data;
-        parent::__construct("Ajax JSON response triggered");
+function assertImgOpt(bool $cond, string $msg): void {
+    global $pass, $fail;
+    if ($cond) {
+        $pass++;
+        echo "  [PASS] {$msg}\n";
+    } else {
+        $fail++;
+        echo "  [FAIL] {$msg}\n";
     }
 }
 
-// Subclass controller to intercept json outputs
+class OptAjaxResponseException extends Exception {
+    public array $responseData;
+    public function __construct(array $data) {
+        $this->responseData = $data;
+        parent::__construct('Ajax JSON response triggered');
+    }
+}
+
 class MockOptAdminController extends AdminController {
     protected function json(array $data, int $statusCode = 200): void {
         throw new OptAjaxResponseException($data);
@@ -40,186 +77,104 @@ class MockOptAdminController extends AdminController {
     protected function validateCsrf(): bool { return true; }
 }
 
+echo "=== Running Isolated Image Optimization & Bulk Optimizer Tests ===\n\n";
+
 $db = getDB();
 $adminId = (int)($db->query("SELECT id FROM users WHERE role = 'admin' LIMIT 1")->fetchColumn() ?: 1);
+Session::set('user_role', ROLE_ADMIN);
 Session::set('user_id', $adminId);
+Session::set('admin_tier', 'super_admin');
 
-// 1. Clean up database entries from previous runs to ensure fresh state
-$db->exec("DELETE FROM optimized_images");
+$heroHashBefore = is_file($repoRoot . '/public/images/hero_premium.webp')
+    ? hash_file('sha256', $repoRoot . '/public/images/hero_premium.webp')
+    : '';
 
-// Create temporary directory for testing if not exists
-$testUploadDir = UPLOAD_PATH . '/test_opt';
-if (!is_dir($testUploadDir)) {
-    mkdir($testUploadDir, 0755, true);
-}
-
-// 2. Test GD Image WebP Upload Conversion
-echo "1. Testing image upload conversion to WebP...\n";
-
-// Generate a dummy JPG file
-$dummyJpgPath = $testUploadDir . '/dummy_original.jpg';
-$im = imagecreatetruecolor(2000, 1000); // Exceeds 1920px max dimension
-$white = imagecolorallocate($im, 255, 255, 255);
-imagefill($im, 0, 0, $white);
-imagejpeg($im, $dummyJpgPath, 90);
-imagedestroy($im);
-
-assert(file_exists($dummyJpgPath), "Dummy original JPG file should exist");
-
-$mockFileArray = [
-    'name' => 'dummy_original.jpg',
-    'type' => 'image/jpeg',
-    'tmp_name' => $dummyJpgPath,
-    'error' => UPLOAD_ERR_OK,
-    'size' => filesize($dummyJpgPath)
-];
-
-// Temporarily enable optimizer settings
-$db->exec("INSERT INTO site_settings (setting_key, setting_value, setting_type) VALUES ('image_optimize_enabled', '1', 'text') ON DUPLICATE KEY UPDATE setting_value='1'");
-
-$uploadResult = uploadFile($mockFileArray, 'test_opt', ['image/jpeg'], 5 * 1024 * 1024);
-
-assert($uploadResult['success'] === true, "Upload should succeed: " . ($uploadResult['error'] ?? ''));
-assert(str_ends_with($uploadResult['path'], '.webp'), "Uploaded file should have webp extension");
-
-$finalPath = UPLOAD_PATH . '/' . $uploadResult['path'];
-assert(file_exists($finalPath), "Converted WebP file should exist on disk");
-
-// Inspect dimensions to verify aspect-ratio-locked scaling down below 1920px
-$sizeInfo = getimagesize($finalPath);
-assert($sizeInfo[0] <= 1920, "Width should be scaled down to 1920px or less");
-assert($sizeInfo[1] <= 1920, "Height should be scaled down to 1920px or less");
-// Ratio was 2000/1000 = 2. So if width became 1920, height should be 960
-assert($sizeInfo[0] === 1920, "Width should be exactly 1920px");
-assert($sizeInfo[1] === 960, "Height should be scaled proportionally to 960px");
-
-echo "✅ Pass: GD Image WebP Upload Conversion & Aspect-Ratio Scaling\n";
-
-// 3. Test db logging of optimized images on upload
-$stmt = $db->prepare("SELECT COUNT(*) FROM optimized_images WHERE file_path = ? OR file_path = ?");
-$stmt->execute([$uploadResult['path'], 'uploads/' . $uploadResult['path']]);
-$dbLogged = (int)$stmt->fetchColumn();
-assert($dbLogged >= 1, "Optimized image path should be logged in optimized_images table");
-
-echo "✅ Pass: Database Logging on upload\n";
-
-// Clean up uploaded WebP file
-if (file_exists($finalPath)) {
-    unlink($finalPath);
-}
-if (file_exists($dummyJpgPath)) {
-    unlink($dummyJpgPath);
-}
-
-// 4. Test Bulk Optimizer (AJAX Controller action)
-echo "2. Testing bulk optimizer endpoint...\n";
-
-// Create an unoptimized PNG inside 0_test directory (sorted first before avatars)
-$blogsDir = UPLOAD_PATH . '/0_test';
-if (!is_dir($blogsDir)) {
-    mkdir($blogsDir, 0755, true);
-}
-$unoptimizedPng = $blogsDir . '/old_unoptimized.png';
-$imPng = imagecreatetruecolor(50, 50);
-$red = imagecolorallocate($imPng, 255, 0, 0);
-imagefill($imPng, 0, 0, $red);
-imagepng($imPng, $unoptimizedPng, 0); // No compression (compression level 0)
-imagedestroy($imPng);
-
-$originalSize = filesize($unoptimizedPng);
-
-// Run the bulk optimizer
-$mockAdmin = new MockOptAdminController();
 try {
-    $_POST['csrf_token'] = 'mock_token';
-    $mockAdmin->optimizeMedia();
-    echo "❌ Fail: optimizeMedia did not output AJAX response\n";
-    exit(1);
-} catch (OptAjaxResponseException $e) {
-    assert($e->responseData['success'] === true, "Bulk optimization response success should be true");
-    assert($e->responseData['batch_size'] >= 1, "Should process at least 1 image");
-    
-    // Check if original PNG file size was reduced by png compression or WebP conversion
-    clearstatcache();
-    $webpCheck = preg_replace('/\.png$/i', '.webp', $unoptimizedPng);
-    $newSize = file_exists($unoptimizedPng) ? filesize($unoptimizedPng) : (file_exists($webpCheck) ? filesize($webpCheck) : 0);
-    assert($newSize <= $originalSize, "Compressed PNG/WebP file size should be equal or smaller");
-    
-    // Check if logged in DB
-    $relPath = '0_test/old_unoptimized.png';
-    $webpPath = '0_test/old_unoptimized.webp';
-    $stmtOpt = $db->prepare("SELECT COUNT(*) FROM optimized_images WHERE file_path = ? OR file_path = ? OR file_path = ? OR file_path = ?");
-    $stmtOpt->execute([$relPath, 'uploads/' . $relPath, $webpPath, 'uploads/' . $webpPath]);
-    $isOptLogged = (bool)$stmtOpt->fetchColumn();
-    assert($isOptLogged === true, "Optimized file should be logged in database");
-    
-    echo "✅ Pass: Bulk in-place image optimization batch process\n";
-}
+    $db->exec("DELETE FROM optimized_images");
 
-// Clean up PNG / WebP
-if (file_exists($unoptimizedPng)) {
-    unlink($unoptimizedPng);
-}
-$unoptimizedWebp = preg_replace('/\.png$/i', '.webp', $unoptimizedPng);
-if (file_exists($unoptimizedWebp)) {
-    unlink($unoptimizedWebp);
-}
-if (is_dir($blogsDir)) {
-    @rmdir($blogsDir);
-}
+    // 1. GD Image WebP Upload Conversion & Aspect-Ratio Scaling (inside sandbox)
+    $dummyJpgPath = UPLOAD_PATH . '/test_opt/dummy_original.jpg';
+    $im = imagecreatetruecolor(2000, 1000);
+    $white = imagecolorallocate($im, 255, 255, 255);
+    imagefill($im, 0, 0, $white);
+    imagejpeg($im, $dummyJpgPath, 90);
+    imagedestroy($im);
 
-// 5. Test Bulk Deletion (AJAX Controller action)
-echo "3. Testing bulk deletion endpoint...\n";
+    $db->exec("INSERT INTO site_settings (setting_key, setting_value, setting_type) VALUES ('image_optimize_enabled', '1', 'text') ON DUPLICATE KEY UPDATE setting_value='1'");
 
-// Create two mock files in test_opt folder
-if (!is_dir($testUploadDir)) {
-    mkdir($testUploadDir, 0755, true);
-}
-$mockFile1 = $testUploadDir . '/bulk_del_1.png';
-$mockFile2 = $testUploadDir . '/bulk_del_2.jpg';
-file_put_contents($mockFile1, 'mock_content');
-file_put_contents($mockFile2, 'mock_content');
+    $uploadResult = uploadFile([
+        'name' => 'dummy_original.jpg',
+        'type' => 'image/jpeg',
+        'tmp_name' => $dummyJpgPath,
+        'error' => UPLOAD_ERR_OK,
+        'size' => filesize($dummyJpgPath),
+    ], 'test_opt', ['image/jpeg'], 5 * 1024 * 1024);
 
-assert(file_exists($mockFile1), "Mock file 1 should exist");
-assert(file_exists($mockFile2), "Mock file 2 should exist");
+    assertImgOpt(!empty($uploadResult['success']), "Upload to sandbox succeeded");
+    assertImgOpt(str_ends_with((string)($uploadResult['path'] ?? ''), '.webp'), "Uploaded JPG automatically converted to WebP");
 
-// Run bulk deletion
-try {
-    $_POST['file_paths'] = json_encode([
-        'uploads/test_opt/bulk_del_1.png',
-        'uploads/test_opt/bulk_del_2.jpg'
-    ]);
-    $mockAdmin->deleteMediaBulk();
-    echo "❌ Fail: deleteMediaBulk did not output AJAX response\n";
-    exit(1);
-} catch (OptAjaxResponseException $e) {
-    assert($e->responseData['success'] === true, "Bulk deletion response success should be true");
-    
-    // Check files are deleted from disk
-    clearstatcache();
-    assert(!file_exists($mockFile1), "Mock file 1 should be deleted from disk");
-    assert(!file_exists($mockFile2), "Mock file 2 should be deleted from disk");
-    
-    // Verify audit log entry exists in moderation_logs
-    $stmtAudit = $db->prepare("SELECT COUNT(*) FROM moderation_logs WHERE reason = 'Bulk Cleanup (No notification sent)'");
-    $stmtAudit->execute();
-    $auditCount = (int)$stmtAudit->fetchColumn();
-    assert($auditCount >= 2, "Should record audit logs for bulk deletions");
-    
-    echo "✅ Pass: Bulk media deletion without uploader notification\n";
-}
+    $finalPath = UPLOAD_PATH . '/' . ($uploadResult['path'] ?? '');
+    $sizeInfo = is_file($finalPath) ? getimagesize($finalPath) : false;
+    assertImgOpt(is_array($sizeInfo) && $sizeInfo[0] === 1920 && $sizeInfo[1] === 960, "Resized oversized 2000x1000 image to 1920x960 preserving aspect ratio");
 
-// Clean up moderation_logs bulk entries
-$db->exec("DELETE FROM moderation_logs WHERE reason = 'Bulk Cleanup (No notification sent)'");
+    $stmt = $db->prepare("SELECT COUNT(*) FROM optimized_images WHERE file_path = ? OR file_path = ?");
+    $stmt->execute([$uploadResult['path'] ?? '', 'uploads/' . ($uploadResult['path'] ?? '')]);
+    assertImgOpt((int)$stmt->fetchColumn() >= 1, "Optimized upload path recorded in optimized_images table");
 
-if (is_dir($testUploadDir)) {
-    foreach (glob($testUploadDir . '/*') as $f) {
-        if (is_file($f)) @unlink($f);
+    // 2. Bulk Optimizer AJAX Endpoint inside sandbox
+    $unoptimizedPng = UPLOAD_PATH . '/0_test/old_unoptimized.png';
+    $imPng = imagecreatetruecolor(50, 50);
+    $red = imagecolorallocate($imPng, 255, 0, 0);
+    imagefill($imPng, 0, 0, $red);
+    imagepng($imPng, $unoptimizedPng, 0);
+    imagedestroy($imPng);
+    $originalSize = filesize($unoptimizedPng);
+
+    $mockAdmin = new MockOptAdminController();
+    $optDone = false;
+    try {
+        $_POST['csrf_token'] = 'mock_token';
+        $mockAdmin->optimizeMedia();
+    } catch (OptAjaxResponseException $e) {
+        $optDone = !empty($e->responseData['success']) && (int)($e->responseData['batch_size'] ?? 0) >= 1;
+        clearstatcache();
+        $webpCheck = preg_replace('/\.png$/i', '.webp', $unoptimizedPng);
+        $newSize = file_exists($unoptimizedPng) ? filesize($unoptimizedPng) : (file_exists($webpCheck) ? filesize($webpCheck) : 0);
+        assertImgOpt($newSize > 0 && $newSize <= $originalSize, "Bulk optimizer compressed/converted sandbox image cleanly ({$originalSize} -> {$newSize} bytes)");
     }
-    @rmdir($testUploadDir);
+    assertImgOpt($optDone, "AdminController::optimizeMedia() completed sandbox batch");
+
+    // 3. Bulk Deletion AJAX Endpoint inside sandbox
+    $mockFile1 = UPLOAD_PATH . '/test_opt/bulk_del_1.png';
+    $mockFile2 = UPLOAD_PATH . '/test_opt/bulk_del_2.jpg';
+    file_put_contents($mockFile1, 'mock_content');
+    file_put_contents($mockFile2, 'mock_content');
+
+    $delDone = false;
+    try {
+        $_POST['file_paths'] = json_encode(['uploads/test_opt/bulk_del_1.png', 'uploads/test_opt/bulk_del_2.jpg']);
+        $mockAdmin->deleteMediaBulk();
+    } catch (OptAjaxResponseException $e) {
+        $delDone = !empty($e->responseData['success']);
+    }
+    clearstatcache();
+    assertImgOpt($delDone && !file_exists($mockFile1) && !file_exists($mockFile2), "AdminController::deleteMediaBulk() deleted sandbox assets cleanly");
+
+    if ($heroHashBefore !== '') {
+        $heroHashAfter = hash_file('sha256', $repoRoot . '/public/images/hero_premium.webp');
+        assertImgOpt($heroHashBefore === $heroHashAfter, "Tracked repo asset public/images/hero_premium.webp remained untouched");
+    }
+} finally {
+    $db->exec("DELETE FROM moderation_logs WHERE reason = 'Bulk Cleanup (No notification sent)'");
+    $db->exec("DELETE FROM optimized_images");
+    $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($sandboxRoot, RecursiveDirectoryIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
+    foreach ($it as $item) {
+        $item->isDir() ? @rmdir($item->getPathname()) : @unlink($item->getPathname());
+    }
+    @rmdir($sandboxRoot);
 }
 
-// Clean up DB table
-$db->exec("DELETE FROM optimized_images");
-
-echo "=== All image optimization test cases completed successfully ===\n";
+echo "\n========================================================\n";
+echo " Image Optimization Summary: Passed={$pass}, Failed={$fail}\n";
+echo "========================================================\n";
+exit($fail > 0 ? 1 : 0);

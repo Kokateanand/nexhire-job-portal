@@ -39,7 +39,7 @@ class Env {
             $scriptRunning = $_SERVER['SCRIPT_FILENAME'] ?? ($_SERVER['argv'][0] ?? '');
             if (!empty($scriptRunning)) {
                 $normScript = str_replace('\\', '/', $scriptRunning);
-                if (str_contains($normScript, '/tests/') || str_starts_with(basename($normScript), 'test_') || str_contains($normScript, '/phpunit') || basename($normScript) === 'phpunit') {
+                if (str_contains($normScript, '/tests/') || str_starts_with($normScript, 'tests/') || str_starts_with(basename($normScript), 'test_') || str_contains($normScript, '/phpunit') || basename($normScript) === 'phpunit') {
                     $isTesting = true;
                 }
             }

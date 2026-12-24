@@ -1,93 +1,127 @@
 <?php
-/**
- * NexHire - Verification Test Script for Admin Media Library
- */
-define('APP_DEBUG', true);
-require_once dirname(__DIR__, 2) . '/app/Config/database.php';
-require_once dirname(__DIR__, 2) . '/app/Config/constants.php';
-require_once dirname(__DIR__, 2) . '/app/Core/helpers.php';
+declare(strict_types=1);
 
-// Format bytes function for output print
-function formatBytesTest(int $bytes, int $precision = 1): string {
-    $units = ['B', 'KB', 'MB', 'GB'];
-    $bytes = max($bytes, 0);
-    $pow = floor(($bytes ? log($bytes) : 0) / log(1024));
-    $pow = min($pow, count($units) - 1);
-    $bytes /= pow(1024, $pow);
-    return round($bytes, $precision) . ' ' . $units[$pow];
+/**
+ * NexHire - Verification Test Suite for Admin Media Library
+ * Exercises AdminController::media() inside an isolated sandbox UPLOAD_PATH
+ * and verifies authenticated HTTP GET /admin/media rendering.
+ */
+
+if (!defined('TESTING')) {
+    define('TESTING', true);
+}
+if (!defined('IN_UNIT_TEST')) {
+    define('IN_UNIT_TEST', true);
 }
 
-echo "=== NexHire Admin Media Library Test Suite ===\n\n";
+$repoRoot = dirname(__DIR__, 2);
+$uid = bin2hex(random_bytes(4));
+$sandboxRoot = sys_get_temp_dir() . '/nh_media_sandbox_' . $uid;
+@mkdir($sandboxRoot . '/public/uploads/blogs', 0755, true);
+@mkdir($sandboxRoot . '/writable/logs', 0755, true);
+
+define('ROOT_PATH', $sandboxRoot);
+define('APP_PATH', $repoRoot . '/app');
+define('PUBLIC_PATH', $sandboxRoot . '/public');
+define('VIEWS_PATH', $repoRoot . '/app/Views');
+define('UPLOAD_PATH', $sandboxRoot . '/public/uploads');
+
+require_once __DIR__ . '/../Support/SelfContainedTestBootstrap.php';
+\Tests\Support\SelfContainedTestBootstrap::prepareEnvironment();
+require_once $repoRoot . '/vendor/autoload.php';
+
+require_once $repoRoot . '/app/Config/constants.php';
+require_once $repoRoot . '/app/Config/database.php';
+\Tests\Support\SelfContainedTestBootstrap::ensureReady();
+
+require_once $repoRoot . '/app/Core/helpers.php';
+require_once $repoRoot . '/app/Core/Session.php';
+require_once $repoRoot . '/app/Core/Model.php';
+require_once $repoRoot . '/app/Core/Controller.php';
+require_once $repoRoot . '/app/Services/AdminScopeService.php';
+require_once $repoRoot . '/app/Controllers/AdminController.php';
+
+if (session_status() === PHP_SESSION_NONE) {
+    @session_start();
+}
+
+$pass = 0;
+$fail = 0;
+
+function assertMedia(bool $cond, string $msg): void {
+    global $pass, $fail;
+    if ($cond) {
+        $pass++;
+        echo "  [PASS] {$msg}\n";
+    } else {
+        $fail++;
+        echo "  [FAIL] {$msg}\n";
+    }
+}
+
+class TestAdminMediaController extends AdminController {
+    public string $renderedView = '';
+    public array $renderedData = [];
+
+    protected function requireRole(string ...$roles): void {}
+
+    protected function view(string $viewPath, array $data = [], string $layout = 'main'): void {
+        $this->renderedView = $viewPath;
+        $this->renderedData = $data;
+    }
+}
+
+echo "=== NexHire Admin Media Library E2E Test Suite ===\n\n";
 
 try {
-    $files = [];
-    $uploadDir = UPLOAD_PATH;
-    
-    echo "1. Scanning upload directory path: {$uploadDir}...\n";
-    
-    if (!is_dir($uploadDir)) {
-        // Create it if it doesn't exist
-        mkdir($uploadDir, 0755, true);
-        echo "   Directory created successfully.\n";
+    $db = getDB();
+    $adminRow = $db->query("SELECT id FROM users WHERE role = 'admin' AND status = 'active' LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+    $adminId = (int)($adminRow['id'] ?? 1);
+    $_SESSION['user_id'] = $adminId;
+    $_SESSION['user_role'] = ROLE_ADMIN;
+    $_SESSION['admin_tier'] = 'super_admin';
+    $_SESSION['logged_in'] = true;
+
+    // Seed isolated PNG file inside sandbox uploads/blogs/
+    $mockPng = UPLOAD_PATH . '/blogs/mock_test_image_' . $uid . '.png';
+    $im = imagecreatetruecolor(16, 16);
+    imagepng($im, $mockPng);
+    imagedestroy($im);
+    file_put_contents(UPLOAD_PATH . '/.htaccess', "Options -Indexes -ExecCGI\nphp_flag engine off\n");
+
+    $ctrl = new TestAdminMediaController();
+    $ctrl->media();
+
+    $files = $ctrl->renderedData['files'] ?? [];
+    $paths = array_column($files, 'name');
+    assertMedia($ctrl->renderedView === 'admin.media', "AdminController::media() targets admin.media view");
+    assertMedia(in_array(basename($mockPng), $paths, true), "AdminController::media() indexes sandbox PNG asset while skipping .htaccess");
+    assertMedia(!in_array('.htaccess', $paths, true), "AdminController::media() hides dotfile .htaccess guards from media gallery");
+
+    // Live HTTP verification of /admin/media
+    $srv = \Tests\Support\SelfContainedTestBootstrap::ensureHttpServer('127.0.0.1', 8000);
+    $baseUrl = $srv['baseUrl'];
+    $guestRes = \Tests\Support\SelfContainedTestBootstrap::httpRequest($baseUrl, '/admin/media');
+    assertMedia($guestRes['code'] === 302 || $guestRes['code'] === 401 || $guestRes['code'] === 403, "Unauthenticated GET /admin/media fails closed (HTTP {$guestRes['code']})");
+
+    $adminJar = \Tests\Support\SelfContainedTestBootstrap::loginCookieJar($baseUrl, 'audit_admin@example.test', 'TestPass#2026!', '/admin-login');
+    $httpRes = \Tests\Support\SelfContainedTestBootstrap::httpRequest($baseUrl, '/admin/media', 'GET', null, [], $adminJar);
+    if (file_exists($adminJar)) {
+        @unlink($adminJar);
     }
-    
-    // Seed a mock blog file to verify scanning works
-    $testBlogDir = $uploadDir . '/blogs';
-    if (!is_dir($testBlogDir)) {
-        mkdir($testBlogDir, 0755, true);
+    assertMedia(
+        $httpRes['code'] === 200 && str_contains($httpRes['body'], 'Media') && !str_contains($httpRes['body'], 'Fatal error'),
+        "Authenticated Super-Admin GET /admin/media returns HTTP 200 without fatal errors"
+    );
+} finally {
+    $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($sandboxRoot, RecursiveDirectoryIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
+    foreach ($it as $item) {
+        $item->isDir() ? @rmdir($item->getPathname()) : @unlink($item->getPathname());
     }
-    
-    $mockFilePath = $testBlogDir . '/mock_test_image.png';
-    file_put_contents($mockFilePath, 'MOCK_IMAGE_DATA_BYTES');
-    echo "   Seeded mock file: {$mockFilePath}\n";
-    
-    if (is_dir($uploadDir)) {
-        $iterator = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator($uploadDir, RecursiveDirectoryIterator::SKIP_DOTS),
-            RecursiveIteratorIterator::SELF_FIRST
-        );
-        
-        foreach ($iterator as $fileInfo) {
-            if ($fileInfo->isFile()) {
-                $realPath = $fileInfo->getRealPath();
-                $relativePath = str_replace(DIRECTORY_SEPARATOR, '/', str_replace(PUBLIC_PATH . DIRECTORY_SEPARATOR, '', $realPath));
-                
-                if (str_starts_with($fileInfo->getFilename(), '.')) continue;
-                
-                $files[] = [
-                    'name' => $fileInfo->getFilename(),
-                    'path' => $relativePath,
-                    'size' => $fileInfo->getSize(),
-                    'time' => $fileInfo->getMTime(),
-                    'type' => getFileMimeType($realPath)
-                ];
-            }
-        }
-    }
-    
-    echo "2. Found " . count($files) . " uploaded files inside media library:\n";
-    $totalSize = 0;
-    foreach ($files as $file) {
-        $totalSize += $file['size'];
-        echo "   - Name: {$file['name']}\n";
-        echo "     Path: {$file['path']}\n";
-        echo "     Size: " . formatBytesTest($file['size']) . "\n";
-        echo "     Mime: {$file['type']}\n";
-    }
-    
-    echo "\n3. Checking summary calculations:\n";
-    echo "   Total files detected: " . count($files) . "\n";
-    echo "   Total storage space: " . formatBytesTest($totalSize) . "\n";
-    
-    // Clean up mock file
-    if (file_exists($mockFilePath)) {
-        unlink($mockFilePath);
-        echo "\n4. Mock file cleaned up successfully.\n";
-    }
-    
-    echo "\n🎉 ALL MEDIA LIBRARY DIRECTORY SCANNER TESTS PASSED! FEATURE IS FULLY FUNCTIONAL! 🎉\n";
-    
-} catch (Exception $e) {
-    echo "❌ TEST FAILED: " . $e->getMessage() . "\n";
-    exit(1);
+    @rmdir($sandboxRoot);
 }
+
+echo "\n========================================================\n";
+echo " Admin Media Summary: Passed={$pass}, Failed={$fail}\n";
+echo "========================================================\n";
+exit($fail > 0 ? 1 : 0);

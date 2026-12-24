@@ -1,15 +1,28 @@
 <?php
+declare(strict_types=1);
+
 /**
  * Route Authentication Auditor
- * Inspects all registered routes and analyzes server-side authentication enforcement.
+ * Compiles all registered routes, inspects Router middleware and controller guards,
+ * AND sends real unauthenticated HTTP probes across representative protected endpoints
+ * to verify fail-closed server-side enforcement (302/401/403).
  */
 
 if (!defined('TESTING')) {
     define('TESTING', true);
 }
+if (!defined('IN_UNIT_TEST')) {
+    define('IN_UNIT_TEST', true);
+}
+
+require_once __DIR__ . '/../Support/SelfContainedTestBootstrap.php';
+\Tests\Support\SelfContainedTestBootstrap::prepareEnvironment();
+require_once __DIR__ . '/../../vendor/autoload.php';
 
 require_once __DIR__ . '/../../app/Config/constants.php';
 require_once __DIR__ . '/../../app/Config/database.php';
+\Tests\Support\SelfContainedTestBootstrap::ensureReady();
+
 require_once __DIR__ . '/../../app/Core/helpers.php';
 require_once __DIR__ . '/../../app/Core/Session.php';
 require_once __DIR__ . '/../../app/Core/Router.php';
@@ -32,6 +45,7 @@ $publicPaths = [
     '/google{hash}.html',
     '/llms.txt',
     '/.well-known/llms.txt',
+    '/csp-report',
     '/tools/pdf-compressor',
     '/tools/image-compressor',
     '/tools/ats-checker',
@@ -174,8 +188,6 @@ $totalInspected = 0;
 $shouldRequireLoginCount = 0;
 $verifiedCount = 0;
 $unverifiedCount = 0;
-
-// Scan controller files for constructor and action checks
 $controllerCache = [];
 
 function getControllerSource(string $controller): ?string {
@@ -183,7 +195,6 @@ function getControllerSource(string $controller): ?string {
     if (isset($controllerCache[$controller])) {
         return $controllerCache[$controller];
     }
-    // Controllers can be in app/Controllers/ or app/Controllers/Api/v1/
     $paths = [
         APP_PATH . "/Controllers/{$controller}.php",
         APP_PATH . "/Controllers/" . str_replace('/', DIRECTORY_SEPARATOR, $controller) . ".php",
@@ -206,7 +217,6 @@ foreach ($allRoutes as $verb => $routes) {
         $method = $route['method'];
         $middleware = $route['middleware'] ?? [];
 
-        // Check if route has explicit auth middleware
         $hasAuthMiddleware = false;
         foreach ($middleware as $m) {
             $mLow = strtolower(trim($m));
@@ -216,47 +226,41 @@ foreach ($allRoutes as $verb => $routes) {
             }
         }
 
-        // Determine if route should require login
         $isPublic = in_array($path, $publicPaths, true);
-        
-        // Also check if path starts with known public prefixes
         if (str_starts_with($path, '/admin-login') || str_starts_with($path, '/install') || $path === '/cron/run' || $path === '/api/cron/run') {
             $isPublic = true;
         }
 
         $shouldRequireLogin = !$isPublic;
-
-        // Check controller-level protection
         $hasControllerConstructAuth = false;
         $hasActionAuth = false;
 
-        $source = getControllerSource($controller);
-        if ($source) {
-            // Check constructor
-            if (preg_match('/function\s+__construct\s*\([^)]*\)\s*\{([^}]+)\}/is', $source, $mCons)) {
-                $consBody = $mCons[1];
-                if (str_contains($consBody, 'requireRole') || 
-                    str_contains($consBody, 'requireAuth') || 
-                    str_contains($consBody, 'requireAuthenticatedUser') ||
-                    str_contains($consBody, "!Session::has('user_id')") ||
-                    str_contains($consBody, '!Session::isLoggedIn()')
-                ) {
-                    $hasControllerConstructAuth = true;
+        if (!$hasAuthMiddleware && $shouldRequireLogin) {
+            $source = getControllerSource($controller);
+            if ($source) {
+                if (preg_match('/function\s+__construct\s*\([^)]*\)\s*\{([^}]+)\}/is', $source, $mCons)) {
+                    $consBody = $mCons[1];
+                    if (str_contains($consBody, 'requireRole')
+                        || str_contains($consBody, 'requireAuth')
+                        || str_contains($consBody, 'requireAuthenticatedUser')
+                        || str_contains($consBody, "!Session::has('user_id')")
+                        || str_contains($consBody, '!Session::isLoggedIn()')
+                    ) {
+                        $hasControllerConstructAuth = true;
+                    }
                 }
-            }
-
-            // Check action method
-            if (preg_match('/function\s+' . preg_quote($method, '/') . '\s*\([^)]*\)[^{]*\{/is', $source, $mMethod, PREG_OFFSET_CAPTURE)) {
-                $startPos = $mMethod[0][1] + strlen($mMethod[0][0]);
-                $methodSub = substr($source, $startPos, 2500); // look at first 2500 chars of method
-                if (str_contains($methodSub, 'requireAuth') || 
-                    str_contains($methodSub, 'requireRole') || 
-                    str_contains($methodSub, 'requireAuthenticatedUser') || 
-                    str_contains($methodSub, 'assertCompanyVerified') ||
-                    str_contains($methodSub, '!Session::isLoggedIn()') ||
-                    str_contains($methodSub, "!Session::has('user_id')")
-                ) {
-                    $hasActionAuth = true;
+                if (preg_match('/function\s+' . preg_quote($method, '/') . '\s*\([^)]*\)[^{]*\{/is', $source, $mMethod, PREG_OFFSET_CAPTURE)) {
+                    $startPos = $mMethod[0][1] + strlen($mMethod[0][0]);
+                    $methodSub = substr($source, $startPos, 2500);
+                    if (str_contains($methodSub, 'requireAuth')
+                        || str_contains($methodSub, 'requireRole')
+                        || str_contains($methodSub, 'requireAuthenticatedUser')
+                        || str_contains($methodSub, 'assertCompanyVerified')
+                        || str_contains($methodSub, '!Session::isLoggedIn()')
+                        || str_contains($methodSub, "!Session::has('user_id')")
+                    ) {
+                        $hasActionAuth = true;
+                    }
                 }
             }
         }
@@ -279,29 +283,69 @@ foreach ($allRoutes as $verb => $routes) {
             'method' => $method,
             'middleware' => implode(', ', $middleware),
             'should_require_login' => $shouldRequireLogin,
-            'has_auth_middleware' => $hasAuthMiddleware,
-            'has_construct_auth' => $hasControllerConstructAuth,
-            'has_action_auth' => $hasActionAuth,
             'is_verified' => $isVerified,
-            'status' => $shouldRequireLogin ? ($isVerified ? 'VERIFIED' : 'UNVERIFIED') : 'PUBLIC',
         ];
     }
 }
 
-echo "=== NexHire Route Authentication Audit ===\n";
+echo "=== NexHire Route Authentication & Live HTTP Fail-Closed Audit ===\n";
 echo "Total Routes Inspected: {$totalInspected}\n";
 echo "Routes Requiring Login: {$shouldRequireLoginCount}\n";
 echo "  - Verified on Server: {$verifiedCount}\n";
 echo "  - Unverified/Open:    {$unverifiedCount}\n\n";
 
 if ($unverifiedCount > 0) {
-    echo "⚠️ UNVERIFIED ROUTES DETECTED:\n";
+    echo "UNVERIFIED ROUTES DETECTED:\n";
     foreach ($auditResults as $r) {
         if ($r['should_require_login'] && !$r['is_verified']) {
             echo "  [{$r['verb']}] {$r['path']} -> {$r['controller']}@{$r['method']} (Middleware: '{$r['middleware']}')\n";
         }
     }
-} else {
-    echo "✅ 100% of routes requiring login verify the user on the server!\n";
 }
-exit($unverifiedCount > 0 ? 1 : 0);
+
+// Live unauthenticated HTTP enforcement probes across all protected prefixes
+$srv = \Tests\Support\SelfContainedTestBootstrap::ensureHttpServer('127.0.0.1', 8000);
+$baseUrl = $srv['baseUrl'];
+$liveHttpFailures = 0;
+$probedRoutes = [
+    ['GET', '/seeker/dashboard'],
+    ['GET', '/seeker/profile'],
+    ['GET', '/seeker/export-data'],
+    ['GET', '/recruiter/dashboard'],
+    ['GET', '/recruiter/jobs/create'],
+    ['GET', '/recruiter/billing'],
+    ['GET', '/admin/dashboard'],
+    ['GET', '/admin/users'],
+    ['GET', '/admin/settings'],
+    ['GET', '/admin/data-exchange'],
+    ['GET', '/admin/updates'],
+    ['GET', '/messages'],
+    ['GET', '/notifications'],
+    ['GET', '/dashboard'],
+    ['GET', '/api/v1/auth/me'],
+    ['GET', '/api/v1/seeker/resumes/list'],
+    ['POST', '/messages/send'],
+    ['POST', '/admin/users/status'],
+];
+
+echo "\n--- Live Unauthenticated HTTP Fail-Closed Probes ---\n";
+foreach ($probedRoutes as [$verb, $uri]) {
+    $res = \Tests\Support\SelfContainedTestBootstrap::httpRequest($baseUrl, $uri, $verb);
+    $ok = in_array($res['code'], [302, 401, 403, 419], true);
+    if (!$ok) {
+        $liveHttpFailures++;
+        echo "  [FAIL] [{$verb}] {$uri} returned HTTP {$res['code']} without auth\n";
+    } else {
+        echo "  [PASS] [{$verb}] {$uri} -> HTTP {$res['code']}\n";
+    }
+}
+
+$cspRes = \Tests\Support\SelfContainedTestBootstrap::httpRequest($baseUrl, '/csp-report', 'POST', json_encode(['csp-report' => ['violated-directive' => 'script-src']]), ['Content-Type: application/json']);
+if ($cspRes['code'] !== 204 && $cspRes['code'] !== 200) {
+    $liveHttpFailures++;
+    echo "  [FAIL] [POST] /csp-report returned HTTP {$cspRes['code']}\n";
+} else {
+    echo "  [PASS] [POST] /csp-report -> HTTP {$cspRes['code']}\n";
+}
+
+exit(($unverifiedCount > 0 || $liveHttpFailures > 0) ? 1 : 0);

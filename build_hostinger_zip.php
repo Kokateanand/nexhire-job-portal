@@ -120,6 +120,7 @@ $excludeFiles = [
     'GEMINI.md',
     'HOSTINGER_GUIDE.md',
     'run_all_tests.php',
+    'seed_test_data.php',
     'phpunit.xml',
     'phpstan.neon',
     'process_bulk_imports.php',
@@ -633,8 +634,8 @@ function detectForbiddenEntry(string $relPath): ?string {
     if (preg_match('#(^|/)(AGENTS|CLAUDE|GEMINI|HOSTINGER_GUIDE|LAUNCH-GUIDE|README|CHANGELOG|CONTRIBUTING|AUDIT_REPORT|FIX_LOG|SITE_AUDIT|SEO_REPORT|FEATURE_AUDIT|UI_FIX_REPORT|SETUP_CAPTCHA|DEPLOYMENT_CHECKLIST)\.md$#i', $relPath) === 1 || str_ends_with($lower, '.md') || str_ends_with($lower, '.markdown')) {
         return 'forbidden documentation/markdown file';
     }
-    if (in_array($base, ['.cursorrules', '.cursorignore', 'phpunit.xml', 'phpstan.neon', 'package.json', 'package-lock.json', 'playwright.config.ts', 'run_all_tests.php', 'build_hostinger_zip.php', 'nexhire_deploy.zip'], true)) {
-        return 'forbidden dev/build/AI file';
+    if (in_array($base, ['.cursorrules', '.cursorignore', 'phpunit.xml', 'phpstan.neon', 'package.json', 'package-lock.json', 'playwright.config.ts', 'run_all_tests.php', 'build_hostinger_zip.php', 'nexhire_deploy.zip', 'seed_test_data.php'], true) || $lower === 'bin/seed_test_data.php') {
+        return 'forbidden dev/build/AI/test-seeder file';
     }
     if (
         preg_match('#^public/(?:\.well-known/)?(robots\.txt|sitemap(?:-[a-z0-9-]+)?\.xml|llms\.txt)$#', $lower) === 1

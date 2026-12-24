@@ -1,5 +1,5 @@
 {
-    "generated_at": "2026-12-24T19:02:53+05:30",
+    "generated_at": "2026-12-24T19:06:14+05:30",
     "source": "app/Config/routes.php",
     "total": 761,
     "by_method": {
@@ -9,12 +9,12 @@
         "PUT": 1
     },
     "by_auth_level": {
-        "public": 185,
+        "public": 183,
         "auth": 26,
         "role:jobseeker": 106,
         "role:recruiter": 83,
         "role:admin": 344,
-        "auth:api": 14,
+        "auth:api": 16,
         "role:recruiter,admin": 3
     },
     "roles": [
@@ -5623,15 +5623,16 @@
             "name": "api.chatbot.ticket.status",
             "controller": "ChatbotController",
             "action": "getTicketStatus",
-            "middleware": [],
+            "middleware": [
+                "auth:api"
+            ],
             "allowed_roles": [
-                "anonymous",
                 "jobseeker",
                 "recruiter_approved",
                 "recruiter_pending",
                 "admin"
             ],
-            "auth_level": "public",
+            "auth_level": "auth:api",
             "is_api": true,
             "params": [
                 "id"
@@ -5643,15 +5644,16 @@
             "name": "api.v1.chatbot.ticket.status",
             "controller": "ChatbotController",
             "action": "getTicketStatus",
-            "middleware": [],
+            "middleware": [
+                "auth:api"
+            ],
             "allowed_roles": [
-                "anonymous",
                 "jobseeker",
                 "recruiter_approved",
                 "recruiter_pending",
                 "admin"
             ],
-            "auth_level": "public",
+            "auth_level": "auth:api",
             "is_api": true,
             "params": [
                 "id"

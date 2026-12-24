@@ -237,16 +237,22 @@ class ChatbotController extends Controller {
             return;
         }
 
-        // Strict Access Control: Authentication required to view support tickets
-        if (!Session::isLoggedIn()) {
+        // Strict Access Control: Authentication required via web session or API Bearer token
+        $apiUser = (!empty($GLOBALS['api_user']) && is_array($GLOBALS['api_user'])) ? $GLOBALS['api_user'] : null;
+        $viewerUserId = Session::isLoggedIn()
+            ? (int)Session::userId()
+            : (int)($apiUser['user_id'] ?? $apiUser['id'] ?? 0);
+        if ($viewerUserId <= 0) {
             $this->json(['success' => false, 'error' => 'Authentication required to view support ticket details.'], 401);
             return;
         }
 
-        $isAdmin = Session::isRole(ROLE_ADMIN);
+        $isAdmin = Session::isLoggedIn()
+            ? Session::isRole(ROLE_ADMIN)
+            : (($apiUser['role'] ?? '') === ROLE_ADMIN);
         $ticketRes = (new ChatbotSupportService())->getTicketForViewer(
             $ticketId,
-            (int)Session::userId(),
+            $viewerUserId,
             $isAdmin
         );
         if (!$ticketRes['success']) {

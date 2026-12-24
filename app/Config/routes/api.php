@@ -93,8 +93,8 @@ $router->post('/api/chatbot/feedback', 'ChatbotController', 'feedback', 'api.cha
 $router->post('/api/v1/chatbot/feedback', 'ChatbotController', 'feedback', 'api.v1.chatbot.feedback');
 $router->post('/api/chatbot/ticket', 'ChatbotController', 'ticket', 'api.chatbot.ticket')->middleware(['throttle:10,1']);
 $router->post('/api/v1/chatbot/ticket', 'ChatbotController', 'ticket', 'api.v1.chatbot.ticket')->middleware(['throttle:10,1']);
-$router->get('/api/chatbot/ticket/{id}', 'ChatbotController', 'getTicketStatus', 'api.chatbot.ticket.status');
-$router->get('/api/v1/chatbot/ticket/{id}', 'ChatbotController', 'getTicketStatus', 'api.v1.chatbot.ticket.status');
+$router->get('/api/chatbot/ticket/{id}', 'ChatbotController', 'getTicketStatus', 'api.chatbot.ticket.status')->middleware(['auth:api']);
+$router->get('/api/v1/chatbot/ticket/{id}', 'ChatbotController', 'getTicketStatus', 'api.v1.chatbot.ticket.status')->middleware(['auth:api']);
 // Captcha endpoints configured in Authentication section above
 
 // RESTFUL API VERSION 1 SPECIFICATION

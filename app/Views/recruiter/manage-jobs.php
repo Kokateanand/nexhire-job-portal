@@ -3,8 +3,56 @@
         <h1 class="dashboard-title">Manage Jobs</h1>
         <p class="dashboard-subtitle">Track, edit, toggle, and view applicants for your active and draft job listings.</p>
     </div>
-    <a href="<?= url('/recruiter/jobs/create') ?>" class="btn btn-primary"><i class="fas fa-plus"></i> Post a Job</a>
+    <a href="<?= url('/recruiter/jobs/create') ?>" class="btn btn-primary"><i class="fas fa-plus" aria-hidden="true"></i> Post a Job</a>
 </div>
+
+<?php
+$kycStatus = $kycStatus ?? 'approved';
+if ($kycStatus !== 'approved'):
+    $kycMsg = match ($kycStatus) {
+        'pending'           => 'Your KYC documents are under compliance review. Jobs you post or edit stay saved as drafts until verification is approved.',
+        'changes_requested' => 'KYC corrections were requested. New or updated jobs will remain drafts until updated verification documents are approved.',
+        'rejected'          => 'Your KYC verification was rejected. Jobs remain saved as drafts until valid verification documents are approved.',
+        default             => 'Complete your employer KYC verification to publish jobs live. Until verified, new jobs are saved as drafts only.',
+    };
+?>
+    <div class="dashboard-card mb-3" role="status" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; padding:16px 20px; border:1px solid #f59e0b; background:#fffbeb; color:#92400e; border-radius:14px;">
+        <div style="display:flex; align-items:flex-start; gap:10px; min-width:0; flex:1 1 260px;">
+            <i class="fas fa-shield-alt" style="margin-top:3px; color:#92400e;" aria-hidden="true"></i>
+            <div>
+                <strong style="display:block; margin-bottom:2px;">KYC Verification <?= e(ucwords(str_replace('_', ' ', $kycStatus))) ?> — Draft-Only Mode</strong>
+                <span class="nh-fs-13"><?= e($kycMsg) ?></span>
+            </div>
+        </div>
+        <a href="<?= url('/recruiter/approval') ?>" class="btn btn-sm" style="background:#92400e; color:#ffffff; border-radius:8px; font-weight:600; text-decoration:none; white-space:nowrap;">
+            <?= $kycStatus === 'pending' ? 'View KYC Status' : 'Complete KYC Verification' ?>
+        </a>
+    </div>
+<?php endif; ?>
+
+<?php if (!empty($quota)):
+    $usedJobs      = (int)($quota['used_jobs'] ?? 0);
+    $limitJobs     = $quota['limit_jobs'];
+    $isUnlimited   = !empty($quota['is_jobs_unlimited']) || $limitJobs === null;
+    $remainingJobs = $isUnlimited ? null : max(0, (int)$limitJobs - $usedJobs);
+    $atLimit       = !$isUnlimited && $remainingJobs <= 0;
+?>
+    <div class="dashboard-card mb-3" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; padding:14px 20px; border:1px solid <?= $atLimit ? '#fca5a5' : 'var(--border-color)' ?>; background:<?= $atLimit ? '#fef2f2' : 'var(--bg-card)' ?>; border-radius:14px;">
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <span class="badge" style="background:#eef2ff; color:#4338ca; font-weight:700;"><?= e((string)($quota['plan_name'] ?? 'Free Starter')) ?></span>
+            <span class="nh-fs-135" style="color:<?= $atLimit ? '#991b1b' : 'var(--text-primary)' ?>; font-weight:600;">
+                <?php if ($isUnlimited): ?>
+                    <?= $usedJobs ?> posts used &bull; Unlimited postings available
+                <?php else: ?>
+                    <?= $usedJobs ?> / <?= (int)$limitJobs ?> posts used (<?= (int)$remainingJobs ?> remaining)
+                <?php endif; ?>
+            </span>
+        </div>
+        <a href="<?= url('/recruiter/plans') ?>" class="btn btn-sm <?= $atLimit ? 'btn-primary' : 'btn-outline' ?>" style="<?= $atLimit ? '' : 'color:#4338ca; border-color:#4338ca;' ?> font-weight:600;">
+            <?= $atLimit ? 'Upgrade Plan to Post More' : 'Manage / Upgrade Plan' ?>
+        </a>
+    </div>
+<?php endif; ?>
 
 <div class="dashboard-card">
     <?php if (empty($jobs['data'])): ?>
@@ -38,8 +86,20 @@
                                         <span class="badge warning nh-fs-10 nh-ml-6 nh-p-2-6"><i class="fas fa-bolt"></i> Featured</span>
                                     <?php endif; ?>
                                     <div class="nh-fs-12 nh-c-muted nh-mt-2">
-                                        <?= e(ucfirst($job['job_type'])) ?> · <?= e(ucfirst($job['work_type'])) ?>
+                                        <?= e(ucwords(str_replace('_', ' ', (string)$job['job_type']))) ?> · <?= e(ucwords(str_replace('_', ' ', (string)$job['work_type']))) ?>
+                                        <?php if (!empty($job['deadline'])): ?>
+                                            · Deadline: <?= e(formatDate((string)$job['deadline'])) ?>
+                                        <?php endif; ?>
                                     </div>
+                                    <?php if ($job['status'] === 'rejected' && !empty($job['rejection_reason'])): ?>
+                                        <div class="nh-fs-12 nh-mt-4" style="color:#b91c1c; font-weight:600;">
+                                            <i class="fas fa-exclamation-circle" aria-hidden="true"></i> Reason: <?= e((string)$job['rejection_reason']) ?>
+                                        </div>
+                                    <?php elseif ($job['status'] === 'expired'): ?>
+                                        <div class="nh-fs-12 nh-mt-4" style="color:#92400e; font-weight:600;">
+                                            <i class="fas fa-hourglass-end" aria-hidden="true"></i> Expired — edit deadline to renew
+                                        </div>
+                                    <?php endif; ?>
                                 </div>
                             </td>
                             <td class="nh-p-16" data-label="Date Posted"><?= e(formatDate((string)$job['created_at'])) ?></td>
@@ -59,7 +119,7 @@
                                 </span>
                             </td>
                             <td class="nh-p-16 nh-ta-right" data-label="Actions">
-                                <div class="nh-d-iflex nh-gap-8">
+                                <div class="rec-job-actions">
                                     <?php if ($job['status'] === 'active'): ?>
                                         <a href="<?= e(url('/recruiter/ads/promote?job_id=' . $job['id'])) ?>" class="btn btn-ghost nh-p-6-12 nh-fs-13 nh-c-primary" title="Promote Job" aria-label="Promote Job">
                                             <i class="fas fa-rocket"></i> Promote
@@ -83,11 +143,11 @@
                                     
                                     <!-- Toggle status (Pause/Resume) -->
                                     <?php if (in_array($job['status'], ['draft', 'pending_review', 'rejected', 'expired'], true)): ?>
-                                        <button type="button" class="btn btn-ghost" style="padding:6px 12px; font-size:13px; color:var(--text-muted); cursor:not-allowed;" title="<?= e(match($job['status']) {
-                                            'pending_review' => 'Pending Admin Approval',
-                                            'rejected' => 'Rejected by Admin',
+                                        <button type="button" class="btn btn-ghost" style="color:var(--text-muted); cursor:not-allowed;" title="<?= e(match($job['status']) {
+                                            'pending_review' => 'Pending Admin Review — Awaiting Approval',
+                                            'rejected' => 'Rejected by Admin — Edit & Resubmit',
                                             'expired' => 'Expired — Edit deadline to renew',
-                                            default => 'Draft — Complete KYC & Save to Submit'
+                                            default => 'Draft — Edit & Submit when ready'
                                         }) ?>" disabled aria-label="Status Locked">
                                             <i class="fas <?= $job['status'] === 'rejected' ? 'fa-ban' : 'fa-hourglass-start' ?>"></i>
                                         </button>
@@ -109,7 +169,7 @@
                                     </form>
                                     
                                     <!-- Delete job -->
-                                    <form action="<?= e(url('/recruiter/jobs/delete/' . $job['id'])) ?>" method="POST" class="nh-m-0" data-confirm="Are you sure you want to delete this job listing? All applicant history will be lost." data-confirm-type="danger" data-confirm-title="Delete Job Listing" data-confirm-text="Delete Listing">
+                                    <form action="<?= e(url('/recruiter/jobs/delete/' . $job['id'])) ?>" method="POST" class="nh-m-0" data-confirm="Are you sure you want to delete and archive this job listing? Existing candidate applications remain preserved in your records." data-confirm-type="danger" data-confirm-title="Delete Job Listing" data-confirm-text="Delete Listing">
                                         <?= csrf_field() ?>
                                         <button type="submit" class="btn btn-ghost nh-p-6-12 nh-fs-13 nh-c-danger" title="Delete Job" aria-label="Delete Job">
                                             <i class="fas fa-trash-alt"></i>

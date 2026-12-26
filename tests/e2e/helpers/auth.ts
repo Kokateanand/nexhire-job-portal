@@ -98,6 +98,7 @@ export async function loginAndSaveState(
       const checkPath = expectedDashboardCheck(role);
       const res = await checkCtx.request.get(checkPath, { maxRedirects: 0 });
       if (res.status() === 200) {
+        await checkCtx.storageState({ path: stateFile });
         return stateFile;
       }
     } catch {

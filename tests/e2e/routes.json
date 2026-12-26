@@ -1,19 +1,19 @@
 {
-    "generated_at": "2026-12-24T19:06:14+05:30",
+    "generated_at": "2026-12-26T15:12:54+05:30",
     "source": "app/Config/routes.php",
-    "total": 761,
+    "total": 756,
     "by_method": {
-        "GET": 321,
-        "POST": 437,
+        "GET": 318,
+        "POST": 435,
         "DELETE": 2,
         "PUT": 1
     },
     "by_auth_level": {
         "public": 183,
         "auth": 26,
-        "role:jobseeker": 106,
-        "role:recruiter": 83,
-        "role:admin": 344,
+        "role:jobseeker": 105,
+        "role:recruiter": 82,
+        "role:admin": 341,
         "auth:api": 16,
         "role:recruiter,admin": 3
     },
@@ -2455,23 +2455,6 @@
         },
         {
             "method": "GET",
-            "path": "/seeker/referrals",
-            "name": "seeker.referrals",
-            "controller": "JobSeekerController",
-            "action": "referrals",
-            "middleware": [
-                "auth",
-                "role:jobseeker"
-            ],
-            "allowed_roles": [
-                "jobseeker"
-            ],
-            "auth_level": "role:jobseeker",
-            "is_api": false,
-            "params": []
-        },
-        {
-            "method": "GET",
             "path": "/jobseeker",
             "name": "jobseeker.index.alias",
             "controller": "JobSeekerController",
@@ -3266,24 +3249,6 @@
             "name": "recruiter.team",
             "controller": "RecruiterController",
             "action": "team",
-            "middleware": [
-                "auth",
-                "role:recruiter"
-            ],
-            "allowed_roles": [
-                "recruiter_approved",
-                "recruiter_pending"
-            ],
-            "auth_level": "role:recruiter",
-            "is_api": false,
-            "params": []
-        },
-        {
-            "method": "GET",
-            "path": "/recruiter/referrals",
-            "name": "recruiter.referrals",
-            "controller": "RecruiterController",
-            "action": "referrals",
             "middleware": [
                 "auth",
                 "role:recruiter"
@@ -5088,23 +5053,6 @@
             "name": "admin.teams",
             "controller": "AdminSystemController",
             "action": "teams",
-            "middleware": [
-                "auth",
-                "role:admin"
-            ],
-            "allowed_roles": [
-                "admin"
-            ],
-            "auth_level": "role:admin",
-            "is_api": false,
-            "params": []
-        },
-        {
-            "method": "GET",
-            "path": "/admin/referrals",
-            "name": "admin.referrals",
-            "controller": "AdminSystemController",
-            "action": "referrals",
             "middleware": [
                 "auth",
                 "role:admin"
@@ -13148,42 +13096,6 @@
             "params": [
                 "id"
             ]
-        },
-        {
-            "method": "POST",
-            "path": "/admin/referrals/moderate/{id}",
-            "name": "admin.referrals.moderate",
-            "controller": "AdminSystemController",
-            "action": "moderateReferral",
-            "middleware": [
-                "auth",
-                "role:admin"
-            ],
-            "allowed_roles": [
-                "admin"
-            ],
-            "auth_level": "role:admin",
-            "is_api": false,
-            "params": [
-                "id"
-            ]
-        },
-        {
-            "method": "POST",
-            "path": "/admin/referrals/adjust-wallet",
-            "name": "admin.referrals.adjust",
-            "controller": "AdminSystemController",
-            "action": "adjustWalletCredits",
-            "middleware": [
-                "auth",
-                "role:admin"
-            ],
-            "allowed_roles": [
-                "admin"
-            ],
-            "auth_level": "role:admin",
-            "is_api": false,
-            "params": []
         },
         {
             "method": "POST",

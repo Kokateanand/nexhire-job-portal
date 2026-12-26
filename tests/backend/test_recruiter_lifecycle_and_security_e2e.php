@@ -609,7 +609,42 @@ Session::set('user_role', ROLE_RECRUITER);
 $recCtrl->resetTestState();
 $recCtrl->toggleJob((string)$testJobId);
 assertTest($recCtrl->flashType === 'error' && str_contains($recCtrl->flashMessage, 'expired'), "2.13 Expired job cannot be toggled to active without updating deadline");
-$db->exec("UPDATE jobs SET status = 'active' WHERE id = {$testJobId}");
+
+// 2.14 Updating an expired job with a future deadline renews status cleanly
+$recCtrl->resetTestState();
+$_POST = [
+    'title'       => $archJob['title'],
+    'description' => 'Renewed job deadline via updateJob.',
+    'category_id' => $catId,
+    'deadline'    => date('Y-m-d', strtotime('+14 days')),
+];
+$recCtrl->updateJob((string)$testJobId);
+$renewedStatus = $db->query("SELECT status FROM jobs WHERE id = {$testJobId}")->fetchColumn();
+assertTest(in_array($renewedStatus, ['pending_review', 'active'], true), "2.14 Updating expired job with future deadline transitions status ({$renewedStatus})");
+
+// 2.15 Updating a rejected job clears rejection_reason and resubmits cleanly
+$db->prepare("UPDATE jobs SET status = 'rejected', rejection_reason = 'Fix salary range', rejected_at = NOW() WHERE id = ?")->execute([$testJobId]);
+$recCtrl->resetTestState();
+$_POST = [
+    'title'       => $archJob['title'],
+    'description' => 'Updated compensation clarity for moderation resubmit.',
+    'category_id' => $catId,
+    'deadline'    => date('Y-m-d', strtotime('+14 days')),
+];
+$recCtrl->updateJob((string)$testJobId);
+$resubRow = $db->query("SELECT status, rejection_reason FROM jobs WHERE id = {$testJobId}")->fetch(PDO::FETCH_ASSOC);
+assertTest($resubRow && in_array($resubRow['status'], ['pending_review', 'active'], true) && $resubRow['rejection_reason'] === null, "2.15 Resubmitting rejected job clears rejection_reason and moves out of rejected");
+
+// 2.16 JobExpirationService resets is_featured and emits /recruiter/jobs/edit/{id} notification link
+$db->prepare("UPDATE jobs SET status = 'active', is_featured = 1, deadline = ? WHERE id = ?")
+   ->execute([date('Y-m-d', strtotime('-2 days')), $testJobId]);
+require_once ROOT_PATH . '/app/Services/JobExpirationService.php';
+$expOut = JobExpirationService::expirePastDeadlineJobs(date('Y-m-d'));
+$postExpRow = $db->query("SELECT status, is_featured FROM jobs WHERE id = {$testJobId}")->fetch(PDO::FETCH_ASSOC);
+$expLink = (string)$db->query("SELECT link FROM notifications WHERE user_id = {$rec1Id} AND type = 'job_expired' AND link LIKE '%/{$testJobId}' ORDER BY id DESC LIMIT 1")->fetchColumn();
+assertTest($postExpRow && $postExpRow['status'] === 'expired' && (int)$postExpRow['is_featured'] === 0 && str_contains($expLink, "/recruiter/jobs/edit/{$testJobId}"), "2.16 JobExpirationService resets is_featured and links notification to /recruiter/jobs/edit/{id}");
+
+$db->exec("UPDATE jobs SET status = 'active', deadline = DATE_ADD(CURDATE(), INTERVAL 30 DAY) WHERE id = {$testJobId}");
 
 
 // ========================================================================

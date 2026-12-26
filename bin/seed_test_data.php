@@ -750,6 +750,22 @@ if (!$hasCredit->fetchColumn()) {
 }
 
 // Reset rate limits in testing mode so fresh runs aren't throttled
+if ($appEnv === 'testing') {
+    $rlDir = $rootDir . '/writable/rate_limits';
+    if (is_dir($rlDir)) {
+        foreach (glob($rlDir . '/*.json') ?: [] as $rlFile) {
+            if (is_file($rlFile)) {
+                unlink($rlFile);
+            }
+        }
+        foreach (glob($rlDir . '/slots/*') ?: [] as $slotFile) {
+            if (is_file($slotFile) && basename($slotFile) !== '.htaccess') {
+                unlink($slotFile);
+            }
+        }
+    }
+}
+
 $manifest = [
     'app_env'        => $appEnv,
     'database'       => $dbName,

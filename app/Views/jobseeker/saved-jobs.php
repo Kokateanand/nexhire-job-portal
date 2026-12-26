@@ -16,7 +16,7 @@
     <?php else: ?>
         <div class="grid grid-2 gap-3" id="savedJobsGrid">
             <?php foreach ($savedJobs['data'] as $saved): ?>
-                <div class="job-card" id="saved-card-<?= (int)$saved['job_id'] ?>" style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:16px; padding:20px; display:flex; flex-direction:column; justify-content:between; transition: 0.3s hover; position:relative; box-shadow:0 4px 15px rgba(0,0,0,0.02)">
+                <div class="job-card" id="saved-card-<?= (int)$saved['job_id'] ?>" style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:16px; padding:20px; display:flex; flex-direction:column; justify-content:space-between; transition:0.3s ease; position:relative; box-shadow:0 4px 15px rgba(0,0,0,0.02)">
                     <div style="display:flex; justify-content:space-between; align-items:start; margin-bottom:12px">
                         <div class="nh-d-flex nh-gap-12 nh-ai-center">
                             <div class="company-logo" style="width:40px; height:40px; border-radius:8px; background:var(--bg-secondary); border:1px solid var(--border-color); display:flex; align-items:center; justify-content:center; overflow:hidden">
@@ -50,7 +50,7 @@
                             </span>
                         <?php endif; ?>
                         <?php $match = calculateJobMatchScore($saved['job_id'], null, false, $saved); ?>
-                        <span class="badge" style="font-size:11px; font-weight:700; background:<?= $match['score'] >= 80 ? 'rgba(0,217,165,0.08)' : 'rgba(246,173,85,0.08)' ?>; color:<?= $match['score'] >= 80 ? 'var(--accent)' : 'var(--warning)' ?>; border:1px solid <?= $match['score'] >= 80 ? 'rgba(0,217,165,0.2)' : 'rgba(246,173,85,0.2)' ?>"><i class="fas fa-circle-notch fa-spin-slow" style="font-size:9px; margin-right:2px"></i> <?= (int)$match['score'] ?>% Match</span>
+                        <span class="badge" style="font-size:11px; font-weight:700; background:<?= $match['score'] >= 80 ? 'rgba(0,217,165,0.12)' : 'rgba(246,173,85,0.14)' ?>; color:<?= $match['score'] >= 80 ? '#047857' : '#92400E' ?>; border:1px solid <?= $match['score'] >= 80 ? 'rgba(4,120,87,0.28)' : 'rgba(146,64,14,0.28)' ?>"><i class="fas fa-circle-notch fa-spin-slow" style="font-size:9px; margin-right:2px"></i> <?= (int)$match['score'] ?>% Match</span>
                     </div>
                     
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-top:auto; padding-top:12px; border-top:1px solid rgba(255,255,255,0.05)">

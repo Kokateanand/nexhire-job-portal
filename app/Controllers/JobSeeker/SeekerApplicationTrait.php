@@ -80,10 +80,21 @@ trait SeekerApplicationTrait {
         
         $jobId = (int) $id;
         $userId = Session::userId();
-        $appModel = new Application();
-        
-        if ($appModel->hasApplied($jobId, $userId)) {
-            $this->respondWith(false, 'You have already applied for this job.', [], null, 400);
+
+        $eligibility = $this->validateSeekerJobEligibility($jobId, $userId);
+        if (!$eligibility['success']) {
+            $this->respondWith(false, (string) ($eligibility['error'] ?? 'Job posting is not available.'), [], null, (int) ($eligibility['status'] ?? 400));
+            return;
+        }
+        $job = $eligibility['job'];
+        $jobModel = new Job();
+
+        $existingStatus = $this->getExistingApplicationStatus($jobId, $userId);
+        if ($existingStatus !== null) {
+            $dupMsg = $existingStatus === 'withdrawn'
+                ? 'You have previously withdrawn your application for this job and cannot reapply.'
+                : 'You have already applied for this job.';
+            $this->respondWith(false, $dupMsg, [], null, 400);
             return;
         }
         
@@ -144,8 +155,6 @@ trait SeekerApplicationTrait {
         }
         
         $coverLetter = $this->input('cover_letter');
-        $jobModel = new Job();
-        $job = $jobModel->findById($jobId);
         
         // Auto-generate contextual cover letter if Quick Apply or cover letter is empty
         // Decoupled from synchronous external AI calls for sub-10ms atomic application submission
@@ -361,15 +370,91 @@ trait SeekerApplicationTrait {
     }
 
 
+    /**
+     * Fetch the seeker's existing application status for a job, if any.
+     */
+    private function getExistingApplicationStatus(int $jobId, int $userId): ?string {
+        $db = getDB();
+        $stmt = $db->prepare("SELECT status FROM job_applications WHERE job_id = ? AND jobseeker_id = ? LIMIT 1");
+        $stmt->execute([$jobId, $userId]);
+        $status = $stmt->fetchColumn();
+        return $status === false ? null : (string) $status;
+    }
+
+    /**
+     * Validate that a job posting exists, is actively open, belongs to an active
+     * company/recruiter, and is not from a company blocked by the seeker.
+     *
+     * @return array{success: bool, status?: int, error?: string, job?: array<string, mixed>}
+     */
+    private function validateSeekerJobEligibility(int $jobId, int $userId, string $inactiveMessage = 'This job posting has expired or is no longer accepting applications.'): array {
+        if ($jobId <= 0) {
+            return ['success' => false, 'status' => 404, 'error' => 'Job posting not found.'];
+        }
+
+        $job = (new Job())->findById($jobId);
+        if (!$job || !empty($job['deleted_at'])) {
+            return ['success' => false, 'status' => 404, 'error' => 'Job posting not found.'];
+        }
+
+        if (($job['status'] ?? '') !== 'active' || (!empty($job['deadline']) && strtotime((string) $job['deadline']) < strtotime(date('Y-m-d')))) {
+            return ['success' => false, 'status' => 400, 'error' => $inactiveMessage, 'job' => $job];
+        }
+
+        if ((int) ($job['recruiter_id'] ?? 0) === $userId) {
+            return ['success' => false, 'status' => 403, 'error' => 'Recruiters cannot apply to their own job postings.', 'job' => $job];
+        }
+
+        $db = getDB();
+        $companyId = (int) ($job['company_id'] ?? 0);
+        if ($companyId > 0) {
+            $compStmt = $db->prepare("SELECT is_active, deleted_at, company_document_status FROM companies WHERE id = ? LIMIT 1");
+            $compStmt->execute([$companyId]);
+            $comp = $compStmt->fetch(\PDO::FETCH_ASSOC);
+            if (
+                !$comp
+                || !empty($comp['deleted_at'])
+                || (int) ($comp['is_active'] ?? 0) === 0
+                || ($comp['company_document_status'] ?? '') === 'rejected'
+            ) {
+                return ['success' => false, 'status' => 400, 'error' => 'This company is no longer active.', 'job' => $job];
+            }
+
+            $blkStmt = $db->prepare("SELECT 1 FROM blocked_companies WHERE user_id = ? AND company_id = ? LIMIT 1");
+            $blkStmt->execute([$userId, $companyId]);
+            if ($blkStmt->fetchColumn()) {
+                return ['success' => false, 'status' => 400, 'error' => 'You have blocked this company. Unblock the company in your profile settings to continue.', 'job' => $job];
+            }
+        }
+
+        $recruiterId = (int) ($job['recruiter_id'] ?? 0);
+        if ($recruiterId > 0) {
+            $recStmt = $db->prepare("SELECT status, deleted_at FROM users WHERE id = ? LIMIT 1");
+            $recStmt->execute([$recruiterId]);
+            $recUser = $recStmt->fetch(\PDO::FETCH_ASSOC);
+            if (!$recUser || !empty($recUser['deleted_at']) || ($recUser['status'] ?? '') !== 'active') {
+                return ['success' => false, 'status' => 400, 'error' => 'This job posting is currently unavailable.', 'job' => $job];
+            }
+        }
+
+        return ['success' => true, 'job' => $job];
+    }
+
     public function saveJob(string $id): void {
         $this->requireRole(ROLE_JOBSEEKER);
         if (!$this->validateCsrf()) return;
         $jobId = (int) $id;
-        if ($jobId <= 0 || !(new Job())->findById($jobId)) {
-            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Job posting not found.'], 404); return; }
-            $this->flash('error', 'Job posting not found.'); $this->back(); return;
+        $userId = Session::userId();
+        $eligibility = $this->validateSeekerJobEligibility(
+            $jobId,
+            $userId,
+            'This job posting has expired or is no longer active and cannot be saved.'
+        );
+        if (!$eligibility['success']) {
+            $this->respondWith(false, $eligibility['error'], [], null, (int) ($eligibility['status'] ?? 400));
+            return;
         }
-        (new SavedJob())->saveJob(Session::userId(), $jobId);
+        (new SavedJob())->saveJob($userId, $jobId);
         if ($this->isAjax()) { $this->json(['success' => true, 'message' => 'Job saved successfully!']); return; }
         $this->flash('success', 'Job saved!'); $this->back();
     }
@@ -388,10 +473,24 @@ trait SeekerApplicationTrait {
         $this->requireRole(ROLE_JOBSEEKER);
         $jobId = (int) $id;
         $userId = Session::userId();
-        
-        $jobModel = new Job();
-        $job = $jobModel->findById($jobId);
-        if (!$job || empty($job['apply_url'])) {
+
+        $eligibility = $this->validateSeekerJobEligibility($jobId, $userId);
+        if (!$eligibility['success']) {
+            $err = (string) ($eligibility['error'] ?? 'Job posting is not available.');
+            $status = (int) ($eligibility['status'] ?? 400);
+            if ($this->isAjax()) {
+                $this->json(['success' => false, 'error' => $err], $status);
+                return;
+            }
+            $this->flash('error', $err);
+            $slug = (string) ($eligibility['job']['slug'] ?? '');
+            $this->redirect($slug !== '' ? url('/jobs/' . $slug) : url('/seeker/dashboard'));
+            return;
+        }
+
+        $job = $eligibility['job'];
+        $applyUrl = trim((string) ($job['apply_url'] ?? ''));
+        if ($applyUrl === '') {
             if ($this->isAjax()) {
                 $this->json(['success' => false, 'error' => 'Job posting not found or does not support external applications.'], 404);
                 return;
@@ -401,54 +500,47 @@ trait SeekerApplicationTrait {
             return;
         }
 
-        // Validate job is active and has not expired
-        if (($job['status'] ?? '') !== 'active' || (!empty($job['deadline']) && strtotime($job['deadline']) < strtotime(date('Y-m-d')))) {
+        // Validate apply_url is a safe HTTP/HTTPS URL BEFORE recording any application
+        if (!filter_var($applyUrl, FILTER_VALIDATE_URL) || !preg_match('/^https?:\/\//i', $applyUrl)) {
             if ($this->isAjax()) {
-                $this->json(['success' => false, 'error' => 'This job posting has expired or is no longer accepting applications.'], 400);
+                $this->json(['success' => false, 'error' => 'External application URL is invalid.'], 400);
                 return;
             }
-            $this->flash('error', 'This job posting has expired or is no longer accepting applications.');
+            $this->flash('error', 'External application URL is invalid.');
             $this->redirect(url('/jobs/' . ($job['slug'] ?? '')));
             return;
         }
 
-        // Prevent recruiters from applying to their own job postings
-        if ((int)($job['recruiter_id'] ?? 0) === (int)$userId) {
+        $existingStatus = $this->getExistingApplicationStatus($jobId, $userId);
+        if ($existingStatus === 'withdrawn') {
+            $withdrawnErr = 'You have previously withdrawn your application for this job and cannot reapply.';
             if ($this->isAjax()) {
-                $this->json(['success' => false, 'error' => 'Recruiters cannot apply to their own job postings.'], 403);
+                $this->json(['success' => false, 'error' => $withdrawnErr], 400);
                 return;
             }
-            $this->flash('error', 'Recruiters cannot apply to their own job postings.');
+            $this->flash('error', $withdrawnErr);
             $this->redirect(url('/jobs/' . ($job['slug'] ?? '')));
             return;
         }
-        
-        $appModel = new Application();
-        if (!$appModel->hasApplied($jobId, $userId)) {
+
+        if ($existingStatus === null) {
             $profileModel = new Profile();
             $profile = $profileModel->getByUserId($userId);
             $resumePath = $profile['resume_path'] ?? null;
-            
-            $appModel->apply($jobId, $userId, $resumePath, 'Applied externally via Company Site.');
+
+            (new Application())->apply($jobId, $userId, $resumePath, 'Applied externally via Company Site.');
             logActivity('external_apply_click', "Clicked external apply link for job: " . $job['title'], 'job', $jobId);
         }
-        
+
         if ($this->isAjax()) {
             $this->json([
                 'success'   => true,
                 'message'   => 'Application recorded successfully.',
-                'apply_url' => $job['apply_url']
+                'apply_url' => $applyUrl
             ]);
             return;
         }
-        
-        // Validate apply_url is a safe HTTP/HTTPS URL before redirecting
-        $applyUrl = $job['apply_url'];
-        if (!filter_var($applyUrl, FILTER_VALIDATE_URL) || !preg_match('/^https?:\/\//i', $applyUrl)) {
-            $this->flash('error', 'External application URL is invalid.');
-            $this->redirect(url('/seeker/dashboard'));
-            return;
-        }
+
         $this->redirect($applyUrl);
     }
 

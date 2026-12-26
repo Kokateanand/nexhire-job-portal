@@ -453,10 +453,24 @@ trait SeekerApplicationTrait {
         $this->requireRole(ROLE_JOBSEEKER);
         $jobId = (int) $id;
         $userId = Session::userId();
-        
-        $jobModel = new Job();
-        $job = $jobModel->findById($jobId);
-        if (!$job || empty($job['apply_url'])) {
+
+        $eligibility = $this->validateSeekerJobEligibility($jobId, $userId);
+        if (!$eligibility['success']) {
+            $err = (string) ($eligibility['error'] ?? 'Job posting is not available.');
+            $status = (int) ($eligibility['status'] ?? 400);
+            if ($this->isAjax()) {
+                $this->json(['success' => false, 'error' => $err], $status);
+                return;
+            }
+            $this->flash('error', $err);
+            $slug = (string) ($eligibility['job']['slug'] ?? '');
+            $this->redirect($slug !== '' ? url('/jobs/' . $slug) : url('/seeker/dashboard'));
+            return;
+        }
+
+        $job = $eligibility['job'];
+        $applyUrl = trim((string) ($job['apply_url'] ?? ''));
+        if ($applyUrl === '') {
             if ($this->isAjax()) {
                 $this->json(['success' => false, 'error' => 'Job posting not found or does not support external applications.'], 404);
                 return;
@@ -466,54 +480,51 @@ trait SeekerApplicationTrait {
             return;
         }
 
-        // Validate job is active and has not expired
-        if (($job['status'] ?? '') !== 'active' || (!empty($job['deadline']) && strtotime($job['deadline']) < strtotime(date('Y-m-d')))) {
+        // Validate apply_url is a safe HTTP/HTTPS URL BEFORE recording any application
+        if (!filter_var($applyUrl, FILTER_VALIDATE_URL) || !preg_match('/^https?:\/\//i', $applyUrl)) {
             if ($this->isAjax()) {
-                $this->json(['success' => false, 'error' => 'This job posting has expired or is no longer accepting applications.'], 400);
+                $this->json(['success' => false, 'error' => 'External application URL is invalid.'], 400);
                 return;
             }
-            $this->flash('error', 'This job posting has expired or is no longer accepting applications.');
+            $this->flash('error', 'External application URL is invalid.');
             $this->redirect(url('/jobs/' . ($job['slug'] ?? '')));
             return;
         }
 
-        // Prevent recruiters from applying to their own job postings
-        if ((int)($job['recruiter_id'] ?? 0) === (int)$userId) {
+        $db = Database::getInstance();
+        $existingStmt = $db->prepare("SELECT id, status FROM job_applications WHERE job_id = ? AND jobseeker_id = ? LIMIT 1");
+        $existingStmt->execute([$jobId, $userId]);
+        $existingApp = $existingStmt->fetch(\PDO::FETCH_ASSOC);
+
+        if ($existingApp && ($existingApp['status'] ?? '') === 'withdrawn') {
+            $withdrawnErr = 'You have previously withdrawn your application for this job and cannot reapply.';
             if ($this->isAjax()) {
-                $this->json(['success' => false, 'error' => 'Recruiters cannot apply to their own job postings.'], 403);
+                $this->json(['success' => false, 'error' => $withdrawnErr], 400);
                 return;
             }
-            $this->flash('error', 'Recruiters cannot apply to their own job postings.');
+            $this->flash('error', $withdrawnErr);
             $this->redirect(url('/jobs/' . ($job['slug'] ?? '')));
             return;
         }
-        
-        $appModel = new Application();
-        if (!$appModel->hasApplied($jobId, $userId)) {
+
+        if (!$existingApp) {
             $profileModel = new Profile();
             $profile = $profileModel->getByUserId($userId);
             $resumePath = $profile['resume_path'] ?? null;
-            
-            $appModel->apply($jobId, $userId, $resumePath, 'Applied externally via Company Site.');
+
+            (new Application())->apply($jobId, $userId, $resumePath, 'Applied externally via Company Site.');
             logActivity('external_apply_click', "Clicked external apply link for job: " . $job['title'], 'job', $jobId);
         }
-        
+
         if ($this->isAjax()) {
             $this->json([
                 'success'   => true,
                 'message'   => 'Application recorded successfully.',
-                'apply_url' => $job['apply_url']
+                'apply_url' => $applyUrl
             ]);
             return;
         }
-        
-        // Validate apply_url is a safe HTTP/HTTPS URL before redirecting
-        $applyUrl = $job['apply_url'];
-        if (!filter_var($applyUrl, FILTER_VALIDATE_URL) || !preg_match('/^https?:\/\//i', $applyUrl)) {
-            $this->flash('error', 'External application URL is invalid.');
-            $this->redirect(url('/seeker/dashboard'));
-            return;
-        }
+
         $this->redirect($applyUrl);
     }
 

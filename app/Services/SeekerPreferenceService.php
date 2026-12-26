@@ -361,7 +361,16 @@ class SeekerPreferenceService {
         $skillStmt->execute([$profileId]);
         $skills = array_values(array_filter(array_map('trim', $skillStmt->fetchAll(PDO::FETCH_COLUMN))));
 
-        return self::$contextCache[$userId] = self::buildContextArray($userId, $profile, $expRecords, $prefCatIds, $skills);
+        $blockedCompanyIds = [];
+        try {
+            $blkStmt = $db->prepare("SELECT company_id FROM blocked_companies WHERE user_id = ?");
+            $blkStmt->execute([$userId]);
+            $blockedCompanyIds = array_values(array_unique(array_filter(array_map('intval', $blkStmt->fetchAll(PDO::FETCH_COLUMN)))));
+        } catch (\Throwable $e) {
+            $blockedCompanyIds = [];
+        }
+
+        return self::$contextCache[$userId] = self::buildContextArray($userId, $profile, $expRecords, $prefCatIds, $skills, $blockedCompanyIds);
     }
 
     /**
@@ -418,7 +427,8 @@ class SeekerPreferenceService {
         array $profile,
         int $expRecords,
         array $prefCatIds,
-        array $skills
+        array $skills,
+        array $blockedCompanyIds = []
     ): array {
         $expYears = isset($profile['total_experience_years'])
             ? (float)$profile['total_experience_years']
@@ -463,8 +473,9 @@ class SeekerPreferenceService {
             'work_types'         => $workTypes,
             'work_mode_pref'     => trim((string)($profile['work_mode_preference'] ?? 'any')),
             'job_types'          => $jobTypes,
-            'skills'             => $skills,
-            'notification_prefs' => $notifPrefs,
+            'skills'              => $skills,
+            'blocked_company_ids' => $blockedCompanyIds,
+            'notification_prefs'  => $notifPrefs,
         ];
     }
 
@@ -594,14 +605,19 @@ class SeekerPreferenceService {
     public static function getRecommendedJobsForSeeker(int $userId, int $limit = 6): array {
         $limit = max(1, min(20, $limit));
         $ctx = self::getSeekerContext($userId);
+        $jobModel = new Job();
         if (!$ctx) {
-            return (new Job())->getLatest($limit);
+            $res = $jobModel->getActiveJobs(1, $limit, [
+                'sort'             => 'latest',
+                'viewer_seeker_id' => $userId,
+            ]);
+            return $res['data'] ?? [];
         }
 
-        $jobModel = new Job();
         $res = $jobModel->getActiveJobs(1, $limit, [
-            'sort'           => 'recommended',
-            'seeker_context' => $ctx,
+            'sort'             => 'recommended',
+            'seeker_context'   => $ctx,
+            'viewer_seeker_id' => $userId,
         ]);
 
         return $res['data'] ?? [];
@@ -845,6 +861,9 @@ class SeekerPreferenceService {
 
         $seekerUid = (int)($seekerCtx['user_id'] ?? $alert['user_id'] ?? 0);
         if ($seekerUid > 0 && (int)($job['recruiter_id'] ?? 0) === $seekerUid) {
+            return false;
+        }
+        if (!empty($seekerCtx['blocked_company_ids']) && !empty($job['company_id']) && in_array((int)$job['company_id'], $seekerCtx['blocked_company_ids'], true)) {
             return false;
         }
 

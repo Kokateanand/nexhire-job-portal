@@ -1503,12 +1503,13 @@ function initCore() {
         NexHire.loadChunk('forms');
     }
 
+    if (document.querySelector('[data-confirm], [data-copy], [data-copy-target], .btn-copy, .copy-btn, form[onsubmit*="confirm("], a[onclick*="confirm("]')) {
+        NexHire.loadChunk('modals');
+    }
+
     // Schedule optional interactive enhancement chunks cleanly after first paint
     const scheduleEnhancements = function () {
         const isAuthShell = !!(document.body && document.body.classList.contains('auth-layout-body'));
-        if (document.querySelector('[data-confirm], [data-copy], [data-copy-target], .btn-copy, .copy-btn, form[onsubmit*="confirm("], a[onclick*="confirm("]')) {
-            NexHire.loadChunk('modals');
-        }
         if ((!isAuthShell && document.querySelector('form[method="post" i]:not(#floatingContactForm form), input[type="password"]'))
             || document.querySelector('form[data-autosave], form[data-ajax], input[type="file"], .strength-bar, .password-strength-bar')) {
             NexHire.loadChunk('forms');

@@ -20,10 +20,10 @@ $isFresher = !empty($completeness['is_fresher']);
             <?= lastUpdatedDate($profile['updated_at'] ?? '2026-11-23', 'M j, Y') ?>
         </div>
     </div>
-    <div class="profile-progress-badge" style="display:flex; align-items:center; gap:14px; background:var(--bg-glass); padding:10px 20px; border-radius:14px; border:1px solid var(--border-color); box-shadow: 0 4px 12px rgba(0,0,0,0.05);">
-        <span class="nh-fs-14 nh-c-muted nh-fw-500">Profile Strength:</span>
-        <strong style="color:<?= $score >= 80 ? 'var(--badge-success-text, #065F46)' : ($score >= 50 ? 'var(--badge-primary-text, #4338CA)' : 'var(--badge-warning-text, #92400E)') ?>; font-size:16px;"><?= (int)$score ?>%</strong>
-        <div class="nh-mw-120 nh-bg-input nh-br-6 nh-ov-hidden nh-b-border" style="height:10px;">
+    <div class="profile-progress-badge" style="display:inline-flex; align-items:center; gap:12px; flex-shrink:0; width:auto; max-width:100%; flex-wrap:wrap; background:var(--bg-glass); padding:10px 18px; border-radius:14px; border:1px solid var(--border-color); box-shadow: 0 4px 12px rgba(0,0,0,0.05);">
+        <span class="nh-fs-14 nh-c-muted nh-fw-500" style="white-space:nowrap; flex-shrink:0;">Profile Strength:</span>
+        <strong style="white-space:nowrap; flex-shrink:0; color:<?= $score >= 80 ? 'var(--badge-success-text, #065F46)' : ($score >= 50 ? 'var(--badge-primary-text, #4338CA)' : 'var(--badge-warning-text, #92400E)') ?>; font-size:16px;"><?= (int)$score ?>%</strong>
+        <div class="nh-bg-input nh-br-6 nh-ov-hidden nh-b-border" style="width:110px; min-width:90px; height:10px; flex-shrink:0;">
             <div style="width:<?= (int)$score ?>%; height:100%; background:linear-gradient(90deg, var(--primary), <?= $score >= 80 ? '#10b981' : 'var(--accent)' ?>); border-radius:5px; transition: width 0.4s ease;"></div>
         </div>
     </div>

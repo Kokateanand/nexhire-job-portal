@@ -275,6 +275,11 @@ class Job extends Model {
             $conditions[] = "j.is_walk_in = 1";
         }
         
+        if (!empty($filters['viewer_seeker_id']) && is_numeric($filters['viewer_seeker_id'])) {
+            $conditions[] = "NOT EXISTS (SELECT 1 FROM blocked_companies bc WHERE bc.user_id = :blocked_viewer_id AND bc.company_id = j.company_id)";
+            $params['blocked_viewer_id'] = (int)$filters['viewer_seeker_id'];
+        }
+
         // Support Keyset (cursor-based) pagination for high-scale deep pagination (50L users)
         if (!empty($filters['last_id']) && is_numeric($filters['last_id'])) {
             $conditions[] = "j.id < :last_id";

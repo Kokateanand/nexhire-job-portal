@@ -713,13 +713,16 @@ class ProfileController extends Controller {
             return;
         }
 
-        $resumeFile = $profile['resume_path'];
-        $candidatePaths = [
-            ROOT_PATH . '/writable/uploads/' . ltrim($resumeFile, '/'),
-            UPLOAD_PATH . '/' . ltrim($resumeFile, '/'),
-        ];
-        foreach ($candidatePaths as $p) {
-            nhSafeUnlink($p);
+        $resumeFile = (string)$profile['resume_path'];
+        $inUseByApps = (new Application())->countBySeekerResume((int)Session::userId(), $resumeFile);
+        if ($inUseByApps === 0) {
+            $candidatePaths = [
+                ROOT_PATH . '/writable/uploads/' . ltrim($resumeFile, '/'),
+                UPLOAD_PATH . '/' . ltrim($resumeFile, '/'),
+            ];
+            foreach ($candidatePaths as $p) {
+                nhSafeUnlink($p);
+            }
         }
 
         $profileModel->createOrUpdate(Session::userId(), [
@@ -1455,7 +1458,7 @@ class ProfileController extends Controller {
         $this->requireRole(ROLE_JOBSEEKER);
         if (!$this->validateCsrf()) return;
 
-        $isVisible = (int)$this->input('is_visible_to_recruiters', 1) === 1 ? 1 : 0;
+        $isVisible = (int)$this->input('is_visible_to_recruiters', 0) === 1 ? 1 : 0;
         $hideContact = (int)$this->input('hide_contact_info', 0) === 1 ? 1 : 0;
 
         $profileModel = new Profile();

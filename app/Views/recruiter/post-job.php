@@ -237,13 +237,14 @@ $kycStatus = $kycStatus ?? 'not_submitted';
                 $locationPrefix      = 'job';
                 $showPincode         = true;
                 $showTaluka          = true;
-                $required            = true;
                 $selectedStateId     = Validator::old('job_state_id', (string)($isEdit ? ($job['state_id'] ?? '') : ($company['state_id'] ?? '')));
                 $selectedDistrictId  = Validator::old('job_district_id', (string)($isEdit ? ($job['district_id'] ?? '') : ($company['district_id'] ?? '')));
                 $selectedTalukaId    = Validator::old('job_taluka_id', (string)($isEdit ? ($job['taluka_id'] ?? '') : ($company['taluka_id'] ?? '')));
                 $selectedVillageId   = Validator::old('job_village_id', (string)($isEdit ? ($job['village_id'] ?? '') : ($company['village_id'] ?? '')));
                 $selectedVillageText = Validator::old('job_village_text', (string)($isEdit ? ($job['city'] ?? $job['village_text'] ?? '') : ($company['city'] ?? $company['village_text'] ?? '')));
                 $selectedPincode     = Validator::old('job_pincode', (string)($isEdit ? ($job['pincode'] ?? '') : ($company['pincode'] ?? '')));
+                $hasFallbackLoc      = $isEdit && empty($selectedStateId) && (!empty($job['location_text']) || !empty($job['city']));
+                $required            = !$hasFallbackLoc;
                 include __DIR__ . '/../components/location-selector.php';
                 ?>
                 <div class="form-group nh-mt-14 nh-mb-0">

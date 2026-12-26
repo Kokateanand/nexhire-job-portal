@@ -713,13 +713,16 @@ class ProfileController extends Controller {
             return;
         }
 
-        $resumeFile = $profile['resume_path'];
-        $candidatePaths = [
-            ROOT_PATH . '/writable/uploads/' . ltrim($resumeFile, '/'),
-            UPLOAD_PATH . '/' . ltrim($resumeFile, '/'),
-        ];
-        foreach ($candidatePaths as $p) {
-            nhSafeUnlink($p);
+        $resumeFile = (string)$profile['resume_path'];
+        $inUseByApps = (new Application())->countBySeekerResume((int)Session::userId(), $resumeFile);
+        if ($inUseByApps === 0) {
+            $candidatePaths = [
+                ROOT_PATH . '/writable/uploads/' . ltrim($resumeFile, '/'),
+                UPLOAD_PATH . '/' . ltrim($resumeFile, '/'),
+            ];
+            foreach ($candidatePaths as $p) {
+                nhSafeUnlink($p);
+            }
         }
 
         $profileModel->createOrUpdate(Session::userId(), [

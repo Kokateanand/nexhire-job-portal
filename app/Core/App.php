@@ -282,7 +282,7 @@ class App {
 
         try {
             $db = getDB();
-            $stmt = $db->prepare("SELECT * FROM users WHERE id = ? AND status = 'active' LIMIT 1");
+            $stmt = $db->prepare("SELECT * FROM users WHERE id = ? AND status = 'active' AND deleted_at IS NULL LIMIT 1");
             $stmt->execute([$userId]);
             $user = $stmt->fetch();
 

@@ -112,8 +112,8 @@ class Session {
         $rawUri = (string)($_SERVER['REQUEST_URI'] ?? '/');
         $path = '/' . trim((string)parse_url($rawUri, PHP_URL_PATH), '/');
 
-        // Interactive / stateful / authenticated routes only
-        $statefulPattern = '#^/(login|admin-login|admin/login|seeker/login|recruiter/login|register|forgot-password|reset-password|verify-otp|verify-account|contact|logout|install|admin|seeker|recruiter|dashboard|messages|notifications|interview|checkout|payment)(/|$)#i';
+        // Interactive / stateful / authenticated routes + public pages hosting live CSRF forms (tools & blog comments)
+        $statefulPattern = '#^/(login|admin-login|admin/login|seeker/login|recruiter/login|register|forgot-password|reset-password|verify-otp|verify-account|contact|logout|install|admin|seeker|recruiter|dashboard|messages|notifications|interview|checkout|payment)(/|$)|^/tools/(resume-checker|linkedin-optimizer|mock-interview)(/|$)|^/blogs?/[^/]+(/comment)?/?$#i';
         if (preg_match($statefulPattern, $path)) {
             return true;
         }

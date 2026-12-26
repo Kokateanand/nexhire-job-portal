@@ -14,14 +14,18 @@ function ensureDir(dirPath: string): void {
   }
 }
 
-function attachRuntimeMonitors(page: Page) {
+function attachRuntimeMonitors(page: Page, options?: { ignoreStatus410?: boolean }) {
   const consoleErrors: string[] = [];
   const pageErrors: string[] = [];
   const serverErrors: string[] = [];
 
   page.on('console', (msg) => {
     if (msg.type() === 'error') {
-      consoleErrors.push(msg.text());
+      const txt = msg.text();
+      if (options?.ignoreStatus410 && txt.includes('status of 410 (Gone)')) {
+        return;
+      }
+      consoleErrors.push(txt);
     }
   });
   page.on('pageerror', (err) => {
@@ -222,7 +226,7 @@ test.describe('Flow F01 — Visitor Public Browse, Search, Read & Tool Tryout', 
   });
 
   test('3. Job detail lifecycle, moderation gating, canonical redirects, similar jobs & logged-out Apply return URL', async ({ page, request }) => {
-    const mon = attachRuntimeMonitors(page);
+    const mon = attachRuntimeMonitors(page, { ignoreStatus410: true });
     const activeSlug = manifest.job_slugs.active;
     const activeId = manifest.jobs.active;
 

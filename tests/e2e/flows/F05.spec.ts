@@ -3,6 +3,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRoleContext, generateTotp } from '../helpers/auth';
 import { loadSeedManifest, ROOT_DIR } from '../helpers/report';
+import {
+  assertAxeClean,
+  assertKeyboardFocusWorks,
+  assertModalCloseUX,
+  assertNoDuplicateHtmlIds,
+  assertTouchTargetsAtMobile,
+} from '../helpers/completeness';
 
 const manifest = loadSeedManifest();
 const VIEWPORTS = [360, 390, 768, 1024, 1366, 1920] as const;
@@ -254,9 +261,15 @@ test.describe('Flow F05 — Seeker Assessments, Interviews, Messages, Notificati
       expect(icsBody).toContain('BEGIN:VCALENDAR');
       expect(icsBody).toContain('END:VCALENDAR');
 
-      // 2.2 Candidate Interview Feedback UI modal (BUG pre-fix: routes existed with no UI!)
+      // 2.2 Candidate Interview Feedback UI modal (verify X + Escape close, then submit, load & delete)
       const fbBtn = page.locator('button[data-csp-click="openCandidateFeedbackModal"]').first();
       await expect(fbBtn, 'Candidate interviews page must provide Interview Feedback button').toBeVisible();
+      await assertModalCloseUX(
+        page,
+        fbBtn,
+        page.locator('#candidateFeedbackModal'),
+        page.locator('#candidateFeedbackModal button[data-csp-click="closeCandidateFeedbackModal"]').first()
+      );
       await fbBtn.click();
       await expect(page.locator('#candidateFeedbackModal')).toBeVisible();
 
@@ -347,7 +360,13 @@ test.describe('Flow F05 — Seeker Assessments, Interviews, Messages, Notificati
       await expect(page.locator('#msgArea')).toContainText(uniqueText);
       expect(await page.evaluate(() => (window as any).__xss || 0)).toBe(0);
 
-      // Report Chat Modal -> creates safety report visible in /seeker/fraud-reports
+      // Report Chat Modal closes cleanly via both X button and Escape, then creates safety report
+      await assertModalCloseUX(
+        page,
+        page.locator('button[data-csp-click="openChatReportModal"]'),
+        page.locator('#chatReportModal'),
+        page.locator('#chatReportModal button[data-csp-click="closeChatReportModal"]').first()
+      );
       await page.locator('button[data-csp-click="openChatReportModal"]').click();
       await expect(page.locator('#chatReportModal')).toBeVisible();
       const reasonSel = page.locator('#chatReportReason');
@@ -739,6 +758,15 @@ test.describe('Flow F05 — Seeker Assessments, Interviews, Messages, Notificati
             metrics.scrollW,
             `Horizontal overflow on ${t.url} at ${width}px (scrollWidth=${metrics.scrollW}, innerWidth=${metrics.innerW})`
           ).toBeLessThanOrEqual(metrics.innerW + 2);
+
+          if (width === 1366) {
+            await assertNoDuplicateHtmlIds(uiPage, `F05:${t.url}`);
+            await assertAxeClean(uiPage, `F05:${t.url}`);
+            await assertKeyboardFocusWorks(uiPage, `F05:${t.url}`);
+          }
+          if (width === 360) {
+            await assertTouchTargetsAtMobile(uiPage, `F05:${t.url}`);
+          }
 
           await uiPage.screenshot({
             path: path.join(SHOTS_DIR, `${t.name}-${width}px.png`),

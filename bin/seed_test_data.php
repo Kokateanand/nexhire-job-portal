@@ -499,11 +499,23 @@ foreach ($planSpecs as $pl) {
     $planIds[$pl['slug']] = $pid;
 }
 
+// Clean up leftover temporary Playwright flow test jobs for test recruiters and reset active quota
+$pdo->prepare("DELETE FROM jobs WHERE recruiter_id IN (?, ?) AND (title LIKE 'F4 %' OR title LIKE 'F6 %' OR title LIKE 'F7 %')")
+    ->execute([$userIds['recruiter_approved'], $userIds['recruiter_b']]);
+
 // Active subscription for approved recruiter & recruiter B
 foreach ([$userIds['recruiter_approved'], $userIds['recruiter_b']] as $rid) {
     $hasSub = $pdo->prepare("SELECT id FROM user_subscriptions WHERE user_id = ? AND status = 'active' LIMIT 1");
     $hasSub->execute([$rid]);
-    if (!$hasSub->fetchColumn()) {
+    $existingSubId = (int)($hasSub->fetchColumn() ?: 0);
+    if ($existingSubId > 0) {
+        $pdo->prepare("
+            UPDATE user_subscriptions
+            SET plan_id = ?, jobs_posted = 2, resumes_viewed = 0, job_post_limit = 25,
+                resume_view_limit = 250, ends_at = DATE_ADD(NOW(), INTERVAL 29 DAY)
+            WHERE id = ?
+        ")->execute([$planIds['growth-hiring'], $existingSubId]);
+    } else {
         $pdo->prepare("
             INSERT INTO user_subscriptions (user_id, plan_id, status, starts_at, ends_at, jobs_posted, resumes_viewed, plan_name, plan_price, job_post_limit, resume_view_limit)
             VALUES (?, ?, 'active', DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_ADD(NOW(), INTERVAL 29 DAY), 2, 0, 'Growth Hiring', 1999.00, 25, 250)
@@ -738,6 +750,22 @@ if (!$hasCredit->fetchColumn()) {
 }
 
 // Reset rate limits in testing mode so fresh runs aren't throttled
+if ($appEnv === 'testing') {
+    $rlDir = $rootDir . '/writable/rate_limits';
+    if (is_dir($rlDir)) {
+        foreach (glob($rlDir . '/*.json') ?: [] as $rlFile) {
+            if (is_file($rlFile)) {
+                unlink($rlFile);
+            }
+        }
+        foreach (glob($rlDir . '/slots/*') ?: [] as $slotFile) {
+            if (is_file($slotFile) && basename($slotFile) !== '.htaccess') {
+                unlink($slotFile);
+            }
+        }
+    }
+}
+
 $manifest = [
     'app_env'        => $appEnv,
     'database'       => $dbName,

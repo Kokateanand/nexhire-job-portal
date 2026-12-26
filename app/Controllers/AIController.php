@@ -81,11 +81,17 @@ class AIController extends Controller {
             $this->json(['success' => false, 'error' => 'Too many requests. Please wait a minute.'], 429);
             return;
         }
-        $jobTitle = substr(strip_tags(trim($this->input('job_title', 'Software Engineer'))), 0, 150);
-        $companyName = substr(strip_tags(trim($this->input('company_name', 'TechCorp'))), 0, 150);
-        $skillsText = substr(strip_tags(trim($this->input('skills', 'PHP, React, SQL'))), 0, 500);
-        $experience = substr(strip_tags(trim($this->input('experience', ''))), 0, 100);
-        $jobDescription = cleanUtf8(substr(strip_tags(trim($this->input('job_description', ''))), 0, 5000));
+        $jobTitle = substr(strip_tags(trim((string)$this->input('job_title', ''))), 0, 150);
+        $companyName = substr(strip_tags(trim((string)$this->input('company_name', ''))), 0, 150);
+        $skillsRaw = trim((string)$this->input('skills', ''));
+        $skillsText = substr(strip_tags($skillsRaw !== '' ? $skillsRaw : 'PHP, React, SQL'), 0, 500);
+        $experience = substr(strip_tags(trim((string)$this->input('experience', ''))), 0, 100);
+        $jobDescription = cleanUtf8(substr(strip_tags(trim((string)$this->input('job_description', ''))), 0, 5000));
+
+        if ($jobTitle === '' || $companyName === '') {
+            $this->json(['success' => false, 'error' => 'Please enter both Target Job Title and Company Name.'], 400);
+            return;
+        }
         
         // Fetch seeker profile for personalization
         $userId = Session::get('user_id');
@@ -149,8 +155,13 @@ class AIController extends Controller {
             $this->json(['success' => false, 'error' => 'Too many requests. Please wait a minute.'], 429);
             return;
         }
-        $jobTitle = strip_tags(trim($this->input('job_title', '')));
-        $description = cleanUtf8(substr(strip_tags(trim($this->input('job_desc', ''))), 0, 10000));
+        $jobTitle = strip_tags(trim((string)$this->input('job_title', '')));
+        $description = cleanUtf8(substr(strip_tags(trim((string)$this->input('job_desc', ''))), 0, 10000));
+
+        if ($jobTitle === '' && $description === '') {
+            $this->json(['success' => false, 'error' => 'Please provide a Job Title or Job Description to tailor your resume.'], 400);
+            return;
+        }
         
         // Fetch seeker profile for context
         $userId = Session::get('user_id');

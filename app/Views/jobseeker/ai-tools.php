@@ -44,17 +44,17 @@
 
 <div class="glass-card" style="padding:0; overflow:hidden; margin-bottom:40px">
     <!-- Tabs Header -->
-    <div class="nh-d-flex nh-bb-border nh-bg-glass">
-        <button type="button" class="ai-tab-btn active" data-csp-click="switchAITab" data-csp-arg0="ats" style="flex:1; padding:16px; background:transparent; border:none; color:var(--text-primary); font-family:var(--font-heading); font-size:15px; font-weight:600; cursor:pointer; transition:0.3s; border-bottom:2px solid transparent">
+    <div class="nh-d-flex nh-bb-border nh-bg-glass nh-flex-wrap">
+        <button type="button" class="ai-tab-btn active" data-csp-click="switchAITab" data-csp-arg0="ats" style="flex:1 1 160px; min-height:44px; padding:14px 16px; background:transparent; border:none; color:var(--text-primary); font-family:var(--font-heading); font-size:15px; font-weight:600; cursor:pointer; transition:0.3s; border-bottom:2px solid transparent">
             <i class="fas fa-spider nh-mr-8 nh-c-primary"></i> ATS Scanner & Skill Gaps
         </button>
-        <button type="button" class="ai-tab-btn" data-csp-click="switchAITab" data-csp-arg0="cover" style="flex:1; padding:16px; background:transparent; border:none; color:var(--text-secondary); font-family:var(--font-heading); font-size:15px; font-weight:600; cursor:pointer; transition:0.3s; border-bottom:2px solid transparent">
+        <button type="button" class="ai-tab-btn" data-csp-click="switchAITab" data-csp-arg0="cover" style="flex:1 1 160px; min-height:44px; padding:14px 16px; background:transparent; border:none; color:var(--text-secondary); font-family:var(--font-heading); font-size:15px; font-weight:600; cursor:pointer; transition:0.3s; border-bottom:2px solid transparent">
             <i class="fas fa-file-signature nh-mr-8 nh-c-accent"></i> AI Cover Letter
         </button>
-        <button type="button" class="ai-tab-btn" data-csp-click="switchAITab" data-csp-arg0="tailor" style="flex:1; padding:16px; background:transparent; border:none; color:var(--text-secondary); font-family:var(--font-heading); font-size:15px; font-weight:600; cursor:pointer; transition:0.3s; border-bottom:2px solid transparent">
+        <button type="button" class="ai-tab-btn" data-csp-click="switchAITab" data-csp-arg0="tailor" style="flex:1 1 160px; min-height:44px; padding:14px 16px; background:transparent; border:none; color:var(--text-secondary); font-family:var(--font-heading); font-size:15px; font-weight:600; cursor:pointer; transition:0.3s; border-bottom:2px solid transparent">
             <i class="fas fa-magic nh-mr-8 nh-c-warning"></i> Resume Tailoring
         </button>
-        <button type="button" class="ai-tab-btn" data-csp-click="switchAITab" data-csp-arg0="prep" style="flex:1; padding:16px; background:transparent; border:none; color:var(--text-secondary); font-family:var(--font-heading); font-size:15px; font-weight:600; cursor:pointer; transition:0.3s; border-bottom:2px solid transparent">
+        <button type="button" class="ai-tab-btn" data-csp-click="switchAITab" data-csp-arg0="prep" style="flex:1 1 160px; min-height:44px; padding:14px 16px; background:transparent; border:none; color:var(--text-secondary); font-family:var(--font-heading); font-size:15px; font-weight:600; cursor:pointer; transition:0.3s; border-bottom:2px solid transparent">
             <i class="fas fa-microphone-alt nh-mr-8 nh-c-danger"></i> Interview Practice
         </button>
     </div>
@@ -116,20 +116,20 @@
                     
                     <form id="coverLetterForm" data-csp-submit="triggerCoverLetter" data-csp-prevent="1">
                         <div class="form-group">
-                            <label>Target Job Title</label>
+                            <label for="targetJobTitle">Target Job Title</label>
                             <input type="text" id="targetJobTitle" class="form-control" placeholder="e.g. PHP Developer" required>
                         </div>
                         <div class="form-group">
-                            <label>Company Name</label>
+                            <label for="targetCompanyName">Company Name</label>
                             <input type="text" id="targetCompanyName" class="form-control" placeholder="e.g. Acme Corp" required>
                         </div>
                         <div class="form-group">
-                            <label>Your Core Skills</label>
+                            <label for="targetSkills">Your Core Skills</label>
                             <?php $prefSkillsText = implode(', ', array_filter(array_map(fn($s) => trim((string)($s['skill_name'] ?? '')), $skills ?? []))); ?>
                             <input type="text" id="targetSkills" class="form-control" value="<?= e($prefSkillsText) ?>" placeholder="e.g. PHP, JavaScript, SQL">
                         </div>
                         <div class="form-group">
-                            <label>Experience Duration</label>
+                            <label for="targetExperience">Experience Duration</label>
                             <?php
                                 $prefExpVal = '';
                                 if (isset($profile['total_experience_years']) && $profile['total_experience_years'] !== null) {
@@ -139,16 +139,16 @@
                             ?>
                             <input type="text" id="targetExperience" class="form-control" value="<?= e($prefExpVal) ?>" placeholder="e.g. Fresher (0 years) or 3 years">
                         </div>
-                        <button type="submit" class="btn btn-primary btn-block"><i class="fas fa-wand-magic-sparkles"></i> Generate Cover Letter</button>
+                        <button type="submit" class="btn btn-primary btn-block" style="min-height:44px;"><i class="fas fa-wand-magic-sparkles"></i> Generate Cover Letter</button>
                     </form>
                 </div>
                 
                 <div>
-                    <label class="nh-ff-heading nh-d-block nh-mb-10">Generated Output</label>
+                    <label for="coverLetterResult" class="nh-ff-heading nh-d-block nh-mb-10">Generated Output</label>
                     <textarea id="coverLetterResult" class="form-control" style="height:310px; font-family:monospace; font-size:13px; line-height:1.6; background:var(--bg-input); border:1px solid var(--border-color)" placeholder="Your generated cover letter will appear here..."></textarea>
-                    <div class="nh-mt-10 nh-d-flex nh-jc-end nh-gap-8">
-                        <button type="button" class="btn btn-secondary btn-sm" data-csp-click="copyText" data-csp-arg0="coverLetterResult" data-csp-arg1-type="this"><i class="far fa-copy"></i> <span>Copy Output</span></button>
-                        <button type="button" class="btn btn-primary btn-sm" data-csp-click="downloadCoverLetterPDF"><i class="fas fa-file-pdf"></i> Download PDF</button>
+                    <div class="nh-mt-10 nh-d-flex nh-jc-end nh-gap-8 nh-flex-wrap">
+                        <button type="button" class="btn btn-secondary btn-sm" style="min-height:44px;" data-csp-click="copyText" data-csp-arg0="coverLetterResult" data-csp-arg1-type="this"><i class="far fa-copy"></i> <span>Copy Output</span></button>
+                        <button type="button" class="btn btn-primary btn-sm" style="min-height:44px;" data-csp-click="downloadCoverLetterPDF"><i class="fas fa-file-pdf"></i> Download PDF</button>
                     </div>
                 </div>
             </div>
@@ -163,21 +163,21 @@
                     
                     <form id="tailorForm" data-csp-submit="triggerTailor" data-csp-prevent="1">
                         <div class="form-group">
-                            <label>Job Title</label>
+                            <label for="tailorJobTitle">Job Title</label>
                             <input type="text" id="tailorJobTitle" class="form-control" placeholder="e.g. Lead Developer" required>
                         </div>
                         <div class="form-group">
-                            <label>Job Description</label>
+                            <label for="tailorDesc">Job Description</label>
                             <textarea id="tailorDesc" class="form-control" style="height:150px" placeholder="Paste the job requirements description here..." required></textarea>
                         </div>
-                        <button type="submit" class="btn btn-warning btn-block" style="color:var(--bg-primary)"><i class="fas fa-magic"></i> Tailor My Resume</button>
+                        <button type="submit" class="btn btn-warning btn-block" style="color:#0f172a; min-height:44px;"><i class="fas fa-magic"></i> Tailor My Resume</button>
                     </form>
                 </div>
                 
                 <div>
-                    <label class="nh-ff-heading nh-d-block nh-mb-10">ATS Keyword Match & Optimized Profile Summary</label>
+                    <label for="tailorSummaryResult" class="nh-ff-heading nh-d-block nh-mb-10">ATS Keyword Match & Optimized Profile Summary</label>
                     <div class="glass-card" style="padding:15px; margin-bottom:15px; background:var(--bg-glass); border:1px solid var(--border-color)">
-                        <h5 class="nh-c-accent nh-fs-13 nh-tt-upper nh-mb-8">Suggested Keywords</h5>
+                        <h5 class="nh-fs-13 nh-tt-upper nh-mb-8" style="color:#047857;">Suggested Keywords</h5>
                         <div id="tailorKeywords" class="flex flex-wrap gap-1 nh-fs-12 nh-c-sec">
                             <span class="nh-c-muted">Keywords will be recommended upon scan.</span>
                         </div>
@@ -185,7 +185,7 @@
                     
                     <textarea id="tailorSummaryResult" class="form-control" style="height:120px; font-size:13px; line-height:1.5" placeholder="Your tailored profile summary recommendation will appear here..."></textarea>
                     <div class="nh-mt-10 nh-d-flex nh-jc-end">
-                        <button type="button" class="btn btn-secondary btn-sm" data-csp-click="copyText" data-csp-arg0="tailorSummaryResult" data-csp-arg1-type="this"><i class="far fa-copy"></i> <span>Copy Summary</span></button>
+                        <button type="button" class="btn btn-secondary btn-sm" style="min-height:44px;" data-csp-click="copyText" data-csp-arg0="tailorSummaryResult" data-csp-arg1-type="this"><i class="far fa-copy"></i> <span>Copy Summary</span></button>
                     </div>
                 </div>
             </div>
@@ -196,20 +196,23 @@
             <h3 class="nh-mb-10 nh-ff-heading">Mock Practice Interview Prep</h3>
             <p class="nh-c-muted nh-fs-14 nh-mb-20">Select your career domain to generate specialized practice questions.</p>
             
-            <div style="display:flex; gap:12px; margin-bottom:30px">
-                <select id="prepCategory" class="form-control nh-maxw-300" >
-                    <?php if (!empty($categories)): ?>
-                        <?php foreach ($categories as $catOpt): ?>
-                            <option value="<?= e($catOpt['name']) ?>" <?= ($primaryCategoryName ?? '') === $catOpt['name'] ? 'selected' : '' ?>><?= e($catOpt['name']) ?></option>
-                        <?php endforeach; ?>
-                    <?php else: ?>
-                        <option value="Information Technology">Information Technology</option>
-                        <option value="Design">Design &amp; UI/UX</option>
-                        <option value="Marketing &amp; Sales">Marketing &amp; Sales</option>
-                        <option value="HR &amp; Management">HR &amp; Management</option>
-                    <?php endif; ?>
-                </select>
-                <button type="button" class="btn btn-danger" data-csp-click="triggerPrep"><i class="fas fa-paper-plane"></i> Generate Prep Questions</button>
+            <div style="display:flex; gap:12px; margin-bottom:30px; flex-wrap:wrap; align-items:flex-end;">
+                <div>
+                    <label for="prepCategory" class="sr-only">Career Domain</label>
+                    <select id="prepCategory" aria-label="Career Domain" class="form-control nh-maxw-300" style="min-height:44px;">
+                        <?php if (!empty($categories)): ?>
+                            <?php foreach ($categories as $catOpt): ?>
+                                <option value="<?= e($catOpt['name']) ?>" <?= ($primaryCategoryName ?? '') === $catOpt['name'] ? 'selected' : '' ?>><?= e($catOpt['name']) ?></option>
+                            <?php endforeach; ?>
+                        <?php else: ?>
+                            <option value="Information Technology">Information Technology</option>
+                            <option value="Design">Design &amp; UI/UX</option>
+                            <option value="Marketing &amp; Sales">Marketing &amp; Sales</option>
+                            <option value="HR &amp; Management">HR &amp; Management</option>
+                        <?php endif; ?>
+                    </select>
+                </div>
+                <button type="button" class="btn btn-danger" style="min-height:44px;" data-csp-click="triggerPrep"><i class="fas fa-paper-plane"></i> Generate Prep Questions</button>
             </div>
             
             <div id="prepResultContainer" class="stagger-children">
@@ -275,7 +278,8 @@ function triggerCoverLetter() {
     fetch('<?= url('/api/v1/seeker/ai-tools/generate-cover-letter') ?>', {
         method: 'POST',
         headers: {
-            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
+            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+            'X-Requested-With': 'XMLHttpRequest'
         },
         body: fd
     })
@@ -320,7 +324,8 @@ function triggerTailor() {
     fetch('<?= url('/api/v1/seeker/ai-tools/tailor-resume') ?>', {
         method: 'POST',
         headers: {
-            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
+            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+            'X-Requested-With': 'XMLHttpRequest'
         },
         body: fd
     })
@@ -342,7 +347,7 @@ function triggerTailor() {
                 kwContainer.innerHTML += `<span class="premium-pill" style="font-size:10px; padding:2px 8px; background:rgba(108, 99, 255, 0.08); border:1px solid rgba(108, 99, 255, 0.2); color:var(--primary)">${escapeHtml(verb)}</span>`;
             });
             techs.forEach(tech => {
-                kwContainer.innerHTML += `<span class="premium-pill" style="font-size:10px; padding:2px 8px; background:rgba(0, 217, 165, 0.08); border:1px solid rgba(0, 217, 165, 0.2); color:var(--accent)">${escapeHtml(tech)}</span>`;
+                kwContainer.innerHTML += `<span class="premium-pill" style="font-size:10px; padding:2px 8px; background:rgba(4, 120, 87, 0.08); border:1px solid rgba(4, 120, 87, 0.25); color:#047857">${escapeHtml(tech)}</span>`;
             });
             if (typeof window.showToast === 'function') {
                 window.showToast('Resume summary tailored successfully!', 'success');
@@ -379,7 +384,8 @@ function triggerPrep() {
     fetch('<?= url('/api/v1/seeker/ai-tools/generate-interview-prep') ?>', {
         method: 'POST',
         headers: {
-            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
+            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+            'X-Requested-With': 'XMLHttpRequest'
         },
         body: fd
     })

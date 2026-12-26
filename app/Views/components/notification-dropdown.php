@@ -1,8 +1,8 @@
 <div class="notification-container nh-pos-rel nh-d-iblock">
     <button type="button" class="notification-bell" id="notificationBellBtn" aria-label="View notifications" aria-haspopup="true" aria-expanded="false">
         <i class="fas fa-bell"></i>
-        <span class="notification-badge" id="headerNotifBadge" style="display: none;">0</span>
     </button>
+    <span class="notification-badge" id="headerNotifBadge" aria-hidden="true" style="display: none;">0</span>
 
     <!-- Notification Dropdown Panel -->
     <div class="notification-dropdown-panel" id="notificationDropdownPanel" style="display: none; flex-direction: column;">

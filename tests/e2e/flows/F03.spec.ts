@@ -1,8 +1,14 @@
 import { test, expect, Page, Browser, BrowserContext } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { generateTotp } from '../helpers/auth';
+import { createRoleContext, generateTotp } from '../helpers/auth';
 import { loadSeedManifest, ROOT_DIR } from '../helpers/report';
+import {
+  assertAxeClean,
+  assertKeyboardFocusWorks,
+  assertNoDuplicateHtmlIds,
+  assertTouchTargetsAtMobile,
+} from '../helpers/completeness';
 
 const manifest = loadSeedManifest();
 const VIEWPORTS = [360, 390, 768, 1024, 1366, 1920] as const;
@@ -767,6 +773,8 @@ test.describe('Flow F03 — Seeker Onboarding, Profile, Resume & Privacy', () =>
       { name: 'profile', url: '/seeker/profile' },
       { name: 'preferences', url: '/seeker/preferences' },
       { name: 'resume-builder', url: '/seeker/resume-builder' },
+      { name: 'ai-tools', url: '/seeker/ai-tools' },
+      { name: 'ai-tailor-wizard', url: '/seeker/ai-tailor-wizard' },
       { name: 'job-alerts', url: '/seeker/job-alerts' },
       { name: 'blocked-companies', url: '/seeker/blocked-companies' },
       { name: 'profile-views', url: '/seeker/profile-views' },
@@ -790,11 +798,181 @@ test.describe('Flow F03 — Seeker Onboarding, Profile, Resume & Privacy', () =>
           `Horizontal overflow on ${t.url} at ${width}px (scrollWidth=${metrics.scrollW}, innerWidth=${metrics.innerW})`
         ).toBeLessThanOrEqual(metrics.innerW + 2);
 
+        if (width === 1366) {
+          await assertNoDuplicateHtmlIds(page, `F03:${t.url}`);
+          await assertAxeClean(page, `F03:${t.url}`);
+          await assertKeyboardFocusWorks(page, `F03:${t.url}`);
+        }
+        if (width === 360) {
+          await assertTouchTargetsAtMobile(page, `F03:${t.url}`);
+        }
+
         await page.screenshot({
           path: path.join(SHOTS_DIR, `${t.name}-${width}px.png`),
           fullPage: false,
         });
       }
+    }
+
+    expect(mon.consoleErrors).toEqual([]);
+    expect(mon.pageErrors).toEqual([]);
+    expect(mon.serverErrors).toEqual([]);
+  });
+
+  test('7. AI Career Suite, Tailor Wizard & async resume upload-parse status polling', async ({ browser, baseURL }) => {
+    const resolvedBase = baseURL || 'http://127.0.0.1:8012';
+    const ctx = await createRoleContext(browser, 'jobseeker', resolvedBase);
+    const page = await ctx.newPage();
+    const mon = attachRuntimeMonitors(page);
+
+    try {
+      // 7.1 /seeker/ai-tools tabs, validation, cover letter, tailor & interview prep
+      await page.goto('/seeker/ai-tools', { waitUntil: 'domcontentloaded' });
+      const csrf = await getCsrfToken(page);
+
+      // Empty cover letter & tailor submit rejected cleanly with 400 JSON
+      const emptyClRes = await page.request.post('/api/v1/seeker/ai-tools/generate-cover-letter', {
+        headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrf },
+        form: { _csrf_token: csrf, job_title: '', company_name: '' },
+      });
+      expect(emptyClRes.status()).toBe(400);
+
+      const emptyTailorRes = await page.request.post('/api/v1/seeker/ai-tools/tailor-resume', {
+        headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrf },
+        form: { _csrf_token: csrf, job_title: '', job_desc: '' },
+      });
+      expect(emptyTailorRes.status()).toBe(400);
+
+      // Tab: AI Cover Letter -> generate populated letter
+      await page.locator('.ai-tab-btn[data-csp-arg0="cover"]').click();
+      await expect(page.locator('#ai-tab-cover')).toBeVisible();
+      await page.locator('#targetJobTitle').fill('Senior PHP Engineer');
+      await page.locator('#targetCompanyName').fill('NexHire Systems');
+      const clPromise = page.waitForResponse((r) => r.url().includes('/generate-cover-letter'));
+      await page.locator('#coverLetterForm button[type="submit"]').click();
+      expect((await clPromise).status()).toBe(200);
+      await expect(page.locator('#coverLetterResult')).not.toHaveValue('');
+
+      // Tab: Resume Tailoring -> generates keywords & summary
+      await page.locator('.ai-tab-btn[data-csp-arg0="tailor"]').click();
+      await expect(page.locator('#ai-tab-tailor')).toBeVisible();
+      await page.locator('#tailorJobTitle').fill('Backend PHP Engineer');
+      await page.locator('#tailorDesc').fill('Requires REST APIs, SQL Database, Unit Testing, CI/CD, and Docker experience.');
+      const tailorPromise = page.waitForResponse((r) => r.url().includes('/tailor-resume'));
+      await page.locator('#tailorForm button[type="submit"]').click();
+      expect((await tailorPromise).status()).toBe(200);
+      await expect(page.locator('#tailorSummaryResult')).not.toHaveValue('');
+      await expect(page.locator('#tailorKeywords')).toContainText(/REST APIs/i);
+
+      // Tab: Interview Practice -> renders prep questions
+      await page.locator('.ai-tab-btn[data-csp-arg0="prep"]').click();
+      await expect(page.locator('#ai-tab-prep')).toBeVisible();
+      const prepPromise = page.waitForResponse((r) => r.url().includes('/generate-interview-prep'));
+      await page.locator('#ai-tab-prep button[data-csp-click="triggerPrep"]').click();
+      expect((await prepPromise).status()).toBe(200);
+      await expect(page.locator('#prepResultContainer')).toContainText(/Q1/i);
+
+      // 7.2 /seeker/ai-tailor-wizard step guards, import-url SSRF rejection & XSS-safe skills
+      await page.goto('/seeker/ai-tailor-wizard', { waitUntil: 'domcontentloaded' });
+      const ssrfRes = await page.request.post('/api/v1/seeker/ai-tools/import-url', {
+        headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrf },
+        form: { _csrf_token: csrf, url: 'http://127.0.0.1/secret' },
+      });
+      const ssrfJson = await ssrfRes.json();
+      expect(ssrfJson.success).toBe(false);
+      expect(String(ssrfJson.error || '')).toMatch(/restricted|invalid/i);
+
+      await page.locator('#wizardJobTitle').fill('Platform PHP Architect');
+      await page.locator('#wizardJobDesc').fill('Design resilient PHP 8.2 APIs and MySQL queries.');
+      await page.locator('#wizardJobSkills').fill('PHP, <img src=x onerror=window.__aiXss=1>');
+      await page.locator('#step-content-1 button[data-csp-arg0="2"]').click();
+      await expect(page.locator('#step-content-2')).toBeVisible();
+
+      const wizPromise = page.waitForResponse((r) => r.url().includes('/tailor-for-job'));
+      await page.locator('#step-content-2 button[data-csp-arg0="3"]').click();
+      expect((await wizPromise).status()).toBe(200);
+      await expect(page.locator('#wizardEnhanceContent')).toBeVisible({ timeout: 10000 });
+      expect(await page.evaluate(() => (window as any).__aiXss || 0)).toBe(0);
+
+      // 7.3 Async upload-parse & parse-status/{id} polling + invalid magic bytes & IDOR guards
+      const badUploadRes = await page.request.post('/api/v1/seeker/resumes/upload-parse', {
+        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+        multipart: {
+          _csrf_token: csrf,
+          resume: {
+            name: 'fake_resume.pdf',
+            mimeType: 'application/pdf',
+            buffer: Buffer.from('MZ\x90\x00not a pdf executable payload', 'utf8'),
+          },
+        },
+      });
+      expect(badUploadRes.status()).toBe(400);
+
+      const streamBody = 'BT /F1 12 Tf 72 720 Td (John Doe Senior PHP Developer PHP MySQL REST API Git 5 years experience) Tj ET';
+      const minPdf = Buffer.from(
+        '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n' +
+        '2 0 obj<</Type/Pages/Count 1/Kids[3 0 R]>>endobj\n' +
+        '3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R>>endobj\n' +
+        `4 0 obj<</Length ${streamBody.length}>>\nstream\n${streamBody}\nendstream\nendobj\n` +
+        'trailer<</Size 5/Root 1 0 R>>\n%%EOF\n',
+        'utf8'
+      );
+      const okUploadRes = await page.request.post('/api/v1/seeker/resumes/upload-parse', {
+        headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-Async-Parse': '1' },
+        multipart: {
+          _csrf_token: csrf,
+          async: '1',
+          resume: {
+            name: `f3_async_cv_${Date.now()}.pdf`,
+            mimeType: 'application/pdf',
+            buffer: minPdf,
+          },
+        },
+      });
+      expect([200, 202]).toContain(okUploadRes.status());
+      const upJson = await okUploadRes.json();
+      expect(upJson.success).toBe(true);
+      const parseJobId = Number(upJson.job_id || 0);
+      expect(parseJobId).toBeGreaterThan(0);
+
+      if (upJson.async && upJson.poll_url) {
+        const pollPath = new URL(upJson.poll_url, resolvedBase).pathname;
+        let finalStatus = '';
+        for (let attempt = 0; attempt < 15; attempt++) {
+          const pollRes = await page.request.get(pollPath, {
+            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+          });
+          expect(pollRes.status()).toBe(200);
+          const pData = await pollRes.json();
+          finalStatus = String(pData.status || '');
+          if (finalStatus === 'completed' || finalStatus === 'failed') {
+            break;
+          }
+          await page.waitForTimeout(300);
+        }
+        expect(['completed', 'failed']).toContain(finalStatus);
+      }
+
+      // Cross-seeker IDOR on parse-status/{id} -> 404; recruiter -> 403/302
+      const { ctx: sbCtx, page: sbPage } = await newAuthContext(browser, resolvedBase, manifest.emails.seeker_b, manifest.password);
+      try {
+        const sbRes = await sbPage.request.get(`/api/resumes/parse-status/${parseJobId}`, {
+          headers: { 'X-Requested-With': 'XMLHttpRequest' },
+        });
+        expect(sbRes.status()).toBe(404);
+      } finally {
+        await sbCtx.close();
+      }
+
+      const recCtx = await createRoleContext(browser, 'recruiter_approved', resolvedBase);
+      try {
+        const recAi = await recCtx.request.get('/seeker/ai-tools', { maxRedirects: 0 });
+        expect([302, 403]).toContain(recAi.status());
+      } finally {
+        await recCtx.close();
+      }
+    } finally {
+      await ctx.close();
     }
 
     expect(mon.consoleErrors).toEqual([]);

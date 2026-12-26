@@ -1138,14 +1138,16 @@ class Controller {
             return;
         }
 
-        $viewData = array_merge([
-            'pageTitle'    => '429 - Too Many Requests',
-            'errorMessage' => $message,
-            'retrySeconds' => $retryAfter,
-            'requested_url'=> $_SERVER['REQUEST_URI'] ?? '',
-        ], $status);
-
-        $this->view('errors.429', $viewData);
+        $viewFile = defined('VIEWS_PATH') ? VIEWS_PATH . '/errors/429.php' : dirname(__DIR__) . '/Views/errors/429.php';
+        if (file_exists($viewFile)) {
+            $pageTitle = '429 - Too Many Requests';
+            $errorMessage = $message;
+            $retrySeconds = $retryAfter;
+            $requested_url = $_SERVER['REQUEST_URI'] ?? '';
+            include $viewFile;
+        } else {
+            echo '<h1>429 - Too Many Requests</h1><p>' . htmlspecialchars($message, ENT_QUOTES, 'UTF-8') . '</p>';
+        }
         if (!defined('TESTING') || !TESTING) {
             exit;
         }

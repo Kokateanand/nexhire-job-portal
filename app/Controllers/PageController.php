@@ -1106,7 +1106,7 @@ class PageController extends Controller {
                 JOIN jobs j ON a.job_id = j.id
                 JOIN jobseeker_profiles p ON a.jobseeker_id = p.user_id
                 WHERE j.recruiter_id = ? 
-                  AND (p.resume_path IN (?, ?, ?) OR a.resume_path IN (?, ?, ?))
+                  AND (a.resume_path IN (?, ?, ?) OR ((a.resume_path IS NULL OR a.resume_path = '') AND p.resume_path IN (?, ?, ?)))
                 LIMIT 1
             ");
             $stmt->execute([

@@ -187,6 +187,15 @@
 let wizardStep = 1;
 let jobSkillsCache = [];
 
+function escapeWizardHtml(text) {
+    return String(text || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}
+
 function toggleUrlImport() {
     const container = document.getElementById('urlImportContainer');
     container.style.display = container.style.display === 'none' ? 'block' : 'none';
@@ -358,7 +367,7 @@ function wizardGeneratePreview() {
             const matchedContainer = document.getElementById('wizardMatchedSkills');
             matchedContainer.innerHTML = '';
             res.matched.forEach(skill => {
-                matchedContainer.innerHTML += `<span class="premium-pill" style="font-size:10px; padding:2px 8px; background:rgba(0, 217, 165, 0.08); border:1px solid rgba(0, 217, 165, 0.2); color:var(--accent)">${skill}</span>`;
+                matchedContainer.innerHTML += `<span class="premium-pill" style="font-size:10px; padding:2px 8px; background:rgba(4, 120, 87, 0.08); border:1px solid rgba(4, 120, 87, 0.25); color:#047857">${escapeWizardHtml(skill)}</span>`;
             });
             if(res.matched.length === 0) {
                 matchedContainer.innerHTML = '<span style="font-size:12px; color:var(--text-muted)">None matched yet</span>';
@@ -368,10 +377,10 @@ function wizardGeneratePreview() {
             const missingContainer = document.getElementById('wizardMissingSkills');
             missingContainer.innerHTML = '';
             res.missing.forEach(skill => {
-                missingContainer.innerHTML += `<span class="premium-pill" style="font-size:10px; padding:2px 8px; background:rgba(108, 99, 255, 0.08); border:1px solid rgba(108, 99, 255, 0.2); color:var(--primary-light)">${skill}</span>`;
+                missingContainer.innerHTML += `<span class="premium-pill" style="font-size:10px; padding:2px 8px; background:rgba(108, 99, 255, 0.08); border:1px solid rgba(108, 99, 255, 0.25); color:var(--primary)">${escapeWizardHtml(skill)}</span>`;
             });
             if(res.missing.length === 0) {
-                missingContainer.innerHTML = '<span class="premium-pill" style="font-size:10px; padding:2px 8px; background:rgba(0, 217, 165, 0.08); border:1px solid rgba(0, 217, 165, 0.2); color:var(--accent)">Perfect Match!</span>';
+                missingContainer.innerHTML = '<span class="premium-pill" style="font-size:10px; padding:2px 8px; background:rgba(4, 120, 87, 0.08); border:1px solid rgba(4, 120, 87, 0.25); color:#047857">Perfect Match!</span>';
             }
         } else {
             const errMsg = res.error || 'Failed to analyze requirements.';

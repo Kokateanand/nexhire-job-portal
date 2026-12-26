@@ -204,11 +204,11 @@
      ============================================ -->
 <script nonce="<?= cspNonce() ?>">
 // Filter chat list items dynamically based on inputs (Debounced & Targeted DOM Updates)
-let convFilterTimer = null;
-let lastConvFilter = '';
+var convFilterTimer = window.__nhMsgFilterTimer || null;
+var lastConvFilter = '';
 function filterConversations() {
     clearTimeout(convFilterTimer);
-    convFilterTimer = setTimeout(() => {
+    convFilterTimer = window.__nhMsgFilterTimer = setTimeout(() => {
         const input = document.getElementById('conversationSearchInput');
         if (!input) return;
         const filter = input.value.toLowerCase().trim();

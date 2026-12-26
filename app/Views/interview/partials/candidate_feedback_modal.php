@@ -50,7 +50,7 @@
             </div>
 
             <div class="nh-d-flex nh-jc-between nh-ai-center nh-gap-10 nh-flex-wrap">
-                <button type="button" id="btnDeleteCandFeedback" class="btn btn-outline btn-sm nh-c-danger" data-csp-click="deleteCandidateFeedback" data-confirm="Are you sure you want to delete your submitted interview feedback?" style="display:none; min-height:44px;">
+                <button type="button" id="btnDeleteCandFeedback" class="btn btn-outline btn-sm nh-c-danger" data-csp-click="deleteCandidateFeedback" style="display:none; min-height:44px;">
                     <i class="fas fa-trash-alt"></i> Delete Feedback
                 </button>
                 <div class="nh-d-flex nh-gap-10 nh-ml-auto">
@@ -187,6 +187,9 @@
         if (!fbId) return;
 
         let confirmed = true;
+        if (typeof window.confirmModal !== 'function' && window.NexHire && typeof window.NexHire.loadChunk === 'function') {
+            await window.NexHire.loadChunk('modals');
+        }
         if (typeof window.confirmModal === 'function') {
             confirmed = await window.confirmModal({
                 title: 'Delete Interview Feedback',

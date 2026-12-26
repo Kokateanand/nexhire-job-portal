@@ -374,7 +374,7 @@ trait SeekerApplicationTrait {
      * Fetch the seeker's existing application status for a job, if any.
      */
     private function getExistingApplicationStatus(int $jobId, int $userId): ?string {
-        $db = Database::getInstance();
+        $db = getDB();
         $stmt = $db->prepare("SELECT status FROM job_applications WHERE job_id = ? AND jobseeker_id = ? LIMIT 1");
         $stmt->execute([$jobId, $userId]);
         $status = $stmt->fetchColumn();
@@ -405,7 +405,7 @@ trait SeekerApplicationTrait {
             return ['success' => false, 'status' => 403, 'error' => 'Recruiters cannot apply to their own job postings.', 'job' => $job];
         }
 
-        $db = Database::getInstance();
+        $db = getDB();
         $companyId = (int) ($job['company_id'] ?? 0);
         if ($companyId > 0) {
             $compStmt = $db->prepare("SELECT is_active, deleted_at, company_document_status FROM companies WHERE id = ? LIMIT 1");

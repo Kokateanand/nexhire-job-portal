@@ -59,6 +59,11 @@ $isSeekerView = !empty($isSeeker);
                 <a href="<?= url('/seeker/applications') ?>" class="btn-ended-primary">
                     <i class="fas fa-briefcase"></i> Return to My Applications
                 </a>
+                <?php if (($interview['status'] ?? '') !== 'cancelled'): ?>
+                    <button type="button" class="btn-ended-secondary" data-csp-click="openCandidateFeedbackModal" data-csp-arg0-type="this" data-iv-id="<?= (int)$interview['id'] ?>" data-iv-title="<?= e($interview['job_title']) ?>" data-iv-company="<?= e($interview['company_name'] ?? APP_NAME) ?>">
+                        <i class="fas fa-comment-dots"></i> Share Interview Feedback
+                    </button>
+                <?php endif; ?>
                 <a href="<?= url('/jobs') ?>" class="btn-ended-secondary">
                     <i class="fas fa-search"></i> Browse More Opportunities
                 </a>
@@ -66,3 +71,6 @@ $isSeekerView = !empty($isSeeker);
         </div>
     </div>
 </div>
+<?php if (!empty($isSeekerView) || !empty($isSeeker)): ?>
+<?php require APP_PATH . '/Views/interview/partials/candidate_feedback_modal.php'; ?>
+<?php endif; ?>

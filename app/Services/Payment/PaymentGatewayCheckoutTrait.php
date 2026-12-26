@@ -108,8 +108,12 @@ trait PaymentGatewayCheckoutTrait {
                 try {
                     $order = self::forGateway('razorpay')->createOrder($payableAmount, $currencyCode, $receipt, $notes);
                     $razorpayOrderId = $order['id'] ?? null;
-                    if (empty($razorpayOrderId)) {
+                    $isMockOrder = !empty($razorpayOrderId)
+                        && str_starts_with((string)$razorpayOrderId, 'order_mock_')
+                        && defined('APP_ENV') && APP_ENV === 'testing';
+                    if (empty($razorpayOrderId) || $isMockOrder) {
                         $isMockMode = true;
+                        $razorpayOrderId = null;
                     } elseif ($persistUserId > 0) {
                         self::persistPendingOrderPayment(getDB(), [
                             'user_id'          => $persistUserId,

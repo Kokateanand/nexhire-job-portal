@@ -28,6 +28,7 @@ class AssessmentService {
             FROM assessment_attempts aa 
             JOIN skill_assessments sa ON aa.assessment_id = sa.id 
             WHERE aa.user_id = :uid 
+              AND aa.status IN (\'completed\', \'expired\')
             ORDER BY aa.taken_at DESC
         ');
         $attStmt->execute(['uid' => $userId]);

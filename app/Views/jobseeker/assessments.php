@@ -24,7 +24,7 @@
             <!-- Status Badge -->
             <div style="position: absolute; top: 16px; right: 16px;">
                 <?php if ($passed): ?>
-                    <span style="background: linear-gradient(135deg, #00d9a5, #00b386); color: #fff; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 20px; display: inline-flex; align-items: center; gap: 4px;">
+                    <span style="background: #047857; color: #fff; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 20px; display: inline-flex; align-items: center; gap: 4px;">
                         <i class="fas fa-check-circle"></i> VERIFIED BADGE
                     </span>
                 <?php elseif (!empty($userAttempts)): ?>
@@ -62,7 +62,7 @@
 
             <div>
                 <?php if ($passed): ?>
-                    <button type="button" class="btn btn-outline btn-block" style="border-color: #00d9a5; color: #00d9a5; font-weight: 600;" disabled>
+                    <button type="button" class="btn btn-outline btn-block" style="border-color: #047857; color: #047857; font-weight: 700;" disabled>
                         <i class="fas fa-check-double"></i> Skill Badge Earned
                     </button>
                 <?php else: ?>

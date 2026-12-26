@@ -232,10 +232,9 @@ class JobSeekerController extends Controller {
                 url('/seeker/boost-profile/phonepe-return'),
                 $userId,
                 [
-                    'scope'          => 'boost',
-                    'booking_id'     => $bookingId,
-                    'booking_ref'    => (string)$booking['booking_reference'],
-                    'wallet_credits' => 0.0,
+                    'scope'       => 'boost',
+                    'booking_id'  => $bookingId,
+                    'booking_ref' => (string)$booking['booking_reference'],
                 ]
             );
             if (!empty($verifyRes['redirect_url'])) {
@@ -260,7 +259,7 @@ class JobSeekerController extends Controller {
             $txId = 'TXN_BOOST_' . strtoupper(bin2hex(random_bytes(6)));
         }
 
-        $this->finalizeBoostCheckout($bookingId, $userId, $txId, $method ?: 'upi', 0.0);
+        $this->finalizeBoostCheckout($bookingId, $userId, $txId, $method ?: 'upi');
         if ($idempotencyKey !== '') {
             $doneCheck = AdMarketplaceService::getBookingById($bookingId);
             $okStatus = $doneCheck && in_array($doneCheck['status'] ?? '', ['active', 'scheduled', 'paid_pending_review', 'completed'], true);
@@ -320,18 +319,17 @@ class JobSeekerController extends Controller {
         }
 
         Session::remove('phonepe_txn_id');
-        $this->finalizeBoostCheckout($bookingId, $userId, (string)$verifyRes['transaction_id'], 'phonepe', 0.0);
+        $this->finalizeBoostCheckout($bookingId, $userId, (string)$verifyRes['transaction_id'], 'phonepe');
     }
 
-    private function finalizeBoostCheckout(int $bookingId, int $userId, string $txId, string $method, float $walletCredits): void {
+    private function finalizeBoostCheckout(int $bookingId, int $userId, string $txId, string $method): void {
         $booking = AdMarketplaceService::getBookingById($bookingId);
-        $payablePaise = $booking ? (int)round(max(0.0, (float)$booking['total_amount'] - $walletCredits) * 100) : 0;
+        $payablePaise = $booking ? (int)round(max(0.0, (float)$booking['total_amount']) * 100) : 0;
 
         $res = AdMarketplaceService::confirmBookingPayment($bookingId, $userId, [
             'transaction_id'             => $txId,
             'payment_method'             => $method,
-            'wallet_credits_used'        => $walletCredits,
-            'allow_expired_if_slot_free' => ($method !== 'wallet' && $booking && !empty($booking['hold_expires_at'])),
+            'allow_expired_if_slot_free' => ($booking && !empty($booking['hold_expires_at'])),
         ]);
 
         if (empty($res['success']) && !empty($res['slot_taken']) && $booking) {
@@ -341,8 +339,7 @@ class JobSeekerController extends Controller {
                 (string)$booking['booking_reference'],
                 $payablePaise,
                 $txId,
-                ucfirst($method) . ' Gateway',
-                $walletCredits
+                ucfirst($method) . ' Gateway'
             );
             Session::remove('boost_checkout_booking_id');
             if (!empty($lateRes['data']['refunded'])) {

@@ -54,8 +54,8 @@
                     ?>
                         <a href="<?= e(url('/messages/' . $conv['id'])) ?>" 
                            class="conversation-list-item <?= $isCurrent ? 'active' : '' ?>" 
-                           data-name="<?= e(strtolower(e($conv['other_name']))) ?>" 
-                           data-job="<?= e(strtolower(e($conv['job_title'] ?? ''))) ?>"
+                           data-name="<?= e(strtolower((string)($conv['other_name'] ?? ''))) ?>" 
+                           data-job="<?= e(strtolower((string)($conv['job_title'] ?? ''))) ?>"
                            id="conv-item-<?= (int)$conv['id'] ?>">
                             
                             <!-- Avatar Indicator -->
@@ -204,11 +204,11 @@
      ============================================ -->
 <script nonce="<?= cspNonce() ?>">
 // Filter chat list items dynamically based on inputs (Debounced & Targeted DOM Updates)
-let convFilterTimer = null;
-let lastConvFilter = '';
+var convFilterTimer = window.__nhMsgFilterTimer || null;
+var lastConvFilter = '';
 function filterConversations() {
     clearTimeout(convFilterTimer);
-    convFilterTimer = setTimeout(() => {
+    convFilterTimer = window.__nhMsgFilterTimer = setTimeout(() => {
         const input = document.getElementById('conversationSearchInput');
         if (!input) return;
         const filter = input.value.toLowerCase().trim();

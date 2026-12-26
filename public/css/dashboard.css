@@ -2657,5 +2657,19 @@ img[loading="lazy"] {
 .nh-wp-81 { width: 81%; } .nh-wp-82 { width: 82%; } .nh-wp-83 { width: 83%; } .nh-wp-84 { width: 84%; } .nh-wp-85 { width: 85%; } .nh-wp-86 { width: 86%; } .nh-wp-87 { width: 87%; } .nh-wp-88 { width: 88%; } .nh-wp-89 { width: 89%; } .nh-wp-90 { width: 90%; }
 .nh-wp-91 { width: 91%; } .nh-wp-92 { width: 92%; } .nh-wp-93 { width: 93%; } .nh-wp-94 { width: 94%; } .nh-wp-95 { width: 95%; } .nh-wp-96 { width: 96%; } .nh-wp-97 { width: 97%; } .nh-wp-98 { width: 98%; } .nh-wp-99 { width: 99%; } .nh-wp-100 { width: 100%; }
 
+.rec-job-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; max-width: 100%; }
+.rec-job-actions .btn-ghost { padding: 6px 9px; font-size: 13px; white-space: nowrap; }
+@media (max-width: 768px) {
+    .rec-job-actions { justify-content: flex-start; width: 100%; }
+}
+.custom-dropdown-wrap.open { position: relative; z-index: 70; }
+.dashboard-card:has(.custom-dropdown-wrap.open),
+.dashboard-card:has(.select-dropdown[style*="block"]),
+.card:has(.custom-dropdown-wrap.open),
+.glass-card:has(.custom-dropdown-wrap.open) {
+    position: relative;
+    z-index: 60;
+}
+
 
 

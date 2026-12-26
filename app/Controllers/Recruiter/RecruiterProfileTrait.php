@@ -90,12 +90,20 @@ trait RecruiterProfileTrait {
         $rp = $stmt->fetch();
         if (!$rp) return 'not_submitted';
 
-        $ownerStatus = $rp['owner_document_status'] ?? 'not_submitted';
-        if ($ownerStatus === 'verified') {
-            $ownerStatus = 'approved';
-        }
+        $normalizeKycDocStatus = static function (?string $status): string {
+            $s = strtolower(trim((string)($status ?? '')));
+            return match ($s) {
+                'verified', 'approved'       => 'approved',
+                'pending', 'pending_review',
+                'under_review', 'in_review'  => 'pending',
+                'changes_requested'          => 'changes_requested',
+                'rejected'                   => 'rejected',
+                default                      => 'not_submitted',
+            };
+        };
+
+        $ownerStatus = $normalizeKycDocStatus($rp['owner_document_status'] ?? null);
         $accountType = $rp['account_type'] ?? 'company';
-        $hiringFor   = $rp['hiring_for'] ?? 'own_company';
 
         // Individuals only need owner document
         if ($accountType === 'individual') {
@@ -103,16 +111,16 @@ trait RecruiterProfileTrait {
         }
 
         // Company/Consultancy need both owner + company document
-        $compStatus = $rp['company_document_status'] ?? 'not_submitted';
+        $compStatus = $normalizeKycDocStatus($rp['company_document_status'] ?? null);
         // If company is already verified via badge, treat company doc as approved
-        if (!empty($rp['is_verified']) && $rp['is_verified'] == 1) {
+        if (!empty($rp['is_verified']) && (int)$rp['is_verified'] === 1) {
             $compStatus = 'approved';
         }
-        // Map company 'verified' to 'approved' for uniformity
-        if ($compStatus === 'verified') $compStatus = 'approved';
 
         // Both must be approved for overall approved status
-        if ($ownerStatus === 'approved' && $compStatus === 'approved') return 'approved';
+        if ($ownerStatus === 'approved' && $compStatus === 'approved') {
+            return 'approved';
+        }
 
         // Priority: rejected > changes_requested > pending > not_submitted
         $priority = ['rejected' => 4, 'changes_requested' => 3, 'pending' => 2, 'not_submitted' => 1, 'approved' => 0];

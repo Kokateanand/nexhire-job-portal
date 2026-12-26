@@ -485,6 +485,7 @@ $planSpecs = [
 $planIds = [];
 $findPlan = $pdo->prepare('SELECT id FROM subscription_plans WHERE slug = ? LIMIT 1');
 $insPlan  = $pdo->prepare("INSERT INTO subscription_plans (name, slug, description, price, duration_days, job_post_limit, resume_view_limit, featured_jobs, urgent_jobs, max_team_seats, features, is_popular, is_active, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)");
+$updPlan  = $pdo->prepare("UPDATE subscription_plans SET name = ?, price = ?, duration_days = ?, job_post_limit = ?, resume_view_limit = ?, featured_jobs = ?, urgent_jobs = ?, max_team_seats = ?, is_popular = ?, is_active = 1, deleted_at = NULL WHERE id = ?");
 foreach ($planSpecs as $pl) {
     $findPlan->execute([$pl['slug']]);
     $pid = (int)($findPlan->fetchColumn() ?: 0);
@@ -495,13 +496,23 @@ foreach ($planSpecs as $pl) {
             json_encode([$pl['jobs'] . ' Job Postings']), $pl['pop'], $pl['sort'],
         ]);
         $pid = (int)$pdo->lastInsertId();
+    } else {
+        $updPlan->execute([
+            $pl['name'], $pl['price'], $pl['days'],
+            $pl['jobs'], $pl['views'], $pl['feat'], $pl['urg'], $pl['seats'],
+            $pl['pop'], $pid,
+        ]);
     }
     $planIds[$pl['slug']] = $pid;
 }
 
 // Clean up leftover temporary Playwright flow test jobs for test recruiters and reset active quota
-$pdo->prepare("DELETE FROM jobs WHERE recruiter_id IN (?, ?) AND (title LIKE 'F4 %' OR title LIKE 'F6 %' OR title LIKE 'F7 %')")
-    ->execute([$userIds['recruiter_approved'], $userIds['recruiter_b']]);
+$pdo->prepare("DELETE FROM jobs WHERE recruiter_id IN (?, ?, ?) AND (title LIKE 'F4 %' OR title LIKE 'F6 %' OR title LIKE 'Copy of F6 %' OR title LIKE 'F7 %')")
+    ->execute([$userIds['recruiter_approved'], $userIds['recruiter_pending'], $userIds['recruiter_b']]);
+$pdo->exec("DELETE FROM jobs WHERE title LIKE 'F6 Free %'");
+$pdo->exec("DELETE FROM recruiter_profiles WHERE user_id IN (SELECT id FROM users WHERE email LIKE 'f6_free_%@example.test')");
+$pdo->exec("DELETE FROM companies WHERE slug LIKE 'f6-free-comp-%'");
+$pdo->exec("DELETE FROM users WHERE email LIKE 'f6_free_%@example.test'");
 
 // Active subscription for approved recruiter & recruiter B
 foreach ([$userIds['recruiter_approved'], $userIds['recruiter_b']] as $rid) {
@@ -545,16 +556,19 @@ $insJob = $pdo->prepare("
         company_id, recruiter_id, title, slug, description, requirements, responsibilities,
         category_id, location_text, city, salary_min, salary_max, experience_min, experience_max,
         work_type, job_type, skills_required, qualification, vacancies, status, is_featured,
-        deadline, approved_by, approved_at, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Bengaluru, Karnataka', 'Bengaluru', 800000.00, 1600000.00, 2.0, 6.0, 'hybrid', ?, ?, 'B.Tech / MCA', 2, ?, ?, ?, ?, IF(? = 'active', NOW(), NULL), NOW(), NOW())
+        deadline, rejection_reason, approved_by, approved_at, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Bengaluru, Karnataka', 'Bengaluru', 800000.00, 1600000.00, 2.0, 6.0, 'hybrid', ?, ?, 'B.Tech / MCA', 2, ?, ?, ?, ?, ?, IF(? = 'active', NOW(), NULL), NOW(), NOW())
 ");
-$updJob = $pdo->prepare('UPDATE jobs SET title = ?, status = ?, deadline = ?, deleted_at = NULL, updated_at = NOW() WHERE id = ?');
+$updJob = $pdo->prepare('UPDATE jobs SET title = ?, status = ?, deadline = ?, rejection_reason = ?, deleted_at = NULL, updated_at = NOW() WHERE id = ?');
 
 foreach ($jobStatuses as $j) {
+    $rejReason = $j['status'] === 'rejected'
+        ? 'Sample moderation note: add clearer compensation and shift details before resubmitting.'
+        : null;
     $findJob->execute([$j['slug']]);
     $jid = (int)($findJob->fetchColumn() ?: 0);
     if ($jid > 0) {
-        $updJob->execute([$j['title'], $j['status'], $j['deadline'], $jid]);
+        $updJob->execute([$j['title'], $j['status'], $j['deadline'], $rejReason, $jid]);
         $jobIds[$j['key']] = $jid;
     } else {
         $insJob->execute([
@@ -571,6 +585,7 @@ foreach ($jobStatuses as $j) {
             $j['status'],
             $j['featured'],
             $j['deadline'],
+            $rejReason,
             $j['status'] === 'active' ? $userIds['admin'] : null,
             $j['status'],
         ]);

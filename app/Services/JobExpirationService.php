@@ -53,6 +53,24 @@ class JobExpirationService {
             $batchUpdateStmt->execute($jobIds);
             $expiredJobs = array_map('intval', $jobIds);
 
+            // Cascade expiration to featured ad bookings and SEO index status
+            $adSvcPath = __DIR__ . '/AdMarketplaceService.php';
+            if (class_exists('AdMarketplaceService') || file_exists($adSvcPath)) {
+                require_once $adSvcPath;
+                foreach ($expiredJobs as $expiredId) {
+                    AdMarketplaceService::cascadeJobStateChange($expiredId, 'expired');
+                }
+            }
+            if (class_exists('SeoService')) {
+                foreach ($expiredJobs as $expiredId) {
+                    try {
+                        \SeoService::onJobChanged($expiredId, 'delete');
+                    } catch (\Throwable $e) {
+                        error_log('[JobExpirationService] SeoService::onJobChanged failed for job #' . $expiredId . ': ' . $e->getMessage());
+                    }
+                }
+            }
+
             // Invalidate cached job statistics and categories
             if (class_exists('CacheInvalidator')) {
                 CacheInvalidator::onJobMutated();
@@ -65,13 +83,19 @@ class JobExpirationService {
             }
 
             // Pre-fetch existing job_expired notifications in one batch query instead of N per-job checks
-            $candidateLinks = array_values(array_unique(array_map(static fn ($j): string => '/recruiter/jobs/' . $j['id'], $jobs)));
+            $candidateLinks = [];
+            foreach ($jobs as $j) {
+                $candidateLinks[] = '/recruiter/jobs/edit/' . $j['id'];
+                $candidateLinks[] = '/recruiter/jobs/' . $j['id'];
+            }
+            $candidateLinks = array_values(array_unique($candidateLinks));
             $alreadyNotified = [];
             $phLinks = implode(',', array_fill(0, count($candidateLinks), '?'));
             $chkStmt = $db->prepare("SELECT user_id, link FROM notifications WHERE type = 'job_expired' AND link IN ({$phLinks})");
             $chkStmt->execute($candidateLinks);
             foreach ($chkStmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $nrow) {
-                $alreadyNotified[((int)$nrow['user_id']) . '|' . (string)$nrow['link']] = true;
+                $jobRefId = preg_replace('/^.*\/(\d+)$/', '$1', (string)$nrow['link']);
+                $alreadyNotified[((int)$nrow['user_id']) . '|' . (string)$jobRefId] = true;
             }
 
             $insNotif = $db->prepare("
@@ -82,8 +106,8 @@ class JobExpirationService {
             foreach ($jobs as $job) {
                 // Send in-app notification to recruiter if recruiter_id exists
                 if (!empty($job['recruiter_id'])) {
-                    $link = '/recruiter/jobs/' . $job['id'];
-                    $key = ((int)$job['recruiter_id']) . '|' . $link;
+                    $link = '/recruiter/jobs/edit/' . $job['id'];
+                    $key = ((int)$job['recruiter_id']) . '|' . ((string)$job['id']);
 
                     if (!isset($alreadyNotified[$key])) {
                         $insNotif->execute([

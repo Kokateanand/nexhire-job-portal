@@ -64,6 +64,56 @@ $kycStatus = $kycStatus ?? 'not_submitted';
 </div>
 
 <div class="job-post-container dashboard-container--narrow">
+    <?php $editingStatus = $isEdit ? (string)($job['status'] ?? '') : ''; ?>
+    <?php if ($kycStatus !== 'approved'): ?>
+        <div class="alert mb-4" role="status" style="display:flex; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; gap:12px; border-radius:12px; padding:14px 18px; border:1px solid #f59e0b; background:#fffbeb; color:#92400e;">
+            <div style="display:flex; align-items:flex-start; gap:10px; min-width:0; flex:1 1 260px;">
+                <i class="fas fa-shield-alt" style="margin-top:3px; color:#92400e;" aria-hidden="true"></i>
+                <div>
+                    <strong>KYC Verification Required to Publish:</strong>
+                    <span>Your verification status is currently <strong><?= e(ucwords(str_replace('_', ' ', $kycStatus))) ?></strong>. Jobs you create or update now are safely saved as <strong>Drafts</strong> and cannot go live until KYC is approved.</span>
+                </div>
+            </div>
+            <a href="<?= url('/recruiter/approval') ?>" class="btn btn-sm" style="background:#92400e; color:#ffffff; border-radius:8px; font-weight:600; text-decoration:none; white-space:nowrap;">
+                <?= $kycStatus === 'pending' ? 'View KYC Status' : 'Complete KYC' ?>
+            </a>
+        </div>
+    <?php endif; ?>
+
+    <?php if ($isEdit && $editingStatus === 'rejected'): ?>
+        <div class="alert mb-4" role="alert" style="display:flex; align-items:flex-start; gap:12px; border-radius:12px; padding:16px 18px; border:1px solid #fca5a5; background:#fef2f2; color:#991b1b;">
+            <i class="fas fa-ban" style="margin-top:3px; color:#b91c1c;" aria-hidden="true"></i>
+            <div>
+                <strong style="display:block; margin-bottom:4px; color:#991b1b;">Job Listing Rejected by Admin</strong>
+                <div style="font-size:13.5px; line-height:1.5; color:#7f1d1d;">
+                    <?php if (!empty($job['rejection_reason'])): ?>
+                        <strong>Rejection Reason:</strong> <?= e((string)$job['rejection_reason']) ?>
+                    <?php else: ?>
+                        This job posting did not meet platform review guidelines.
+                    <?php endif; ?>
+                </div>
+                <div style="font-size:12.5px; margin-top:6px; color:#991b1b;">
+                    Update the fields below and click <strong>Resubmit Job for Review</strong> to send it back to moderation.
+                </div>
+            </div>
+        </div>
+    <?php elseif ($isEdit && $editingStatus === 'expired'): ?>
+        <div class="alert mb-4" role="alert" style="display:flex; align-items:flex-start; gap:12px; border-radius:12px; padding:16px 18px; border:1px solid #fcd34d; background:#fffbeb; color:#92400e;">
+            <i class="fas fa-hourglass-end" style="margin-top:3px; color:#92400e;" aria-hidden="true"></i>
+            <div>
+                <strong style="display:block; margin-bottom:4px; color:#92400e;">Job Listing Expired</strong>
+                <div style="font-size:13.5px; line-height:1.5;">
+                    <?php if (!empty($job['deadline'])): ?>
+                        The application deadline passed on <strong><?= e(formatDate((string)$job['deadline'])) ?></strong>.
+                    <?php else: ?>
+                        This job posting has expired and is no longer accepting new applications.
+                    <?php endif; ?>
+                    Set a new application deadline (today or future) below and submit to renew this listing.
+                </div>
+            </div>
+        </div>
+    <?php endif; ?>
+
     <?php if (!empty(Validator::getSessionErrors())): ?>
         <div class="alert alert-danger mb-4" role="alert" style="display:flex; align-items:flex-start; gap:12px; border-radius:12px; padding:14px 18px; border:1px solid rgba(239, 68, 68, 0.3); background:rgba(239, 68, 68, 0.08); color:var(--danger)">
             <i class="fas fa-exclamation-triangle nh-fs-18 nh-mt-2"></i>
@@ -157,6 +207,27 @@ $kycStatus = $kycStatus ?? 'not_submitted';
                 </div>
             </div>
 
+            <div class="form-group mb-4">
+                <?php $todayIso = date('Y-m-d'); $isExpiredEdit = $isEdit && (($job['status'] ?? '') === 'expired'); ?>
+                <label for="jobDeadline" class="form-label nh-fw-600 nh-fs-14">
+                    Application Deadline <?= $isExpiredEdit ? '<span class="nh-c-danger">*</span>' : '<span class="nh-fs-12 nh-c-muted nh-fw-400">(Optional)</span>' ?>
+                </label>
+                <input type="date"
+                       name="deadline"
+                       id="jobDeadline"
+                       class="form-control nh-br-10 nh-p-12-16 nh-b-border"
+                       min="<?= e($todayIso) ?>"
+                       value="<?= e((string)$deadlineVal) ?>"
+                       <?= $isExpiredEdit ? 'required' : '' ?>>
+                <div class="nh-fs-12 nh-c-muted nh-mt-6">
+                    <?php if ($isExpiredEdit && !empty($deadlineVal) && $deadlineVal < $todayIso): ?>
+                        <span style="color:#b91c1c; font-weight:600;"><i class="fas fa-exclamation-circle" aria-hidden="true"></i> Previous deadline (<?= e((string)$deadlineVal) ?>) has passed — pick <?= e($todayIso) ?> or a later date to renew.</span>
+                    <?php else: ?>
+                        <i class="fas fa-calendar-alt" aria-hidden="true"></i> Job remains active through 23:59 on the deadline date and expires automatically afterward. Leave blank for no expiry date.
+                    <?php endif; ?>
+                </div>
+            </div>
+
             <!-- Cascading Location Selector (2-Column Grid) -->
             <div class="mb-4" style="background:var(--bg-secondary); border-radius:14px; padding:20px 22px; border:1px solid var(--border-color)">
                 <label class="form-label nh-fw-700 nh-fs-14 nh-mb-14 nh-d-flex nh-ai-center nh-gap-8">
@@ -166,13 +237,14 @@ $kycStatus = $kycStatus ?? 'not_submitted';
                 $locationPrefix      = 'job';
                 $showPincode         = true;
                 $showTaluka          = true;
-                $required            = true;
                 $selectedStateId     = Validator::old('job_state_id', (string)($isEdit ? ($job['state_id'] ?? '') : ($company['state_id'] ?? '')));
                 $selectedDistrictId  = Validator::old('job_district_id', (string)($isEdit ? ($job['district_id'] ?? '') : ($company['district_id'] ?? '')));
                 $selectedTalukaId    = Validator::old('job_taluka_id', (string)($isEdit ? ($job['taluka_id'] ?? '') : ($company['taluka_id'] ?? '')));
                 $selectedVillageId   = Validator::old('job_village_id', (string)($isEdit ? ($job['village_id'] ?? '') : ($company['village_id'] ?? '')));
                 $selectedVillageText = Validator::old('job_village_text', (string)($isEdit ? ($job['city'] ?? $job['village_text'] ?? '') : ($company['city'] ?? $company['village_text'] ?? '')));
                 $selectedPincode     = Validator::old('job_pincode', (string)($isEdit ? ($job['pincode'] ?? '') : ($company['pincode'] ?? '')));
+                $hasFallbackLoc      = $isEdit && empty($selectedStateId) && (!empty($job['location_text']) || !empty($job['city']));
+                $required            = !$hasFallbackLoc;
                 include __DIR__ . '/../components/location-selector.php';
                 ?>
                 <div class="form-group nh-mt-14 nh-mb-0">
@@ -242,9 +314,17 @@ $kycStatus = $kycStatus ?? 'not_submitted';
                 <label for="qualification" class="form-label nh-fw-600 nh-fs-14">Required Education / Qualification <span class="nh-c-danger">*</span></label>
                 <select name="qualification" id="qualification" class="form-control nh-br-10 nh-p-12 nh-b-border" required>
                     <option value="">Select Minimum Education Qualification</option>
-                    <?php foreach (getEducationList() as $eduKey => $eduLabel): ?>
-                        <option value="<?= e($eduKey) ?>" <?= ($qualVal === $eduKey || stripos($qualVal, $eduKey) !== false) ? 'selected' : '' ?>><?= e($eduLabel) ?></option>
+                    <?php
+                    $qualMatched = false;
+                    foreach (getEducationList() as $eduKey => $eduLabel):
+                        $isQualSel = ($qualVal !== '' && (strcasecmp($qualVal, $eduKey) === 0 || stripos($qualVal, $eduKey) !== false));
+                        if ($isQualSel) $qualMatched = true;
+                    ?>
+                        <option value="<?= e($eduKey) ?>" <?= $isQualSel ? 'selected' : '' ?>><?= e($eduLabel) ?></option>
                     <?php endforeach; ?>
+                    <?php if ($qualVal !== '' && !$qualMatched): ?>
+                        <option value="<?= e((string)$qualVal) ?>" selected><?= e((string)$qualVal) ?></option>
+                    <?php endif; ?>
                 </select>
             </div>
         </div>
@@ -470,7 +550,7 @@ $kycStatus = $kycStatus ?? 'not_submitted';
         <!-- COMPLIANCE BANNER & SUBMIT -->
         <div style="background:#f3f4f6; border-radius:16px; padding:24px; border:1px solid var(--border-color); margin-bottom:28px; font-size:14px; color:#374151; line-height:1.6">
             <p class="nh-mb-12">
-                By submitting this job posting, I provide consent to be contacted by candidates, WorkIndia's sales agents, and customer support via WhatsApp, SMS, phone calls, and email.
+                By submitting this job posting, I provide consent to be contacted by candidates, <?= e(siteBrandName()) ?>'s recruitment support team, and customer support via WhatsApp, SMS, phone calls, and email.
             </p>
             <p style="margin:0 0 16px">
                 I understand that KYC verification is required and acknowledge the updated refund and privacy policies linked below.
@@ -490,15 +570,34 @@ $kycStatus = $kycStatus ?? 'not_submitted';
         <!-- Submit buttons -->
         <div class="nh-d-flex nh-gap-16 nh-ai-center nh-flex-wrap">
             <?php if ($kycStatus === 'approved'): ?>
-                <?php $reqJobAppr = !function_exists('getSetting') || getSetting('require_job_approval', '1') === '1'; ?>
-                <button type="submit" class="btn btn-primary" style="padding:14px 36px; font-size:15px; border-radius:10px; font-weight:700" aria-label="<?= $isEdit ? 'Update Job Posting' : 'Post job now' ?>">
-                    <i class="fas fa-paper-plane" aria-hidden="true"></i> <?= $isEdit ? 'Update Job Posting' : 'Post job now' ?>
+                <?php
+                    $reqJobAppr = !function_exists('getSetting') || getSetting('require_job_approval', '1') === '1';
+                    $primaryLabel = 'Post job now';
+                    if ($isEdit) {
+                        if ($editingStatus === 'rejected') {
+                            $primaryLabel = $reqJobAppr ? 'Resubmit Job for Review' : 'Republish Job Now';
+                        } elseif ($editingStatus === 'expired') {
+                            $primaryLabel = $reqJobAppr ? 'Renew & Resubmit Job' : 'Renew & Publish Job';
+                        } elseif ($editingStatus === 'draft') {
+                            $primaryLabel = $reqJobAppr ? 'Submit Draft for Review' : 'Publish Job Now';
+                        } else {
+                            $primaryLabel = 'Update Job Posting';
+                        }
+                    }
+                ?>
+                <button type="submit" class="btn btn-primary" style="padding:14px 36px; font-size:15px; border-radius:10px; font-weight:700" aria-label="<?= e($primaryLabel) ?>">
+                    <i class="fas fa-paper-plane" aria-hidden="true"></i> <?= e($primaryLabel) ?>
                 </button>
+                <?php if (!$isEdit || $editingStatus === 'draft'): ?>
+                    <button type="submit" name="action" value="draft" class="btn btn-secondary" style="padding:14px 24px; font-size:15px; border-radius:10px; font-weight:600">
+                        <i class="fas fa-save" aria-hidden="true"></i> Save as Draft
+                    </button>
+                <?php endif; ?>
                 <div class="nh-fs-13 nh-c-muted">
                     <?php if ($reqJobAppr): ?>
-                        <i class="fas fa-shield-alt nh-c-primary"></i> Verified account: submitted jobs go to <strong>Pending Approval</strong> before appearing live.
+                        <i class="fas fa-shield-alt nh-c-primary" aria-hidden="true"></i> Verified account: submitted jobs go to <strong>Pending Approval</strong> before appearing live.
                     <?php else: ?>
-                        <i class="fas fa-bolt nh-c-green"></i> Verified account: submitted jobs publish live immediately.
+                        <i class="fas fa-bolt" style="color:#047857;" aria-hidden="true"></i> Verified account: submitted jobs publish live immediately.
                     <?php endif; ?>
                 </div>
             <?php else: ?>

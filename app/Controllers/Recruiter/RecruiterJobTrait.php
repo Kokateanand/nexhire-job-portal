@@ -71,9 +71,15 @@ trait RecruiterJobTrait {
     public function manageJobs(): void {
         $this->requireRole(ROLE_RECRUITER);
         if (!Session::isLoggedIn()) return;
+        $userId = (int)Session::userId();
         $page = max(1, min(1000000, (int) ($this->input('page') ?? 1)));
-        $jobs = (new Job())->getByRecruiter(Session::userId(), $page);
-        $this->view('recruiter.manage-jobs', ['pageTitle' => 'Manage Jobs', 'jobs' => $jobs], 'dashboard');
+        $jobs = (new Job())->getByRecruiter($userId, $page);
+        $this->view('recruiter.manage-jobs', [
+            'pageTitle' => 'Manage Jobs',
+            'jobs'      => $jobs,
+            'quota'     => $this->getSubscriptionQuota($userId),
+            'kycStatus' => $this->getKycStatus(),
+        ], 'dashboard');
     }
 
     private function buildControllerJobPayload(array $locData, string $workType, string $jobType, ?string $clientCompanyName): array {
@@ -134,6 +140,37 @@ trait RecruiterJobTrait {
             (isset($company['is_active']) && (int)$company['is_active'] === 0)
             || in_array($company['status'] ?? '', ['inactive', 'suspended'], true)
         );
+    }
+
+    /**
+     * Enforce active/free posting quota before transitioning an existing non-active job to active or pending_review.
+     *
+     * @param array<string, mixed> $job
+     */
+    private function enforcePublishingQuotaOnTransition(array $job): bool {
+        $userId = (int)Session::userId();
+        if ($userId <= 0) {
+            $this->redirect(url('/login'));
+            return false;
+        }
+        $quota = $this->getSubscriptionQuota($userId);
+        if ($quota['limit_jobs'] === null) {
+            return true;
+        }
+
+        // Jobs created inside the current paid subscription period are already counted in used_jobs
+        if (!empty($quota['has_active_sub']) && !empty($quota['sub']['starts_at']) && !empty($job['created_at'])) {
+            if (strtotime((string)$job['created_at']) >= strtotime((string)$quota['sub']['starts_at'])) {
+                return true;
+            }
+        }
+
+        if ($quota['used_jobs'] >= $quota['limit_jobs']) {
+            $this->flash('error', "Your current plan ({$quota['plan_name']}) limit is {$quota['limit_jobs']} job postings. Please upgrade your plan to publish or renew more jobs.");
+            $this->redirect(url('/recruiter/plans'));
+            return false;
+        }
+        return true;
     }
 
     /**
@@ -430,11 +467,40 @@ trait RecruiterJobTrait {
 
         $newStatus = $job['status'];
         $isMajorEdit = false;
+        $isResubmitted = false;
+        $isRenewed = false;
+        $clearRejection = false;
+        $shouldNotifyAdmins = false;
         $requireJobApproval = !function_exists('getSetting') || getSetting('require_job_approval', '1') === '1';
+
         if ($this->getKycStatus() !== 'approved') {
             $newStatus = 'draft';
         } elseif ($job['status'] === 'draft' && $this->input('action') !== 'draft') {
+            if (!$this->enforcePublishingQuotaOnTransition($job)) {
+                return;
+            }
             $newStatus = $requireJobApproval ? 'pending_review' : 'active';
+            $shouldNotifyAdmins = true;
+        } elseif ($job['status'] === 'rejected' && $this->input('action') !== 'draft') {
+            if (!$this->enforcePublishingQuotaOnTransition($job)) {
+                return;
+            }
+            $newStatus = $requireJobApproval ? 'pending_review' : 'active';
+            $clearRejection = true;
+            $isResubmitted = true;
+            $shouldNotifyAdmins = true;
+        } elseif ($job['status'] === 'expired' && $this->input('action') !== 'draft') {
+            if (empty($parsed['form']['deadline'])) {
+                $this->flash('error', 'Please set a valid application deadline (today or future) to renew this expired job.');
+                $this->redirect(url('/recruiter/jobs/edit/' . $id));
+                return;
+            }
+            if (!$this->enforcePublishingQuotaOnTransition($job)) {
+                return;
+            }
+            $newStatus = $requireJobApproval ? 'pending_review' : 'active';
+            $isRenewed = true;
+            $shouldNotifyAdmins = true;
         } elseif ($job['status'] === 'active') {
             $cleanOldTitle = trim(strip_tags($job['title'] ?? ''));
             $cleanNewTitle = trim(strip_tags($this->input('title', '')));
@@ -448,6 +514,7 @@ trait RecruiterJobTrait {
                 if ($requireJobApproval) {
                     $isMajorEdit = true;
                     $newStatus = 'pending_review';
+                    $shouldNotifyAdmins = true;
                 }
             }
         }
@@ -459,6 +526,13 @@ trait RecruiterJobTrait {
                 $this->buildControllerJobPayload($locData, $updateWorkType, $updateJobType, $clientCompanyName),
                 ['status' => $newStatus]
             );
+            if ($clearRejection) {
+                $updatePayload['rejection_reason'] = null;
+                $updatePayload['rejected_at'] = null;
+            }
+            if ($newStatus === 'active' && empty($job['approved_at'])) {
+                $updatePayload['approved_at'] = date('Y-m-d H:i:s');
+            }
             $jobModel->update((int) $id, $updatePayload);
 
             // Preserve existing screening questions & candidate screening_answers unless the editor explicitly submitted the questions section
@@ -472,11 +546,26 @@ trait RecruiterJobTrait {
                 $db->prepare("UPDATE jobs SET has_screening = :hs WHERE id = :id")->execute(['hs' => $hasScreening ? 1 : 0, 'id' => (int) $id]);
             }
 
+            if ($newStatus !== 'active' && $job['status'] === 'active' && class_exists('AdMarketplaceService')) {
+                AdMarketplaceService::cascadeJobStateChange((int)$id, $newStatus);
+            }
+            if ($shouldNotifyAdmins && $newStatus === 'pending_review') {
+                $userName = Session::get('user_name', 'A recruiter');
+                $notifTitle = $isResubmitted ? 'Rejected Job Resubmitted' : ($isRenewed ? 'Expired Job Renewed' : 'Job Submitted for Review');
+                (new Notification())->sendToAdmins(
+                    $notifTitle,
+                    $userName . ' submitted "' . trim(strip_tags((string)$this->input('title', ''))) . '" for admin review.',
+                    'new_job',
+                    url('/admin/jobs'),
+                    'fa-briefcase'
+                );
+            }
+
             $db->commit();
             if ((int) $id > 0 && class_exists('CacheInvalidator')) {
                 CacheInvalidator::onJobMutated((int) $id);
             }
-            if ((int) $id > 0 && $this->getKycStatus() === 'approved' && getSetting('require_job_approval', '1') !== '1' && class_exists('JobAlertService')) {
+            if ((int) $id > 0 && $newStatus === 'active' && class_exists('JobAlertService')) {
                 JobAlertService::dispatchJobAlerts((int) $id);
             }
         } catch (\Throwable $e) {
@@ -499,6 +588,12 @@ trait RecruiterJobTrait {
 
         if ($isMajorEdit) {
             $this->flash('info', 'Job updated. Because major details were modified, the job has been resubmitted for admin review before republishing.');
+        } elseif ($isResubmitted) {
+            $this->flash('success', $newStatus === 'pending_review' ? 'Job updated and resubmitted for admin review!' : 'Job updated and republished!');
+        } elseif ($isRenewed) {
+            $this->flash('success', $newStatus === 'pending_review' ? 'Expired job deadline extended and submitted for admin review!' : 'Expired job renewed and republished!');
+        } elseif ($job['status'] === 'draft' && $newStatus !== 'draft') {
+            $this->flash('success', $newStatus === 'pending_review' ? 'Draft submitted for admin review!' : 'Draft published and now live!');
         } else {
             $this->flash('success', 'Job updated successfully!');
         }
@@ -532,6 +627,16 @@ trait RecruiterJobTrait {
         }
 
         $newStatus = $job['status'] === 'active' ? 'paused' : 'active';
+        if ($newStatus === 'active') {
+            if (!empty($job['deadline']) && strtotime((string)$job['deadline']) < strtotime(date('Y-m-d'))) {
+                $this->flash('error', 'This job\'s application deadline has passed. Please extend the application deadline before activating.');
+                $this->redirect(url('/recruiter/jobs'));
+                return;
+            }
+            if (!$this->enforcePublishingQuotaOnTransition($job)) {
+                return;
+            }
+        }
         $jobModel->update((int) $id, ['status' => $newStatus]);
         if ($newStatus === 'active' && class_exists('JobAlertService')) {
             JobAlertService::dispatchJobAlerts((int) $id);
@@ -553,6 +658,19 @@ trait RecruiterJobTrait {
         if ($ctx === null) return;
         $jobModel = $ctx['model'];
         $job = $ctx['job'];
+
+        $company = (new Company())->getByRecruiterId(Session::userId());
+        if ($this->isCompanySuspendedOrInactive($company)) {
+            $this->flash('error', 'Your company profile is currently deactivated or suspended. You cannot duplicate jobs.');
+            $this->redirect(url('/recruiter/dashboard'));
+            return;
+        }
+        $dupQuota = $this->getSubscriptionQuota((int)Session::userId());
+        if (!empty($dupQuota['has_active_sub']) && $dupQuota['limit_jobs'] !== null && $dupQuota['used_jobs'] >= $dupQuota['limit_jobs']) {
+            $this->flash('error', "Your current plan ({$dupQuota['plan_name']}) limit is {$dupQuota['limit_jobs']} job postings. Please upgrade your plan to duplicate more jobs.");
+            $this->redirect(url('/recruiter/plans'));
+            return;
+        }
 
         $db = getDB();
         $db->beginTransaction();

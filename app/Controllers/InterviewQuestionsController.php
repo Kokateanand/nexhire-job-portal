@@ -128,6 +128,12 @@ class InterviewQuestionsController extends Controller {
     public function company(string $slug): void {
         if (!$this->requireModuleEnabled('module_interview_questions_enabled', 'Interview Questions')) return;
         $data = \App\Services\InterviewQuestionService::getCompanyQuestions($slug);
+        if ($data === null) {
+            http_response_code(404);
+            header('X-Robots-Tag: noindex, follow');
+            $this->view('errors.404', ['pageTitle' => 'Company Interview Guide Not Found']);
+            return;
+        }
         $company = $data['company'];
         $groupedQuestions = $data['grouped'];
         

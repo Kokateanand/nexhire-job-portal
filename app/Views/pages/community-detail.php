@@ -106,7 +106,12 @@
             <?php if (empty($posts)): ?>
             <div style="text-align:center;padding:50px;color:var(--text-muted)">
                 <i class="fas fa-comments" style="font-size:40px;margin-bottom:12px;display:block;opacity:0.3"></i>
-                <p>No posts yet. Be the first to post!</p>
+                <?php if (!empty($totalPages) && (int)($currentPage ?? 1) > (int)$totalPages): ?>
+                    <p>Page <?= (int)$currentPage ?> is beyond the <?= (int)$totalPages ?> available page(s).</p>
+                    <a href="?page=1" class="btn btn-primary btn-sm mt-2">Back to Page 1</a>
+                <?php else: ?>
+                    <p>No posts yet. Be the first to post!</p>
+                <?php endif; ?>
             </div>
             <?php endif; ?>
 

@@ -48,8 +48,25 @@
     </div>
 
     <!-- Company Grid -->
+    <?php
+        $pageParams = [];
+        if (!empty($search)) $pageParams['search'] = $search;
+        if (!empty($industry)) $pageParams['industry'] = $industry;
+        if (!empty($letter)) $pageParams['letter'] = $letter;
+    ?>
     <?php if (empty($companies)): ?>
-    <div class="glass-card"><div class="empty-state"><div class="empty-state-icon"><i class="fas fa-building"></i></div><div class="empty-state-title">No companies found</div></div></div>
+    <div class="glass-card">
+        <div class="empty-state">
+            <div class="empty-state-icon"><i class="fas fa-building"></i></div>
+            <?php if (!empty($totalPages) && (int)($currentPage ?? 1) > (int)$totalPages): ?>
+            <div class="empty-state-title">Page Out of Range</div>
+            <p class="empty-state-text">Page <?= (int)$currentPage ?> exceeds the <?= (int)$totalPages ?> available page(s).</p>
+            <a href="?<?= e(http_build_query(array_merge($pageParams, ['page' => 1]))) ?>" class="btn btn-primary mt-2">Back to Page 1</a>
+            <?php else: ?>
+            <div class="empty-state-title">No companies found</div>
+            <?php endif; ?>
+        </div>
+    </div>
     <?php else: ?>
     <div class="grid grid-3 gap-3 stagger-children">
         <?php foreach ($companies as $company): ?>

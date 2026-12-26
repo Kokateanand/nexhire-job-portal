@@ -181,26 +181,51 @@ class InterviewQuestionService {
      *     company: array<string, mixed>,
      *     questionsCount: int,
      *     grouped: array<string, array<int, array<string, mixed>>>
-     * }
+     * }|null
      */
-    public static function getCompanyQuestions(string $slug): array {
+    public static function getCompanyQuestions(string $slug): ?array {
         $db = getDB();
-        $stmt = $db->prepare('SELECT * FROM companies WHERE slug = :slug LIMIT 1');
-        $stmt->execute(['slug' => $slug]);
+        $cleanSlug = strtolower(trim($slug));
+        if ($cleanSlug === '') {
+            return null;
+        }
+
+        $stmt = $db->prepare("SELECT * FROM companies WHERE slug = :slug AND is_active = 1 AND status = 'active' AND deleted_at IS NULL LIMIT 1");
+        $stmt->execute(['slug' => $cleanSlug]);
         $company = $stmt->fetch(PDO::FETCH_ASSOC);
 
+        $curatedCompanies = [
+            'tcs'       => 'TCS',
+            'infosys'   => 'Infosys',
+            'wipro'     => 'Wipro',
+            'capgemini' => 'Capgemini',
+            'google'    => 'Google',
+            'microsoft' => 'Microsoft',
+            'amazon'    => 'Amazon',
+            'mckinsey'  => 'McKinsey',
+            'pwc'       => 'PwC',
+            'paytm'     => 'Paytm',
+            'phonepe'   => 'PhonePe',
+        ];
+
         if (!$company) {
-            $cName = ucfirst($slug);
-            if ($slug === 'tcs') {
-                $cName = 'TCS';
-            } elseif ($slug === 'pwc') {
-                $cName = 'PwC';
+            $cName = $curatedCompanies[$cleanSlug] ?? null;
+
+            if ($cName === null) {
+                $guessName = str_replace('-', ' ', $cleanSlug);
+                $chkStmt = $db->prepare("SELECT company_name_text FROM interview_questions WHERE status = 'approved' AND LOWER(company_name_text) = LOWER(:cname) LIMIT 1");
+                $chkStmt->execute(['cname' => $guessName]);
+                $matchedName = $chkStmt->fetchColumn();
+                if (!is_string($matchedName) || trim($matchedName) === '') {
+                    return null;
+                }
+                $cName = trim($matchedName);
             }
 
             $company = [
                 'id'             => null,
                 'name'           => $cName,
-                'slug'           => $slug,
+                'slug'           => $cleanSlug,
                 'industry'       => 'Technology / Consulting',
                 'description'    => "Detailed interview preparation guide for {$cName}.",
                 'employee_count' => '100,000+',
@@ -214,11 +239,12 @@ class InterviewQuestionService {
             SELECT iq.*, u.full_name as submitter_name 
             FROM interview_questions iq
             LEFT JOIN users u ON iq.submitted_by = u.id
-            WHERE (iq.company_id = :cid OR iq.company_name_text = :cname) AND iq.status = 'approved'
+            WHERE ((:cid IS NOT NULL AND iq.company_id = :cid2) OR LOWER(iq.company_name_text) = LOWER(:cname)) AND iq.status = 'approved'
             ORDER BY iq.upvotes DESC, iq.created_at DESC
         ");
         $qStmt->execute([
             'cid'   => $company['id'],
+            'cid2'  => $company['id'],
             'cname' => $company['name'],
         ]);
         $questions = $qStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];

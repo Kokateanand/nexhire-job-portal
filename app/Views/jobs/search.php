@@ -285,9 +285,15 @@
                 <div class="glass-card">
                     <div class="empty-state">
                         <div class="empty-state-icon"><i class="fas fa-search"></i></div>
+                        <?php if (!empty($jobs['total_pages']) && (int)$jobs['current_page'] > (int)$jobs['total_pages']): ?>
+                        <h2 class="empty-state-title jobs-empty-title">Page Out of Range</h2>
+                        <p class="empty-state-text">Page <?= (int)$jobs['current_page'] ?> exceeds the available <?= (int)$jobs['total_pages'] ?> page(s) of results.</p>
+                        <a href="?<?= e(http_build_query(array_merge($filters, ['page' => 1]))) ?>" class="btn btn-primary mt-2">Back to Page 1</a>
+                        <?php else: ?>
                         <h2 class="empty-state-title jobs-empty-title">No Jobs Found</h2>
                         <p class="empty-state-text">Try adjusting your filters or search terms.</p>
                         <a href="<?= url('/jobs') ?>" class="btn btn-primary mt-2">Clear Search Filters</a>
+                        <?php endif; ?>
                     </div>
                 </div>
                 <?php else: ?>

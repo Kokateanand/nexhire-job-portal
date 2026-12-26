@@ -132,7 +132,7 @@
                                 <?php endif; ?>
                             <?php endif; ?>
                         <?php elseif (!Session::isLoggedIn()): ?>
-                            <a href="<?= url('/login') ?>" class="btn btn-primary job-action-pill">
+                            <a href="<?= e(url('/login?intended=' . urlencode('/jobs/' . (!empty($job['slug']) ? $job['slug'] : $job['id'])))) ?>" class="btn btn-primary job-action-pill">
                                 <i class="fas fa-sign-in-alt"></i> Login to Apply
                             </a>
                         <?php endif; ?>

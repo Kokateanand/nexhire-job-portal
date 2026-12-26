@@ -14,7 +14,7 @@
                 <button type="button" class="apply-pill-btn" data-csp-click="openOneClickApplyModal">Apply</button>
             <?php endif; ?>
         <?php elseif (!Session::isLoggedIn()): ?>
-            <a href="<?= url('/login') ?>" class="apply-pill-btn">Sign in to Apply</a>
+            <a href="<?= e(url('/login?intended=' . urlencode('/jobs/' . (!empty($job['slug']) ? $job['slug'] : $job['id'])))) ?>" class="apply-pill-btn">Sign in to Apply</a>
         <?php else: ?>
             <button type="button" class="apply-pill-btn apply-pill-btn--muted" disabled>Apply (Job Seeker Only)</button>
         <?php endif; ?>

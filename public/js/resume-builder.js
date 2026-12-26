@@ -705,6 +705,7 @@ function fetchResumesList() {
         .then(res => {
             if (res.success) {
                 const selector = document.getElementById('resumeSelector');
+                const prevVal = selector ? selector.value : 'profile';
                 // Keep the first two default options
                 selector.innerHTML = `
                     <option value="profile">Default Profile (Old Resume)</option>
@@ -714,9 +715,11 @@ function fetchResumesList() {
                     selector.innerHTML += `<option value="${r.id}">${r.title}</option>`;
                 });
                 
-                // Select active one if it was just saved
+                // Select active one if it was just saved, or preserve user's 'new' choice
                 if (resumeState.id > 0) {
                     selector.value = resumeState.id;
+                } else if (prevVal === 'new') {
+                    selector.value = 'new';
                 }
             }
         });

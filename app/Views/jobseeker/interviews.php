@@ -166,6 +166,9 @@
                                     <i class="fas fa-calendar-plus"></i> .ics Invite
                                 </a>
                             <?php endif; ?>
+                            <button type="button" class="btn btn-outline nh-p-10-14 nh-fs-13 nh-br-10" data-csp-click="openCandidateFeedbackModal" data-csp-arg0-type="this" data-iv-id="<?= (int)$iv['id'] ?>" data-iv-title="<?= e($iv['job_title']) ?>" data-iv-company="<?= e($iv['company_name'] ?? '') ?>">
+                                <i class="fas fa-comment-dots"></i> Interview Feedback
+                            </button>
                         </div>
                     </div>
 
@@ -203,10 +206,15 @@
                                 <?= e($piv['company_name']) ?> &bull; <?= e(formatDateTime((string)($piv['interview_date'] . ' ' . $piv['interview_time']))) ?>
                             </div>
                         </div>
-                        <div>
+                        <div class="nh-d-flex nh-ai-center nh-gap-8 nh-flex-wrap">
                             <span class="badge <?= match($piv['status']) { 'completed' => 'success', 'cancelled' => 'danger', default => 'secondary' } ?> nh-tt-upper nh-fs-11 nh-p-4-10">
                                 <?= e($piv['status']) ?>
                             </span>
+                            <?php if (($piv['status'] ?? '') !== 'cancelled'): ?>
+                                <button type="button" class="btn btn-outline btn-sm nh-fs-12" data-csp-click="openCandidateFeedbackModal" data-csp-arg0-type="this" data-iv-id="<?= (int)$piv['id'] ?>" data-iv-title="<?= e($piv['job_title']) ?>" data-iv-company="<?= e($piv['company_name'] ?? '') ?>">
+                                    <i class="fas fa-comment-dots"></i> Interview Feedback
+                                </button>
+                            <?php endif; ?>
                         </div>
                     </div>
                 </div>
@@ -278,3 +286,4 @@ if (window.NexHireActions) {
     window.NexHireActions.register({ switchInterviewTab: switchInterviewTab });
 }
 </script>
+<?php require APP_PATH . '/Views/interview/partials/candidate_feedback_modal.php'; ?>

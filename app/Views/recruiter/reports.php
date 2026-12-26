@@ -26,7 +26,7 @@ $queryString = http_build_query($queryArray);
     'actions'     => [
         ['label' => 'Create Job Listing', 'url' => url('/recruiter/jobs/create'), 'icon' => 'fas fa-plus-circle', 'class' => 'btn btn-primary btn-sm'],
         ['label' => 'Manage Jobs', 'url' => url('/recruiter/jobs'), 'icon' => 'fas fa-briefcase', 'class' => 'btn btn-outline btn-sm'],
-        ['label' => 'Candidates', 'url' => url('/recruiter/applicants/1'), 'icon' => 'fas fa-users', 'class' => 'btn btn-outline btn-sm']
+        ['label' => 'Candidates', 'url' => url('/recruiter/applicants'), 'icon' => 'fas fa-users', 'class' => 'btn btn-outline btn-sm']
     ]
 ]) ?>
 

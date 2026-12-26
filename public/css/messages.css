@@ -295,6 +295,14 @@
     align-self: flex-start;
 }
 
+/* Prevent floating chatbot/scroll-top FABs from overlapping the chat composer */
+body:has(.messages-page-wrapper) #chatbotToggle,
+body:has(.messages-page-wrapper) .chatbot-fab,
+body:has(.messages-page-wrapper) #backToTopBtn,
+body:has(.messages-page-wrapper) .back-to-top {
+    display: none !important;
+}
+
 /* Chat Input typing area */
 .chat-input-bar {
     padding: 15px 20px;

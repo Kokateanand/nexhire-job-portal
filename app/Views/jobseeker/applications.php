@@ -58,7 +58,7 @@
                                         <p style="margin:2px 0; color:var(--text-primary)">📅 <?= e(formatDate((string)$app['interview_date'])) ?></p>
                                         <p style="margin:2px 0; color:var(--text-primary)">⏰ <?= e(formatTime((string)$app['interview_time'])) ?></p>
                                         <p style="margin:2px 0; color:var(--text-muted)">🏷️ Mode: <strong style="text-transform:capitalize; color:var(--text-primary)"><?= e(str_replace('_', ' ', $app['interview_type'])) ?></strong></p>
-                                        <?php if ($app['interview_type'] === 'in_app' && $app['interview_status'] === 'scheduled'): ?>
+                                        <?php if ($app['interview_type'] === 'in_app' && in_array($app['interview_status'], ['scheduled', 'rescheduled'], true)): ?>
                                             <a href="<?= e($app['interview_link']) ?>" class="btn btn-primary btn-sm nh-d-iblock nh-mt-8 nh-p-4-8 nh-fs-11 nh-w-100 nh-ta-center">
                                                 <i class="fas fa-video"></i> Join <?= e(function_exists('siteBrandName') ? siteBrandName() : 'Video') ?> Call
                                             </a>
@@ -97,11 +97,22 @@
                                 </span>
                             </td>
                             <td class="nh-p-16 nh-ta-right" data-label="Actions">
-                                <div class="nh-d-iflex nh-gap-8">
+                                <div class="nh-d-iflex nh-gap-8 nh-flex-wrap nh-jc-end">
                                     <?php if (!empty($app['resume_path'])): ?>
                                         <a href="<?= e(url('/resume/download/' . basename($app['resume_path']))) ?>" target="_blank" class="btn btn-ghost nh-p-6-12 nh-fs-13" title="View Submitted Resume" aria-label="View Submitted Resume">
                                             <i class="far fa-file-pdf"></i> Resume
                                         </a>
+                                    <?php endif; ?>
+                                    <?php $existingProof = !empty($app['submission_screenshot_path']) ? url('secure-document/screenshots/' . basename((string)$app['submission_screenshot_path'])) : ''; ?>
+                                    <?php if ($existingProof !== ''): ?>
+                                        <a href="<?= e($existingProof) ?>" target="_blank" class="btn btn-ghost nh-p-6-12 nh-fs-13 nh-c-accent" title="View Submission Screenshot">
+                                            <i class="fas fa-image"></i> View Proof
+                                        </a>
+                                    <?php endif; ?>
+                                    <?php if ($app['status'] !== 'withdrawn'): ?>
+                                        <button type="button" data-csp-click="openScreenshotModal" data-csp-arg0="<?= (int)$app['id'] ?>" data-csp-arg0-type="number" data-csp-arg1="<?= e($app['job_title']) ?>" class="btn btn-ghost nh-p-6-12 nh-fs-13" title="<?= $existingProof !== '' ? 'Update Submission Proof Screenshot' : 'Upload Submission Proof Screenshot' ?>">
+                                            <i class="fas fa-camera"></i> <?= $existingProof !== '' ? 'Update Proof' : 'Proof' ?>
+                                        </button>
                                     <?php endif; ?>
                                     <button type="button" data-csp-click="viewNotes" data-csp-arg0="<?= e(json_encode($app['recruiter_notes'] ?? '')) ?>" data-csp-arg1="<?= e($app['job_title']) ?>" class="btn btn-ghost nh-p-6-12 nh-fs-13" title="View Application Details/Notes" aria-label="View Application Details">
                                         <i class="far fa-comment-dots"></i> Details
@@ -224,6 +235,29 @@
     </div>
 </div>
 
+<!-- Modal: Upload Submission Screenshot Proof -->
+<div id="screenshotModal" role="dialog" aria-modal="true" aria-label="Upload Application Proof Screenshot" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.65); backdrop-filter:blur(6px); z-index:99999; align-items:center; justify-content:center" data-backdrop-hide="screenshotModal">
+    <div class="nh-modal-panel nh-mw-480" style="background:var(--bg-card, #ffffff); border:1px solid var(--border-color); border-radius:20px; padding:28px; box-shadow:0 25px 60px rgba(0,0,0,0.25); position:relative">
+        <button type="button" data-csp-click="closeScreenshotModal" style="position:absolute; top:20px; right:20px; background:none; border:none; color:var(--text-muted); font-size:22px; cursor:pointer; line-height:1" aria-label="Close">&times;</button>
+        <h3 class="nh-m-0 nh-fs-18 nh-ff-heading nh-c-text nh-fw-800"><i class="fas fa-camera nh-c-primary nh-mr-6"></i> Application Submission Proof</h3>
+        <p id="screenshotModalJob" class="nh-fs-13 nh-c-muted nh-mt-4 nh-mb-16"></p>
+        <div id="screenshotFeedback" class="nh-mb-14" style="display:none"></div>
+        <form id="screenshotUploadForm" enctype="multipart/form-data" data-csp-submit="submitScreenshotUpload" data-csp-arg0-type="event" data-csp-prevent="1">
+            <?= csrf_field() ?>
+            <input type="hidden" name="application_id" id="screenshotAppId" value="">
+            <div class="form-group nh-mb-18">
+                <label for="screenshotFileInput" class="nh-fw-700 nh-fs-13 nh-c-text nh-mb-8 nh-d-block">Upload Screenshot (JPG, PNG, WEBP) <span class="nh-c-danger">*</span></label>
+                <input type="file" id="screenshotFileInput" name="screenshot" accept="image/jpeg,image/png,image/webp" class="form-control" required>
+                <small class="nh-fs-115 nh-c-muted nh-mt-6 nh-d-block">Attach confirmation proof (e.g. external portal submission confirmation).</small>
+            </div>
+            <div class="nh-d-flex nh-jc-end nh-gap-10">
+                <button type="button" data-csp-click="closeScreenshotModal" class="btn btn-outline btn-sm">Cancel</button>
+                <button type="submit" id="btnSubmitScreenshot" class="btn btn-primary btn-sm"><i class="fas fa-upload"></i> Upload Proof</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <script nonce="<?= cspNonce() ?>">
 function viewNotes(notes, jobTitle) {
     const cleanNotes = JSON.parse(notes);
@@ -233,6 +267,62 @@ function viewNotes(notes, jobTitle) {
 }
 function closeModal() {
     document.getElementById('notesModal').style.display = 'none';
+}
+
+function openScreenshotModal(appId, jobTitle) {
+    document.getElementById('screenshotAppId').value = String(appId);
+    document.getElementById('screenshotModalJob').textContent = 'Role: ' + (jobTitle || '');
+    const fb = document.getElementById('screenshotFeedback');
+    if (fb) { fb.style.display = 'none'; fb.className = 'nh-mb-14'; fb.textContent = ''; }
+    const fInput = document.getElementById('screenshotFileInput');
+    if (fInput) fInput.value = '';
+    document.getElementById('screenshotModal').style.display = 'flex';
+}
+function closeScreenshotModal() {
+    document.getElementById('screenshotModal').style.display = 'none';
+}
+async function submitScreenshotUpload(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    const form = document.getElementById('screenshotUploadForm');
+    const btn = document.getElementById('btnSubmitScreenshot');
+    const fb = document.getElementById('screenshotFeedback');
+    if (!form || !btn) return;
+    btn.disabled = true;
+    const orig = btn.innerHTML;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Uploading...';
+    if (fb) fb.style.display = 'none';
+    try {
+        const res = await fetch('<?= url('/seeker/applications/screenshot') ?>', {
+            method: 'POST',
+            body: new FormData(form),
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.success) {
+            if (fb) {
+                fb.className = 'alert alert-success nh-mb-14';
+                fb.textContent = data.message || 'Screenshot uploaded successfully!';
+                fb.style.display = 'block';
+            }
+            setTimeout(() => window.location.reload(), 900);
+        } else {
+            if (fb) {
+                fb.className = 'alert alert-error nh-mb-14';
+                fb.textContent = data.error || data.message || 'Upload failed.';
+                fb.style.display = 'block';
+            }
+            btn.disabled = false;
+            btn.innerHTML = orig;
+        }
+    } catch (err) {
+        if (fb) {
+            fb.className = 'alert alert-error nh-mb-14';
+            fb.textContent = 'Network error while uploading proof.';
+            fb.style.display = 'block';
+        }
+        btn.disabled = false;
+        btn.innerHTML = orig;
+    }
 }
 
 function openWithdrawModal(appId, jobTitle, companyName) {
@@ -257,6 +347,9 @@ if (window.NexHireActions) {
     window.NexHireActions.register({
         viewNotes: viewNotes,
         closeModal: closeModal,
+        openScreenshotModal: openScreenshotModal,
+        closeScreenshotModal: closeScreenshotModal,
+        submitScreenshotUpload: submitScreenshotUpload,
         openWithdrawModal: openWithdrawModal,
         closeWithdrawModal: closeWithdrawModal
     });

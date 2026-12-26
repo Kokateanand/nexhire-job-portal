@@ -210,6 +210,18 @@ class Mailer {
         return self::queue($toEmail, $toName, $subject, $body, $priority, $templateKey);
     }
 
+    private static function isPlaceholderValue(string $val): bool {
+        $lower = strtolower(trim($val));
+        if ($lower === '') {
+            return true;
+        }
+        return str_starts_with($lower, 'your_')
+            || str_starts_with($lower, 'change_this')
+            || str_contains($lower, '_placeholder')
+            || $lower === 'noreply@yourdomain.com'
+            || str_ends_with($lower, '@yourdomain.com');
+    }
+
     /**
      * Resolve effective SMTP configuration (explicit DB settings take priority over .env defaults).
      */
@@ -233,13 +245,36 @@ class Mailer {
             $port = 587;
         }
         $encryption = strtolower(trim((string)(getSetting('smtp_encryption', '') ?: getSetting('mail_encryption', '') ?: (function_exists('env') ? env('MAIL_ENCRYPTION', 'tls') : 'tls'))));
+        if ($port === 465 && ($encryption === '' || $encryption === 'tls')) {
+            $encryption = 'ssl';
+        } elseif ($port === 587 && ($encryption === '' || $encryption === 'ssl')) {
+            $encryption = 'tls';
+        }
+
         $username = trim((string)(getSetting('smtp_username', '') ?: getSetting('mail_username', '') ?: (function_exists('env') ? env('MAIL_USERNAME', '') : '')));
+        if (self::isPlaceholderValue($username)) {
+            $username = '';
+        }
         $rawPassword = (string)(getSetting('smtp_password', '') ?: getSetting('mail_password', '') ?: (function_exists('env') ? env('MAIL_PASSWORD', '') : ''));
         $password = self::decryptSmtpPassword($rawPassword);
+        if (self::isPlaceholderValue($password)) {
+            $password = '';
+        }
+        if ($password !== '' && (str_contains(strtolower($host), 'gmail.com') || str_contains(strtolower($host), 'googlemail.com'))) {
+            // Google displays 16-character App Passwords grouped with spaces ("xxxx xxxx xxxx xxxx")
+            $password = preg_replace('/\s+/', '', $password) ?? $password;
+        }
 
         $siteNameFallback = function_exists('siteBrandName') ? siteBrandName() : (defined('APP_NAME') ? APP_NAME : 'Portal');
         $siteDomainSlug = preg_replace('/[^a-z0-9]+/i', '', strtolower((string)$siteNameFallback)) ?: 'portal';
-        $fromEmailRaw = getSetting('from_email', '') ?: getSetting('mail_from_address', '') ?: (function_exists('env') ? (env('MAIL_FROM_ADDRESS') ?: env('MAIL_FROM_EMAIL') ?: '') : '');
+        $dbFromRaw = trim((string)(getSetting('from_email', '') ?: getSetting('mail_from_address', '')));
+        $envFromRaw = trim((string)(function_exists('env') ? (env('MAIL_FROM_ADDRESS') ?: env('MAIL_FROM_EMAIL') ?: '') : ''));
+        $fromEmailRaw = $dbFromRaw !== '' ? $dbFromRaw : (!self::isPlaceholderValue($envFromRaw) ? $envFromRaw : '');
+        if (($fromEmailRaw === '' || str_contains(strtolower($host), 'gmail.com')) && filter_var($username, FILTER_VALIDATE_EMAIL)) {
+            if ($fromEmailRaw === '' || self::isPlaceholderValue($fromEmailRaw) || str_contains(strtolower($host), 'gmail.com')) {
+                $fromEmailRaw = $username;
+            }
+        }
         $fromEmail = str_replace(["\r", "\n"], '', trim((string)$fromEmailRaw) ?: ('noreply@' . $siteDomainSlug . '.com'));
         $fromNameRaw = getSetting('from_name', '') ?: (function_exists('env') ? (env('MAIL_FROM_NAME') ?: '') : '');
         $fromName = str_replace(["\r", "\n"], '', trim((string)$fromNameRaw) ?: $siteNameFallback);
@@ -407,6 +442,21 @@ class Mailer {
      */
     public static function sendImmediateDirect(string $to, ?string $toName, string $subject, string $body): bool {
         return self::sendImmediateWithLog($to, $toName, $subject, $body, 'direct_test', 1);
+    }
+
+    /**
+     * Send test email using an explicit SMTP configuration array (without mutating global settings).
+     */
+    public static function sendWithCustomConfig(array $cfg, string $to, ?string $toName, string $subject, string $body): bool {
+        self::$lastError = '';
+        $to = str_replace(["\r", "\n"], '', trim($to));
+        $toName = $toName ? str_replace(["\r", "\n"], '', $toName) : null;
+        $subject = str_replace(["\r", "\n"], '', $subject);
+        $fromEmail = str_replace(["\r", "\n"], '', trim((string)($cfg['from_email'] ?? $cfg['username'] ?? '')));
+        $fromName = str_replace(["\r", "\n"], '', trim((string)($cfg['from_name'] ?? 'Portal Support')));
+        $branded = self::wrapBrandedHtml($body, $subject);
+        $fullHtml = '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;padding:0;background:#f0f2f5">' . $branded . '</body></html>';
+        return self::sendViaSmtp($to, $toName, $subject, $fullHtml, $fromEmail, $fromName, $cfg);
     }
 
     /**
@@ -704,11 +754,19 @@ class Mailer {
         }
 
         $cfg = $cfg ?? self::getSmtpConfig();
-        $host = $cfg['host'];
-        $port = (int) $cfg['port'];
-        $encryption = $cfg['encryption'];
-        $username = $cfg['username'];
-        $password = $cfg['password'];
+        $host = trim((string)($cfg['host'] ?? ''));
+        $port = (int)($cfg['port'] ?? 587);
+        $encryption = strtolower(trim((string)($cfg['encryption'] ?? 'tls')));
+        if ($port === 465 && ($encryption === '' || $encryption === 'tls')) {
+            $encryption = 'ssl';
+        } elseif ($port === 587 && ($encryption === '' || $encryption === 'ssl')) {
+            $encryption = 'tls';
+        }
+        $username = trim((string)($cfg['username'] ?? ''));
+        $password = (string)($cfg['password'] ?? '');
+        if ($password !== '' && (str_contains(strtolower($host), 'gmail.com') || str_contains(strtolower($host), 'googlemail.com'))) {
+            $password = preg_replace('/\s+/', '', $password) ?? $password;
+        }
 
         if ($host === '' || (!in_array(strtolower($host), ['localhost', '127.0.0.1'], true) && ($username === '' || $password === ''))) {
             self::$lastError = 'SMTP host, username, and password are required before sending.';
@@ -722,7 +780,7 @@ class Mailer {
                 $mail->isSMTP();
                 $mail->Host = $host;
                 $mail->Port = $port;
-                $mail->Timeout = 5;
+                $mail->Timeout = 8;
                 $mail->SMTPAuth = !empty($username);
                 if (!empty($username)) {
                     $mail->Username = $username;
@@ -737,11 +795,13 @@ class Mailer {
                     $mail->SMTPAutoTLS = false;
                 }
                 $mail->setFrom($fromEmail, $fromName);
+                $mail->addReplyTo($fromEmail, $fromName);
                 $mail->addAddress($to, $toName ?: '');
                 $mail->isHTML(true);
                 $mail->CharSet = 'UTF-8';
                 $mail->Subject = $subject;
                 $mail->Body = $body;
+                $mail->AltBody = trim(html_entity_decode(strip_tags((string)preg_replace('/<(br|p|div|li|tr|h[1-6])[^>]*>/i', "\n", $body)), ENT_QUOTES, 'UTF-8'));
                 foreach ($attachments as $att) {
                     if (!empty($att['filename']) && isset($att['content'])) {
                         $mime = (string)($att['mime'] ?? 'application/octet-stream');
@@ -758,7 +818,11 @@ class Mailer {
                 self::$lastError = $mail->ErrorInfo ?: 'PHPMailer failed to deliver email.';
                 return false;
             } catch (\Throwable $e) {
-                self::$lastError = trim($e->getMessage());
+                $err = trim($e->getMessage());
+                if ((str_contains(strtolower($host), 'gmail.com') || str_contains(strtolower($host), 'googlemail.com')) && preg_match('/authenticate|535|5\.7\.8|password/i', $err)) {
+                    $err .= ' (Gmail requires 2-Step Verification enabled and a 16-character Google App Password — regular Gmail passwords are rejected by Google SMTP.)';
+                }
+                self::$lastError = $err;
                 error_log("PHPMailer dispatch failed: " . self::$lastError);
                 return false;
             }

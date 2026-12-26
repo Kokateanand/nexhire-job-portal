@@ -20,9 +20,17 @@ class CmsPublicService {
         $whereClause = "WHERE b.status = 'published'";
         $params = [];
 
-        if ($category !== 'all') {
-            $whereClause .= ' AND b.category_id = :category_id';
-            $params['category_id'] = (int)$category;
+        if ($category !== 'all' && $category !== '') {
+            if (ctype_digit($category)) {
+                $whereClause .= ' AND b.category_id = :category_id';
+                $params['category_id'] = (int)$category;
+            } else {
+                $catStmt = $db->prepare('SELECT id FROM blog_categories WHERE slug = :slug OR LOWER(name) = LOWER(:name) LIMIT 1');
+                $catStmt->execute(['slug' => $category, 'name' => $category]);
+                $resolvedCatId = $catStmt->fetchColumn();
+                $whereClause .= ' AND b.category_id = :category_id';
+                $params['category_id'] = $resolvedCatId !== false ? (int)$resolvedCatId : -1;
+            }
         }
 
         $countStmt = $db->prepare("SELECT COUNT(*) as total FROM blogs b $whereClause");
@@ -44,8 +52,8 @@ class CmsPublicService {
         ";
 
         $stmt = $db->prepare($blogsQuery);
-        if ($category !== 'all') {
-            $stmt->bindValue(':category_id', (int)$category, PDO::PARAM_INT);
+        if (isset($params['category_id'])) {
+            $stmt->bindValue(':category_id', (int)$params['category_id'], PDO::PARAM_INT);
         }
         $stmt->bindValue(':limit', $perPage, PDO::PARAM_INT);
         $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
@@ -85,14 +93,15 @@ class CmsPublicService {
     }
 
     /**
-     * Fetch recent published posts and approved comments for a blog post.
+     * Fetch recent articles, smart related articles, categories, and approved comments for a blog post.
      *
-     * @return array{recent: array<int, array<string, mixed>>, comments: array<int, array<string, mixed>>}
+     * @return array{recent: array<int, array<string, mixed>>, related: array<int, array<string, mixed>>, categories: array<int, array<string, mixed>>, comments: array<int, array<string, mixed>>}
      */
-    public static function getBlogContext(int $blogId): array {
+    public static function getBlogContext(int $blogId, ?int $categoryId = null, string $tags = ''): array {
         $db = getDB();
         $recentStmt = $db->prepare("
-            SELECT b.id, b.title, b.slug, b.image_path, b.excerpt, b.category_id, b.created_at,
+            SELECT b.id, b.title, b.slug, b.image_path, b.excerpt,
+                   LEFT(b.content, 600) AS content, b.category_id, b.created_at,
                    u.full_name as author_name, bc.name as category_name 
             FROM blogs b 
             JOIN users u ON b.author_id = u.id 
@@ -102,7 +111,90 @@ class CmsPublicService {
             LIMIT 5
         ");
         $recentStmt->execute(['id' => $blogId]);
-        $recent = $recentStmt->fetchAll(PDO::FETCH_ASSOC);
+        $recent = $recentStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
+        // Build related posts: prioritize matching category, then matching tags, then newest fallback (max 3)
+        $related = [];
+        $seenIds = [$blogId => true];
+        $tagList = array_values(array_filter(array_map('trim', explode(',', $tags)), static fn(string $t): bool => mb_strlen($t) >= 2));
+
+        if ($categoryId !== null && $categoryId > 0) {
+            $catRelStmt = $db->prepare("
+                SELECT b.id, b.title, b.slug, b.image_path, b.excerpt,
+                       IF(NULLIF(b.excerpt, '') IS NOT NULL, b.excerpt, LEFT(b.content, 400)) AS content,
+                       b.category_id, b.created_at,
+                       u.full_name as author_name, bc.name as category_name 
+                FROM blogs b 
+                JOIN users u ON b.author_id = u.id 
+                LEFT JOIN blog_categories bc ON b.category_id = bc.id 
+                WHERE b.status = 'published' AND b.id != :id AND b.category_id = :cat_id 
+                ORDER BY b.created_at DESC 
+                LIMIT 3
+            ");
+            $catRelStmt->execute(['id' => $blogId, 'cat_id' => $categoryId]);
+            foreach ($catRelStmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
+                $rid = (int)$row['id'];
+                if (!isset($seenIds[$rid])) {
+                    $seenIds[$rid] = true;
+                    $related[] = $row;
+                }
+            }
+        }
+
+        if (count($related) < 3 && !empty($tagList)) {
+            $tagConds = [];
+            $tagParams = [$blogId];
+            foreach (array_slice($tagList, 0, 5) as $tg) {
+                $tagConds[] = 'b.tags LIKE ?';
+                $tagParams[] = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $tg) . '%';
+            }
+            $tagSql = "
+                SELECT b.id, b.title, b.slug, b.image_path, b.excerpt,
+                       IF(NULLIF(b.excerpt, '') IS NOT NULL, b.excerpt, LEFT(b.content, 400)) AS content,
+                       b.category_id, b.created_at,
+                       u.full_name as author_name, bc.name as category_name 
+                FROM blogs b 
+                JOIN users u ON b.author_id = u.id 
+                LEFT JOIN blog_categories bc ON b.category_id = bc.id 
+                WHERE b.status = 'published' AND b.id != ? AND (" . implode(' OR ', $tagConds) . ")
+                ORDER BY b.created_at DESC 
+                LIMIT 6
+            ";
+            $tagStmt = $db->prepare($tagSql);
+            $tagStmt->execute($tagParams);
+            foreach ($tagStmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
+                $rid = (int)$row['id'];
+                if (!isset($seenIds[$rid])) {
+                    $seenIds[$rid] = true;
+                    $related[] = $row;
+                    if (count($related) >= 3) {
+                        break;
+                    }
+                }
+            }
+        }
+
+        if (count($related) < 3) {
+            foreach ($recent as $row) {
+                $rid = (int)$row['id'];
+                if (!isset($seenIds[$rid])) {
+                    $seenIds[$rid] = true;
+                    $related[] = $row;
+                    if (count($related) >= 3) {
+                        break;
+                    }
+                }
+            }
+        }
+
+        $categories = $db->query("
+            SELECT bc.id, bc.name, bc.slug, COUNT(b.id) AS post_count
+            FROM blog_categories bc
+            INNER JOIN blogs b ON b.category_id = bc.id AND b.status = 'published'
+            GROUP BY bc.id, bc.name, bc.slug
+            HAVING COUNT(b.id) > 0
+            ORDER BY post_count DESC, bc.name ASC
+        ")->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
         $commentsStmt = $db->prepare("
             SELECT c.id, c.blog_id, c.user_id, c.author_name, c.comment, c.status, c.created_at,
@@ -113,11 +205,13 @@ class CmsPublicService {
             ORDER BY c.created_at ASC
         ");
         $commentsStmt->execute(['bid' => $blogId]);
-        $comments = $commentsStmt->fetchAll(PDO::FETCH_ASSOC);
+        $comments = $commentsStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
         return [
-            'recent'   => $recent ?: [],
-            'comments' => $comments ?: [],
+            'recent'     => $recent,
+            'related'    => $related,
+            'categories' => $categories,
+            'comments'   => $comments,
         ];
     }
 

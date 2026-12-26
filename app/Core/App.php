@@ -25,10 +25,6 @@ class App {
         if (class_exists('UtmTrackingService') && (!empty($_GET) || Session::isActive())) {
             UtmTrackingService::init();
         }
-        // Capture referral code globally (?ref=CODE) regardless of landing route when enabled
-        if (PHP_SAPI !== 'cli' && !empty($_GET['ref']) && class_exists('ReferralService') && ReferralService::isEnabled()) {
-            ReferralService::captureIncomingReferral((string)$_GET['ref']);
-        }
         
         // Auto-authenticate via Remember-Me token ONLY when Remember-Me cookie exists and session isn't already logged in
         if (!empty($_COOKIE['nexhire_remember'])) {

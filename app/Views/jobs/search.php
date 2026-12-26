@@ -168,7 +168,7 @@
                                     <span class="nh-maxw-115 jobs-sort-label" id="jobsSortLabel"><?= e($activeSortLabel) ?></span>
                                     <i class="fas fa-chevron-down dropdown-chevron jobs-sort-chevron"></i>
                                 </button>
-                                <div class="custom-dropdown-menu nh-minw-180 nh-w-100 jobs-sort-menu" id="jobsSortMenu" role="listbox">
+                                <div class="custom-dropdown-menu jobs-sort-menu" id="jobsSortMenu" role="listbox">
                                     <?php foreach ($sortMap as $sKey => $sTitle): 
                                         $isCurActive = ($activeSort === $sKey);
                                     ?>

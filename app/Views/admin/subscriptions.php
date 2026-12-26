@@ -527,6 +527,7 @@
                             </td>
                             <td class="nh-p-14-10 nh-ta-right">
                                 <div class="nh-d-flex nh-jc-end nh-gap-6 nh-ai-center">
+                                    <button type="button" class="btn btn-ghost btn-sm" data-csp-click="openEditCouponModal" data-csp-arg0="<?= e(json_encode($c)) ?>" data-csp-arg0-type="json" title="Edit Coupon" aria-label="Edit Coupon"><i class="fas fa-edit"></i></button>
                                     <form method="POST" action="<?= e(url('/admin/coupons/toggle/' . $c['id'])) ?>" class="nh-m-0 nh-d-inline">
                                         <?= csrf_field() ?>
                                         <button type="submit" class="btn btn-ghost btn-sm" style="color:<?= $c['is_active'] ? '#92400e' : '#047857' ?>" title="<?= $c['is_active'] ? 'Deactivate Coupon' : 'Activate Coupon' ?>" aria-label="Toggle Coupon Status">
@@ -724,6 +725,59 @@
     </div>
 </div>
 
+<!-- EDIT COUPON MODAL -->
+<div id="editCouponModal" class="admin-modal" style="display:none">
+    <div class="admin-modal-overlay" data-csp-click="closeEditCouponModal" aria-hidden="true"></div>
+    <div class="admin-modal-container glass-card nh-maxw-500">
+        <div class="admin-modal-header">
+            <h3><i class="fas fa-ticket-alt nh-c-primary nh-mr-6"></i> Edit Coupon Code</h3>
+            <button type="button" class="admin-modal-close" data-csp-click="closeEditCouponModal" aria-label="Close">&times;</button>
+        </div>
+        <form id="editCouponForm" method="POST" action="">
+            <?= csrf_field() ?>
+            <div class="admin-modal-body">
+                <div class="grid grid-2 gap-2">
+                    <div class="form-group">
+                        <label for="edit-coupon-code" class="form-label nh-fs-12">Coupon Code <span class="nh-c-danger">*</span></label>
+                        <input type="text" name="code" id="edit-coupon-code" class="form-control nh-tt-upper nh-fs-13" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="edit-coupon-discount" class="form-label nh-fs-12">Discount (%) <span class="nh-c-danger">*</span></label>
+                        <input type="number" step="0.01" min="0.01" max="100" name="discount_percent" id="edit-coupon-discount" class="form-control nh-fs-13" required>
+                    </div>
+                </div>
+                <div class="grid grid-2 gap-2 mt-2">
+                    <div class="form-group">
+                        <label for="edit-coupon-max-uses" class="form-label nh-fs-12">Max Total Uses</label>
+                        <input type="number" min="1" name="max_uses" id="edit-coupon-max-uses" class="form-control nh-fs-13" placeholder="Blank = Unlimited">
+                    </div>
+                    <div class="form-group">
+                        <label for="edit-coupon-max-user" class="form-label nh-fs-12">Max Uses Per User</label>
+                        <input type="number" min="1" name="max_uses_per_user" id="edit-coupon-max-user" class="form-control nh-fs-13" value="1">
+                    </div>
+                </div>
+                <div class="grid grid-2 gap-2 mt-2">
+                    <div class="form-group">
+                        <label for="edit-coupon-expires" class="form-label nh-fs-12">Expiration Date</label>
+                        <input type="date" name="expires_at" id="edit-coupon-expires" class="form-control nh-fs-13">
+                    </div>
+                    <div class="form-group">
+                        <label for="edit-coupon-active" class="form-label nh-fs-12">Status</label>
+                        <select name="is_active" id="edit-coupon-active" class="form-control nh-fs-13">
+                            <option value="1">Active</option>
+                            <option value="0">Inactive</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="admin-modal-footer mt-4 nh-d-flex nh-jc-end nh-gap-8 nh-bt-border nh-pt-12">
+                <button type="button" class="btn btn-ghost btn-sm" data-csp-click="closeEditCouponModal">Cancel</button>
+                <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-save"></i> Save Coupon</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <link rel="stylesheet" href="<?= asset('css/admin/subscriptions.css') ?>">
 
 <script nonce="<?= cspNonce() ?>">
@@ -854,12 +908,38 @@ function closePlanModal() {
     setTimeout(() => modal.style.display = 'none', 300);
 }
 
+function openEditCouponModal(coupon) {
+    document.getElementById('editCouponForm').action = '<?= url("/admin/coupons/edit/") ?>' + coupon.id;
+    document.getElementById('edit-coupon-code').value = coupon.code || '';
+    document.getElementById('edit-coupon-discount').value = coupon.discount_percent || '';
+    document.getElementById('edit-coupon-max-uses').value = coupon.max_uses === null ? '' : coupon.max_uses;
+    document.getElementById('edit-coupon-max-user').value = coupon.max_uses_per_user || '1';
+    document.getElementById('edit-coupon-expires').value = coupon.expires_at ? String(coupon.expires_at).slice(0, 10) : '';
+    const activeSel = document.getElementById('edit-coupon-active');
+    if (activeSel) {
+        activeSel.value = Number(coupon.is_active) === 1 ? '1' : '0';
+        activeSel.dispatchEvent(new Event('change'));
+    }
+
+    const modal = document.getElementById('editCouponModal');
+    modal.style.display = 'flex';
+    setTimeout(() => modal.classList.add('show'), 10);
+}
+
+function closeEditCouponModal() {
+    const modal = document.getElementById('editCouponModal');
+    modal.classList.remove('show');
+    setTimeout(() => modal.style.display = 'none', 300);
+}
+
 if (window.NexHireActions && typeof window.NexHireActions.register === 'function') {
     window.NexHireActions.register({
         switchSubTab: switchSubTab,
         openAddPlanModal: openAddPlanModal,
         openEditPlanModal: openEditPlanModal,
-        closePlanModal: closePlanModal
+        closePlanModal: closePlanModal,
+        openEditCouponModal: openEditCouponModal,
+        closeEditCouponModal: closeEditCouponModal
     });
 }
 </script>

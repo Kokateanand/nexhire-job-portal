@@ -17,7 +17,7 @@ class AIController extends Controller {
      * Render unified AI tools workspace page
      */
     public function index(): void {
-        if (!$this->requireModuleEnabled('module_tools_enabled', 'AI Career Tools')) return;
+        if (!$this->requireModuleEnabled('module_ai_enabled', 'AI Career Suite')) return;
         $userId = Session::get('user_id');
         $profileModel = new Profile();
         $profile = $profileModel->getByUserId($userId);
@@ -72,7 +72,7 @@ class AIController extends Controller {
      * Generate Cover Letter (AJAX / POST) — Real AI powered with heuristic fallback
      */
     public function generateCoverLetter(): void {
-        if (!$this->requireModuleEnabled('module_tools_enabled', 'AI Career Tools')) return;
+        if (!$this->requireModuleEnabled('module_ai_enabled', 'AI Career Suite')) return;
         $this->requireAuth();
         if (!$this->validateCsrf()) return;
         $userId = Session::userId() ?: (int)Session::get('user_id');
@@ -120,7 +120,7 @@ class AIController extends Controller {
      * Generate Custom Interview Prep Questions
      */
     public function generateInterviewPrep(): void {
-        if (!$this->requireModuleEnabled('module_tools_enabled', 'AI Career Tools')) return;
+        if (!$this->requireModuleEnabled('module_ai_enabled', 'AI Career Suite')) return;
         $this->requireAuth();
         if (!$this->validateCsrf()) return;
         $userId = Session::userId() ?: (int)Session::get('user_id');

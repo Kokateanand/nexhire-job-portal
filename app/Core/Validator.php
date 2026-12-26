@@ -640,6 +640,14 @@ class Validator {
         }
         return $this;
     }
+
+    /**
+     * Attach a field-level validation error manually (e.g. duplicate email/mobile or policy error)
+     */
+    public function addError(string $field, string $message): self {
+        $this->errors[$field][] = $message;
+        return $this;
+    }
     
     /**
      * Check if validation passed

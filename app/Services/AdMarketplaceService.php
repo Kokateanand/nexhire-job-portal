@@ -864,25 +864,9 @@ class AdMarketplaceService {
             $txId = $paymentData['transaction_id'] ?? ('TXN_AD_' . strtoupper(bin2hex(random_bytes(6))));
             $method = $paymentData['payment_method'] ?? 'online';
             $totalAmount = (float)$booking['total_amount'];
-            $creditsRequested = (float)($paymentData['wallet_credits_used'] ?? 0.0);
+            $creditsRequested = 0.0;
             $actualCreditsUsed = 0.0;
-
-            if ($creditsRequested > 0 && class_exists('ReferralService')) {
-                $txType = ($booking['promoted_type'] === 'candidate_profile') ? 'boost_redemption' : 'ad_redemption';
-                $redeem = ReferralService::redeemForCheckout(
-                    $userId,
-                    $totalAmount,
-                    $txType,
-                    'ad_booking',
-                    $bookingId,
-                    'Wallet credits applied to booking ' . ($booking['booking_reference'] ?? ('#' . $bookingId))
-                );
-                $actualCreditsUsed = (float)($redeem['credits_used'] ?? 0.0);
-                if ($actualCreditsUsed + 0.01 < $creditsRequested) {
-                    throw new Exception('Insufficient wallet credits remaining. Please retry checkout.');
-                }
-            }
-            $netPaid = max(0.0, round($totalAmount - $actualCreditsUsed, 2));
+            $netPaid = round($totalAmount, 2);
 
             $currencyCode = class_exists('PaymentService') ? PaymentService::getConfiguredCurrencyCode() : 'INR';
             $curSym = class_exists('PaymentService') ? PaymentService::getConfiguredCurrencySymbol() : (function_exists('currencySymbol') ? currencySymbol() : '₹');

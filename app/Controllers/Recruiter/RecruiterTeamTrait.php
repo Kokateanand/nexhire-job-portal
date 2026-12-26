@@ -107,21 +107,6 @@ trait RecruiterTeamTrait {
 
     public function referrals(): void {
         $this->requireRole(ROLE_RECRUITER);
-        if (!ReferralService::isEnabled()) {
-            $this->flash('info', 'Referral program is currently paused by administrator.');
-            $this->redirect(url('/recruiter/dashboard'));
-            return;
-        }
-
-        $userId = (int)Session::userId();
-        $summary = ReferralService::getWalletSummary($userId);
-        $this->view('referrals.index', [
-            'pageTitle'      => 'Refer & Earn — Credit Wallet',
-            'summary'        => $summary,
-            'dashboardUrl'   => url('/recruiter/dashboard'),
-            'roleLabel'      => 'Employer / Recruiter',
-            'referrerReward' => ReferralService::getReferrerReward(),
-            'refereeReward'  => ReferralService::getRefereeReward(),
-        ], 'dashboard');
+        $this->render404();
     }
 }

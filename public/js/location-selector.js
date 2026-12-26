@@ -587,6 +587,20 @@
             }
         }
 
+        function forceSelectOtherValue(selectEl) {
+            if (!selectEl) return;
+            // Ensure hidden/switched manual selects submit 'other' rather than being omitted via disabled=""
+            selectEl.disabled = false;
+            if (!Array.from(selectEl.options).some(o => o.value === 'other')) {
+                const otherOpt = document.createElement('option');
+                otherOpt.value = 'other';
+                otherOpt.className = 'loc-opt-other';
+                otherOpt.textContent = '➕ Other (Enter Manually)';
+                selectEl.appendChild(otherOpt);
+            }
+            selectEl.value = 'other';
+        }
+
         // Mode controller functions
         function setVillageMode(isManual, canBack = true) {
             if (!villageGroup) return;
@@ -595,7 +609,7 @@
                 if (villageSelectWrap) villageSelectWrap.style.display = 'none';
                 if (villageManualWrap) villageManualWrap.style.display = 'block';
                 if (villageBackBtn) villageBackBtn.style.display = canBack ? 'inline-flex' : 'none';
-                if (villageEl) villageEl.value = 'other';
+                forceSelectOtherValue(villageEl);
                 if (villageCustomEl) {
                     villageCustomEl.required = true;
                 }
@@ -630,7 +644,7 @@
                 if (talukaSelectWrap) talukaSelectWrap.style.display = 'none';
                 if (talukaManualWrap) talukaManualWrap.style.display = 'block';
                 if (talukaBackBtn) talukaBackBtn.style.display = canBack ? 'inline-flex' : 'none';
-                if (talukaEl) talukaEl.value = 'other';
+                forceSelectOtherValue(talukaEl);
                 if (talukaCustomEl) talukaCustomEl.required = true;
                 // Downstream cascade: Taluka manual implies Village MUST be manual without back button
                 setVillageMode(true, false);
@@ -654,7 +668,7 @@
                 if (districtSelectWrap) districtSelectWrap.style.display = 'none';
                 if (districtManualWrap) districtManualWrap.style.display = 'block';
                 if (districtBackBtn) districtBackBtn.style.display = canBack ? 'inline-flex' : 'none';
-                if (districtEl) districtEl.value = 'other';
+                forceSelectOtherValue(districtEl);
                 if (districtCustomEl) districtCustomEl.required = true;
                 // Downstream cascade: District manual implies Taluka & Village MUST be manual without back buttons
                 setTalukaMode(true, false);
@@ -678,7 +692,7 @@
                 if (stateSelectWrap) stateSelectWrap.style.display = 'none';
                 if (stateManualWrap) stateManualWrap.style.display = 'block';
                 if (stateBackBtn) stateBackBtn.style.display = 'inline-flex';
-                if (stateEl) stateEl.value = 'other';
+                forceSelectOtherValue(stateEl);
                 if (stateCustomEl) stateCustomEl.required = true;
                 setDistrictMode(true, false);
             } else {

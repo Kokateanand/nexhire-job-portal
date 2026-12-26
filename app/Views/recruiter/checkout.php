@@ -40,12 +40,6 @@
                     <span>-<?= e(formatCurrency((float)$discount)) ?></span>
                 </div>
                 <?php endif; ?>
-                <?php if (!empty($walletCreditsApplied) && $walletCreditsApplied > 0): ?>
-                <div class="nh-d-flex nh-jc-between nh-c-green">
-                    <span>Wallet Credits Applied:</span>
-                    <span>-<?= e(formatCurrency((float)$walletCreditsApplied)) ?></span>
-                </div>
-                <?php endif; ?>
                 <hr style="border:none; border-top:1px solid var(--border-color); margin:8px 0">
                 <div class="nh-d-flex nh-jc-between nh-fs-18 nh-fw-800">
                     <span class="nh-c-text">Total Due:</span>
@@ -84,6 +78,14 @@
 
         <div class="nh-mt-24 nh-ta-center nh-fs-12 nh-c-muted">
             <i class="fas fa-lock nh-mr-4"></i> SSL Secure 256-bit encrypted connection.
+        </div>
+        <div class="nh-mt-16 nh-ta-center">
+            <form method="POST" action="<?= url('/recruiter/checkout/cancel') ?>" class="nh-d-inline" data-confirm="Cancel this checkout session and return to pricing plans?" data-confirm-type="warning" data-confirm-title="Cancel Checkout" data-confirm-text="Cancel Checkout">
+                <?= csrf_field() ?>
+                <button type="submit" class="btn btn-ghost btn-sm nh-c-muted">
+                    <i class="fas fa-times"></i> Cancel Checkout &amp; Return to Plans
+                </button>
+            </form>
         </div>
     </div>
 </div>

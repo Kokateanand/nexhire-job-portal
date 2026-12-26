@@ -588,10 +588,7 @@ class AccountSecurityService {
         if (class_exists('UtmTrackingService')) {
             UtmTrackingService::recordConversion('registration', (string)$userId, (int)$userId);
         }
-        if (class_exists('ReferralService')) {
-            ReferralService::ensureUserReferralCode((int)$userId);
-            ReferralService::recordSignupReferral((int)$userId, $referralCode, $clientIp);
-        }
+        // Referral program removed
 
         return [
             'user_id'    => (int)$userId,
@@ -657,7 +654,7 @@ class AccountSecurityService {
             $emailOtp = $otpModel->generateOTP($email, 'registration', $userId);
             $mobileOtp = $otpModel->generateOTP($mobile, 'verify_mobile', $userId);
             $otpMins = function_exists('getOtpExpiryMinutes') ? getOtpExpiryMinutes() : OTP_EXPIRY_MINUTES;
-            Mailer::sendOTP($email, $emailOtp, $fullName, $otpMins);
+            $emailSent = Mailer::sendOTP($email, $emailOtp, $fullName, $otpMins);
 
             $userModel->commit();
         } catch (\Throwable $e) {
@@ -667,16 +664,14 @@ class AccountSecurityService {
             throw $e;
         }
 
-        if (class_exists('ReferralService')) {
-            ReferralService::ensureUserReferralCode((int)$userId);
-            ReferralService::recordSignupReferral((int)$userId, $referralCode, $clientIp);
-        }
+        // Referral program removed
 
         return [
             'user_id'    => (int)$userId,
             'company_id' => (int)$companyId,
             'email_otp'  => $emailOtp,
             'mobile_otp' => $mobileOtp,
+            'email_sent' => $emailSent,
         ];
     }
 }

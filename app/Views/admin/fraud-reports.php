@@ -103,6 +103,13 @@
                         <?php if ($r['reported_job_title']): ?>
                             <br><strong>Related Job:</strong> <?= htmlspecialchars($r['reported_job_title']) ?>
                         <?php endif; ?>
+                        <?php if (!empty($r['action_taken'])): ?>
+                            <br><strong>Enforcement Applied:</strong>
+                            <span class="badge badge-danger"><?= e(ucfirst((string)$r['action_taken'])) ?></span>
+                            <?php if (!empty($r['enforcement_scope'])): ?>
+                                <span class="badge badge-secondary">Scope: <?= e(ucfirst((string)$r['enforcement_scope'])) ?></span>
+                            <?php endif; ?>
+                        <?php endif; ?>
                         <?php if ($r['admin_notes']): ?>
                             <br><strong>Admin Notes:</strong> <?= nl2br(htmlspecialchars($r['admin_notes'])) ?>
                         <?php endif; ?>
@@ -113,16 +120,42 @@
                     </div>
                     
                     <?php if (in_array($r['status'], ['open', 'investigating'])): ?>
-                    <form method="POST" action="<?= e(url('/admin/fraud-reports/status/' . $r['id'])) ?>" class="d-flex gap-2 align-center">
-                        <?= csrf_field() ?>
-                        <select name="status" aria-label="Update fraud report status" class="form-control form-control-sm nh-w-auto">
-                            <option value="investigating" <?= $r['status'] === 'investigating' ? 'selected' : '' ?>>Investigating</option>
-                            <option value="resolved">Resolved</option>
-                            <option value="dismissed">Dismissed</option>
-                        </select>
-                        <input type="text" name="admin_notes" aria-label="Admin notes for report" class="form-control form-control-sm" placeholder="Admin notes..." value="<?= htmlspecialchars($r['admin_notes'] ?? '') ?>">
-                        <button type="submit" class="btn btn-sm btn-primary"><i class="fas fa-save"></i> Update</button>
-                    </form>
+                    <div class="nh-d-flex nh-flex-col nh-gap-10 nh-mt-10">
+                        <form method="POST" action="<?= e(url('/admin/fraud-reports/status/' . $r['id'])) ?>" class="d-flex gap-2 align-center flex-wrap">
+                            <?= csrf_field() ?>
+                            <select name="status" aria-label="Update fraud report status" class="form-control form-control-sm nh-w-auto">
+                                <option value="investigating" <?= $r['status'] === 'investigating' ? 'selected' : '' ?>>Investigating</option>
+                                <option value="resolved">Resolved</option>
+                                <option value="dismissed">Dismissed</option>
+                            </select>
+                            <input type="text" name="admin_notes" aria-label="Admin notes for report" class="form-control form-control-sm" placeholder="Admin notes..." value="<?= htmlspecialchars($r['admin_notes'] ?? '') ?>">
+                            <button type="submit" class="btn btn-sm btn-primary"><i class="fas fa-save"></i> Update Status</button>
+                        </form>
+                        <form method="POST" action="<?= e(url('/admin/fraud-reports/enforce/' . $r['id'])) ?>" class="d-flex gap-2 align-center flex-wrap nh-p-10 nh-br-8 nh-bg-sec nh-b-border" data-confirm="Apply this moderation enforcement action? Sanctions (Suspend/Ban) immediately lock target sessions and remove active listings." data-confirm-type="danger" data-confirm-title="Confirm Enforcement Action" data-confirm-text="Apply Enforcement">
+                            <?= csrf_field() ?>
+                            <span class="nh-fs-12 nh-fw-700 nh-c-danger"><i class="fas fa-gavel"></i> Enforce:</span>
+                            <select name="action" aria-label="Enforcement action" class="form-control form-control-sm nh-w-auto" required>
+                                <option value="warn">Issue Warning</option>
+                                <option value="restrict">Restrict Posting</option>
+                                <option value="suspend">Suspend</option>
+                                <option value="ban">Permanent Ban</option>
+                                <option value="dismiss">Dismiss Report</option>
+                            </select>
+                            <select name="scope" aria-label="Enforcement target scope" class="form-control form-control-sm nh-w-auto">
+                                <?php if (!empty($r['reported_user_id'])): ?>
+                                    <option value="user">Target User</option>
+                                <?php endif; ?>
+                                <?php if (!empty($r['reported_company_id'])): ?>
+                                    <option value="company">Entire Company &amp; Jobs</option>
+                                <?php endif; ?>
+                                <?php if (!empty($r['reported_job_id'])): ?>
+                                    <option value="job">Reported Job Only</option>
+                                <?php endif; ?>
+                            </select>
+                            <input type="text" name="admin_notes" aria-label="Enforcement reason" class="form-control form-control-sm" placeholder="Enforcement reason / audit note..." value="<?= htmlspecialchars($r['admin_notes'] ?? '') ?>">
+                            <button type="submit" class="btn btn-sm btn-danger"><i class="fas fa-shield-alt"></i> Enforce Action</button>
+                        </form>
+                    </div>
                     <?php endif; ?>
                 </div>
             </div>

@@ -496,10 +496,18 @@ class PageController extends Controller {
         $reviewsStmt->execute(['cid' => $company['id']]);
 
         $hasReviewed = false;
+        $isBlocked = false;
         if (Session::isLoggedIn()) {
+            $uid = (int)Session::userId();
             $hr = $db->prepare("SELECT id FROM company_reviews WHERE company_id = :cid AND user_id = :uid LIMIT 1");
-            $hr->execute(['cid' => $company['id'], 'uid' => Session::userId()]);
+            $hr->execute(['cid' => $company['id'], 'uid' => $uid]);
             $hasReviewed = (bool)$hr->fetch();
+
+            if (Session::isRole(ROLE_JOBSEEKER)) {
+                $blk = $db->prepare("SELECT 1 FROM blocked_companies WHERE user_id = :uid AND company_id = :cid LIMIT 1");
+                $blk->execute(['uid' => $uid, 'cid' => $company['id']]);
+                $isBlocked = (bool)$blk->fetchColumn();
+            }
         }
 
         $compLoc = !empty($company['city']) ? ' in ' . $company['city'] : (!empty($company['location']) ? ' in ' . $company['location'] : '');
@@ -514,6 +522,7 @@ class PageController extends Controller {
             'jobs'            => $jobsStmt->fetchAll(),
             'reviews'         => $reviewsStmt->fetchAll(),
             'hasReviewed'     => $hasReviewed,
+            'isBlocked'       => $isBlocked,
         ]);
     }
 

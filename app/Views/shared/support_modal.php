@@ -1,56 +1,64 @@
 <!-- Support & Feedback Modal -->
-<div id="supportCenterModal" role="dialog" aria-modal="true" aria-labelledby="supportModalTitle" aria-describedby="supportModalSubtitle" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); backdrop-filter:blur(5px); z-index:99999; align-items:center; justify-content:center" data-backdrop-hide="supportCenterModal">
-    <div class="nh-modal-panel nh-mw-500" style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:16px; padding:24px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);">
-        <div class="nh-d-flex nh-jc-between nh-ai-center nh-mb-12">
-            <h3 id="supportModalTitle" class="nh-m-0 nh-ff-heading nh-fw-700 nh-c-text">Support Center</h3>
-            <button type="button" data-csp-click="closeSupportModal" class="modal-close-btn" aria-label="Close support modal">&times;</button>
+<div id="supportCenterModal" class="nh-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="supportModalTitle" aria-describedby="supportModalSubtitle" style="display:none;" data-backdrop-hide="supportCenterModal">
+    <div class="nh-modal-panel nh-mw-520 nh-support-modal">
+        <div class="nh-modal-head">
+            <div class="nh-modal-head-info">
+                <div id="supportModalIconWrap" class="nh-modal-icon-badge nh-modal-icon-badge--primary">
+                    <i id="supportModalIcon" class="fas fa-headset" aria-hidden="true"></i>
+                </div>
+                <div class="nh-modal-title-group">
+                    <h3 id="supportModalTitle" class="nh-modal-title">Support Center</h3>
+                    <p id="supportModalSubtitle" class="nh-modal-subtitle"></p>
+                </div>
+            </div>
+            <button type="button" data-csp-click="closeSupportModal" class="modal-close-btn" aria-label="Close support modal" title="Close (Esc)"><i class="fas fa-times" aria-hidden="true"></i></button>
         </div>
-        <p id="supportModalSubtitle" style="font-size:13px; color:var(--text-muted); margin:0 0 16px"></p>
-        <hr style="border:0; border-top:1px solid var(--border-color); margin-bottom:16px">
-        
+
+        <div class="nh-modal-divider"></div>
+
         <form id="supportCenterForm" data-csp-submit="submitSupportCenterForm" data-csp-args='["__EVENT__"]'>
             <input type="hidden" id="supportType" value="ticket">
-            
+
             <?php if (!Session::isLoggedIn()): ?>
             <div class="nh-d-flex nh-flex-wrap nh-gap-12 nh-mb-16">
-                <div class="form-group nh-flex-1">
-                    <label for="supportGuestName" class="nh-fw-600 nh-fs-13 nh-mb-4 nh-d-block">Your Name *</label>
+                <div class="form-group nh-flex-1 nh-mb-0">
+                    <label for="supportGuestName" class="form-label">Your Name <span class="nh-c-danger">*</span></label>
                     <input type="text" id="supportGuestName" class="form-control nh-w-100" placeholder="Enter your full name" required>
                 </div>
-                <div class="form-group nh-flex-1">
-                    <label for="supportGuestEmail" class="nh-fw-600 nh-fs-13 nh-mb-4 nh-d-block">Your Email Address *</label>
+                <div class="form-group nh-flex-1 nh-mb-0">
+                    <label for="supportGuestEmail" class="form-label">Your Email Address <span class="nh-c-danger">*</span></label>
                     <input type="email" id="supportGuestEmail" class="form-control nh-w-100" placeholder="name@example.com" required>
                 </div>
             </div>
             <?php endif; ?>
 
-            <div class="form-group" id="supportCategoryGroup">
-                <label for="supportSubjectSelect" class="nh-fw-600 nh-fs-13 nh-mb-4 nh-d-block">Category / Subject</label>
+            <div class="form-group nh-mb-16" id="supportCategoryGroup">
+                <label for="supportSubjectSelect" class="form-label">Category / Subject</label>
                 <select id="supportSubjectSelect" class="form-control nh-w-100" data-csp-change="handleSupportSubjectChange" data-csp-args='["__THIS__"]'>
                     <!-- Options populated dynamically -->
                 </select>
-                <input type="text" id="supportCustomSubject" class="form-control" placeholder="Describe the issue briefly..." style="margin-top:8px; display:none" required>
+                <input type="text" id="supportCustomSubject" class="form-control nh-mt-8" placeholder="Describe the issue briefly..." style="display:none" required>
             </div>
 
-            <div class="form-group" id="supportPriorityGroup" style="margin-top:16px; display:none">
-                <label for="supportPrioritySelect" class="nh-fw-600 nh-fs-13 nh-mb-4 nh-d-block">Priority Level</label>
+            <div class="form-group nh-mb-16" id="supportPriorityGroup" style="display:none">
+                <label for="supportPrioritySelect" class="form-label">Priority Level</label>
                 <select id="supportPrioritySelect" class="form-control nh-w-100">
                     <option value="low">Low - General query, advice, or feedback</option>
                     <option value="medium" selected>Medium - Normal system issue or error</option>
                     <option value="high">High - Urgent issue blocking critical features</option>
                 </select>
             </div>
-            
-            <div class="form-group nh-mt-16">
-                <label id="supportMessageLabel" for="supportMessage" class="nh-fw-600 nh-fs-13 nh-mb-4 nh-d-block">Details</label>
-                <textarea id="supportMessage" class="form-control" rows="5" placeholder="" style="width:100%; resize:vertical" required></textarea>
+
+            <div class="form-group nh-mb-0">
+                <label id="supportMessageLabel" for="supportMessage" class="form-label">Details</label>
+                <textarea id="supportMessage" class="form-control" rows="4" placeholder="" style="width:100%; resize:vertical; min-height:112px" required></textarea>
             </div>
 
             <div id="supportCaptchaContainer" class="nh-mt-16">
                 <?= CaptchaService::renderWidget('support_modal') ?>
             </div>
-            
-            <div class="nh-d-flex nh-jc-end nh-gap-10 nh-mt-24">
+
+            <div class="nh-modal-footer">
                 <button type="button" data-csp-click="closeSupportModal" class="btn btn-secondary">Cancel</button>
                 <button type="submit" id="supportSubmitBtn" class="btn btn-primary">Submit Request</button>
             </div>
@@ -63,28 +71,36 @@ function openSupportModal(type) {
     const modal = document.getElementById('supportCenterModal');
     const title = document.getElementById('supportModalTitle');
     const subtitle = document.getElementById('supportModalSubtitle');
+    const iconWrap = document.getElementById('supportModalIconWrap');
+    const iconEl = document.getElementById('supportModalIcon');
     const msgLabel = document.getElementById('supportMessageLabel');
     const msgInput = document.getElementById('supportMessage');
     const select = document.getElementById('supportSubjectSelect');
     const customSubject = document.getElementById('supportCustomSubject');
     const submitBtn = document.getElementById('supportSubmitBtn');
-    
+
     document.getElementById('supportType').value = type;
     customSubject.style.display = 'none';
     customSubject.value = '';
-    
+
     // Clear form
     select.innerHTML = '';
     msgInput.value = '';
-    
+
     if (type === 'ticket') {
         document.getElementById('supportPriorityGroup').style.display = 'block';
+        if (iconWrap) {
+            iconWrap.className = 'nh-modal-icon-badge nh-modal-icon-badge--primary';
+        }
+        if (iconEl) {
+            iconEl.className = 'fas fa-headset';
+        }
         title.innerText = 'Raise Support Ticket / Complaint';
         subtitle.innerText = 'Report platform errors, register complaints, or request technical support.';
         msgLabel.innerText = 'Describe your complaint or request';
         msgInput.placeholder = 'Provide details such as steps to reproduce the issue, error codes, or details of your complaint...';
         submitBtn.innerText = 'Submit Support Ticket';
-        
+
         // Add ticket categories
         const categories = [
             { value: 'Technical Issue', text: 'Technical issue with tools (Resume Builder, AI Suite)' },
@@ -102,12 +118,18 @@ function openSupportModal(type) {
         });
     } else {
         document.getElementById('supportPriorityGroup').style.display = 'none';
+        if (iconWrap) {
+            iconWrap.className = 'nh-modal-icon-badge nh-modal-icon-badge--accent';
+        }
+        if (iconEl) {
+            iconEl.className = 'fas fa-comment-dots';
+        }
         title.innerText = 'Share Site Feedback & Suggestions';
         subtitle.innerText = 'Help us improve by sharing performance suggestions, feature requests, or general feedback.';
         msgLabel.innerText = 'Your suggestions / feedback';
         msgInput.placeholder = 'How is the platform performance? Share your suggestions, ideas, or overall feedback...';
         submitBtn.innerText = 'Send Feedback';
-        
+
         // Add feedback categories
         const categories = [
             { value: 'Platform Performance Suggestions', text: 'Site speed and performance suggestions' },
@@ -122,7 +144,7 @@ function openSupportModal(type) {
             select.appendChild(opt);
         });
     }
-    
+
     modal.style.display = 'flex';
 }
 

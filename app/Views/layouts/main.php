@@ -129,8 +129,10 @@
     $themePrimary = getSetting('theme_primary_color', '#6C63FF');
     $themePrimaryDark = getSetting('theme_primary_dark', '#5A52E0');
     $themeAccent = getSetting('theme_accent_color', '#00D2D3');
-    $themeFontFamily = getSetting('font_family', getSetting('theme_font_family', 'Inter, -apple-system, BlinkMacSystemFont, sans-serif'));
-    $themeHeadingFontFamily = getSetting('heading_font_family', getSetting('theme_heading_font_family', 'Outfit, -apple-system, BlinkMacSystemFont, sans-serif'));
+    $rawFontSans = getSetting('font_family', getSetting('theme_font_family', "'Inter', -apple-system, BlinkMacSystemFont, sans-serif"));
+    $rawFontHeading = getSetting('heading_font_family', getSetting('theme_heading_font_family', "'Outfit', 'Inter', sans-serif"));
+    $themeFontFamily = function_exists('sanitizeCssFontStack') ? sanitizeCssFontStack((string)$rawFontSans, "'Inter', sans-serif") : "'Inter', sans-serif";
+    $themeHeadingFontFamily = function_exists('sanitizeCssFontStack') ? sanitizeCssFontStack((string)$rawFontHeading, "'Outfit', 'Inter', sans-serif") : "'Outfit', 'Inter', sans-serif";
     $pwaThemeColor = trim((string)getSetting('pwa_theme_color', '')) ?: $themePrimary;
     ?>
     <meta name="theme-color" content="<?= e($pwaThemeColor) ?>">
@@ -139,8 +141,9 @@
             --primary: <?= e($themePrimary) ?>;
             --primary-hover: <?= e($themePrimaryDark) ?>;
             --accent: <?= e($themeAccent) ?>;
-            --font-sans: <?= e($themeFontFamily) ?>;
-            --font-heading: <?= e($themeHeadingFontFamily) ?>;
+            --font-sans: <?= $themeFontFamily ?>;
+            --font-heading: <?= $themeHeadingFontFamily ?>;
+            --font-heading-theme: <?= $themeHeadingFontFamily ?>;
         }
         .fas,.far,.fab,.fa{display:inline-block;min-width:1em}
     </style>
@@ -491,7 +494,7 @@
     <?php if (!$isAdminVisitor): ?>
     <link rel="dns-prefetch" href="https://www.googletagmanager.com">
     <?php endif; ?>
-    <?= function_exists('renderDynamicGoogleFontsLink') ? renderDynamicGoogleFontsLink(true, 'optional', 'webfont') : '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=optional" media="print" data-async-style="webfont">' ?>
+    <?= function_exists('renderDynamicGoogleFontsLink') ? renderDynamicGoogleFontsLink(true, 'swap', 'webfont') : '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap" media="print" data-async-style="webfont">' ?>
     
     <meta name="base-url" content="<?= BASE_URL ?>">
     <meta name="csrf-token" content="<?= csrf_token() ?>">

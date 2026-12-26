@@ -164,7 +164,7 @@ class JobSeekerController extends Controller {
             $booking,
             'candidate_boost',
             trim((string)$this->input('gateway', '')),
-            ((string)$this->input('apply_wallet', '0')) === '1'
+            false
         );
         if (!empty($prep['expired'])) {
             $this->flash('error', 'Your 15-minute soft hold has expired. Please select your boost dates again.');
@@ -190,7 +190,6 @@ class JobSeekerController extends Controller {
         }
 
         require_once ROOT_PATH . '/app/Services/PaymentService.php';
-        require_once ROOT_PATH . '/app/Services/ReferralService.php';
 
         $bookingId = (int)$this->input('booking_id');
         if ($bookingId <= 0) {
@@ -221,13 +220,8 @@ class JobSeekerController extends Controller {
         }
 
         $totalAmt = (float)$booking['total_amount'];
-        $applyWallet = ((string)$this->input('apply_wallet', '0')) === '1';
         $walletCredits = 0.0;
-        if ($applyWallet && ReferralService::isWalletCheckoutEnabled()) {
-            $wPrev = ReferralService::previewCheckoutRedemption($userId, $totalAmt);
-            $walletCredits = (float)($wPrev['max_usable'] ?? 0.0);
-        }
-        $payableAmount = max(0.0, round($totalAmt - $walletCredits, 2));
+        $payableAmount = round($totalAmt, 2);
 
         $method = strtolower(trim((string)$this->input('payment_method', '')));
         $txId = '';
@@ -296,7 +290,6 @@ class JobSeekerController extends Controller {
         }
 
         require_once ROOT_PATH . '/app/Services/PaymentService.php';
-        require_once ROOT_PATH . '/app/Services/ReferralService.php';
 
         $ctx = PaymentService::getPendingPhonePeContext($txnId);
         $bookingId = (int)(($ctx && (int)($ctx['user_id'] ?? 0) === $userId) ? ($ctx['booking_id'] ?? 0) : Session::get('boost_checkout_booking_id', 0));
@@ -315,8 +308,8 @@ class JobSeekerController extends Controller {
             return;
         }
 
-        $walletCredits = (float)($ctx['wallet_credits'] ?? 0.0);
-        $payableAmount = max(0.0, round((float)$booking['total_amount'] - $walletCredits, 2));
+        $walletCredits = 0.0;
+        $payableAmount = round((float)$booking['total_amount'], 2);
 
         $verifyRes = PaymentService::verifyGatewayCheckoutSubmission(
             'phonepe',
@@ -431,22 +424,7 @@ class JobSeekerController extends Controller {
      */
     public function referrals(): void {
         $this->requireRole(ROLE_JOBSEEKER);
-        if (!ReferralService::isEnabled()) {
-            $this->flash('info', 'Referral program is currently paused by administrator.');
-            $this->redirect(url('/seeker/dashboard'));
-            return;
-        }
-
-        $userId = (int)Session::userId();
-        $summary = ReferralService::getWalletSummary($userId);
-        $this->view('referrals.index', [
-            'pageTitle'      => 'Refer & Earn — Credit Wallet',
-            'summary'        => $summary,
-            'dashboardUrl'   => url('/seeker/dashboard'),
-            'roleLabel'      => 'Candidate',
-            'referrerReward' => ReferralService::getReferrerReward(),
-            'refereeReward'  => ReferralService::getRefereeReward(),
-        ], 'dashboard');
+        $this->render404();
     }
 
     /**

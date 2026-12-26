@@ -45,12 +45,14 @@
                             ?>
                         </div>
                         
-                        <?php if (!function_exists('isModuleEnabled') || (isModuleEnabled('module_ai_enabled') && isModuleEnabled('module_tools_enabled'))): ?>
+                        <?php if (!function_exists('isModuleEnabled') || isModuleEnabled('module_ai_enabled') || isModuleEnabled('module_tools_enabled')): ?>
                         <div class="nh-d-flex nh-gap-10">
-                            <?php if (!function_exists('isModuleEnabled') || isModuleEnabled('module_resume_builder_enabled')): ?>
+                            <?php if (!function_exists('isModuleEnabled') || (isModuleEnabled('module_ai_enabled') && isModuleEnabled('module_resume_builder_enabled'))): ?>
                             <button type="button" class="btn btn-warning btn-xs btn-tailor-warn" data-csp-click="openTailorModal" data-csp-arg0-type="event" data-csp-arg1="<?= (int)$job['id'] ?>" data-csp-arg1-type="number"><i class="fas fa-magic"></i> Tailor Resume</button>
                             <?php endif; ?>
+                            <?php if (!function_exists('isModuleEnabled') || isModuleEnabled('module_tools_enabled')): ?>
                             <a href="<?= url('/tools/resume-checker') ?>" class="btn btn-ghost btn-xs nh-p-6-12 nh-fs-11 nh-br-20"><i class="fas fa-search"></i> Details</a>
+                            <?php endif; ?>
                         </div>
                         <?php endif; ?>
                     </div>

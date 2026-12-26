@@ -100,10 +100,10 @@ $isExploreActive = isActiveGroup($explorePaths);
                     <div class="mobile-drawer-section-title hide-on-desktop nh-mt-10">Explore Opportunities</div>
                     <!-- Explore Dropdown -->
                     <div class="dropdown nh-d-iblock">
-                        <a class="nav-link dropdown-toggle <?= $isExploreActive ? 'active' : '' ?> nh-cur-pointer nh-d-iflex nh-ai-center nh-gap-6" role="button" aria-haspopup="true" aria-expanded="false" data-toggle-dropdown="1">
+                        <a class="nav-link dropdown-toggle <?= $isExploreActive ? 'active' : '' ?> nh-cur-pointer nh-d-iflex nh-ai-center nh-gap-6" role="button" tabindex="0" aria-haspopup="true" aria-expanded="false" data-toggle-dropdown="1">
                             <span><i class="fas fa-compass hide-on-desktop nh-mr-6"></i>Explore</span> <i class="fas fa-chevron-down nh-fs-10"></i>
                         </a>
-                        <div class="dropdown-menu nh-minw-240" style="left:0; right:auto;">
+                        <div class="dropdown-menu">
                             <?php if (isModuleEnabled('module_govt_jobs_enabled') && empty($topHeaderPaths['/govt-jobs'])): ?>
                             <a href="<?= url('/govt-jobs') ?>" class="dropdown-item"><i class="fas fa-landmark nh-c-accent nh-w-18 nh-ta-center"></i> Govt / Sarkari Jobs</a>
                             <?php endif; ?>
@@ -195,7 +195,7 @@ $isExploreActive = isActiveGroup($explorePaths);
                     <?php else: ?>
                         <?php if (!$isOnLoginPage): ?>
                         <a href="<?= url('/login') ?>" class="btn btn-ghost btn-sm mobile-auth-btn" style="border:1px solid var(--border-color);<?= $isOnRegisterPage ? ' width:100%;' : '' ?>">
-                            <i class="fas fa-sign-in-alt"></i> <?= e(getSetting('header_cta_login_text', 'Log In')) ?>
+                            <i class="fas fa-sign-in-alt"></i> <?= e(getSetting('header_cta_login_text', __('common.login'))) ?>
                         </a>
                         <?php endif; ?>
                         <?php if (!$isOnRegisterPage): ?>

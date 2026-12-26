@@ -331,16 +331,17 @@ function triggerTailor() {
         if (res.success) {
             document.getElementById('tailorSummaryResult').value = res.tailored_summary;
             
-            // Render keywords
+            // Render keywords safely
             const kwContainer = document.getElementById('tailorKeywords');
             kwContainer.innerHTML = '';
-            
-            // Loop Action Verbs
-            res.suggestions['Action Verbs to Include'].forEach(verb => {
+            const suggestions = (res.suggestions && typeof res.suggestions === 'object') ? res.suggestions : {};
+            const verbs = Array.isArray(suggestions['Action Verbs to Include']) ? suggestions['Action Verbs to Include'] : [];
+            const techs = Array.isArray(suggestions['Technical Keywords']) ? suggestions['Technical Keywords'] : [];
+
+            verbs.forEach(verb => {
                 kwContainer.innerHTML += `<span class="premium-pill" style="font-size:10px; padding:2px 8px; background:rgba(108, 99, 255, 0.08); border:1px solid rgba(108, 99, 255, 0.2); color:var(--primary)">${escapeHtml(verb)}</span>`;
             });
-            // Loop Tech
-            res.suggestions['Technical Keywords'].forEach(tech => {
+            techs.forEach(tech => {
                 kwContainer.innerHTML += `<span class="premium-pill" style="font-size:10px; padding:2px 8px; background:rgba(0, 217, 165, 0.08); border:1px solid rgba(0, 217, 165, 0.2); color:var(--accent)">${escapeHtml(tech)}</span>`;
             });
             if (typeof window.showToast === 'function') {
@@ -440,7 +441,7 @@ function downloadCoverLetterPDF() {
             
         </head>
         <body>
-            <div class="content">\${escapeHtml(text)}</div>
+            <div class="content">${escapeHtml(text)}</div>
             <script nonce="<?= cspNonce() ?>">
                 window.onload = function() {
                     window.print();

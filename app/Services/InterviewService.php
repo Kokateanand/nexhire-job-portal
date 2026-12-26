@@ -1176,7 +1176,7 @@ class InterviewService {
         $past = [];
         foreach ($allInterviews as $iv) {
             $schedDateTime = $iv['interview_date'] . ' ' . $iv['interview_time'];
-            if ($iv['status'] === 'scheduled' && $schedDateTime >= date('Y-m-d 00:00:00')) {
+            if (in_array($iv['status'], ['scheduled', 'rescheduled'], true) && $schedDateTime >= date('Y-m-d 00:00:00')) {
                 $upcoming[] = $iv;
             } else {
                 $past[] = $iv;

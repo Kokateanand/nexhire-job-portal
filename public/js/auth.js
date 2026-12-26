@@ -142,15 +142,40 @@ function initPasswordStrength() {
  * Real-time Password Match check
  */
 function initPasswordMatch() {
-    const confirmPwd = document.getElementById('confirmPassword');
-    if (!confirmPwd) return;
+    const pwd = document.getElementById('password') || document.getElementById('pwdField');
+    const confirmPwd = document.getElementById('confirmPassword') || document.getElementById('confirm_password');
+    if (!confirmPwd || !pwd) return;
 
-    confirmPwd.addEventListener('input', checkPasswordMatch);
+    const syncEvents = ['input', 'change', 'blur'];
+    syncEvents.forEach(evtName => {
+        pwd.addEventListener(evtName, checkPasswordMatch);
+        confirmPwd.addEventListener(evtName, checkPasswordMatch);
+    });
+
+    if (confirmPwd.value || pwd.value) {
+        checkPasswordMatch();
+    }
+
+    const parentForm = confirmPwd.closest('form');
+    if (parentForm && parentForm.dataset.pwdMatchSubmitBound !== '1') {
+        parentForm.dataset.pwdMatchSubmitBound = '1';
+        parentForm.addEventListener('submit', function(e) {
+            const pVal = pwd.value || '';
+            const cVal = confirmPwd.value || '';
+            if (pVal !== '' && cVal !== '' && pVal !== cVal) {
+                e.preventDefault();
+                checkPasswordMatch();
+                confirmPwd.classList.add('is-invalid');
+                confirmPwd.focus();
+                confirmPwd.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        });
+    }
 }
 
 function checkPasswordMatch() {
     const pwd = document.getElementById('password') || document.getElementById('pwdField');
-    const confirmPwd = document.getElementById('confirmPassword');
+    const confirmPwd = document.getElementById('confirmPassword') || document.getElementById('confirm_password');
     const badge = document.getElementById('passwordMatchBadge');
 
     if (!pwd || !confirmPwd || !badge) return;
@@ -158,12 +183,14 @@ function checkPasswordMatch() {
     if (!confirmPwd.value) {
         badge.className = 'password-match-badge';
         badge.innerHTML = '';
+        confirmPwd.classList.remove('is-invalid');
         return;
     }
 
     if (pwd.value === confirmPwd.value) {
         badge.className = 'password-match-badge matched';
         badge.innerHTML = '<i class="fas fa-check-circle"></i> Passwords match';
+        confirmPwd.classList.remove('is-invalid');
     } else {
         badge.className = 'password-match-badge unmatched';
         badge.innerHTML = '<i class="fas fa-times-circle"></i> Passwords do not match';
@@ -576,8 +603,24 @@ function initCandidateWorkStatusControls() {
         rb.addEventListener('change', syncChoicePills);
     });
 
+    const termsAgreed = document.getElementById('termsAgreed');
+    const termsError = document.getElementById('termsError');
+
+    if (termsAgreed) {
+        termsAgreed.addEventListener('change', () => {
+            if (termsError && termsAgreed.checked) termsError.hidden = true;
+        });
+    }
+
     // Clean inline validation before form submit
     form.addEventListener('submit', (e) => {
+        if (termsAgreed && !termsAgreed.checked) {
+            e.preventDefault();
+            if (termsError) termsError.hidden = false;
+            termsAgreed.focus();
+            termsAgreed.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            return;
+        }
         const status = getSelectedStatus();
         if (!status) {
             e.preventDefault();

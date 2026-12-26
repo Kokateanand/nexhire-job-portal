@@ -169,7 +169,11 @@
                                 <i class="fas fa-user-circle"></i> Application
                             </a>
 
-                            <button type="button" class="btn btn-secondary btn-sm" data-csp-click="openFeedbackModal" data-csp-arg0="<?= (int)$iv['id'] ?>" data-csp-arg0-type="number" data-csp-arg1="<?= e($iv['candidate_name']) ?>" style="padding:9px 12px; font-size:12.5px; border-radius:10px;">
+                            <button type="button" class="btn btn-outline btn-sm" data-csp-click="openRescheduleModal" data-csp-arg0="<?= (int)$iv['id'] ?>" data-csp-arg0-type="number" data-csp-arg1="<?= e($iv['candidate_name']) ?>" data-csp-arg2="<?= e($iv['interview_date']) ?>" data-csp-arg3="<?= e(substr((string)$iv['interview_time'], 0, 5)) ?>" data-csp-arg4="<?= (int)($iv['duration_minutes'] ?? 45) ?>" data-csp-arg4-type="number" style="padding:9px 12px; font-size:12.5px; border-radius:10px;" title="Reschedule Interview">
+                                <i class="fas fa-calendar-alt"></i> Reschedule
+                            </button>
+
+                            <button type="button" class="btn btn-secondary btn-sm" data-csp-click="openFeedbackModal" data-csp-arg0="<?= (int)$iv['id'] ?>" data-csp-arg0-type="number" data-csp-arg1="<?= e($iv['candidate_name']) ?>" data-csp-arg2="<?= e($iv['status']) ?>" data-csp-arg3="<?= e($iv['feedback'] ?? '') ?>" style="padding:9px 12px; font-size:12.5px; border-radius:10px;">
                                 <i class="fas fa-comment-dots"></i> Feedback
                             </button>
                         </div>
@@ -242,23 +246,79 @@
             <input type="hidden" name="schedule_id" id="feedbackScheduleId" value="">
 
             <div class="form-group nh-mb-16">
-                <label class="nh-fw-600 nh-fs-13 nh-mb-6 nh-d-block">Interview Status</label>
-                <select name="status" id="feedbackStatus" class="form-control nh-w-100">
+                <label for="feedbackStatus" class="nh-fw-600 nh-fs-13 nh-mb-6 nh-d-block">Interview Status</label>
+                <select name="interview_status" id="feedbackStatus" class="form-control nh-w-100">
                     <option value="completed">Completed &bull; Candidate Attended</option>
                     <option value="scheduled">Scheduled &bull; Pending</option>
+                    <option value="rescheduled">Rescheduled &bull; Upcoming</option>
                     <option value="no_show">No Show &bull; Candidate Did Not Attend</option>
                     <option value="cancelled">Cancelled</option>
                 </select>
             </div>
 
+            <div class="form-group nh-mb-16">
+                <label for="feedbackRating" class="nh-fw-600 nh-fs-13 nh-mb-6 nh-d-block">Candidate Evaluation Rating (Optional)</label>
+                <select name="rating" id="feedbackRating" class="form-control nh-w-100">
+                    <option value="0">— Skip rating —</option>
+                    <option value="5">5 / 5 — Strong Hire / Outstanding</option>
+                    <option value="4">4 / 5 — Hire / Good Fit</option>
+                    <option value="3">3 / 5 — Neutral / Mixed</option>
+                    <option value="2">2 / 5 — Below Expectations</option>
+                    <option value="1">1 / 5 — Not Suitable</option>
+                </select>
+            </div>
+
             <div class="form-group nh-mb-20">
-                <label class="nh-fw-600 nh-fs-13 nh-mb-6 nh-d-block">Detailed Feedback &amp; Score Notes</label>
+                <label for="feedbackText" class="nh-fw-600 nh-fs-13 nh-mb-6 nh-d-block">Detailed Feedback &amp; Score Notes</label>
                 <textarea name="feedback" id="feedbackText" rows="4" class="form-control nh-w-100" placeholder="Technical competencies, cultural fit, strengths, areas for improvement..."></textarea>
             </div>
 
             <div class="nh-d-flex nh-jc-end nh-gap-10">
                 <button type="button" class="btn btn-secondary" data-csp-click="closeFeedbackModal">Cancel</button>
                 <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Save Feedback</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Reschedule Interview Modal -->
+<div id="recRescheduleModal" class="modal-overlay" role="dialog" aria-modal="true" aria-label="Reschedule Interview" style="display:none; position:fixed; z-index:var(--z-modal, 9999); left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); backdrop-filter:blur(4px); align-items:center; justify-content:center;" data-csp-click="closeRescheduleBackdrop" data-csp-args='["__EVENT__"]'>
+    <div class="nh-modal-panel nh-mw-520" style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:16px; padding:28px; position:relative; box-shadow:0 20px 40px rgba(0,0,0,0.2);">
+        <button type="button" data-csp-click="closeRescheduleModal" style="position:absolute; top:18px; right:18px; background:none; border:none; color:var(--text-muted); font-size:20px; cursor:pointer;" aria-label="Close">&times;</button>
+        <h3 style="font-size:1.2rem; font-weight:700; margin-bottom:4px; font-family:var(--font-heading);">
+            <i class="fas fa-calendar-alt nh-c-primary nh-mr-6"></i> Reschedule Interview
+        </h3>
+        <p class="nh-fs-13 nh-c-muted nh-mb-18" id="rescheduleCandidateTitle"></p>
+
+        <form id="recRescheduleForm" action="" method="POST">
+            <?= csrf_field() ?>
+            <div class="grid grid-2 gap-2 nh-mb-14">
+                <div class="form-group">
+                    <label for="reschedDate" class="nh-fw-600 nh-fs-13 nh-mb-6 nh-d-block">New Date <span class="nh-c-danger">*</span></label>
+                    <input type="date" name="interview_date" id="reschedDate" min="<?= date('Y-m-d') ?>" class="form-control nh-w-100" required>
+                </div>
+                <div class="form-group">
+                    <label for="reschedTime" class="nh-fw-600 nh-fs-13 nh-mb-6 nh-d-block">New Time <span class="nh-c-danger">*</span></label>
+                    <input type="time" name="interview_time" id="reschedTime" class="form-control nh-w-100" required>
+                </div>
+            </div>
+            <div class="form-group nh-mb-14">
+                <label for="reschedDuration" class="nh-fw-600 nh-fs-13 nh-mb-6 nh-d-block">Duration (Minutes)</label>
+                <select name="duration_minutes" id="reschedDuration" class="form-control nh-w-100">
+                    <option value="15">15 Minutes</option>
+                    <option value="30">30 Minutes</option>
+                    <option value="45">45 Minutes</option>
+                    <option value="60">60 Minutes</option>
+                    <option value="90">90 Minutes</option>
+                </select>
+            </div>
+            <div class="form-group nh-mb-20">
+                <label for="reschedReason" class="nh-fw-600 nh-fs-13 nh-mb-6 nh-d-block">Reason / Note for Candidate</label>
+                <textarea name="reason" id="reschedReason" rows="2" class="form-control nh-w-100" placeholder="Optional note explaining schedule change..."></textarea>
+            </div>
+            <div class="nh-d-flex nh-jc-end nh-gap-10">
+                <button type="button" class="btn btn-secondary" data-csp-click="closeRescheduleModal">Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="fas fa-calendar-check"></i> Confirm Reschedule</button>
             </div>
         </form>
     </div>
@@ -290,12 +350,18 @@ window.switchRecInterviewTab = function(tab) {
     }
 };
 
-window.openFeedbackModal = function(scheduleId, candidateName) {
+window.openFeedbackModal = function(scheduleId, candidateName, currentStatus, existingFeedback) {
     const sId = document.getElementById('feedbackScheduleId');
     const cTitle = document.getElementById('feedbackCandidateTitle');
+    const stSel = document.getElementById('feedbackStatus');
+    const fbTxt = document.getElementById('feedbackText');
+    const rateSel = document.getElementById('feedbackRating');
     const modal = document.getElementById('recFeedbackModal');
     if (sId) sId.value = scheduleId;
     if (cTitle) cTitle.innerText = 'Candidate: ' + candidateName;
+    if (stSel && currentStatus) { stSel.value = currentStatus === 'scheduled' ? 'completed' : currentStatus; stSel.dispatchEvent(new Event('change')); }
+    if (fbTxt) fbTxt.value = existingFeedback || '';
+    if (rateSel) { rateSel.value = '0'; rateSel.dispatchEvent(new Event('change')); }
     if (modal) {
         modal.style.display = 'flex';
         modal.classList.add('active');
@@ -312,9 +378,41 @@ window.closeFeedbackModal = function() {
 };
 window.closeRecFeedbackModal = window.closeFeedbackModal;
 
+window.openRescheduleModal = function(scheduleId, candidateName, dateVal, timeVal, durVal) {
+    const form = document.getElementById('recRescheduleForm');
+    if (form) form.action = '<?= url('/recruiter/interview/reschedule/') ?>' + encodeURIComponent(scheduleId);
+    const title = document.getElementById('rescheduleCandidateTitle');
+    if (title) title.innerText = 'Candidate: ' + (candidateName || '');
+    const dEl = document.getElementById('reschedDate');
+    const tEl = document.getElementById('reschedTime');
+    const durEl = document.getElementById('reschedDuration');
+    const rEl = document.getElementById('reschedReason');
+    if (dEl) dEl.value = dateVal || '';
+    if (tEl) tEl.value = timeVal || '';
+    if (durEl && durVal) { durEl.value = String(durVal); durEl.dispatchEvent(new Event('change')); }
+    if (rEl) rEl.value = '';
+    const modal = document.getElementById('recRescheduleModal');
+    if (modal) {
+        modal.style.display = 'flex';
+        modal.classList.add('active');
+    }
+};
+window.closeRescheduleModal = function() {
+    const modal = document.getElementById('recRescheduleModal');
+    if (modal) {
+        modal.classList.remove('active');
+        modal.style.display = 'none';
+    }
+};
+function closeRescheduleBackdrop(e) {
+    const m = document.getElementById('recRescheduleModal');
+    if (e && m && e.target === m) window.closeRescheduleModal();
+}
+
 document.addEventListener('keydown', function(e) {
     if (e.key === 'Escape') {
         window.closeFeedbackModal();
+        window.closeRescheduleModal();
     }
 });
 function closeFeedbackBackdrop(e) {
@@ -326,7 +424,10 @@ if (window.NexHireActions) {
         switchRecInterviewTab: window.switchRecInterviewTab,
         openFeedbackModal: window.openFeedbackModal,
         closeFeedbackModal: window.closeFeedbackModal,
-        closeFeedbackBackdrop: closeFeedbackBackdrop
+        closeFeedbackBackdrop: closeFeedbackBackdrop,
+        openRescheduleModal: window.openRescheduleModal,
+        closeRescheduleModal: window.closeRescheduleModal,
+        closeRescheduleBackdrop: closeRescheduleBackdrop
     });
 }
 </script>

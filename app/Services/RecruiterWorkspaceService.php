@@ -60,7 +60,7 @@ class RecruiterWorkspaceService {
                 LEFT JOIN companies c ON j.company_id = c.id
                 LEFT JOIN users u_seek ON a.jobseeker_id = u_seek.id
                 WHERE {$appScopeSql}
-                  AND i.status IN ('scheduled', 'in_progress')
+                  AND i.status IN ('scheduled', 'rescheduled', 'in_progress')
                   AND i.interview_date >= CURRENT_DATE()
                 ORDER BY i.interview_date ASC, i.interview_time ASC
                 LIMIT 1

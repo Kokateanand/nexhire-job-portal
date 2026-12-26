@@ -33,7 +33,7 @@
         <?= __('auth.resend_in') ?> <span class="timer-value" id="timerValue">60</span>s
     </div>
     
-    <div class="auth-footer nh-mt-16">
+    <div class="otp-resend-wrap">
         <form action="<?= url('/resend-otp') ?>" method="POST" id="resendForm" class="nh-d-inline">
             <?= csrf_field() ?>
             <?= CaptchaService::renderWidget('otp_resend') ?>
@@ -44,6 +44,6 @@
     </div>
     
     <div class="auth-footer">
-        <a href="<?= url('/login') ?>" class="auth-back"><i class="fas fa-arrow-left"></i> Back to Login</a>
+        <a href="<?= url('/login') ?>" class="auth-back"><i class="fas fa-arrow-left" aria-hidden="true"></i> Back to Login</a>
     </div>
 </div>

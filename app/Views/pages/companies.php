@@ -26,7 +26,7 @@
                         <span class="nh-maxw-138 companies-dropdown-label" id="companiesIndustryLabel"><?= e($industry ?: 'All Industries') ?></span>
                         <i class="fas fa-chevron-down dropdown-chevron companies-dropdown-chevron"></i>
                     </button>
-                    <div class="custom-dropdown-menu nh-minw-210 nh-w-100 companies-dropdown-menu" id="companiesIndustryMenu" role="listbox">
+                    <div class="custom-dropdown-menu companies-dropdown-menu" id="companiesIndustryMenu" role="listbox">
                         <div class="custom-dropdown-item companies-dropdown-item <?= empty($industry) ? 'active' : '' ?>" data-value="">
                             <span>All Industries</span>
                             <?php if (empty($industry)): ?><i class="fas fa-check nh-fs-11 nh-c-primary"></i><?php endif; ?>

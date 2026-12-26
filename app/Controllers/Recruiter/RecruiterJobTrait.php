@@ -38,6 +38,7 @@ trait RecruiterJobTrait {
                 'categories' => $categories,
                 'company'    => $company,
                 'userMobile' => $userMobile,
+                'kycStatus'  => $this->getKycStatus(),
             ],
         ];
     }
@@ -215,11 +216,17 @@ trait RecruiterJobTrait {
             $slugCheck->execute([$slug]);
         }
 
-        $initialStatus = 'pending_review';
-        if ($this->getKycStatus() !== 'approved') {
+        $isKycApproved = ($this->getKycStatus() === 'approved');
+        $requireJobApproval = !function_exists('getSetting') || getSetting('require_job_approval', '1') === '1';
+
+        if (!$isKycApproved) {
             $initialStatus = 'draft';
         } elseif ($this->input('action') === 'draft') {
             $initialStatus = 'draft';
+        } elseif ($requireJobApproval) {
+            $initialStatus = 'pending_review';
+        } else {
+            $initialStatus = 'active';
         }
 
         $db->beginTransaction();
@@ -287,6 +294,7 @@ trait RecruiterJobTrait {
                     'slug'            => $slug,
                     'views_count'     => 0,
                     'status'          => $initialStatus,
+                    'approved_at'     => ($initialStatus === 'active') ? date('Y-m-d H:i:s') : null,
                 ]
             );
             $jobId = (new Job())->create($jobPayload);
@@ -348,7 +356,7 @@ trait RecruiterJobTrait {
             if ($jobId && class_exists('CacheInvalidator')) {
                 CacheInvalidator::onJobMutated((int)$jobId);
             }
-            if ($jobId && $this->getKycStatus() === 'approved' && getSetting('require_job_approval', '1') !== '1' && class_exists('JobAlertService')) {
+            if ($jobId && $initialStatus === 'active' && class_exists('JobAlertService')) {
                 JobAlertService::dispatchJobAlerts((int)$jobId);
             }
         } catch (\Throwable $e) {
@@ -372,6 +380,8 @@ trait RecruiterJobTrait {
             $this->flash('warning', 'Job saved as draft. Complete company KYC verification to submit it for admin review!');
         } elseif ($initialStatus === 'draft') {
             $this->flash('success', 'Job saved as draft.');
+        } elseif ($initialStatus === 'active') {
+            $this->flash('success', 'Job published successfully and is live immediately!');
         } else {
             $this->flash('success', 'Job submitted for admin review! Once approved, it will become visible to candidates.');
         }
@@ -394,7 +404,8 @@ trait RecruiterJobTrait {
             'categories' => (new Category())->getActive(),
             'screeningQuestions' => $screeningQuestions,
             'company' => (new Company())->getByRecruiterId(Session::userId()),
-            'userMobile' => $userMobile
+            'userMobile' => $userMobile,
+            'kycStatus' => $this->getKycStatus(),
         ], 'dashboard');
     }
     
@@ -419,8 +430,11 @@ trait RecruiterJobTrait {
 
         $newStatus = $job['status'];
         $isMajorEdit = false;
+        $requireJobApproval = !function_exists('getSetting') || getSetting('require_job_approval', '1') === '1';
         if ($this->getKycStatus() !== 'approved') {
             $newStatus = 'draft';
+        } elseif ($job['status'] === 'draft' && $this->input('action') !== 'draft') {
+            $newStatus = $requireJobApproval ? 'pending_review' : 'active';
         } elseif ($job['status'] === 'active') {
             $cleanOldTitle = trim(strip_tags($job['title'] ?? ''));
             $cleanNewTitle = trim(strip_tags($this->input('title', '')));
@@ -429,10 +443,12 @@ trait RecruiterJobTrait {
             $oldClient = trim($job['client_company_name'] ?? '');
             $newClient = trim($clientCompanyName ?? '');
 
-            // Re-trigger review if core job details changed to prevent bait-and-switch
+            // Re-trigger review if core job details changed when admin approval is required
             if ($cleanOldTitle !== $cleanNewTitle || $oldCatId !== $newCatId || $oldClient !== $newClient) {
-                $isMajorEdit = true;
-                $newStatus = 'pending_review';
+                if ($requireJobApproval) {
+                    $isMajorEdit = true;
+                    $newStatus = 'pending_review';
+                }
             }
         }
 

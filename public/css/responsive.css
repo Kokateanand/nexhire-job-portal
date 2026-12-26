@@ -203,7 +203,7 @@ input, textarea, select {
     }
     .hero-search .location-autocomplete .location-input {
         width: 100% !important;
-        padding: 12px 36px 12px 14px !important;
+        padding: 12px 36px 12px 38px !important;
     }
     .hero-search .search-btn {
         width: 100% !important;
@@ -495,7 +495,8 @@ input, textarea, select {
     }
 
     /* --- Hero section --- */
-    .hero { padding: calc(var(--header-height) + 40px) 0 60px; }
+    .hero { padding: calc(var(--header-height) + 28px) 0 56px; }
+    .hero-premium-section { padding: calc(var(--header-height) + 22px) 0 56px !important; }
     
     /* Override inline font-size styles on hero elements */
     .hero-title,
@@ -621,7 +622,7 @@ input, textarea, select {
         font-size: 16px !important;
     }
     .hero-search .location-autocomplete .location-input {
-        padding: 12px 34px 12px 14px !important;
+        padding: 12px 34px 12px 38px !important;
         font-size: 16px !important;
     }
     .hero-search .search-btn {
@@ -670,11 +671,13 @@ input, textarea, select {
     }
 
     .dashboard-card { padding: 14px; }
-    .dashboard-content { padding: 14px var(--dashboard-gutter, 14px) 0; }
-    .dashboard-content .footer {
+    .dashboard-content { --dashboard-gutter: 14px; padding: 14px var(--dashboard-gutter, 14px) 0; }
+    .dashboard-content .footer,
+    .dashboard-content .dashboard-footer {
         margin-left: calc(-1 * var(--dashboard-gutter, 14px));
         margin-right: calc(-1 * var(--dashboard-gutter, 14px));
         width: calc(100% + (2 * var(--dashboard-gutter, 14px)));
+        max-width: none !important;
     }
     .dashboard-title { font-size: 1.25rem; }
     .stats-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -739,11 +742,7 @@ input, textarea, select {
    Large screens (min-width: 1400px & 1920px)
    ============================================ */
 @media (min-width: 1400px) {
-    .hero-title { font-size: clamp(2.4rem, 3.6vw, 3.5rem); }
-}
-
-@media (min-width: 1920px) {
-    .dashboard-content { max-width: 1620px; margin-right: auto; }
+    .hero-title { font-size: clamp(2.8rem, 3.8vw, 3.8rem); }
 }
 
 /* Print styles handled exclusively by public/css/print.css */
@@ -951,6 +950,7 @@ body, input, select, textarea, button {
     /* Mobile toast positioning below header with safe horizontal padding */
     .toast-container {
         top: calc(var(--header-height, 68px) + 10px) !important;
+        bottom: auto !important;
         left: 14px !important;
         right: 14px !important;
         max-width: calc(100% - 28px) !important;
@@ -1356,6 +1356,11 @@ body, p, h1, h2, h3, h4, h5, h6, li, td, th, label {
     box-sizing: border-box !important;
 }
 
+.dashboard-content .footer,
+.dashboard-content .dashboard-footer {
+    max-width: none !important;
+}
+
 .auth-container {
     overflow-x: clip !important;
     box-sizing: border-box !important;
@@ -1423,27 +1428,27 @@ body, p, h1, h2, h3, h4, h5, h6, li, td, th, label {
 
 @media (min-width: 1200px) and (max-width: 1399px) {
     :root {
-        --container-width: 1120px;
-        --container-gutter: 28px;
-        --dashboard-gutter: 28px;
+        --container-width: 1200px;
+        --container-gutter: 20px;
+        --dashboard-gutter: 24px;
         --section-py: 60px;
     }
 }
 
 @media (min-width: 1400px) and (max-width: 1599px) {
     :root {
-        --container-width: 1160px;
-        --container-gutter: 32px;
-        --dashboard-gutter: 32px;
+        --container-width: 1320px;
+        --container-gutter: 20px;
+        --dashboard-gutter: 28px;
         --section-py: 64px;
     }
 }
 
 @media (min-width: 1600px) {
     :root {
-        --container-width: 1180px;
-        --container-gutter: 36px;
-        --dashboard-gutter: 36px;
+        --container-width: 1320px;
+        --container-gutter: 20px;
+        --dashboard-gutter: 30px;
         --section-py: 70px;
     }
 }
@@ -1478,14 +1483,14 @@ body, p, h1, h2, h3, h4, h5, h6, li, td, th, label {
         padding-right: 0;
     }
     .navbar-inner {
-        padding: 0 var(--container-gutter, 24px);
+        padding: 0 24px;
         gap: 10px;
     }
     .nav-brand {
-        font-size: clamp(1.08rem, 1.25vw, 1.24rem);
+        font-size: clamp(1.12rem, 1.3vw, 1.32rem);
     }
     .nav-link {
-        padding: 7px 9px;
+        padding: 7px 10px;
         font-size: 13.5px;
     }
     .nav-actions {
@@ -1497,8 +1502,14 @@ body, p, h1, h2, h3, h4, h5, h6, li, td, th, label {
     .navbar a.btn {
         height: 36px;
         min-height: 36px;
-        padding: 0 13px;
+        padding: 0 14px;
         font-size: 13px;
+    }
+    .nav-search-icon-btn {
+        width: 36px;
+        height: 36px;
+        min-width: 36px;
+        min-height: 36px;
     }
     .nav-search-trigger {
         height: 36px;
@@ -1510,7 +1521,7 @@ body, p, h1, h2, h3, h4, h5, h6, li, td, th, label {
     }
 }
 
-@media (min-width: 1025px) and (max-width: 1280px) {
+@media (min-width: 1025px) and (max-width: 1200px) {
     .nav-link {
         padding: 6px 8px;
         font-size: 13px;
@@ -2013,11 +2024,11 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
     body.cookie-banner-visible #floatingContactWrapper,
     body.cookie-banner-visible .floating-contact-wrapper,
     body.cookie-banner-visible .chatbot-fab {
-        bottom: calc(34px + var(--cookie-banner-offset, 95px)) !important;
+        bottom: calc(34px + var(--cookie-banner-offset, 66px)) !important;
     }
     body.cookie-banner-visible #backToTopBtn,
     body.cookie-banner-visible .back-to-top-btn {
-        bottom: calc(108px + var(--cookie-banner-offset, 95px)) !important;
+        bottom: calc(108px + var(--cookie-banner-offset, 66px)) !important;
     }
 }
 
@@ -2046,7 +2057,9 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
     body:has(input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="reset"]):focus, textarea:focus, select:focus) .floating-contact-wrapper,
     body:has(input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="reset"]):focus, textarea:focus, select:focus) .chatbot-fab,
     body:has(input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="reset"]):focus, textarea:focus, select:focus) .back-to-top-btn,
-    body:has(input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="reset"]):focus, textarea:focus, select:focus) #cookieConsentBanner {
+    body:has(input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="reset"]):focus, textarea:focus, select:focus) #cookieConsentBanner,
+    body:has(input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="reset"]):focus, textarea:focus, select:focus) #cookie-consent-banner,
+    body:has(input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="reset"]):focus, textarea:focus, select:focus) .simple-cookie-banner {
         display: none !important;
     }
 }

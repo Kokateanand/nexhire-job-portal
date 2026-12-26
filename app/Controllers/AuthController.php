@@ -10,6 +10,32 @@ require_once __DIR__ . '/Auth/PasswordRecoveryTrait.php';
 class AuthController extends Controller {
     use RecruiterOnboardingTrait, PasswordRecoveryTrait;
 
+    /**
+     * Flash an auth error notification plus field-level validation state and preserved non-secret form input.
+     */
+    protected function flashAuthValidationError(string $field, string $message, ?array $input = null): void {
+        $this->flash('error', $message);
+        Validator::make($input ?? $_POST)->addError($field, $message)->flashErrors();
+    }
+
+    /**
+     * Surface an honest warning banner if outbound OTP email dispatch could not be sent via SMTP.
+     */
+    protected function flashSmtpDeliveryWarningIfFailed(bool $sent): void {
+        if ($sent) {
+            return;
+        }
+        $err = trim((string)Mailer::getLastError());
+        if (!Mailer::isSmtpConfigured()) {
+            if (!isProduction()) {
+                $this->flash('warning', 'Email OTP could not be sent to Gmail because SMTP is disabled or unconfigured. Use the verification code shown below or configure Gmail SMTP in Admin Settings -> Gateways.');
+            }
+            return;
+        }
+        $detail = $err !== '' ? ' (' . mb_substr($err, 0, 140) . ')' : '';
+        $this->flash('warning', 'We could not deliver the verification email right now' . $detail . '. Please check your email settings or try Resend OTP.');
+    }
+
     public function showLogin(): void {
         if (Session::isLoggedIn()) { $this->redirect(url('/dashboard')); return; }
         // Clean up pending 2FA state on fresh login navigation
@@ -36,7 +62,7 @@ class AuthController extends Controller {
         $botCheck = CaptchaService::checkBotTraps('login', 2);
         if (!$botCheck['success']) {
             \App\Services\AuditService::logFailedLogin((string)($this->input('identifier') ?? ''), $botCheck['reason'] ?? 'bot_trap', null, ['ip' => RateLimiter::getClientIp()]);
-            $this->flash('error', $botCheck['error']);
+            $this->flashAuthValidationError('form', $botCheck['error']);
             $this->redirect(url('/login'));
             return;
         }
@@ -46,7 +72,7 @@ class AuthController extends Controller {
         $verifyResult = CaptchaService::verify($captchaToken);
         if (!$verifyResult['success']) {
             \App\Services\AuditService::logFailedLogin((string)($this->input('identifier') ?? ''), 'captcha_failed', null, ['ip' => RateLimiter::getClientIp()]);
-            $this->flash('error', $verifyResult['error'] ?? 'Anti-bot security verification failed.');
+            $this->flashAuthValidationError('captcha', $verifyResult['error'] ?? 'Anti-bot security verification failed.');
             $this->redirect(url('/login'));
             return;
         }
@@ -86,7 +112,7 @@ class AuthController extends Controller {
 
         if ($loginAttempt->isLocked($identifier)) {
             \App\Services\AuditService::logFailedLogin($identifier, 'account_locked', null, ['ip' => RateLimiter::getClientIp()]);
-            $this->flash('error', 'Invalid email or password, or account temporarily locked due to too many failed attempts. Please try again after ' . $lockoutMins . ' minutes.');
+            $this->flashAuthValidationError('identifier', 'Invalid email or password, or account temporarily locked due to too many failed attempts. Please try again after ' . $lockoutMins . ' minutes.');
             $this->redirect(url('/login'));
             return;
         }
@@ -104,14 +130,14 @@ class AuthController extends Controller {
             User::verifyDummyPassword($password);
             $loginAttempt->recordAttempt($identifier);
             \App\Services\AuditService::logFailedLogin($identifier, 'user_not_found', null);
-            $this->flash('error', 'Invalid email or password, or account temporarily locked. Please check your credentials or try again later.');
+            $this->flashAuthValidationError('identifier', 'Invalid email or password, or account temporarily locked. Please check your credentials or try again later.');
             $this->redirect(url('/login'));
             return;
         }
         if (!$userModel->verifyPassword($password, $user['password_hash'])) {
             $loginAttempt->recordAttempt($identifier);
             \App\Services\AuditService::logFailedLogin($identifier, 'invalid_password', (int)$user['id']);
-            $this->flash('error', 'Invalid email or password, or account temporarily locked. Please check your credentials or try again later.');
+            $this->flashAuthValidationError('password', 'Invalid email or password, or account temporarily locked. Please check your credentials or try again later.');
             $this->redirect(url('/login'));
             return;
         }
@@ -127,7 +153,7 @@ class AuthController extends Controller {
         // Enforce secure portal requirement for Administrators
         if ($user['role'] === ROLE_ADMIN) {
             \App\Services\AuditService::logFailedLogin($identifier, 'admin_portal_required', (int)$user['id']);
-            $this->flash('error', 'Access Denied: Admin accounts must log in via the secure admin login path.');
+            $this->flashAuthValidationError('identifier', 'Access Denied: Admin accounts must log in via the secure admin login path.');
             $this->redirect(url('/login'));
             return;
         }
@@ -149,11 +175,12 @@ class AuthController extends Controller {
             $otpMins = function_exists('getOtpExpiryMinutes') ? getOtpExpiryMinutes() : OTP_EXPIRY_MINUTES;
             if ($otpModel->canResend($user['email'], 'registration')) {
                 $otp = $otpModel->generateOTP($user['email'], 'registration', $user['id']);
-                Mailer::sendOTP($user['email'], $otp, $user['full_name'], $otpMins);
+                $mailSent = Mailer::sendOTP($user['email'], $otp, $user['full_name'], $otpMins);
                 if (defined('APP_DEBUG') && APP_DEBUG === true) {
                     Session::set('dev_email_otp', $otp);
                     Session::set('dev_otp', $otp);
                 }
+                $this->flashSmtpDeliveryWarningIfFailed($mailSent);
             }
             if (!empty($user['mobile']) && $otpModel->canResend($user['mobile'], 'verify_mobile')) {
                 $mobOtp = $otpModel->generateOTP($user['mobile'], 'verify_mobile', $user['id']);
@@ -169,7 +196,7 @@ class AuthController extends Controller {
         
         if ($user['status'] === 'suspended') {
             \App\Services\AuditService::logFailedLogin($identifier, 'account_suspended', (int)$user['id']);
-            $this->flash('error', 'Your account has been suspended for policy violations. If you believe this is an error, you may submit an appeal via our Help Center.');
+            $this->flashAuthValidationError('identifier', 'Your account has been suspended for policy violations. If you believe this is an error, you may submit an appeal via our Help Center.');
             $this->redirect(url('/login'));
             return;
         }
@@ -177,14 +204,14 @@ class AuthController extends Controller {
         if ($user['status'] === 'banned') {
             \App\Services\AuditService::logFailedLogin($identifier, 'account_banned', (int)$user['id']);
             $siteName = function_exists('getSetting') ? getSetting('site_name', APP_NAME) : APP_NAME;
-            $this->flash('error', 'This account has been permanently banned from ' . $siteName . ' for severe or repeated trust and safety violations.');
+            $this->flashAuthValidationError('identifier', 'This account has been permanently banned from ' . $siteName . ' for severe or repeated trust and safety violations.');
             $this->redirect(url('/login'));
             return;
         }
         
         if ($user['status'] === 'deleted') {
             \App\Services\AuditService::logFailedLogin($identifier, 'account_deleted', (int)$user['id']);
-            $this->flash('error', 'This account has been deleted and can no longer be accessed.');
+            $this->flashAuthValidationError('identifier', 'This account has been deleted and can no longer be accessed.');
             $this->redirect(url('/login'));
             return;
         }
@@ -580,20 +607,7 @@ class AuthController extends Controller {
             $this->redirect(url('/login'));
             return;
         }
-        // Purge any accidental login error bleeding over from /login
-        if (Session::hasFlash('error')) {
-            $errors = Session::getFlash('error');
-            $cleanErrors = array_filter($errors, function($err) {
-                return !str_contains(strtolower($err), 'invalid email') && !str_contains(strtolower($err), 'password');
-            });
-            foreach ($cleanErrors as $ce) {
-                Session::flash('error', $ce);
-            }
-        }
         $siteName = getSetting('site_name', APP_NAME);
-        if (!empty($_GET['ref']) && class_exists('ReferralService')) {
-            ReferralService::captureIncomingReferral((string)$_GET['ref']);
-        }
         $portalStats = getPortalStats();
         $registerCategories = [];
         try {
@@ -638,7 +652,7 @@ class AuthController extends Controller {
         // Honeypot & Minimum Form-Fill Time Check
         $botCheck = CaptchaService::checkBotTraps('candidate_register', 2);
         if (!$botCheck['success']) {
-            $this->flash('error', $botCheck['error']);
+            $this->flashAuthValidationError('form', $botCheck['error']);
             $this->redirect(url('/register'));
             return;
         }
@@ -647,7 +661,7 @@ class AuthController extends Controller {
         $captchaToken = CaptchaService::extractTokenFromRequest();
         $verifyResult = CaptchaService::verify($captchaToken);
         if (!$verifyResult['success']) {
-            $this->flash('error', $verifyResult['error'] ?? 'Security verification failed. Please complete the CAPTCHA.');
+            $this->flashAuthValidationError('captcha', $verifyResult['error'] ?? 'Security verification failed. Please complete the CAPTCHA.');
             $this->redirect(url('/register'));
             return;
         }
@@ -676,22 +690,32 @@ class AuthController extends Controller {
         $email = strtolower(trim((string)$this->input('email')));
         $password = (string)($_POST['password'] ?? '');
 
-        // Validate optional/enhanced onboarding metadata (preserves backward compatibility when omitted by API/test callers)
+        // Validate onboarding metadata & terms (preserves compatibility with API/unit tests that omit UI-only flags)
+        $isUiForm = ((string)$this->input('_reg_form_ui', '') === '1');
         $workStatus = strtolower(trim((string)$this->input('work_status', '')));
+        if ($isUiForm && $workStatus === '') {
+            $this->flashAuthValidationError('work_status', "Please choose whether you're experienced or a fresher.");
+            $this->redirect(url('/register'));
+            return;
+        }
         if ($workStatus !== '' && !in_array($workStatus, ['experienced', 'fresher'], true)) {
-            $this->flash('error', 'Invalid work status selected.');
+            $this->flashAuthValidationError('work_status', 'Invalid work status selected.');
             $this->redirect(url('/register'));
             return;
         }
         $currentCity = trim(strip_tags((string)$this->input('current_city', '')));
         if ($workStatus === 'fresher' && $currentCity === '') {
-            Validator::make($_POST)->flashErrors();
-            $this->flash('error', 'Please enter or select your current city.');
+            $this->flashAuthValidationError('current_city', 'Please enter or select your current city.');
             $this->redirect(url('/register'));
             return;
         }
         if (mb_strlen($currentCity) > 100) {
-            $this->flash('error', 'Current city name must be 100 characters or fewer.');
+            $this->flashAuthValidationError('current_city', 'Current city name must be 100 characters or fewer.');
+            $this->redirect(url('/register'));
+            return;
+        }
+        if ($isUiForm && empty($_POST['terms_agreed'])) {
+            $this->flashAuthValidationError('terms_agreed', 'Please agree to the Terms and Conditions & Privacy Policy.');
             $this->redirect(url('/register'));
             return;
         }
@@ -706,16 +730,25 @@ class AuthController extends Controller {
             $mobileDigits = substr($mobileDigits, 1);
         }
         if (!preg_match('/^[6-9]\d{9}$/', $mobileDigits)) {
-            $this->flash('error', 'Please enter a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9.');
+            $this->flashAuthValidationError('mobile', 'Please enter a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9.');
             $this->redirect(url('/register'));
             return;
         }
         $mobile = $mobileDigits;
 
-        // Password entropy check against user identifiers
+        // Password entropy check against user identifiers (email, mobile, full name, or name parts >= 4 chars)
         $lowerPass = strtolower($password);
-        if (str_contains($lowerPass, strtolower($email)) || str_contains($lowerPass, $mobile) || (!empty($fullName) && str_contains($lowerPass, strtolower($fullName)))) {
-            $this->flash('error', 'Password cannot contain your name, email address, or mobile number.');
+        $containsNameToken = !empty($fullName) && str_contains($lowerPass, strtolower($fullName));
+        if (!$containsNameToken && !empty($fullName)) {
+            foreach (preg_split('/\s+/', strtolower($fullName)) ?: [] as $nameWord) {
+                if (mb_strlen($nameWord) >= 4 && str_contains($lowerPass, $nameWord)) {
+                    $containsNameToken = true;
+                    break;
+                }
+            }
+        }
+        if (str_contains($lowerPass, strtolower($email)) || str_contains($lowerPass, $mobile) || $containsNameToken) {
+            $this->flashAuthValidationError('password', 'Password cannot contain your name, email address, or mobile number.');
             $this->redirect(url('/register'));
             return;
         }
@@ -730,29 +763,24 @@ class AuthController extends Controller {
         
         $existingEmailUser = $userModel->findByEmail($email);
         $existingMobileUser = $userModel->findByMobile($mobile);
-        $existingUser = $existingEmailUser ?: $existingMobileUser;
 
-        if ($existingUser) {
-            // If already unverified, allow resuming verification seamlessly
-            if (in_array($existingUser['status'], ['unverified', 'pending'])) {
-                Session::set('verify_user_id', $existingUser['id']);
-                Session::set('verify_email', $existingUser['email']);
-                Session::set('verify_mobile', $existingUser['mobile']);
-                Session::login($existingUser);
-                $this->flash('info', 'An unverified registration already exists for these details. Please verify your email and mobile to complete setup.');
-                $this->redirect(url('/verify-account'));
-                return;
-            }
-            if ($existingEmailUser) {
-                $this->flash('error', __('auth.email_exists') . ' Please log in or reset your password.');
-                $this->redirect(url('/register'));
-                return;
-            }
-            if ($existingMobileUser) {
-                $this->flash('error', __('auth.mobile_exists') . ' Please log in or reset your password.');
-                $this->redirect(url('/register'));
-                return;
-            }
+        if ($existingEmailUser) {
+            $isPending = in_array($existingEmailUser['status'], ['unverified', 'pending'], true);
+            $msg = $isPending
+                ? (__('auth.email_exists') . ' This account is awaiting verification. Please log in to complete verification or reset your password.')
+                : (__('auth.email_exists') . ' Please log in or reset your password.');
+            $this->flashAuthValidationError('email', $msg);
+            $this->redirect(url('/register'));
+            return;
+        }
+        if ($existingMobileUser) {
+            $isPending = in_array($existingMobileUser['status'], ['unverified', 'pending'], true);
+            $msg = $isPending
+                ? (__('auth.mobile_exists') . ' An account with this mobile number is awaiting verification. Please log in to complete verification or use a different mobile number.')
+                : (__('auth.mobile_exists') . ' Please log in or use a different mobile number.');
+            $this->flashAuthValidationError('mobile', $msg);
+            $this->redirect(url('/register'));
+            return;
         }
         
         // Handle optional candidate resume upload cleanly before DB commit
@@ -762,8 +790,7 @@ class AuthController extends Controller {
             $maxResume = function_exists('getMaxResumeBytes') ? getMaxResumeBytes() : MAX_RESUME_SIZE;
             $uploadRes = uploadFile($resumeFile, 'resumes', ALLOWED_RESUME_TYPES, $maxResume);
             if (empty($uploadRes['success'])) {
-                Validator::make($_POST)->flashErrors();
-                $this->flash('error', $uploadRes['error'] ?? 'Invalid resume upload. Please upload a PDF, DOC, or DOCX file.');
+                $this->flashAuthValidationError('resume', $uploadRes['error'] ?? 'Invalid resume upload. Please upload a PDF, DOC, or DOCX file.');
                 $this->redirect(url('/register'));
                 return;
             }
@@ -783,7 +810,7 @@ class AuthController extends Controller {
                 'status'          => 'pending',
                 'email_verified'  => 0,
                 'mobile_verified' => 0,
-            ], $_POST, $uploadedResume, (string)$this->input('referral_code', ''), $clientIp);
+            ], $_POST, $uploadedResume, '', $clientIp);
             $userId = $regRes['user_id'];
             $emailOtp = $regRes['email_otp'];
             $mobileOtp = $regRes['mobile_otp'];
@@ -794,12 +821,12 @@ class AuthController extends Controller {
             error_log('Jobseeker registration failed: ' . $e->getMessage());
             if (str_contains($e->getMessage(), 'Duplicate entry') || $e->getCode() == 23000) {
                 if (str_contains(strtolower($e->getMessage()), 'mobile')) {
-                    $this->flash('error', __('auth.mobile_exists'));
+                    $this->flashAuthValidationError('mobile', __('auth.mobile_exists') . ' Please log in or use a different mobile number.');
                 } else {
-                    $this->flash('error', __('auth.email_exists'));
+                    $this->flashAuthValidationError('email', __('auth.email_exists') . ' Please log in or reset your password.');
                 }
             } else {
-                $this->flash('error', 'Registration failed due to a database error. Please try again.');
+                $this->flashAuthValidationError('form', 'Registration failed due to a database error. Please try again.');
             }
             $this->redirect(url('/register'));
             return;
@@ -807,7 +834,7 @@ class AuthController extends Controller {
         
         // Dispatch email OTP
         $otpMins = function_exists('getOtpExpiryMinutes') ? getOtpExpiryMinutes() : OTP_EXPIRY_MINUTES;
-        Mailer::sendOTP($email, $emailOtp, $fullName, $otpMins);
+        $mailSent = Mailer::sendOTP($email, $emailOtp, $fullName, $otpMins);
         logActivity('otp_mobile_issued', "Mobile verification OTP generated for {$mobile}", 'user', $userId);
         
         if (defined('APP_DEBUG') && APP_DEBUG === true) {
@@ -844,6 +871,7 @@ class AuthController extends Controller {
         } catch (\Throwable $e) {
             error_log('Admin notify register failed: ' . $e->getMessage());
         }
+        $this->flashSmtpDeliveryWarningIfFailed($mailSent);
         $this->flash('success', __('auth.register_success'));
         $this->redirect(url('/verify-otp'));
     }
@@ -998,15 +1026,12 @@ class AuthController extends Controller {
                 error_log('Notification failed on account verification: ' . $e->getMessage());
             }
 
-            // Qualify referral reward credits after full OTP verification
+            // Post-verification company team hook
             $teamInviteAccepted = false;
             try {
-                if (class_exists('ReferralService')) {
-                    ReferralService::qualifyAndRewardOnVerification((int)$userId);
-                }
                 $teamInviteAccepted = $this->acceptPendingTeamInviteIfApplicable($updatedUser);
             } catch (\Throwable $refEx) {
-                error_log('Post-verification referral/team hook error: ' . $refEx->getMessage());
+                error_log('Post-verification team hook error: ' . $refEx->getMessage());
             }
 
             // Send welcome email if not previously sent
@@ -1093,11 +1118,12 @@ class AuthController extends Controller {
 
         if ($channel === 'email') {
             $otpMins = function_exists('getOtpExpiryMinutes') ? getOtpExpiryMinutes() : OTP_EXPIRY_MINUTES;
-            Mailer::sendOTP($user['email'], $newOtp, $user['full_name'], $otpMins);
+            $mailSent = Mailer::sendOTP($user['email'], $newOtp, $user['full_name'], $otpMins);
             if (defined('APP_DEBUG') && APP_DEBUG === true) {
                 Session::set('dev_email_otp', $newOtp);
                 Session::set('dev_otp', $newOtp);
             }
+            $this->flashSmtpDeliveryWarningIfFailed($mailSent);
             logActivity('otp_email_resend', "Resent email OTP for user #{$userId}", 'user', $userId);
         } else {
             if (defined('APP_DEBUG') && APP_DEBUG === true) {
@@ -1305,7 +1331,7 @@ class AuthController extends Controller {
         $botCheck = CaptchaService::checkBotTraps('admin_login', 2);
         if (!$botCheck['success']) {
             \App\Services\AuditService::logFailedLogin((string)($this->input('identifier') ?? ''), 'admin_' . ($botCheck['reason'] ?? 'bot_trap'), null, ['ip' => RateLimiter::getClientIp()]);
-            $this->flash('error', $botCheck['error']);
+            $this->flashAuthValidationError('form', $botCheck['error']);
             $this->redirect(url('/' . $adminLoginPath));
             return;
         }
@@ -1315,7 +1341,7 @@ class AuthController extends Controller {
         $verifyResult = CaptchaService::verify($captchaToken);
         if (!$verifyResult['success']) {
             \App\Services\AuditService::logFailedLogin((string)($this->input('identifier') ?? ''), 'admin_captcha_failed', null, ['ip' => RateLimiter::getClientIp()]);
-            $this->flash('error', $verifyResult['error'] ?? 'Anti-bot security verification failed.');
+            $this->flashAuthValidationError('captcha', $verifyResult['error'] ?? 'Anti-bot security verification failed.');
             $this->redirect(url('/' . $adminLoginPath));
             return;
         }
@@ -1340,6 +1366,7 @@ class AuthController extends Controller {
             ->required('password', 'Password is required');
         
         if ($validator->fails()) {
+            $validator->flashErrors();
             $this->flash('error', $validator->allErrors()[0]);
             $this->redirect(url('/' . $adminLoginPath));
             return;
@@ -1357,7 +1384,7 @@ class AuthController extends Controller {
 
         if ($loginAttempt->isLocked($identifier)) {
             \App\Services\AuditService::logFailedLogin($identifier, 'admin_account_locked', null, ['ip' => $ip]);
-            $this->flash('error', 'Invalid email or password, or account temporarily locked due to too many failed attempts. Please try again after ' . $lockoutMins . ' minutes.');
+            $this->flashAuthValidationError('identifier', 'Invalid email or password, or account temporarily locked due to too many failed attempts. Please try again after ' . $lockoutMins . ' minutes.');
             $this->redirect(url('/' . $adminLoginPath));
             return;
         }
@@ -1375,14 +1402,14 @@ class AuthController extends Controller {
             User::verifyDummyPassword($password);
             $loginAttempt->recordAttempt($identifier);
             \App\Services\AuditService::logFailedLogin($identifier, 'admin_user_not_found', null);
-            $this->flash('error', 'Invalid email or password, or account temporarily locked. Please check your credentials or try again later.');
+            $this->flashAuthValidationError('identifier', 'Invalid email or password, or account temporarily locked. Please check your credentials or try again later.');
             $this->redirect(url('/' . $adminLoginPath));
             return;
         }
         if (!$userModel->verifyPassword($password, $user['password_hash'])) {
             $loginAttempt->recordAttempt($identifier);
             \App\Services\AuditService::logFailedLogin($identifier, 'admin_invalid_password', (int)$user['id']);
-            $this->flash('error', 'Invalid email or password, or account temporarily locked. Please check your credentials or try again later.');
+            $this->flashAuthValidationError('password', 'Invalid email or password, or account temporarily locked. Please check your credentials or try again later.');
             $this->redirect(url('/' . $adminLoginPath));
             return;
         }
@@ -1470,8 +1497,9 @@ class AuthController extends Controller {
         $otpMins = function_exists('getOtpExpiryMinutes') ? getOtpExpiryMinutes() : OTP_EXPIRY_MINUTES;
 
         // Dispatch via Mailer (Gmail/Hostinger SMTP)
+        $mailSent = false;
         try {
-            Mailer::sendOTP($user['email'], $code, $user['full_name'], $otpMins);
+            $mailSent = Mailer::sendOTP($user['email'], $code, $user['full_name'], $otpMins);
         } catch (\Throwable $e) {
             error_log("[Auth] Login OTP Email error: " . $e->getMessage());
         }
@@ -1493,6 +1521,7 @@ class AuthController extends Controller {
         Session::set('login_otp_remember', $remember);
         Session::set('login_otp_is_admin', $isAdmin);
 
+        $this->flashSmtpDeliveryWarningIfFailed($mailSent);
         $this->flash('info', 'A 6-digit login verification code has been dispatched to your registered Gmail and phone number.');
         $this->redirect(url('/login/otp'));
     }
@@ -1599,7 +1628,7 @@ class AuthController extends Controller {
         }
 
         // Verification successful - clear verification rate limits
-        RateLimiter::clear('verify_login_otp_' . $userId);
+        RateLimiter::clearOtp('verify_login', (string)$userId);
         $remember = Session::get('login_otp_remember', false);
         $isAdmin = Session::get('login_otp_is_admin', false);
         Session::remove('login_otp_pending_user_id');
@@ -1634,7 +1663,7 @@ class AuthController extends Controller {
         $userModel->updateLastLogin($user['id']);
         logActivity('login_otp_verified', "User authenticated via dynamic OTP verification", 'user', $user['id']);
 
-        $this->flash('success', 'Verification successful! Welcome, ' . htmlspecialchars($user['full_name']) . '.');
+        $this->flash('success', __('auth.login_success', ['name' => $user['full_name']]));
         if ($this->acceptPendingTeamInviteIfApplicable($user)) {
             $this->redirect(url('/recruiter/team'));
             return;
@@ -1657,7 +1686,6 @@ class AuthController extends Controller {
         } elseif (!str_starts_with($intended, $baseUrl) && !str_starts_with($intended, '/')) {
             $intended = $defaultDashboard;
         }
-        $this->flash('success', __('auth.login_success', ['name' => $user['full_name']]));
         $this->redirect($intended);
     }
 
@@ -1703,8 +1731,9 @@ class AuthController extends Controller {
 
         $code = $otpModel->generateOTP($user['email'], 'login', $user['id']);
         $otpMins = function_exists('getOtpExpiryMinutes') ? getOtpExpiryMinutes() : OTP_EXPIRY_MINUTES;
+        $mailSent = false;
         try {
-            Mailer::sendOTP($user['email'], $code, $user['full_name'], $otpMins);
+            $mailSent = Mailer::sendOTP($user['email'], $code, $user['full_name'], $otpMins);
         } catch (\Throwable $e) {
             error_log("[Auth] Resend Login OTP Email error: " . $e->getMessage());
         }
@@ -1721,6 +1750,7 @@ class AuthController extends Controller {
             Session::set('dev_login_otp', $code);
         }
 
+        $this->flashSmtpDeliveryWarningIfFailed($mailSent);
         $this->flash('success', 'A fresh 6-digit verification code has been dispatched to your Gmail and phone number.');
         $this->redirect(url('/login/otp'));
     }

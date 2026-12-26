@@ -173,7 +173,7 @@
                             <p class="nh-mb-4">🏷️ Mode: <strong class="nh-appl-iv-mode"><?= e(str_replace('_', ' ', $app['interview_type'])) ?></strong></p>
                             
                             <?php if ($app['interview_type'] === 'in_app'): ?>
-                                <?php if ($app['interview_status'] === 'scheduled'): ?>
+                                <?php if (in_array($app['interview_status'], ['scheduled', 'rescheduled'], true)): ?>
                                     <div class="nh-mt-10">
                                         <a href="<?= e($app['interview_link']) ?>" class="btn btn-primary btn-sm nh-d-iblock nh-w-100 nh-ta-center nh-p-6-12 nh-fs-12">
                                             <i class="fas fa-video"></i> Join <?= e(function_exists('siteBrandName') ? siteBrandName() : 'Video') ?> Call Room

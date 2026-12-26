@@ -105,7 +105,7 @@ function getMenusByGroup(string $group): array {
                     ['label' => 'Upgrade Pricing Plans', 'link_path' => '/recruiter/plans', 'icon_class' => 'fas fa-rocket'],
                     ['label' => 'Promote / Ads', 'link_path' => '/recruiter/ads', 'icon_class' => 'fas fa-bullhorn'],
                     ['label' => 'Billing & Invoices', 'link_path' => '/recruiter/billing', 'icon_class' => 'fas fa-credit-card'],
-                    ['label' => 'Referrals & Credits', 'link_path' => '/recruiter/referrals', 'icon_class' => 'fas fa-gift'],
+                    // Company Team route removed or kept before settings; referral link removed
                     ['label' => 'Activity & Account', 'link_path' => '#section:Activity & Account', 'icon_class' => ''],
                     ['label' => 'Notifications', 'link_path' => '/notifications', 'icon_class' => 'fas fa-bell'],
                     ['label' => 'Settings', 'link_path' => '/recruiter/settings', 'icon_class' => 'fas fa-cog']
@@ -132,7 +132,7 @@ function getMenusByGroup(string $group): array {
                     ['label' => 'Job Preferences & Alerts', 'link_path' => '/seeker/preferences', 'icon_class' => 'fas fa-sliders-h'],
                     ['label' => 'Messages', 'link_path' => '/messages', 'icon_class' => 'fas fa-envelope'],
                     ['label' => 'Notifications', 'link_path' => '/notifications', 'icon_class' => 'fas fa-bell'],
-                    ['label' => 'Referrals & Credits', 'link_path' => '/seeker/referrals', 'icon_class' => 'fas fa-gift'],
+
                     ['label' => 'Account & Privacy', 'link_path' => '#section:Account & Privacy', 'icon_class' => ''],
                     ['label' => 'Settings', 'link_path' => '/seeker/settings', 'icon_class' => 'fas fa-cog'],
                     ['label' => 'Blocked Companies', 'link_path' => '/seeker/blocked-companies', 'icon_class' => 'fas fa-ban'],
@@ -423,7 +423,7 @@ function isPathAllowedForRecruiterTeam(string $path, int $userId): bool {
     if ($path === '/recruiter/ads' || str_starts_with($path, '/recruiter/ads/')) {
         return TeamAccessService::hasPermission($userId, 'manage_ads');
     }
-    if ($path === '/recruiter/plans' || $path === '/recruiter/billing' || $path === '/recruiter/referrals') {
+    if ($path === '/recruiter/plans' || $path === '/recruiter/billing') {
         return TeamAccessService::hasPermission($userId, 'manage_billing');
     }
     return true;
@@ -460,8 +460,8 @@ function disabledGlobalModuleForPath(string $path): ?array {
         return ['setting' => 'module_ai_enabled', 'label' => 'AI Career Tools'];
     }
 
-    // Online Career Tools hub & AI Tools
-    if ($norm === '/tools' || str_starts_with($norm, '/tools/') || str_starts_with($norm, '/api/v1/tools/') || str_starts_with($norm, '/seeker/ai-tools') || str_starts_with($norm, '/api/v1/seeker/ai-tools')) {
+    // Online Career Tools hub
+    if ($norm === '/tools' || str_starts_with($norm, '/tools/') || str_starts_with($norm, '/api/v1/tools/')) {
         if (!isModuleEnabled('module_tools_enabled')) {
             return ['setting' => 'module_tools_enabled', 'label' => 'Career Tools'];
         }
@@ -514,11 +514,9 @@ function disabledGlobalModuleForPath(string $path): ?array {
         }
     }
 
-    // 7. Referral & Wallet Credits
+    // 7. Referral & Wallet Credits (permanently removed)
     if ($norm === '/recruiter/referrals' || $norm === '/seeker/referrals' || $norm === '/admin/referrals' || str_starts_with($norm, '/admin/referrals/')) {
-        if (!isModuleEnabled('module_referrals_enabled')) {
-            return ['setting' => 'module_referrals_enabled', 'label' => 'Referral Program'];
-        }
+        return ['setting' => 'module_referrals_enabled', 'label' => 'Referral Program'];
     }
 
     // 8. Candidate Profile Boosts

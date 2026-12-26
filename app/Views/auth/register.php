@@ -54,6 +54,7 @@ $maxResumeMb = function_exists('getMaxResumeMb') ? getMaxResumeMb() : 5;
 
         <form class="auth-form auth-form-col" method="POST" action="<?= url('/register') ?>" id="candidateRegisterForm" enctype="multipart/form-data" novalidate>
             <?= csrf_field() ?>
+            <input type="hidden" name="_reg_form_ui" value="1">
 
             <!-- Full Name -->
             <div class="form-group">
@@ -347,23 +348,6 @@ $maxResumeMb = function_exists('getMaxResumeMb') ? getMaxResumeMb() : 5;
                 </div>
             </div>
 
-            <!-- Optional Referral Code (Progressive Disclosure) -->
-            <?php if (!class_exists('ReferralService') || ReferralService::isEnabled()): ?>
-            <?php $prefillRef = strtoupper(trim((string)($_GET['ref'] ?? Session::get('pending_referral_code', Validator::old('referral_code', ''))))); ?>
-            <div class="auth-optional-toggle-wrap">
-                <button type="button" class="auth-optional-toggle" id="toggleCandidateReferral" data-toggle-target="referralFieldGroup" aria-expanded="<?= $prefillRef !== '' ? 'true' : 'false' ?>" aria-controls="referralFieldGroup">
-                    <span><?= $prefillRef !== '' ? 'Referral code applied' : '+ Have a referral code?' ?></span>
-                </button>
-            </div>
-            <div class="form-group" id="referralFieldGroup"<?= $prefillRef !== '' ? '' : ' hidden' ?>>
-                <label for="referralCode" class="form-label">Referral code <span class="auth-opt-tag">(Optional)</span></label>
-                <div class="auth-input-wrap">
-                    <input type="text" name="referral_code" id="referralCode" class="auth-input nh-tt-upper"
-                           value="<?= e($prefillRef) ?>" placeholder="e.g. NH4K92A1" maxlength="32">
-                </div>
-            </div>
-            <?php endif; ?>
-
             <!-- Job Alerts & Updates Opt-in -->
             <label class="auth-consent-row nh-mb-10">
                 <input type="checkbox" name="job_updates_optin" id="jobUpdatesOptIn" value="1" checked>
@@ -372,9 +356,10 @@ $maxResumeMb = function_exists('getMaxResumeMb') ? getMaxResumeMb() : 5;
 
             <!-- Terms Agreement -->
             <label class="auth-consent-row nh-mt-8">
-                <input type="checkbox" name="terms_agreed" id="termsAgreed" required checked>
+                <input type="checkbox" name="terms_agreed" id="termsAgreed" value="1" required checked>
                 <span>I agree to the <a href="<?= url('/terms') ?>" target="_blank">Terms and Conditions</a> &amp; <a href="<?= url('/privacy') ?>" target="_blank">Privacy Policy</a> of <?= e($siteName) ?></span>
             </label>
+            <div class="form-error" id="termsError"<?= Validator::hasError('terms_agreed') ? '' : ' hidden' ?>><i class="fas fa-exclamation-circle" aria-hidden="true"></i> <span><?= e(Validator::getError('terms_agreed') ?: 'Please agree to the Terms and Conditions & Privacy Policy.') ?></span></div>
 
             <!-- Bot Protection -->
             <?= CaptchaService::renderWidget('candidate_register') ?>

@@ -54,8 +54,8 @@ class AdminDashboardService {
             $totalJobs += $cnt;
             if ($js['status'] === 'active') {
                 $activeJobs = $cnt;
-            } elseif ($js['status'] === 'draft') {
-                $pendingJobs = $cnt;
+            } elseif (in_array($js['status'], ['pending_review', 'draft'], true)) {
+                $pendingJobs += $cnt;
             }
         }
 

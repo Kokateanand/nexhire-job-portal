@@ -60,8 +60,10 @@
     $themePrimary = getSetting('theme_primary_color', '#6C63FF');
     $themePrimaryDark = getSetting('theme_primary_dark', '#5A52E0');
     $themeAccent = getSetting('theme_accent_color', '#00D2D3');
-    $themeFontFamily = getSetting('font_family', getSetting('theme_font_family', 'Inter, -apple-system, BlinkMacSystemFont, sans-serif'));
-    $themeHeadingFontFamily = getSetting('heading_font_family', getSetting('theme_heading_font_family', 'Outfit, -apple-system, BlinkMacSystemFont, sans-serif'));
+    $rawFontSans = getSetting('font_family', getSetting('theme_font_family', "'Inter', -apple-system, BlinkMacSystemFont, sans-serif"));
+    $rawFontHeading = getSetting('heading_font_family', getSetting('theme_heading_font_family', "'Outfit', 'Inter', sans-serif"));
+    $themeFontFamily = function_exists('sanitizeCssFontStack') ? sanitizeCssFontStack((string)$rawFontSans, "'Inter', sans-serif") : "'Inter', sans-serif";
+    $themeHeadingFontFamily = function_exists('sanitizeCssFontStack') ? sanitizeCssFontStack((string)$rawFontHeading, "'Outfit', 'Inter', sans-serif") : "'Outfit', 'Inter', sans-serif";
     $pwaThemeColor = trim((string)getSetting('pwa_theme_color', '')) ?: $themePrimary;
     ?>
     <meta name="theme-color" content="<?= e($pwaThemeColor) ?>">
@@ -70,8 +72,9 @@
             --primary: <?= e($themePrimary) ?>;
             --primary-hover: <?= e($themePrimaryDark) ?>;
             --accent: <?= e($themeAccent) ?>;
-            --font-sans: <?= e($themeFontFamily) ?>;
-            --font-heading: <?= e($themeHeadingFontFamily) ?>;
+            --font-sans: <?= $themeFontFamily ?>;
+            --font-heading: <?= $themeHeadingFontFamily ?>;
+            --font-heading-theme: <?= $themeHeadingFontFamily ?>;
         }
         .fas,.far,.fab,.fa{display:inline-block;min-width:1em}
     </style>
@@ -114,7 +117,7 @@
     </noscript>
 
     <!-- Self-Hosted Core Typography (Zero External Render-Block, Zero FOUT CLS) -->
-    <?= function_exists('renderDynamicGoogleFontsLink') ? renderDynamicGoogleFontsLink(true, 'optional', 'webfont') : '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=optional" media="print" data-async-style="webfont">' ?>
+    <?= function_exists('renderDynamicGoogleFontsLink') ? renderDynamicGoogleFontsLink(true, 'swap', 'webfont') : '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap" media="print" data-async-style="webfont">' ?>
     <?php
     $consent = $_COOKIE['cookie_consent_accepted'] ?? '';
     $activeClarityId = getSetting('clarity_project_id') ?: getSetting('seo_clarity_project_id', '');
@@ -166,21 +169,21 @@
     </header>
     <main class="auth-page" id="main-auth-content" tabindex="-1">
         <div class="auth-container <?= !empty($authContainerClass) ? e($authContainerClass) : '' ?>">
-            <?php if (Session::hasFlash()): ?>
-            <div class="toast-container" id="toastContainer" role="region" aria-label="Notifications" aria-live="polite" aria-atomic="true">
-                <?php foreach (Session::getFlash() as $type => $messages): ?>
-                    <?php foreach ($messages as $msg): ?>
-                    <div class="toast alert-<?= e($type) ?>" role="<?= $type === 'error' ? 'alert' : 'status' ?>" tabindex="0">
-                        <div class="toast-content">
-                            <i class="alert-icon fas <?= match($type) { 'success'=>'fa-check-circle','error'=>'fa-exclamation-circle','warning'=>'fa-exclamation-triangle',default=>'fa-info-circle' } ?>"></i>
-                            <span class="toast-msg"><?= e($msg) ?></span>
-                        </div>
-                        <button type="button" class="toast-close" data-dismiss="toast" aria-label="Close notification">&times;</button>
+            <?php $authFlashes = Session::hasFlash() ? Session::getFlash() : []; ?>
+            <?php if (!empty($authFlashes)): ?>
+            <div class="auth-flash-stack" id="authFlashBannerStack" role="region" aria-label="Status Messages" aria-live="polite" aria-atomic="true">
+                <?php foreach ($authFlashes as $type => $messages): ?>
+                    <?php foreach ((array)$messages as $msg): ?>
+                    <div class="auth-flash-banner alert-<?= e($type) ?>" role="<?= $type === 'error' ? 'alert' : 'status' ?>">
+                        <i class="alert-icon fas <?= match($type) { 'success'=>'fa-check-circle','error'=>'fa-exclamation-circle','warning'=>'fa-exclamation-triangle',default=>'fa-info-circle' } ?>" aria-hidden="true"></i>
+                        <span class="auth-flash-msg"><?= e($msg) ?></span>
+                        <button type="button" class="auth-flash-close" data-dismiss="auth-banner" aria-label="Dismiss notification">&times;</button>
                     </div>
                     <?php endforeach; ?>
                 <?php endforeach; ?>
             </div>
             <?php endif; ?>
+            <div class="toast-container" id="toastContainer" role="region" aria-label="Notifications" aria-live="polite" aria-atomic="true"></div>
             
             <?= $content ?>
         </div>

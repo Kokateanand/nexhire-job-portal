@@ -689,95 +689,19 @@ trait AdminBackupGrowthTrait {
         $this->redirect(url('/admin/teams'));
     }
 
-    /**
-     * Admin Control: Referral & Credit Wallet Management Hub
-     */
     public function referrals(): void {
         $this->requireRole(ROLE_ADMIN);
-        if (!AdminScopeService::assertModuleAccess('billing')) return;
-        $db = getDB();
-
-        $referrals = $db->query("
-            SELECT r.*,
-                   u1.full_name as referrer_name, u1.email as referrer_email,
-                   u2.full_name as referred_name, u2.email as referred_email, u2.role as referred_role
-            FROM referrals r
-            JOIN users u1 ON u1.id = r.referrer_id
-            JOIN users u2 ON u2.id = r.referred_user_id
-            ORDER BY r.id DESC LIMIT 100
-        ")->fetchAll(PDO::FETCH_ASSOC);
-
-        $transactions = $db->query("
-            SELECT ct.*, u.full_name, u.email
-            FROM credit_transactions ct
-            JOIN users u ON u.id = ct.user_id
-            ORDER BY ct.id DESC LIMIT 50
-        ")->fetchAll(PDO::FETCH_ASSOC);
-
-        $pushCount = (int)$db->query("SELECT COUNT(*) FROM push_subscriptions WHERE is_active = 1")->fetchColumn();
-        $kpis = [
-            'total_referrals' => (int)$db->query("SELECT COUNT(*) FROM referrals")->fetchColumn(),
-            'rewarded_refs'   => (int)$db->query("SELECT COUNT(*) FROM referrals WHERE status = 'rewarded'")->fetchColumn(),
-            'pending_refs'    => (int)$db->query("SELECT COUNT(*) FROM referrals WHERE status IN ('pending','qualified')")->fetchColumn(),
-            'wallet_float'    => (float)$db->query("SELECT COALESCE(SUM(balance), 0) FROM credit_wallets")->fetchColumn(),
-            'active_push_devices' => $pushCount,
-        ];
-
-        $this->view('admin.referrals', [
-            'pageTitle'    => 'Admin: Referrals & Credit Wallets',
-            'referrals'    => $referrals,
-            'transactions' => $transactions,
-            'kpis'         => $kpis,
-        ], 'dashboard');
+        $this->render404();
     }
 
     public function moderateReferral(string $id): void {
         $this->requireRole(ROLE_ADMIN);
-        if (!AdminScopeService::assertModuleAccess('billing')) return;
-        if (!$this->validateCsrf()) return;
-        $decision = trim((string)$this->input('decision', 'approve'));
-        $res = ReferralService::adminModerateReferral((int)$id, $decision, (int)Session::userId());
-        if (!empty($res['success'])) {
-            \App\Services\AuditService::logBillingAction('referral_moderated', "Moderated referral #{$id}: {$decision}", 'referrals', (int)$id);
-            $this->flash('success', $res['message']);
-        } else {
-            $this->flash('error', $res['error'] ?? 'Moderation failed.');
-        }
-        $this->redirect(url('/admin/referrals'));
+        $this->render404();
     }
 
     public function adjustWalletCredits(): void {
         $this->requireRole(ROLE_ADMIN);
-        if (!AdminScopeService::assertModuleAccess('billing')) return;
-        if (!$this->validateCsrf()) return;
-        $identifier = trim((string)$this->input('user_identifier', ''));
-        $delta = (float)$this->input('amount', 0);
-        $reason = trim((string)$this->input('reason', 'Admin manual credit adjustment'));
-
-        $db = getDB();
-        if (ctype_digit($identifier)) {
-            $targetId = (int)$identifier;
-        } else {
-            $uStmt = $db->prepare("SELECT id FROM users WHERE LOWER(email) = ? LIMIT 1");
-            $uStmt->execute([strtolower($identifier)]);
-            $targetId = (int)$uStmt->fetchColumn();
-        }
-
-        if ($targetId <= 0) {
-            $this->flash('error', 'Target user ID or email not found.');
-            $this->redirect(url('/admin/referrals'));
-            return;
-        }
-
-        $res = ReferralService::adminAdjustWallet($targetId, $delta, $reason, (int)Session::userId());
-        if (!empty($res['success'])) {
-            $curSym = function_exists('currencySymbol') ? currencySymbol() : '₹';
-            \App\Services\AuditService::logBillingAction('wallet_adjusted', "Adjusted user #{$targetId} credits by {$curSym}{$delta}: {$reason}", 'credit_wallets', $targetId);
-            $this->flash('success', "Wallet adjusted! New balance: {$curSym}" . number_format((float)$res['new_balance'], 2));
-        } else {
-            $this->flash('error', $res['error'] ?? 'Failed to adjust wallet.');
-        }
-        $this->redirect(url('/admin/referrals'));
+        $this->render404();
     }
 
 }

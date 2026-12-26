@@ -86,12 +86,19 @@ $disablePwdId  = $secCfg['disablePwdId'] ?? '';
                     </div>
                 <?php else: ?>
                     <div class="nh-fs-13 nh-c-sec">
-                        <p class="nh-mb-12">Enter the secret key into your preferred Authenticator app (Google Authenticator, Microsoft Authenticator, or Authy), then enter the 6-digit code to activate.</p>
-                        <div class="nh-bg-sec nh-b-border nh-br-12 nh-p-16 nh-mb-16">
-                            <span class="nh-fw-700 nh-fs-12 nh-c-muted nh-d-block nh-mb-4">MANUAL SETUP SECRET KEY</span>
-                            <code style="font-family:monospace; font-size:16px; font-weight:800; color:var(--primary); background:rgba(108,99,255,0.08); padding:6px 12px; border-radius:6px; letter-spacing:2px;"><?= e($secret ?? '') ?></code>
-                            <div class="nh-fs-11 nh-c-muted nh-mt-6">Type: Time-based (TOTP) &bull; Algorithm: SHA-1 &bull; Digits: 6 &bull; Interval: 30s</div>
-                        </div>
+                        <p class="nh-mb-12">Scan the QR code (or enter the key manually) in your preferred Authenticator app (Google Authenticator, Microsoft Authenticator, or Authy), then enter the 6-digit code to activate.</p>
+                        <?php
+                        $totpQrCfg = [
+                            'secret'       => $secret ?? '',
+                            'qrUri'        => $qrUri ?? '',
+                            'title'        => '1. Scan QR Code with Authenticator App',
+                            'keyHeading'   => 'MANUAL SETUP SECRET KEY',
+                            'accountEmail' => $user['email'] ?? '',
+                            'secretId'     => $totpInputId . '_secret',
+                            'copyBtnId'    => $totpInputId . '_copy_btn',
+                        ];
+                        require APP_PATH . '/Views/shared/totp_qr_box.php';
+                        ?>
                         <form action="<?= url($secPrefix . '/2fa/enable') ?>" method="POST" class="nh-d-flex nh-gap-12 nh-ai-end nh-flex-wrap">
                             <?= csrf_field() ?>
                             <input type="hidden" name="secret" value="<?= e($secret ?? '') ?>">

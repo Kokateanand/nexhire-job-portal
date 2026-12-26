@@ -16,19 +16,6 @@ trait RecruiterOnboardingTrait {
         if (!isset($_GET['back'])) {
             Session::remove('reg_step1');
         }
-        // Purge any accidental login error bleeding over from /login
-        if (Session::hasFlash('error')) {
-            $errors = Session::getFlash('error');
-            $cleanErrors = array_filter($errors, function($err) {
-                return !str_contains(strtolower($err), 'invalid email') && !str_contains(strtolower($err), 'password');
-            });
-            foreach ($cleanErrors as $ce) {
-                Session::flash('error', $ce);
-            }
-        }
-        if (!empty($_GET['ref']) && class_exists('ReferralService')) {
-            ReferralService::captureIncomingReferral((string)$_GET['ref']);
-        }
         if (!empty($_GET['team_invite'])) {
             Session::set('pending_team_invite', trim((string)$_GET['team_invite']));
         }
@@ -64,7 +51,7 @@ trait RecruiterOnboardingTrait {
         // Enforce bot traps & server-verified CAPTCHA
         $botCheck = CaptchaService::checkBotTraps('recruiter_register', 2);
         if (!$botCheck['success']) {
-            $this->flash('error', $botCheck['error']);
+            $this->flashAuthValidationError('form', $botCheck['error']);
             $this->redirect(url('/register/recruiter'));
             return;
         }
@@ -73,7 +60,7 @@ trait RecruiterOnboardingTrait {
         $captchaToken = CaptchaService::extractTokenFromRequest();
         $verifyResult = CaptchaService::verify($captchaToken);
         if (!$verifyResult['success']) {
-            $this->flash('error', $verifyResult['error'] ?? 'Security verification failed. Please complete the CAPTCHA.');
+            $this->flashAuthValidationError('captcha', $verifyResult['error'] ?? 'Security verification failed. Please complete the CAPTCHA.');
             $this->redirect(url('/register/recruiter'));
             return;
         }
@@ -92,6 +79,12 @@ trait RecruiterOnboardingTrait {
             ->required('password',     'Password')
             ->password('password',     'Password');
 
+        $isUiForm = ((string)$this->input('_reg_form_ui', '') === '1');
+        if ($isUiForm || isset($_POST['confirm_password'])) {
+            $validator->required('confirm_password', __('auth.confirm_password'))
+                      ->matches('password', 'confirm_password', __('auth.confirm_password'));
+        }
+
         if ($validator->fails()) {
             $validator->flashErrors();
             $this->flash('error', $validator->allErrors()[0]);
@@ -101,6 +94,7 @@ trait RecruiterOnboardingTrait {
 
         $email = strtolower(trim((string)$this->input('email')));
         $fullName = trim((string)$this->input('full_name'));
+        $rawPassword = (string)($_POST['password'] ?? '');
         
         // Normalize mobile number
         $rawMobile = (string)$this->input('mobile', '');
@@ -112,11 +106,28 @@ trait RecruiterOnboardingTrait {
             $mobileDigits = substr($mobileDigits, 1);
         }
         if (!preg_match('/^[6-9]\d{9}$/', $mobileDigits)) {
-            $this->flash('error', 'Please enter a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9.');
+            $this->flashAuthValidationError('mobile', 'Please enter a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9.');
             $this->redirect(url('/register/recruiter'));
             return;
         }
         $mobile = $mobileDigits;
+
+        // Password entropy check against user identifiers
+        $lowerPass = strtolower($rawPassword);
+        $containsNameToken = !empty($fullName) && str_contains($lowerPass, strtolower($fullName));
+        if (!$containsNameToken && !empty($fullName)) {
+            foreach (preg_split('/\s+/', strtolower($fullName)) ?: [] as $nameWord) {
+                if (mb_strlen($nameWord) >= 4 && str_contains($lowerPass, $nameWord)) {
+                    $containsNameToken = true;
+                    break;
+                }
+            }
+        }
+        if (str_contains($lowerPass, $email) || str_contains($lowerPass, $mobile) || $containsNameToken) {
+            $this->flashAuthValidationError('password', 'Password cannot contain your name, email address, or mobile number.');
+            $this->redirect(url('/register/recruiter'));
+            return;
+        }
 
         if (!RateLimiter::checkSignup($email, $mobile, 15, 3600)) {
             $this->render429('Too many registration attempts from this network or account details. Please wait before trying again.', ['retry_in' => 3600, 'limit' => 15]);
@@ -128,38 +139,34 @@ trait RecruiterOnboardingTrait {
 
         $existingEmailUser = $userModel->findByEmail($email);
         $existingMobileUser = $userModel->findByMobile($mobile);
-        $existingUser = $existingEmailUser ?: $existingMobileUser;
 
-        if ($existingUser) {
-            if (in_array($existingUser['status'], ['unverified', 'pending'])) {
-                Session::set('verify_user_id', $existingUser['id']);
-                Session::set('verify_email', $existingUser['email']);
-                Session::set('verify_mobile', $existingUser['mobile']);
-                Session::login($existingUser);
-                $this->flash('info', 'An unverified employer account already exists for these details. Please complete verification.');
-                $this->redirect(url('/verify-account'));
-                return;
-            }
-            if ($existingEmailUser) {
-                $this->flash('error', __('auth.email_exists') . ' Please log in or reset your password.');
-                $this->redirect(url('/register/recruiter'));
-                return;
-            }
-            if ($existingMobileUser) {
-                $this->flash('error', __('auth.mobile_exists') . ' Please log in or reset your password.');
-                $this->redirect(url('/register/recruiter'));
-                return;
-            }
+        if ($existingEmailUser) {
+            $isPending = in_array($existingEmailUser['status'], ['unverified', 'pending'], true);
+            $msg = $isPending
+                ? (__('auth.email_exists') . ' This employer account is awaiting verification. Please log in to complete verification or reset your password.')
+                : (__('auth.email_exists') . ' Please log in or reset your password.');
+            $this->flashAuthValidationError('email', $msg);
+            $this->redirect(url('/register/recruiter'));
+            return;
+        }
+        if ($existingMobileUser) {
+            $isPending = in_array($existingMobileUser['status'], ['unverified', 'pending'], true);
+            $msg = $isPending
+                ? (__('auth.mobile_exists') . ' An account with this mobile number is awaiting verification. Please log in to complete verification or use a different mobile number.')
+                : (__('auth.mobile_exists') . ' Please log in or use a different mobile number.');
+            $this->flashAuthValidationError('mobile', $msg);
+            $this->redirect(url('/register/recruiter'));
+            return;
         }
 
-        // Save step 1 data in session (hash password using Argon2id/high-cost bcrypt to prevent plaintext storage in session disk)
+        // Save step 1 data in session (hash raw password using Argon2id/high-cost bcrypt so special chars/spaces are never stripped)
         Session::set('reg_step1', [
             'mobile'        => $mobile,
             'account_type'  => $accountType,
             'full_name'     => $fullName,
             'email'         => $email,
-            'password_hash' => User::hashPassword($this->input('password')),
-            'referral_code' => trim((string)$this->input('referral_code', '')),
+            'password_hash' => User::hashPassword($rawPassword),
+            'referral_code' => '',
         ]);
 
         $this->flash('success', 'Step 1 saved! Please enter your company details to continue.');
@@ -203,12 +210,17 @@ trait RecruiterOnboardingTrait {
 
         $isCompany = ($step1['account_type'] === 'company');
 
-        // Synchronize custom location fields if submitted interchangeably
+        // Synchronize custom location fields if submitted interchangeably or omitted by manual-mode disabled selects
         if (empty($_POST['company_village_text']) && !empty($_POST['company_village_custom'])) {
             $_POST['company_village_text'] = trim($_POST['company_village_custom']);
         }
         if (empty($_POST['company_village_custom']) && !empty($_POST['company_village_text'])) {
             $_POST['company_village_custom'] = trim($_POST['company_village_text']);
+        }
+        foreach (['state', 'district', 'taluka', 'village'] as $locKey) {
+            if (empty($_POST['company_' . $locKey . '_id']) && !empty(trim((string)($_POST['company_' . $locKey . '_custom'] ?? '')))) {
+                $_POST['company_' . $locKey . '_id'] = 'other';
+            }
         }
 
         // Build validator based on account type
@@ -258,10 +270,10 @@ trait RecruiterOnboardingTrait {
         }
 
         if ($validator->fails()) {
-            $validator->flashErrors();
             $allErrs = $validator->allErrors();
             $errCount = count($allErrs);
             $this->flash('error', $errCount > 1 ? "Please correct the {$errCount} fields highlighted below." : $allErrs[0]);
+            $validator->flashErrors();
             $this->redirect(url('/register/recruiter/step2'));
             return;
         }
@@ -340,7 +352,7 @@ trait RecruiterOnboardingTrait {
                     'account_type' => $step1['account_type'],
                     'hiring_for'   => $isCompany ? $this->input('hiring_for') : null,
                 ],
-                (string)($step1['referral_code'] ?? ''),
+                '',
                 $clientIp
             );
             $userId = $regRes['user_id'];
@@ -351,10 +363,10 @@ trait RecruiterOnboardingTrait {
             }
         } catch (\Throwable $e) {
             if ($e instanceof \PDOException && (str_contains($e->getMessage(), 'Duplicate entry') || ($e->errorInfo[1] ?? 0) === 1062)) {
-                $this->flash('error', 'An account with this email address or mobile number already exists.');
+                $this->flashAuthValidationError('company_name', 'An account with this email address or mobile number already exists.');
             } else {
                 error_log('Recruiter Step 2 failed: ' . $e->getMessage());
-                $this->flash('error', 'Registration failed. Please review your details and try again.');
+                $this->flashAuthValidationError('company_name', 'Registration failed. Please review your details and try again.');
             }
             $this->redirect(url('/register/recruiter/step2'));
             return;
@@ -391,6 +403,7 @@ trait RecruiterOnboardingTrait {
         } catch (\Throwable $e) {
             error_log('Recruiter registration admin notify failed: ' . $e->getMessage());
         }
+        $this->flashSmtpDeliveryWarningIfFailed((bool)($regRes['email_sent'] ?? true));
         $this->flash('success', 'Registration submitted! Please verify your official email to activate your account.');
         $this->redirect(url('/verify-otp'));
     }

@@ -25,14 +25,20 @@
         <a href="?status=" class="badge <?= empty($currentStatus) ? 'primary' : 'secondary' ?> nh-td-none">
             All Listings
         </a>
+        <a href="?status=pending_review" class="badge <?= $currentStatus === 'pending_review' ? 'primary' : 'secondary' ?> nh-td-none">
+            Pending Approval
+        </a>
         <a href="?status=draft" class="badge <?= $currentStatus === 'draft' ? 'primary' : 'secondary' ?> nh-td-none">
-            Pending Moderation / Draft
+            Drafts
         </a>
         <a href="?status=active" class="badge <?= $currentStatus === 'active' ? 'primary' : 'secondary' ?> nh-td-none">
             Active
         </a>
         <a href="?status=paused" class="badge <?= $currentStatus === 'paused' ? 'primary' : 'secondary' ?> nh-td-none">
             Paused
+        </a>
+        <a href="?status=rejected" class="badge <?= $currentStatus === 'rejected' ? 'primary' : 'secondary' ?> nh-td-none">
+            Rejected
         </a>
         <a href="?status=expired" class="badge <?= $currentStatus === 'expired' ? 'primary' : 'secondary' ?> nh-td-none">
             Expired
@@ -92,17 +98,18 @@
                             <td class="nh-p-16" data-label="Status">
                                 <span class="badge job-status-badge <?= match($j['status']) {
                                     'active' => 'success',
-                                    'draft' => 'warning',
-                                    'paused' => 'secondary',
+                                    'pending_review' => 'warning',
+                                    'draft', 'paused' => 'secondary',
+                                    'expired' => 'warning',
                                     default => 'error'
                                 } ?>">
-                                    <?= e(ucfirst($j['status'])) ?>
+                                    <?= e($j['status'] === 'pending_review' ? 'Pending Approval' : ucfirst($j['status'])) ?>
                                 </span>
                             </td>
                             <td class="nh-p-16 nh-ta-right" data-label="Actions" data-stop-prop="1">
                                 <div class="nh-d-iflex nh-gap-6 nh-ai-center">
-                                    <!-- Approve / Reject for draft -->
-                                    <?php if ($j['status'] === 'draft'): ?>
+                                    <!-- Approve / Reject for pending_review & draft -->
+                                    <?php if (in_array($j['status'], ['pending_review', 'draft'], true)): ?>
                                         <form action="<?= e(url('/admin/jobs/approve/' . $j['id'])) ?>" method="POST" class="admin-job-ajax-action nh-m-0" data-job-id="<?= (int)$j['id'] ?>" data-next-status="active">
                                             <?= csrf_field() ?>
                                             <button type="submit" class="btn btn-primary btn-sm" title="Approve" aria-label="Approve"><i class="fas fa-check"></i></button>
@@ -123,13 +130,15 @@
                                         </form>
                                     <?php endif; ?>
 
-                                    <!-- Publish/Unpublish toggle -->
+                                    <!-- Publish/Unpublish toggle (Active / Paused only; pending jobs use Approve/Reject) -->
+                                    <?php if (in_array($j['status'], ['active', 'paused'], true)): ?>
                                     <form action="<?= e(url('/admin/jobs/toggle-status/' . $j['id'])) ?>" method="POST" class="nh-m-0">
                                         <?= csrf_field() ?>
                                         <button type="submit" class="btn btn-ghost btn-sm nh-c-sec nh-p-6" title="<?= $j['status'] === 'active' ? 'Unpublish (Pause)' : 'Publish (Activate)' ?>" aria-label="<?= $j['status'] === 'active' ? 'Unpublish Job' : 'Publish Job' ?>">
                                             <i class="fas <?= $j['status'] === 'active' ? 'fa-eye-slash' : 'fa-paper-plane' ?>"></i>
                                         </button>
                                     </form>
+                                    <?php endif; ?>
 
                                     <!-- Edit Button -->
                                      <button type="button" class="btn btn-ghost btn-sm nh-c-primary nh-p-6" data-csp-click="openEditJobModal" data-csp-arg0="<?= e(json_encode($j)) ?>" data-csp-arg0-type="json" title="Edit Job" aria-label="Edit Job">
@@ -283,10 +292,12 @@
                     <label for="editJobStatus" class="form-label">Job Status</label>
                     <select name="status" id="editJobStatus" class="form-control" style="background-color:var(--bg-input); color:var(--text-primary); border:1px solid var(--border-color)">
                         <option value="active" class="nh-bg-sec nh-c-text">Active</option>
-                        <option value="draft" class="nh-bg-sec nh-c-text">Pending Moderation / Draft</option>
+                        <option value="pending_review" class="nh-bg-sec nh-c-text">Pending Approval</option>
+                        <option value="draft" class="nh-bg-sec nh-c-text">Draft</option>
                         <option value="paused" class="nh-bg-sec nh-c-text">Paused</option>
                         <option value="expired" class="nh-bg-sec nh-c-text">Expired</option>
-                        <option value="closed" class="nh-bg-sec nh-c-text">Closed / Rejected</option>
+                        <option value="rejected" class="nh-bg-sec nh-c-text">Rejected</option>
+                        <option value="closed" class="nh-bg-sec nh-c-text">Closed</option>
                     </select>
                 </div>
                 <div class="form-group nh-mb-0 nh-d-flex nh-flex-col nh-jc-center">
@@ -404,7 +415,7 @@ function closeEditJobModal() {
     const onNewJob = (e) => {
         const j = e.detail;
         if (!j || !j.job_id || !tbody || document.getElementById('admin-job-row-' + j.job_id)) return;
-        const badgeCls = j.status === 'active' ? 'success' : (j.status === 'draft' ? 'warning' : 'secondary');
+        const badgeCls = j.status === 'active' ? 'success' : ((j.status === 'draft' || j.status === 'pending_review') ? 'warning' : 'secondary');
         const tr = document.createElement('tr');
         tr.id = 'admin-job-row-' + parseInt(j.job_id, 10);
         tr.className = 'live-card-highlight';

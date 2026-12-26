@@ -130,7 +130,6 @@ $router->get('/seeker/profile-views', 'JobSeekerController', 'profileViews', 'se
 $router->get('/api/seeker/profile-views', 'JobSeekerController', 'apiProfileViews', 'api.seeker.profile.views');
 $router->get('/api/v1/seeker/profile-views', 'JobSeekerController', 'apiProfileViews', 'api.v1.seeker.profile.views');
 $router->get('/seeker/export-data', 'JobSeekerController', 'exportMyData', 'seeker.export-data');
-$router->get('/seeker/referrals', 'JobSeekerController', 'referrals', 'seeker.referrals');
 
 // ============================================
 // JOB SEEKER ALIAS / BACKWARD-COMPATIBILITY ROUTES

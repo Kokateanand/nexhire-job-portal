@@ -266,6 +266,9 @@ trait AdminJobModerationTrait {
         $job = $ctx['job'];
         $jobId = $ctx['id'];
         $jobModel->update($jobId, ['status' => 'closed']);
+        if (class_exists('Job')) {
+            \Job::invalidateJobCaches();
+        }
         \App\Services\AuditService::logAdminAction(
             'job_closed',
             "Job #{$jobId} (\"" . ($job['title'] ?? '') . "\") closed by admin #" . Session::userId(),
@@ -345,6 +348,9 @@ trait AdminJobModerationTrait {
         ]);
         
         logActivity('job_edited_by_admin', "Job #{$id} edited by admin", 'job', (int) $id);
+        if (class_exists('Job')) {
+            \Job::invalidateJobCaches();
+        }
         if (class_exists('SeoService')) {
             try { \SeoService::onJobChanged((int)$id, 'update'); } catch (\Throwable $e) { error_log('[AdminJobModerationTrait] SeoService::onJobChanged failed for job #' . (int)$id . ': ' . $e->getMessage()); }
         }

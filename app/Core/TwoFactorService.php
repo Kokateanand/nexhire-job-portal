@@ -66,6 +66,32 @@ class TwoFactorService {
     }
 
     /**
+     * Render a crisp self-contained QR SVG string locally for an otpauth:// URI.
+     */
+    public static function getQrCodeSvg(string $otpAuthUri, int $size = 188): string {
+        if ($otpAuthUri === '') {
+            return '';
+        }
+        if (!class_exists(\App\Core\QrCode::class)) {
+            require_once __DIR__ . '/QrCode.php';
+        }
+        return \App\Core\QrCode::svg($otpAuthUri, $size);
+    }
+
+    /**
+     * Render a base64 SVG data URI locally for an otpauth:// URI (CSP img-src data: safe).
+     */
+    public static function getQrCodeDataUri(string $otpAuthUri, int $size = 188): string {
+        if ($otpAuthUri === '') {
+            return '';
+        }
+        if (!class_exists(\App\Core\QrCode::class)) {
+            require_once __DIR__ . '/QrCode.php';
+        }
+        return \App\Core\QrCode::svgDataUri($otpAuthUri, $size);
+    }
+
+    /**
      * Verify a 6-digit TOTP code against the secret key.
      *
      * @param string $secret The base32 secret

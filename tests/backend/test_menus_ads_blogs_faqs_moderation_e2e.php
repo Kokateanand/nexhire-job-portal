@@ -459,6 +459,10 @@ try {
     assertTest($cmsController->statusCode === 200 && $cmsController->viewName === 'pages.blog-detail', "Published blog rendered successfully with 200 OK");
     assertTest(!empty($cmsController->viewData['canonicalUrl']), "Canonical URL passed to published blog view: {$cmsController->viewData['canonicalUrl']}");
     assertTest(!empty($cmsController->viewData['pageTitle']), "SEO page title set to: {$cmsController->viewData['pageTitle']}");
+    assertTest(is_array($cmsController->viewData['related'] ?? null), "Related posts array passed to blog-detail view");
+    assertTest(is_array($cmsController->viewData['categories'] ?? null), "Categories array passed to blog-detail view");
+    $relatedSlugs = array_column($cmsController->viewData['related'] ?? [], 'slug');
+    assertTest(in_array('e2e-blog-tech-skills-2', $relatedSlugs, true) && !in_array('e2e-blog-tech-skills', $relatedSlugs, true) && !in_array('e2e-blog-secret-draft', $relatedSlugs, true), "Related posts includes matching published post and excludes self/drafts");
 
     // 3.4 Sitemap Generation & Content Eligibility
     $pageController = new class extends PageController {

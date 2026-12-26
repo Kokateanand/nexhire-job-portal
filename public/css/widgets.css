@@ -1166,7 +1166,24 @@ body.modal-open .chatbot-fab {
     font-size: 15px;
 }
 
+@media (min-width: 1025px) and (max-width: 1440px) {
+    .navbar .nav-search-icon-btn {
+        width: 36px;
+        height: 36px;
+        min-width: 36px;
+        min-height: 36px;
+        font-size: 14px;
+    }
+}
+
 @media (max-width: 1024px) {
+    .nav-search-icon-btn {
+        width: 44px;
+        height: 44px;
+        min-width: 44px;
+        min-height: 44px;
+        font-size: 15px;
+    }
     .nav-search-icon-btn.hide-on-desktop {
         display: inline-flex !important;
     }

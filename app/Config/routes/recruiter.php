@@ -101,12 +101,11 @@ $router->post('/recruiter/ads/cancel/{id}', 'RecruiterController', 'cancelAd', '
 $router->get('/recruiter/ads/invoice/{id}', 'RecruiterController', 'adInvoice', 'recruiter.ads.invoice');
 $router->post('/api/recruiter/ads/check-availability', 'RecruiterController', 'apiCheckAdAvailability', 'api.recruiter.ads.check');
 
-// RECRUITER — COMPANY TEAM & REFERRALS
+// RECRUITER — COMPANY TEAM
 // ============================================
 $router->get('/recruiter/team', 'RecruiterController', 'team', 'recruiter.team');
 $router->post('/recruiter/team/invite', 'RecruiterController', 'inviteTeamMember', 'recruiter.team.invite')->middleware(['throttle:15,1']);
 $router->post('/recruiter/team/role/{id}', 'RecruiterController', 'updateTeamMemberRole', 'recruiter.team.role');
 $router->post('/recruiter/team/remove/{id}', 'RecruiterController', 'removeTeamMember', 'recruiter.team.remove');
 $router->post('/recruiter/team/resend/{id}', 'RecruiterController', 'resendTeamInvite', 'recruiter.team.resend')->middleware(['throttle:10,1']);
-$router->get('/recruiter/referrals', 'RecruiterController', 'referrals', 'recruiter.referrals');
 });

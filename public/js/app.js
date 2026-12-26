@@ -459,10 +459,20 @@ function initThemeToggle() {
  */
 function initDropdownsAndToasts() {
     document.querySelectorAll('.toast').forEach(toast => {
-        setTimeout(() => { toast.classList.add('hiding'); setTimeout(() => toast.remove(), 300); }, 5000);
+        if (toast.classList.contains('alert-error')) {
+            return; // Keep critical error notifications visible until explicitly closed
+        }
+        const delayMs = toast.classList.contains('alert-warning') ? 12000 : 5000;
+        setTimeout(() => { toast.classList.add('hiding'); setTimeout(() => toast.remove(), 300); }, delayMs);
     });
 
     document.addEventListener('click', function (e) {
+        const bannerCloseBtn = e.target.closest('[data-dismiss="auth-banner"]');
+        if (bannerCloseBtn) {
+            const banner = bannerCloseBtn.closest('.auth-flash-banner');
+            if (banner) banner.remove();
+            return;
+        }
         const closeBtn = e.target.closest('[data-dismiss="toast"], .toast-close, .toast .btn-ghost');
         if (closeBtn) {
             const toast = closeBtn.closest('.toast');
@@ -583,10 +593,13 @@ function showToast(message, type = 'info', title = '') {
 
     container.appendChild(toast);
 
-    setTimeout(() => {
-        toast.classList.add('hiding');
-        setTimeout(() => toast.remove(), 300);
-    }, 6000);
+    if (type !== 'error') {
+        const autoHideMs = type === 'warning' ? 12000 : 6000;
+        setTimeout(() => {
+            toast.classList.add('hiding');
+            setTimeout(() => toast.remove(), 300);
+        }, autoHideMs);
+    }
 }
 window.showToast = showToast;
 

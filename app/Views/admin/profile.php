@@ -168,13 +168,19 @@
                     <?php endif; ?>
                 <?php endif; ?>
 
-                <div class="nh-bg-sec nh-b-border nh-br-10 nh-p-14 nh-mb-16">
-                    <span class="nh-fw-700 nh-fs-115 nh-c-muted nh-d-block nh-mb-6">
-                        <?= !empty($user['two_factor_enabled']) ? 'ROTATE AUTHENTICATOR KEY (OPTIONAL)' : 'SETUP AUTHENTICATOR KEY' ?>
-                    </span>
-                    <code style="font-family:monospace; font-size:15px; font-weight:800; color:var(--primary); background:rgba(108,99,255,0.08); padding:6px 10px; border-radius:6px; letter-spacing:2px;"><?= e($secret ?? '') ?></code>
-                    <div class="nh-fs-115 nh-c-muted nh-mt-6">Type: Time-based (TOTP) &bull; Algorithm: SHA-1 &bull; Digits: 6 &bull; Interval: 30s. Disabling 2FA is locked for administrator accounts.</div>
-                </div>
+                <?php
+                $totpQrCfg = [
+                    'secret'       => $secret ?? '',
+                    'qrUri'        => $qrUri ?? '',
+                    'title'        => !empty($user['two_factor_enabled']) ? 'Rotate Authenticator QR Code / Key (Optional)' : '1. Scan QR Code with Authenticator App',
+                    'keyHeading'   => !empty($user['two_factor_enabled']) ? 'NEW AUTHENTICATOR KEY' : 'SETUP AUTHENTICATOR KEY',
+                    'accountEmail' => $user['email'] ?? '',
+                    'note'         => 'Type: Time-based (TOTP) · Algorithm: SHA-1 · Digits: 6 · Interval: 30s. Disabling 2FA is locked for administrator accounts.',
+                    'secretId'     => 'adminTotpSecretCode',
+                    'copyBtnId'    => 'adminCopyTotpSecretBtn',
+                ];
+                require APP_PATH . '/Views/shared/totp_qr_box.php';
+                ?>
 
                 <form action="<?= url('/admin/profile/2fa/enable') ?>" method="POST" class="nh-d-flex nh-gap-12 nh-ai-end nh-flex-wrap">
                     <?= csrf_field() ?>

@@ -839,17 +839,7 @@ class PaymentService {
 
         $netAmountAfterCoupon = max(0.00, round($basePrice - $validatedDiscount, 2));
         $walletCreditApplicable = 0.0;
-        if ($walletCreditsRequested > 0.0 && $netAmountAfterCoupon > 0.0) {
-            $refSvc = __DIR__ . '/ReferralService.php';
-            if (file_exists($refSvc)) {
-                require_once $refSvc;
-                if (class_exists('ReferralService') && \ReferralService::isWalletCheckoutEnabled()) {
-                    $wPrev = \ReferralService::previewCheckoutRedemption($userId, $netAmountAfterCoupon);
-                    $walletCreditApplicable = min(round($walletCreditsRequested, 2), (float)($wPrev['max_usable'] ?? 0.0));
-                }
-            }
-        }
-        $expectedFinalAmount = max(0.00, round($netAmountAfterCoupon - $walletCreditApplicable, 2));
+        $expectedFinalAmount = max(0.00, round($netAmountAfterCoupon, 2));
         $expectedPaise = (int)round($expectedFinalAmount * 100);
 
         // Check if a pre-created pending order row existed at quoted coupon price before expiry
@@ -979,26 +969,6 @@ class PaymentService {
                 }
                 $db->prepare("UPDATE coupons SET used_count = used_count + 1 WHERE id = :id AND (max_uses IS NULL OR used_count < max_uses)")
                    ->execute(['id' => $lockedCoupon['id']]);
-            }
-
-            if ($walletCreditApplicable > 0.0 && class_exists('ReferralService')) {
-                $redeem = \ReferralService::redeemForCheckout(
-                    $userId,
-                    $netAmountAfterCoupon,
-                    'checkout_redemption',
-                    'subscription_plan',
-                    $planId,
-                    'Applied wallet credits via ' . $gatewayMethod . ' webhook'
-                );
-                if (round((float)($redeem['credits_used'] ?? 0.0), 2) + 0.01 < $walletCreditApplicable) {
-                    if ($startedTx && nhInTransaction($db)) {
-                        $db->rollBack();
-                    }
-                    return [
-                        'status_code' => 400,
-                        'data'        => ['error' => 'Insufficient wallet credits at webhook fulfillment time.'],
-                    ];
-                }
             }
 
             $currencyCode = self::getConfiguredCurrencyCode();
@@ -1194,17 +1164,7 @@ class PaymentService {
 
         $totalBooking = (float)($booking['total_amount'] ?? 0.0);
         $walletUsable = 0.0;
-        if ($walletCreditsRequested > 0.0 && $totalBooking > 0.0) {
-            $refSvc = __DIR__ . '/ReferralService.php';
-            if (file_exists($refSvc)) {
-                require_once $refSvc;
-                if (class_exists('ReferralService') && \ReferralService::isWalletCheckoutEnabled()) {
-                    $wPrev = \ReferralService::previewCheckoutRedemption($userId, $totalBooking);
-                    $walletUsable = min(round($walletCreditsRequested, 2), (float)($wPrev['max_usable'] ?? 0.0));
-                }
-            }
-        }
-        $expectedNetPaise = (int)round(max(0.0, $totalBooking - $walletUsable) * 100);
+        $expectedNetPaise = (int)round(max(0.0, $totalBooking) * 100);
         if ($amountReceived > 0 && $amountReceived !== $expectedNetPaise) {
             logActivity('webhook_amount_tamper', "Ad webhook amount mismatch for booking #{$bookingId}: expected {$expectedNetPaise}, got {$amountReceived}");
             return [

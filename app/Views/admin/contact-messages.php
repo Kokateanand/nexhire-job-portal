@@ -1,29 +1,251 @@
+<style nonce="<?= cspNonce() ?>">
+.nh-support-card {
+    background: var(--glass-bg, var(--bg-card));
+    border: var(--glass-border, 1px solid var(--border-color));
+    border-radius: var(--radius-xl, 16px);
+    overflow: hidden;
+    box-shadow: var(--shadow-sm, 0 2px 10px rgba(15, 23, 42, 0.04));
+}
+.nh-support-tabs {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border-color);
+    background: var(--bg-secondary);
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+}
+.nh-support-tabs::-webkit-scrollbar { display: none; }
+.nh-support-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 14px;
+    border-radius: 10px;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    text-decoration: none;
+    white-space: nowrap;
+    flex-shrink: 0;
+    border: 1px solid transparent;
+    transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+.nh-support-tab:hover {
+    background: rgba(108, 99, 255, 0.08);
+    color: var(--primary);
+}
+.nh-support-tab.active {
+    background: var(--bg-card, #ffffff);
+    color: var(--primary);
+    border-color: rgba(108, 99, 255, 0.25);
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+}
+.nh-support-table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+    text-align: left;
+}
+@media (min-width: 769px) and (max-width: 960px) {
+    .nh-support-table {
+        min-width: 860px;
+    }
+}
+.nh-support-table thead th {
+    padding: 13px 10px;
+    font-size: 11.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.45px;
+    color: var(--text-muted);
+    background: rgba(15, 23, 42, 0.025);
+    border-bottom: 1px solid var(--border-color);
+    white-space: nowrap;
+}
+.nh-support-table thead th:first-child,
+.nh-support-table tbody td:first-child {
+    padding-left: 18px;
+}
+.nh-support-table thead th:last-child,
+.nh-support-table tbody td:last-child {
+    padding-right: 18px;
+}
+.nh-support-table tbody td {
+    padding: 14px 10px;
+    vertical-align: middle;
+    border-bottom: 1px solid var(--border-color);
+}
+.nh-support-table tbody tr:last-child td {
+    border-bottom: none;
+}
+.nh-support-id {
+    font-family: var(--font-heading);
+    font-weight: 700;
+    font-size: 13.5px;
+    color: var(--primary);
+    white-space: nowrap;
+}
+.nh-support-date-main {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    white-space: nowrap;
+}
+.nh-support-date-time {
+    font-size: 11.5px;
+    color: var(--text-muted);
+    margin-top: 2px;
+    white-space: nowrap;
+}
+.nh-support-sender-name {
+    font-weight: 600;
+    font-size: 13.5px;
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+}
+.nh-support-sender-meta {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 2px;
+    line-height: 1.4;
+    min-width: 0;
+}
+.nh-support-sender-email {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.nh-support-subj-title {
+    font-weight: 600;
+    font-size: 13.5px;
+    color: var(--text-primary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.nh-support-subj-preview {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.nh-support-type-pill {
+    display: inline-block;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 600;
+    text-transform: capitalize;
+    background: rgba(100, 116, 139, 0.1);
+    color: var(--text-secondary);
+    white-space: nowrap;
+}
+.nh-support-table .nh-support-manage-btn {
+    padding: 6px 11px;
+    font-size: 12.5px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+}
+.nh-support-pagination {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 16px 18px;
+    background: rgba(0, 0, 0, 0.02);
+    border-top: 1px solid var(--border-color);
+}
+@media (max-width: 768px) {
+    .dashboard-card.nh-support-card {
+        padding: 0 !important;
+    }
+    .nh-support-tab {
+        min-height: 44px;
+    }
+    .nh-support-table,
+    .nh-support-table colgroup {
+        display: block;
+        min-width: 0 !important;
+        width: 100% !important;
+        table-layout: auto;
+    }
+    .nh-support-table colgroup {
+        display: none;
+    }
+    .nh-support-table thead th:first-child,
+    .nh-support-table tbody td:first-child,
+    .nh-support-table thead th:last-child,
+    .nh-support-table tbody td:last-child {
+        padding-left: 0;
+        padding-right: 0;
+    }
+    .nh-support-table tbody {
+        padding: 12px;
+        display: block;
+    }
+    .nh-support-table.table-stacked td {
+        gap: 12px;
+    }
+    .nh-support-val {
+        text-align: right;
+        min-width: 0;
+        max-width: 64%;
+    }
+    .nh-support-sender-email,
+    .nh-support-subj-title,
+    .nh-support-subj-preview {
+        white-space: normal;
+        overflow: visible;
+        text-overflow: clip;
+        overflow-wrap: anywhere;
+    }
+    .nh-support-manage-btn {
+        min-height: 44px;
+        padding: 8px 14px;
+    }
+}
+</style>
+
 <div class="dashboard-header">
     <div>
-        <h1 class="dashboard-title">Support Tickets & Feedback</h1>
+        <h1 class="dashboard-title">Support Tickets &amp; Feedback</h1>
         <p class="dashboard-subtitle">Manage, categorize, resolve and respond to user support tickets, general inquiries, and suggestions.</p>
     </div>
 </div>
 
-<div class="dashboard-card nh-p-0 nh-ov-hidden">
+<div class="dashboard-card nh-p-0 nh-support-card">
     <!-- Category Tabs -->
-    <div class="profile-tabs-wrapper" style="border-bottom:1px solid var(--border-color); background:var(--bg-secondary); display:flex; gap:4px; padding:4px 16px 0">
+    <div class="nh-support-tabs" role="tablist" aria-label="Support message categories">
         <?php
-        $rawType = $_GET['type'] ?? 'all';
-        $allowedTypes = ['all','ticket','contact','complaint','bug','feedback'];
+        $rawType = (string)($_GET['type'] ?? 'all');
+        $allowedTypes = ['all', 'ticket', 'inquiry', 'suggestion'];
         $activeType = in_array($rawType, $allowedTypes, true) ? $rawType : 'all';
         ?>
-        <a href="<?= url('/admin/contact-messages') ?>" class="profile-tab <?= $activeType === 'all' ? 'active' : '' ?> nh-p-12-16 nh-td-none nh-fw-600 nh-fs-135 nh-d-iflex nh-ai-center nh-gap-8">
-            <i class="fas fa-list nh-fs-12"></i> All Items
+        <a href="<?= url('/admin/contact-messages') ?>" class="nh-support-tab <?= $activeType === 'all' ? 'active' : '' ?>">
+            <i class="fas fa-list nh-fs-12" aria-hidden="true"></i> All Items
         </a>
-        <a href="<?= url('/admin/contact-messages?type=ticket') ?>" class="profile-tab <?= $activeType === 'ticket' ? 'active' : '' ?> nh-p-12-16 nh-td-none nh-fw-600 nh-fs-135 nh-d-iflex nh-ai-center nh-gap-8">
-            <i class="fas fa-ticket-alt nh-fs-12"></i> Support Tickets
+        <a href="<?= url('/admin/contact-messages?type=ticket') ?>" class="nh-support-tab <?= $activeType === 'ticket' ? 'active' : '' ?>">
+            <i class="fas fa-ticket-alt nh-fs-12" aria-hidden="true"></i> Support Tickets
         </a>
-        <a href="<?= url('/admin/contact-messages?type=inquiry') ?>" class="profile-tab <?= $activeType === 'inquiry' ? 'active' : '' ?> nh-p-12-16 nh-td-none nh-fw-600 nh-fs-135 nh-d-iflex nh-ai-center nh-gap-8">
-            <i class="fas fa-info-circle nh-fs-12"></i> General Inquiries
+        <a href="<?= url('/admin/contact-messages?type=inquiry') ?>" class="nh-support-tab <?= $activeType === 'inquiry' ? 'active' : '' ?>">
+            <i class="fas fa-info-circle nh-fs-12" aria-hidden="true"></i> General Inquiries
         </a>
-        <a href="<?= url('/admin/contact-messages?type=suggestion') ?>" class="profile-tab <?= $activeType === 'suggestion' ? 'active' : '' ?> nh-p-12-16 nh-td-none nh-fw-600 nh-fs-135 nh-d-iflex nh-ai-center nh-gap-8">
-            <i class="fas fa-comment-dots nh-fs-12"></i> Suggestions & Feedback
+        <a href="<?= url('/admin/contact-messages?type=suggestion') ?>" class="nh-support-tab <?= $activeType === 'suggestion' ? 'active' : '' ?>">
+            <i class="fas fa-comment-dots nh-fs-12" aria-hidden="true"></i> Suggestions &amp; Feedback
         </a>
     </div>
 
@@ -34,18 +256,28 @@
             <p class="empty-state-text">No support tickets, inquiries, or feedback submitted in this group.</p>
         </div>
     <?php else: ?>
-        <div class="nh-ovx-auto">
-            <table class="table nh-w-100 nh-b-collapse nh-ta-left">
+        <div class="table-responsive" style="margin-bottom:0">
+            <table class="table table-stacked nh-support-table">
+                <colgroup>
+                    <col style="width:10%">
+                    <col style="width:12%">
+                    <col style="width:20%">
+                    <col style="width:9%">
+                    <col style="width:8%">
+                    <col style="width:20%">
+                    <col style="width:10%">
+                    <col style="width:11%">
+                </colgroup>
                 <thead>
-                    <tr style="border-bottom:1px solid var(--border-color); color:var(--text-muted); background:rgba(0,0,0,0.05)">
-                        <th scope="col" class="nh-p-16-20">ID</th>
-                        <th scope="col" class="nh-p-16">Date</th>
-                        <th scope="col" class="nh-p-16">Sender</th>
-                        <th scope="col" class="nh-p-16">Type</th>
-                        <th scope="col" class="nh-p-16">Priority</th>
-                        <th scope="col" class="nh-p-16">Subject / Enquiry</th>
-                        <th scope="col" class="nh-p-16">Status</th>
-                        <th scope="col" class="nh-p-16-20 nh-ta-right">Actions</th>
+                    <tr>
+                        <th scope="col">ID</th>
+                        <th scope="col">Date</th>
+                        <th scope="col">Sender</th>
+                        <th scope="col">Type</th>
+                        <th scope="col">Priority</th>
+                        <th scope="col">Subject / Enquiry</th>
+                        <th scope="col">Status</th>
+                        <th scope="col" class="nh-ta-right">Actions</th>
                     </tr>
                 </thead>
                 <tbody id="contactMessagesTbody">
@@ -58,27 +290,37 @@
                             default => 'INQ'
                         };
                         $formattedId = sprintf('#%s-%04d', $idPrefix, $msg['id']);
+                        $ts = strtotime((string)$msg['created_at']);
+                        $datePart = $ts ? date('d M Y', $ts) : formatDateTime((string)$msg['created_at']);
+                        $timePart = $ts ? date('h:i A', $ts) : '';
                         ?>
-                        <tr class="nh-bb-border" id="ticket-row-<?= (int)$msg['id'] ?>">
-                            <td class="nh-p-16-20">
-                                <strong style="font-family:'Outfit',sans-serif; color:var(--primary-light)"><?= e($formattedId) ?></strong>
+                        <tr id="ticket-row-<?= (int)$msg['id'] ?>">
+                            <td data-label="ID">
+                                <span class="nh-support-id"><?= e($formattedId) ?></span>
                             </td>
-                            <td class="nh-p-16 nh-fs-125 nh-c-sec">
-                                <?= e(formatDateTime((string)$msg['created_at'])) ?>
-                            </td>
-                            <td class="nh-p-16">
-                                <strong><?= e($msg['name']) ?></strong>
-                                <div class="nh-fs-12 nh-c-muted nh-mt-2">
-                                    <a href="mailto:<?= e($msg['email']) ?>" class="nh-td-none nh-c-primary-l"><?= e($msg['email']) ?></a>
-                                    <?php if (!empty($msg['phone'])): ?> · <a href="tel:<?= e(preg_replace('/[^0-9+]/', '', $msg['phone'])) ?>" class="nh-td-none nh-c-muted"><i class="fas fa-phone-alt nh-fs-11"></i> <?= e($msg['phone']) ?></a><?php endif; ?>
+                            <td data-label="Date">
+                                <div class="nh-support-val">
+                                    <div class="nh-support-date-main"><?= e($datePart) ?></div>
+                                    <?php if ($timePart !== ''): ?>
+                                    <div class="nh-support-date-time"><?= e($timePart) ?></div>
+                                    <?php endif; ?>
                                 </div>
                             </td>
-                            <td class="nh-p-16">
-                                <span style="font-size:12px; font-weight:600; text-transform:capitalize">
-                                    <?= e($msgType) ?>
-                                </span>
+                            <td data-label="Sender">
+                                <div class="nh-support-val">
+                                    <div class="nh-support-sender-name"><?= e($msg['name']) ?></div>
+                                    <div class="nh-support-sender-meta">
+                                        <a href="mailto:<?= e($msg['email']) ?>" class="nh-td-none nh-c-primary-l nh-support-sender-email" title="<?= e($msg['email']) ?>"><?= e($msg['email']) ?></a>
+                                        <?php if (!empty($msg['phone'])): ?>
+                                            <div><a href="tel:<?= e(preg_replace('/[^0-9+]/', '', $msg['phone'])) ?>" class="nh-td-none nh-c-muted"><i class="fas fa-phone-alt nh-fs-11" aria-hidden="true"></i> <?= e($msg['phone']) ?></a></div>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
                             </td>
-                            <td class="nh-p-16">
+                            <td data-label="Type">
+                                <span class="nh-support-type-pill"><?= e($msgType) ?></span>
+                            </td>
+                            <td data-label="Priority">
                                 <?php if ($msgType === 'ticket'): ?>
                                     <span class="badge badge-<?= match($msg['priority'] ?? 'medium') {
                                         'high' => 'danger',
@@ -89,18 +331,20 @@
                                         <?= e(strtoupper($msg['priority'] ?? 'medium')) ?>
                                     </span>
                                 <?php else: ?>
-                                    <span class="nh-c-muted nh-fs-12">-</span>
+                                    <span class="nh-c-muted nh-fs-12">&mdash;</span>
                                 <?php endif; ?>
                             </td>
-                            <td class="nh-p-16">
-                                <div class="nh-maxw-220" style="font-weight:600; font-size:13.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap" title="<?= e($msg['subject']) ?>">
-                                    <?= e($msg['subject']) ?>
-                                </div>
-                                <div class="nh-maxw-220" style="font-size:12px; color:var(--text-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin-top:2px" title="<?= e($msg['message']) ?>">
-                                    <?= e($msg['message']) ?>
+                            <td data-label="Subject / Enquiry">
+                                <div class="nh-support-val">
+                                    <div class="nh-support-subj-title" title="<?= e($msg['subject']) ?>">
+                                        <?= e($msg['subject']) ?>
+                                    </div>
+                                    <div class="nh-support-subj-preview" title="<?= e($msg['message']) ?>">
+                                        <?= e($msg['message']) ?>
+                                    </div>
                                 </div>
                             </td>
-                            <td class="nh-p-16">
+                            <td data-label="Status">
                                 <span class="badge badge-<?= match($msg['status']) {
                                     'new' => 'warning',
                                     'open' => 'info',
@@ -108,11 +352,11 @@
                                     'resolved' => 'success',
                                     'closed' => 'secondary',
                                     default => 'secondary'
-                                } ?> nh-fs-11 nh-fw-600 nh-br-30">
+                                } ?> nh-fs-11 nh-fw-600 nh-br-30 nh-ws-nowrap">
                                     <?= e(ucwords(str_replace('_', ' ', $msg['status']))) ?>
                                 </span>
                             </td>
-                            <td class="nh-p-16-20 nh-ta-right">
+                            <td data-label="Actions" class="nh-ta-right">
                                 <?php
                                 $msgPayload = [
                                     'id'               => (int)$msg['id'],
@@ -121,13 +365,14 @@
                                     'subject'          => (string)$msg['subject'],
                                     'message'          => (string)$msg['message'],
                                     'status'           => (string)$msg['status'],
+                                    'priority'         => (string)($msg['priority'] ?? 'medium'),
                                     'admin_reply'      => (string)($msg['admin_reply'] ?? ''),
                                     'resolution_notes' => (string)($msg['resolution_notes'] ?? ''),
                                     'type'             => (string)$msgType
                                 ];
                                 ?>
-                                <button type="button" data-csp-click="showMessageFromBtn" data-csp-arg0-type="this" data-msg="<?= htmlspecialchars(json_encode($msgPayload, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP), ENT_QUOTES, 'UTF-8') ?>" class="btn btn-ghost nh-p-6-12 nh-fs-13 nh-d-iflex nh-ai-center nh-gap-6" title="View/Reply">
-                                    <i class="far fa-envelope-open"></i> Manage
+                                <button type="button" data-csp-click="showMessageFromBtn" data-csp-arg0-type="this" data-msg="<?= htmlspecialchars(json_encode($msgPayload, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP), ENT_QUOTES, 'UTF-8') ?>" class="btn btn-ghost nh-support-manage-btn" title="View/Reply">
+                                    <i class="far fa-envelope-open" aria-hidden="true"></i> Manage
                                 </button>
                             </td>
                         </tr>
@@ -142,7 +387,7 @@
         $totalPages = ceil($total / $itemsPerPage);
         if ($totalPages > 1):
         ?>
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:20px; padding:16px 20px; background:rgba(0,0,0,0.02); border-top:1px solid var(--border-color)">
+            <div class="nh-support-pagination">
                 <span class="nh-c-muted nh-fs-13">
                     Showing Page <strong><?= (int)$page ?></strong> of <strong><?= (int)$totalPages ?></strong> (Total <?= (int)$total ?> items)
                 </span>
@@ -165,12 +410,12 @@
 </div>
 
 <!-- Modal: View Message & Action Tracker -->
-<div id="messageModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); backdrop-filter:blur(5px); z-index:9999; align-items:center; justify-content:center" data-backdrop-hide="messageModal">
+<div id="messageModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); backdrop-filter:blur(5px); z-index:9999; align-items:center; justify-content:center; padding:16px; overflow-y:auto" data-backdrop-hide="messageModal">
     <div class="nh-modal-panel nh-mw-580" style="background:var(--card-bg); border:1px solid var(--border-color); border-radius:16px; padding:24px; position:relative;">
         <div class="nh-d-flex nh-jc-between nh-ai-center nh-mb-4">
             <div class="nh-d-flex nh-ai-center nh-gap-10">
                 <h3 id="modalSubject" style="margin:0; font-family:var(--font-display)">Message</h3>
-                <span id="modalIdBadge" style="font-family:'Outfit',sans-serif; font-weight:700; color:var(--primary); font-size:14px"></span>
+                <span id="modalIdBadge" style="font-family:var(--font-heading); font-weight:700; color:var(--primary); font-size:14px"></span>
             </div>
             <button type="button" class="modal-close-btn" data-csp-click="closeModal" aria-label="Close dialog" title="Close (Esc)">
                 <i class="fas fa-times"></i>
@@ -228,13 +473,13 @@
 function showMessageFromBtn(btn) {
     try {
         const data = JSON.parse(btn.getAttribute('data-msg'));
-        showMessage(data.id, data.name, data.email, data.subject, data.message, data.status, data.admin_reply, data.resolution_notes, data.type);
+        showMessage(data.id, data.name, data.email, data.subject, data.message, data.status, data.admin_reply, data.resolution_notes, data.type, data.priority);
     } catch (e) {
         console.error('Error loading message modal:', e);
     }
 }
 
-function showMessage(id, name, email, subject, body, status, reply, resolutionNotes, type) {
+function showMessage(id, name, email, subject, body, status, reply, resolutionNotes, type, priority) {
     let parsedBody = body;
     const container = document.getElementById('modalProofLinkContainer');
     if (container) {
@@ -284,10 +529,7 @@ function showMessage(id, name, email, subject, body, status, reply, resolutionNo
     const priorityGroup = document.getElementById('priorityGroupWrapper');
     if (type === 'ticket') {
         priorityGroup.style.display = 'block';
-        // Priority is determined from table, let's fetch it via row or read parameter
-        // For simplicity, we read priority from current table structure or display
-        // Let's set priority to default display
-        document.getElementById('modalPriorityDisplay').value = 'Active Support Ticket';
+        document.getElementById('modalPriorityDisplay').value = String(priority || 'medium').toUpperCase();
     } else {
         priorityGroup.style.display = 'none';
     }
@@ -341,7 +583,7 @@ function closeMessageModal() {
                         const badgeCell = row.querySelector('td:nth-child(7) .badge');
                         const badgeMap = { new: 'warning', open: 'info', 'in-progress': 'primary', resolved: 'success', closed: 'secondary' };
                         if (badgeCell) {
-                            badgeCell.className = 'badge badge-' + (badgeMap[res.status] || 'secondary');
+                            badgeCell.className = 'badge badge-' + (badgeMap[res.status] || 'secondary') + ' nh-fs-11 nh-fw-600 nh-br-30 nh-ws-nowrap';
                             badgeCell.textContent = res.status_label || res.status;
                         }
                         const manageBtn = row.querySelector('button[data-msg]');
@@ -379,6 +621,7 @@ function closeMessageModal() {
             subject: String(t.subject || ''),
             message: String(t.message || ''),
             status: String(t.status || 'new'),
+            priority: String(t.priority || 'medium'),
             admin_reply: '',
             resolution_notes: '',
             type: msgType
@@ -387,17 +630,19 @@ function closeMessageModal() {
         const tr = document.createElement('tr');
         tr.id = 'ticket-row-' + parseInt(t.id, 10);
         tr.className = 'live-card-highlight';
-        tr.style.borderBottom = '1px solid var(--border-color)';
+        const prioBadge = msgType === 'ticket'
+            ? `<span class="badge badge-${t.priority === 'high' ? 'danger' : (t.priority === 'low' ? 'info' : 'warning')}" style="font-size:10px; padding:3px 8px">${esc(String(t.priority || 'medium').toUpperCase())}</span>`
+            : `<span class="nh-c-muted nh-fs-12">&mdash;</span>`;
         tr.innerHTML = `
-            <td style="padding:16px 20px"><strong style="font-family:'Outfit',sans-serif; color:var(--primary-light)">${esc(fmtId)}</strong></td>
-            <td style="padding:16px; font-size:12.5px; color:var(--text-secondary)">${esc(t.created_at || 'Just now')}</td>
-            <td style="padding:16px"><strong>${esc(t.name)}</strong><div style="font-size:12px; color:var(--text-muted); margin-top:2px">${esc(t.email)}</div></td>
-            <td style="padding:16px"><span style="font-size:12px; font-weight:600; text-transform:capitalize">${esc(msgType)}</span></td>
-            <td style="padding:16px"><span class="badge badge-${t.priority === 'high' ? 'danger' : (t.priority === 'low' ? 'info' : 'warning')}" style="font-size:10px; padding:3px 8px">${esc(String(t.priority || 'medium').toUpperCase())}</span></td>
-            <td style="padding:16px"><div class="nh-maxw-220" style="font-weight:600; font-size:13.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap">${esc(t.subject)}</div><div class="nh-maxw-220" style="font-size:12px; color:var(--text-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin-top:2px">${esc(t.message)}</div></td>
-            <td style="padding:16px"><span class="badge badge-warning" style="font-size:11px; font-weight:600; border-radius:30px">New</span></td>
-            <td style="padding:16px 20px; text-align:right">
-                <button type="button" data-csp-click="showMessageFromBtn" data-csp-arg0-type="this" data-msg="${esc(payload)}" class="btn btn-ghost" style="padding:6px 12px; font-size:13px; display:inline-flex; align-items:center; gap:6px"><i class="far fa-envelope-open"></i> Manage</button>
+            <td data-label="ID"><span class="nh-support-id">${esc(fmtId)}</span></td>
+            <td data-label="Date"><div class="nh-support-val"><div class="nh-support-date-main">${esc(t.created_at || 'Just now')}</div></div></td>
+            <td data-label="Sender"><div class="nh-support-val"><div class="nh-support-sender-name">${esc(t.name)}</div><div class="nh-support-sender-meta"><span class="nh-support-sender-email" title="${esc(t.email)}">${esc(t.email)}</span></div></div></td>
+            <td data-label="Type"><span class="nh-support-type-pill">${esc(msgType)}</span></td>
+            <td data-label="Priority">${prioBadge}</td>
+            <td data-label="Subject / Enquiry"><div class="nh-support-val"><div class="nh-support-subj-title">${esc(t.subject)}</div><div class="nh-support-subj-preview">${esc(t.message)}</div></div></td>
+            <td data-label="Status"><span class="badge badge-warning nh-fs-11 nh-fw-600 nh-br-30 nh-ws-nowrap">New</span></td>
+            <td data-label="Actions" class="nh-ta-right">
+                <button type="button" data-csp-click="showMessageFromBtn" data-csp-arg0-type="this" data-msg="${esc(payload)}" class="btn btn-ghost nh-support-manage-btn" title="View/Reply"><i class="far fa-envelope-open" aria-hidden="true"></i> Manage</button>
             </td>
         `;
         tbody.insertBefore(tr, tbody.firstChild);

@@ -184,8 +184,8 @@ if (!empty($jobStatusStats)) {
         <div class="stat-card-value" id="admin-stat-total-jobs"><?= (int)$totalJobs ?></div>
         <div class="stat-card-label">Total Jobs Posted</div>
         <div class="stat-card-trend nh-fs-11 nh-c-muted nh-fw-400 nh-mt-10 nh-d-flex nh-ai-center nh-gap-8">
-            <span class="badge badge-success nh-fs-10 nh-p-2-6" id="admin-stat-active-jobs"><?= (int)$activeJobs ?> Active</span>
-            <span class="badge badge-warning nh-fs-10 nh-p-2-6" id="admin-stat-pending-jobs"><?= (int)$pendingJobs ?> Pending</span>
+            <a href="<?= url('/admin/jobs?status=active') ?>" class="badge badge-success nh-fs-10 nh-p-2-6 nh-td-none" id="admin-stat-active-jobs"><?= (int)$activeJobs ?> Active</a>
+            <a href="<?= url('/admin/jobs?status=pending_review') ?>" class="badge badge-warning nh-fs-10 nh-p-2-6 nh-td-none" id="admin-stat-pending-jobs"><?= (int)$pendingJobs ?> Pending</a>
         </div>
     </div>
 </div>

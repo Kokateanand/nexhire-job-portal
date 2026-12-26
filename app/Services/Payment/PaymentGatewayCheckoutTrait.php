@@ -398,14 +398,11 @@ trait PaymentGatewayCheckoutTrait {
             ? max(0, strtotime((string)$booking['hold_expires_at']) - time())
             : 0;
 
-        if (!class_exists('ReferralService') && is_file(dirname(__DIR__) . '/ReferralService.php')) {
-            require_once dirname(__DIR__) . '/ReferralService.php';
-        }
-
+        // Referral wallet checkout disabled (referral program removed)
         $totalAmt = (float)($booking['total_amount'] ?? 0.0);
-        $walletPreview = \ReferralService::previewCheckoutRedemption($userId, $totalAmt);
-        $walletCreditsApplied = ($applyWallet && !empty($walletPreview['enabled'])) ? (float)$walletPreview['max_usable'] : 0.0;
-        $payableAmount = max(0.0, round($totalAmt - $walletCreditsApplied, 2));
+        $walletPreview = ['enabled' => false, 'wallet_balance' => 0.0, 'max_usable' => 0.0];
+        $walletCreditsApplied = 0.0;
+        $payableAmount = round($totalAmt, 2);
 
         $sessKey = $checkoutType === 'candidate_boost' ? 'boost_checkout_idempotency_key' : 'ad_checkout_idempotency_key';
         $idempotencyKey = class_exists('Session') ? (string)\Session::get($sessKey, '') : '';

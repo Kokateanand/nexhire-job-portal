@@ -227,15 +227,16 @@ trait PasswordRecoveryTrait {
         
         $otpMins = function_exists('getOtpExpiryMinutes') ? getOtpExpiryMinutes() : OTP_EXPIRY_MINUTES;
         if ($type === 'password_reset') {
-            Mailer::sendPasswordReset($email, $otp, $name, $otpMins);
+            $mailSent = Mailer::sendPasswordReset($email, $otp, $name, $otpMins);
         } else {
-            Mailer::sendOTP($email, $otp, $name, $otpMins);
+            $mailSent = Mailer::sendOTP($email, $otp, $name, $otpMins);
         }
         
         if (defined('APP_DEBUG') && APP_DEBUG === true && (!defined('APP_ENV') || !in_array(strtolower(APP_ENV), ['production', 'prod', 'live'], true))) {
             Session::set('dev_otp', $otp);
         }
         
+        $this->flashSmtpDeliveryWarningIfFailed($mailSent);
         $this->flash('success', __('auth.otp_sent'));
         $this->redirect(url('/verify-otp'));
     }
@@ -460,8 +461,22 @@ trait PasswordRecoveryTrait {
             }
 
             // 2. Update password with Argon2id/Bcrypt cost 12, nullify remember_token, increment session_version
-            $userModel->changePassword($userId, $this->input('password'));
+            $rawNewPassword = (string)($_POST['password'] ?? '');
+            $userModel->changePassword($userId, $rawNewPassword);
             $userModel->update($userId, ['remember_token' => null]);
+
+            // Clear any active brute-force lockouts so the user can sign in right away with their new password
+            $resetUserEmail = strtolower(trim((string)($resetRecord['email'] ?? Session::get('verify_email', ''))));
+            $resetUserRow = $userModel->findById($userId);
+            $loginAttemptModel = new LoginAttempt();
+            if ($resetUserEmail !== '') {
+                $loginAttemptModel->clearAttempts($resetUserEmail);
+                RateLimiter::clearLogin($resetUserEmail);
+            }
+            if (!empty($resetUserRow['mobile'])) {
+                $loginAttemptModel->clearAttempts((string)$resetUserRow['mobile']);
+                RateLimiter::clearLogin((string)$resetUserRow['mobile']);
+            }
 
             if ($startedTx && nhInTransaction($db)) {
                 $db->commit();

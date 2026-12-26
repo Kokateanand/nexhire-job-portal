@@ -383,7 +383,43 @@ trait AdminSettingsTrait {
         $subject = "{$brandName} SMTP Test - " . date('Y-m-d H:i:s');
         $body = "<h2>SMTP Gateway Test Successful!</h2><p>This email confirms that your SMTP gateway settings (Host, Port, SSL/TLS, and credentials) are working properly.</p>";
 
-        $ok = Mailer::sendImmediateWithLog($targetEmail, 'Admin Tester', $subject, $body, 'smtp_test', 1);
+        // Allow testing unsaved form values right before clicking Save
+        $formHost = trim((string)$this->input('mail_host', ''));
+        $formPort = (int)$this->input('mail_port', 0);
+        $formEnc = strtolower(trim((string)$this->input('mail_encryption', '')));
+        $formUser = trim((string)$this->input('mail_username', ''));
+        $formPass = (string)($_POST['mail_password'] ?? '');
+        $formFrom = trim((string)$this->input('from_email', ''));
+
+        if ($formHost !== '' && preg_match('/^[a-zA-Z0-9.-]+$/', $formHost) === 1) {
+            $savedCfg = Mailer::getSmtpConfig();
+            $testPass = $formPass !== '' ? $formPass : (string)($savedCfg['password'] ?? '');
+            $testUser = $formUser !== '' ? $formUser : (string)($savedCfg['username'] ?? '');
+            $testPort = ($formPort > 0 && $formPort <= 65535) ? $formPort : (int)($savedCfg['port'] ?? 465);
+            $testEnc = in_array($formEnc, ['ssl', 'tls', 'none', ''], true) ? ($formEnc ?: 'ssl') : (string)($savedCfg['encryption'] ?? 'ssl');
+            $testFrom = ($formFrom !== '' && filter_var($formFrom, FILTER_VALIDATE_EMAIL))
+                ? $formFrom
+                : (filter_var($testUser, FILTER_VALIDATE_EMAIL) ? $testUser : (string)($savedCfg['from_email'] ?? ''));
+
+            if ($testPass === '' && !in_array(strtolower($formHost), ['localhost', '127.0.0.1'], true)) {
+                $this->json(['success' => false, 'error' => 'Please enter your SMTP Password / 16-character Google App Password before testing.'], 400);
+                return;
+            }
+            $customCfg = [
+                'enabled'    => '1',
+                'host'       => $formHost,
+                'port'       => $testPort,
+                'encryption' => $testEnc,
+                'username'   => $testUser,
+                'password'   => $testPass,
+                'from_email' => $testFrom,
+                'from_name'  => (string)($savedCfg['from_name'] ?? $brandName),
+            ];
+            $ok = Mailer::sendWithCustomConfig($customCfg, $targetEmail, 'Admin Tester', $subject, $body);
+        } else {
+            $ok = Mailer::sendImmediateWithLog($targetEmail, 'Admin Tester', $subject, $body, 'smtp_test', 1);
+        }
+
         if ($ok) {
             $this->json(['success' => true, 'message' => "Test email dispatched successfully to {$targetEmail}! Check your inbox or spam folder."]);
         } else {

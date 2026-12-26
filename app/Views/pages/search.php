@@ -1,5 +1,5 @@
 <div class="page-shell-search">
-<div class="container container-medium container-pb-60">
+<div class="container container-pb-60">
 
     <!-- Search Header -->
     <div class="nh-mb-28 nh-ta-center">

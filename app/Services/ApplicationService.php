@@ -403,11 +403,11 @@ class ApplicationService {
                 return ['success' => false, 'error' => 'This application cannot be withdrawn at its current stage.'];
             }
 
-            // Auto-cancel any active scheduled interview and revoke room token
+            // Auto-cancel any active scheduled/rescheduled interview and revoke room token
             $db->prepare("
                 UPDATE interview_schedules 
                 SET status = 'cancelled', room_token = NULL 
-                WHERE application_id = ? AND status = 'scheduled'
+                WHERE application_id = ? AND status IN ('scheduled', 'rescheduled')
             ")->execute([$applicationId]);
 
             $reasonClean = trim($reason) ?: 'No longer interested in this position';

@@ -66,51 +66,7 @@
             </div>
         </div>
 
-        <!-- 3. Referral & Credit Rewards Engine -->
-        <div class="cust-card nh-mb-20">
-            <div class="cust-card-title nh-d-flex nh-jc-between nh-ai-center nh-flex-wrap nh-gap-10">
-                <span><i class="fas fa-gift nh-c-amber"></i> Referral &amp; Credit Rewards Engine</span>
-                <a href="<?= url('/admin/referrals') ?>" class="btn btn-outline btn-sm nh-br-8 nh-fw-600">
-                    <i class="fas fa-wallet"></i> Moderation &amp; Wallets Console &rarr;
-                </a>
-            </div>
-            <div class="cust-grid-2 nh-mb-16 nh-gap-14">
-                <label class="nh-d-flex nh-ai-center nh-gap-10 nh-cur-pointer nh-fw-600 nh-fs-135">
-                    <input type="hidden" name="referral_program_enabled" value="0">
-                    <input aria-label="Referral Program Enabled" type="checkbox" name="referral_program_enabled" value="1" data-sync-toggle="referral_switch" <?= (function_exists('isModuleEnabled') ? isModuleEnabled('module_referrals_enabled') : getSetting('referral_program_enabled', '1') == '1') ? 'checked' : '' ?> style="width:17px; height:17px;">
-                    Enable Referral &amp; Wallet Credit Program
-                </label>
-                <div class="form-group">
-                    <label class="cust-input-label">Reward Trigger</label>
-                    <?php $refTrigger = getSetting('referral_reward_trigger', 'verified'); ?>
-                    <select aria-label="Referral Reward Trigger" name="referral_reward_trigger" class="form-control nh-br-8">
-                        <option value="verified" <?= $refTrigger === 'verified' ? 'selected' : '' ?>>Verified Account (After Email/OTP Verification — Anti-Abuse)</option>
-                        <option value="signup" <?= $refTrigger === 'signup' ? 'selected' : '' ?>>Instant on Signup</option>
-                    </select>
-                </div>
-            </div>
-            <?php $growthCurSym = htmlspecialchars(function_exists('currencySymbol') ? currencySymbol() : '₹'); ?>
-            <div class="cust-grid-2 nh-gap-14">
-                <div class="form-group">
-                    <label class="cust-input-label">Referrer Bonus Credits (<?= e($growthCurSym) ?>)</label>
-                    <input aria-label="Referral Referrer Reward" type="number" step="1" min="0" name="referral_referrer_reward" value="<?= htmlspecialchars(getSetting('referral_referrer_reward', '100')) ?>" class="form-control nh-br-8">
-                </div>
-                <div class="form-group">
-                    <label class="cust-input-label">New User Welcome Credits (<?= e($growthCurSym) ?>)</label>
-                    <input aria-label="Referral Referee Reward" type="number" step="1" min="0" name="referral_referee_reward" value="<?= htmlspecialchars(getSetting('referral_referee_reward', '50')) ?>" class="form-control nh-br-8">
-                </div>
-                <div class="form-group">
-                    <label class="cust-input-label">Monthly Reward Cap per Referrer</label>
-                    <input aria-label="Referral Max Monthly Per User" type="number" min="1" max="500" name="referral_max_monthly_per_user" value="<?= htmlspecialchars(getSetting('referral_max_monthly_per_user', '20')) ?>" class="form-control nh-br-8">
-                </div>
-                <div class="form-group">
-                    <label class="cust-input-label">Max Wallet Discount per Checkout (%)</label>
-                    <input aria-label="Wallet Max Checkout Discount Pct" type="number" min="0" max="100" name="wallet_max_checkout_discount_pct" value="<?= htmlspecialchars(getSetting('wallet_max_checkout_discount_pct', '100')) ?>" class="form-control nh-br-8">
-                </div>
-            </div>
-        </div>
-
-        <!-- 4. PWA & Pure-PHP Web Push Notifications -->
+        <!-- 3. PWA & Pure-PHP Web Push Notifications -->
         <div class="cust-card nh-mb-20">
             <div class="cust-card-title">
                 <i class="fas fa-bell nh-c-green"></i> True PWA &amp; Pure-PHP Web Push Notifications
@@ -279,7 +235,6 @@
                     'module_scrapers_enabled'            => 'Automated Job Scrapers',
                     'module_interviews_enabled'          => 'Video Interviews & Scheduling',
                     'module_chatbot_enabled'             => 'AI Chatbot Widget & API',
-                    'module_referrals_enabled'           => 'Referral & Wallet Credits',
                     'module_profile_boost_enabled'       => 'Candidate Profile Boosts',
                     'module_tools_enabled'               => 'Online Career Tools',
                     'module_resume_builder_enabled'      => 'ATS Resume Builder',
@@ -292,7 +247,6 @@
                 ];
                 $syncGroupMap = [
                     'module_chatbot_enabled'   => 'chatbot_switch',
-                    'module_referrals_enabled' => 'referral_switch',
                 ];
                 foreach ($moduleToggles as $mKey => $mLabel):
                     $isOn = function_exists('isModuleEnabled') ? isModuleEnabled($mKey) : (getSetting($mKey, '1') !== '0');
@@ -455,6 +409,17 @@
                 </div>
             </div>
 
+            <div class="nh-mb-16 nh-p-14-16 nh-bg-sec nh-b-border nh-br-10">
+                <label class="nh-d-flex nh-ai-center nh-gap-10 nh-cur-pointer nh-fw-700 nh-fs-135 nh-c-text">
+                    <input type="hidden" name="require_job_approval" value="0">
+                    <input aria-label="Require Job Approval" type="checkbox" name="require_job_approval" value="1" <?= getSetting('require_job_approval', '1') === '1' ? 'checked' : '' ?> style="width:17px; height:17px;">
+                    Require Admin approval before KYC-verified recruiter jobs go live
+                </label>
+                <div class="cust-hint nh-mt-6 nh-mb-0">
+                    When enabled (default), jobs posted by verified recruiters wait in <strong>Pending Approval</strong> in Admin &rarr; Jobs until approved. When disabled, KYC-verified recruiters publish live immediately (unverified recruiters always save as Drafts).
+                </div>
+            </div>
+
             <div class="nh-bg-sec nh-b-border nh-br-10 nh-p-12-16 nh-d-flex nh-flex-wrap nh-gap-18 nh-fs-125 nh-c-sec">
                 <span><strong>Session Timeout:</strong> <?= function_exists('getSessionTimeoutMinutes') ? getSessionTimeoutMinutes() : 120 ?>m</span>
                 <span><strong>OTP Expiry:</strong> <?= function_exists('getOtpExpiryMinutes') ? getOtpExpiryMinutes() : 10 ?>m</span>
@@ -489,7 +454,7 @@
                     '/seeker/interviews' => 'My Interviews', '/seeker/saved-jobs' => 'Saved Jobs',
                     '/seeker/job-alerts' => 'Job Alerts', '/seeker/profile-views' => 'Profile Insights',
                     '/seeker/preferences' => 'Job Preferences', '/messages' => 'Messages',
-                    '/notifications' => 'Notifications', '/seeker/referrals' => 'Referrals & Credits',
+                    '/notifications' => 'Notifications',
                     '/seeker/settings' => 'Settings', '/seeker/blocked-companies' => 'Blocked Companies',
                     '/seeker/fraud-reports' => 'My Fraud Reports',
                 ];
@@ -503,7 +468,7 @@
                     '/recruiter/analytics' => 'Analytics', '/recruiter/reports' => 'Performance Reports',
                     '/messages' => 'Messages', '/recruiter/plans' => 'Upgrade Pricing Plans',
                     '/recruiter/ads' => 'Promote / Ads', '/recruiter/billing' => 'Billing & Invoices',
-                    '/recruiter/referrals' => 'Referrals & Credits', '/notifications' => 'Notifications',
+                    '/notifications' => 'Notifications',
                     '/recruiter/settings' => 'Settings',
                 ];
             }
@@ -612,10 +577,17 @@
                     </div>
                 </div>
 
-                <div class="form-group nh-mb-16">
-                    <label class="cust-input-label">SMTP Password / Google App Password</label>
-                    <input aria-label="Mail Password" type="password" name="mail_password" value="" class="form-control nh-br-8" placeholder="•••••••••••••• (Leave blank to keep current)">
-                    <div class="cust-hint">For Gmail: Generate a 16-letter App Password at <strong>Google Account → Security → App Passwords</strong>.</div>
+                <div class="cust-grid-2 nh-mb-16">
+                    <div class="form-group">
+                        <label class="cust-input-label">SMTP Password / Google App Password</label>
+                        <input aria-label="Mail Password" type="password" name="mail_password" value="" class="form-control nh-br-8" placeholder="•••••••••••••• (Leave blank to keep current)">
+                        <div class="cust-hint">For Gmail: Enable 2-Step Verification and generate a 16-letter App Password at <strong>Google Account &rarr; Security &rarr; App Passwords</strong>.</div>
+                    </div>
+                    <div class="form-group">
+                        <label class="cust-input-label">Sender From Email (Optional)</label>
+                        <input aria-label="From Email" type="email" name="from_email" value="<?= htmlspecialchars(getSetting('from_email', '')) ?>" class="form-control nh-br-8" placeholder="Defaults to SMTP Username (required by Gmail)">
+                        <div class="cust-hint">Leave blank for Gmail so the Sender matches your Gmail username automatically.</div>
+                    </div>
                 </div>
 
                 <div class="nh-d-flex nh-ai-center nh-gap-10 nh-flex-wrap">

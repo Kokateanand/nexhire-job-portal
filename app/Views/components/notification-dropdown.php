@@ -1,42 +1,42 @@
 <div class="notification-container nh-pos-rel nh-d-iblock">
-    <button type="button" class="notification-bell" id="notificationBellBtn" aria-label="View notifications" aria-haspopup="true" aria-expanded="false" style="position: relative; cursor: pointer; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; background:var(--bg-secondary); border: 1px solid var(--border-color); color: var(--text-primary); transition: all 0.3s ease;">
+    <button type="button" class="notification-bell" id="notificationBellBtn" aria-label="View notifications" aria-haspopup="true" aria-expanded="false">
         <i class="fas fa-bell"></i>
-        <span class="notification-badge" id="headerNotifBadge" style="position: absolute; top: 4px; right: 4px; background: #047857; color: #fff; font-size: 10px; font-weight: 700; min-width: 16px; height: 16px; border-radius: 50%; display: none; align-items: center; justify-content: center; border: 2px solid var(--bg-card); padding: 0 2px;">0</span>
+        <span class="notification-badge" id="headerNotifBadge" style="display: none;">0</span>
     </button>
 
     <!-- Notification Dropdown Panel -->
-    <div class="notification-dropdown-panel nh-mw-370" id="notificationDropdownPanel" style="display: none; position: absolute; top: 50px; right: 0; max-height: 490px; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 16px; box-shadow: var(--shadow-lg), 0 0 25px rgba(108, 99, 255, 0.15); z-index: 9999; backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); flex-direction: column; overflow: hidden;">
+    <div class="notification-dropdown-panel" id="notificationDropdownPanel" style="display: none; flex-direction: column;">
         <!-- Header -->
-        <div class="nh-p-14-16 nh-bb-border nh-d-flex nh-jc-between nh-ai-center nh-bg-sec">
+        <div class="notif-panel-header nh-p-14-16 nh-bb-border nh-d-flex nh-jc-between nh-ai-center">
             <span class="nh-ff-heading nh-fw-700 nh-fs-145 nh-c-text nh-d-flex nh-ai-center nh-gap-8">
                 <i class="fas fa-bell nh-c-primary"></i> Notifications
             </span>
             <div class="nh-d-flex nh-ai-center nh-gap-8">
                 <!-- Audio Mute/Unmute Control -->
-                <button type="button" id="toggleNotifMuteBtn" style="background: none; border: none; color: var(--primary); font-size: 13.5px; cursor: pointer; padding: 4px; display: inline-flex; align-items: center; justify-content: center; transition: opacity 0.2s; opacity: 0.8;" title="Toggle Sound" aria-label="Toggle notification sounds">
+                <button type="button" id="toggleNotifMuteBtn" class="notif-header-icon-btn" title="Toggle Sound" aria-label="Toggle notification sounds">
                     <i class="fas fa-volume-up" id="muteIcon"></i>
                 </button>
-                <button type="button" id="markAllReadBtn" style="background: none; border: none; color: var(--primary); font-size: 11.5px; font-weight: 600; cursor: pointer; padding: 4px 6px; border-radius: 6px; transition: background 0.2s;">
+                <button type="button" id="markAllReadBtn" class="notif-mark-read-btn">
                     Mark all read
                 </button>
                 <!-- Close Panel Cross Button -->
-                <button type="button" id="closeNotifPanelBtn" aria-label="Close notification panel" style="background: none; border: none; color: var(--text-muted); font-size: 15px; cursor: pointer; padding: 3px 7px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; transition: all 0.2s;" title="Close notification panel">
+                <button type="button" id="closeNotifPanelBtn" class="notif-close-btn" aria-label="Close notification panel" title="Close notification panel">
                     <i class="fas fa-times"></i>
                 </button>
             </div>
         </div>
 
         <!-- Notification List -->
-        <div id="dropdownNotifList" style="flex: 1; overflow-y: auto; max-height: 360px; padding: 6px 0;">
+        <div id="dropdownNotifList" class="notif-panel-list">
             <!-- Loading state -->
-            <div id="dropdownNotifLoading" style="padding: 35px 20px; text-align: center; color: var(--text-muted);">
+            <div id="dropdownNotifLoading" class="notif-panel-state">
                 <i class="fas fa-spinner fa-spin nh-fs-18 nh-mb-8 nh-c-primary"></i>
                 <div class="nh-fs-125">Loading notifications...</div>
             </div>
             <!-- Empty state -->
-            <div id="dropdownNotifEmpty" style="display: none; padding: 35px 20px; text-align: center; color: var(--text-muted);">
-                <i class="far fa-bell-slash" style="font-size: 24px; margin-bottom: 10px; opacity: 0.5;"></i>
-                <div style="font-size: 13.5px; font-weight: 600; color: var(--text-primary); margin-bottom: 3px;">All caught up!</div>
+            <div id="dropdownNotifEmpty" class="notif-panel-state" style="display: none;">
+                <i class="far fa-bell-slash notif-empty-icon"></i>
+                <div class="notif-empty-title">All caught up!</div>
                 <div class="nh-fs-12">You have no unread notifications.</div>
             </div>
             <!-- Items Container -->
@@ -44,16 +44,16 @@
         </div>
 
         <!-- Footer -->
-        <div class="nh-p-10-14 nh-bt-border nh-d-flex nh-ai-center nh-jc-between nh-gap-8 nh-flex-wrap nh-bg-sec">
+        <div class="notif-panel-footer nh-p-10-14 nh-bt-border nh-d-flex nh-ai-center nh-jc-between nh-gap-8 nh-flex-wrap">
             <div class="nh-d-flex nh-ai-center nh-gap-6 nh-flex-wrap">
-                <button type="button" id="enablePushAlertsBtn" style="display:none; align-items:center; gap:5px; background:rgba(108,99,255,0.1); border:1px solid rgba(108,99,255,0.22); color:var(--primary); font-size:11px; font-weight:700; padding:4px 9px; border-radius:8px; cursor:pointer;">
+                <button type="button" id="enablePushAlertsBtn" class="notif-push-pill" style="display:none;">
                     <i class="far fa-bell"></i> Enable Push
                 </button>
-                <button type="button" id="pwaInstallBannerBtn" style="display:none; align-items:center; gap:5px; background:rgba(16,185,129,0.1); border:1px solid rgba(16,185,129,0.24); color:#059669; font-size:11px; font-weight:700; padding:4px 9px; border-radius:8px; cursor:pointer;">
+                <button type="button" id="pwaInstallBannerBtn" class="notif-pwa-pill" style="display:none;">
                     <i class="fas fa-download"></i> Install App
                 </button>
             </div>
-            <a href="<?= url('/notifications') ?>" style="font-size: 12px; font-weight: 600; color: var(--primary); text-decoration: none; display: inline-flex; align-items: center; gap: 6px; margin-left: auto; transition: color 0.2s;">
+            <a href="<?= url('/notifications') ?>" class="notif-view-all-link">
                 View all notifications <i class="fas fa-arrow-right nh-fs-10"></i>
             </a>
         </div>

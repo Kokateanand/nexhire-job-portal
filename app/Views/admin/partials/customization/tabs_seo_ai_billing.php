@@ -452,11 +452,6 @@
                         <input aria-label="Payment Phonepe Enabled" type="checkbox" name="payment_phonepe_enabled" value="1" <?= getSetting('payment_phonepe_enabled', '1') == '1' ? 'checked' : '' ?> style="width:17px; height:17px;">
                         Allow PhonePe UPI on Checkout
                     </label>
-                    <label class="nh-d-flex nh-ai-center nh-gap-10 nh-cur-pointer nh-fw-600 nh-fs-135">
-                        <input type="hidden" name="payment_allow_wallet_credits" value="0">
-                        <input aria-label="Payment Allow Wallet Credits" type="checkbox" name="payment_allow_wallet_credits" value="1" <?= getSetting('payment_allow_wallet_credits', '1') == '1' ? 'checked' : '' ?> style="width:17px; height:17px;">
-                        Allow Wallet / Referral Credits at Checkout
-                    </label>
                 </div>
             </div>
 

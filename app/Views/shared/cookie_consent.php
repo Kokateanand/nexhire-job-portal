@@ -16,8 +16,8 @@ if (function_exists('canShowWidget') && !canShowWidget('cookie_banner')) {
         <div class="cookie-actions-simple cookie-actions">
             <button type="button" id="cookie-decline" data-csp-click="declineCookieConsent" class="cookie-btn cookie-btn-decline" aria-label="Decline optional cookies">Decline</button>
             <button type="button" id="cookie-accept-all" data-csp-click="acceptCookieConsent" class="cookie-btn cookie-btn-accept cookie-accept-btn" aria-label="Accept all cookies">Accept All</button>
-            <button type="button" class="cookie-close-btn" data-csp-click="closeCookieBanner" aria-label="Dismiss cookie notice"><i class="fas fa-times"></i></button>
         </div>
+        <button type="button" class="cookie-close-btn" data-csp-click="closeCookieBanner" aria-label="Dismiss cookie notice"><i class="fas fa-times" aria-hidden="true"></i></button>
     </div>
 </aside>
 
@@ -33,16 +33,18 @@ function applyCookieBannerOffset(measuredHeight) {
         document.documentElement.style.removeProperty("--cookie-banner-offset");
         return;
     }
-    const h = Math.round(measuredHeight || lastCookieBannerHeight || 110);
+    const defaultHeight = window.innerWidth <= 768 ? 114 : 66;
+    const h = Math.round(measuredHeight || lastCookieBannerHeight || defaultHeight);
     if (h > 0 && h !== lastCookieBannerHeight) {
         lastCookieBannerHeight = h;
     }
-    document.documentElement.style.setProperty("--cookie-banner-offset", (lastCookieBannerHeight || 110) + "px");
+    document.documentElement.style.setProperty("--cookie-banner-offset", (lastCookieBannerHeight || defaultHeight) + "px");
     document.body.classList.add("cookie-banner-visible");
 }
 
 function syncCookieBannerOffset() {
-    applyCookieBannerOffset(lastCookieBannerHeight || 110);
+    const defaultHeight = window.innerWidth <= 768 ? 114 : 66;
+    applyCookieBannerOffset(lastCookieBannerHeight || defaultHeight);
 }
 
 (function() {
@@ -65,7 +67,8 @@ function syncCookieBannerOffset() {
             }
             requestAnimationFrame(function () {
                 if (hasFloatingWidgets) {
-                    document.documentElement.style.setProperty("--cookie-banner-offset", "110px");
+                    const initialOffset = window.innerWidth <= 768 ? "114px" : "66px";
+                    document.documentElement.style.setProperty("--cookie-banner-offset", initialOffset);
                     document.body.classList.add("cookie-banner-visible");
                 }
                 banner.style.display = "block";

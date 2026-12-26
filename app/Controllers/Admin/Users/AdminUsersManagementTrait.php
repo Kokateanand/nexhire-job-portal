@@ -338,7 +338,6 @@ trait AdminUsersManagementTrait {
                 '/admin/reports' => 'Reports & Financial',
                 '/admin/hiring-reports' => 'Hiring Statistics',
                 '/admin/subscriptions' => 'Subscriptions & Plans',
-                '/admin/referrals' => 'Referrals & Wallets',
                 '/admin/activity-log' => 'Activity Log',
                 '/admin/llm' => 'LLM & AI Engine',
                 '/admin/data-exchange' => 'Data Import & Export',
@@ -375,7 +374,7 @@ trait AdminUsersManagementTrait {
                     '/recruiter/analytics' => 'Analytics', '/recruiter/reports' => 'Performance Reports',
                     '/messages' => 'Messages', '/recruiter/plans' => 'Upgrade Pricing Plans',
                     '/recruiter/ads' => 'Promote / Ads', '/recruiter/billing' => 'Billing & Invoices',
-                    '/recruiter/referrals' => 'Referrals & Credits', '/notifications' => 'Notifications',
+                    '/notifications' => 'Notifications',
                     '/recruiter/settings' => 'Settings',
                 ]
                 : [
@@ -386,7 +385,7 @@ trait AdminUsersManagementTrait {
                     '/seeker/interviews' => 'My Interviews', '/seeker/saved-jobs' => 'Saved Jobs',
                     '/seeker/job-alerts' => 'Job Alerts', '/seeker/profile-views' => 'Profile Insights',
                     '/seeker/preferences' => 'Job Preferences', '/messages' => 'Messages',
-                    '/notifications' => 'Notifications', '/seeker/referrals' => 'Referrals & Credits',
+                    '/notifications' => 'Notifications',
                     '/seeker/settings' => 'Settings', '/seeker/blocked-companies' => 'Blocked Companies',
                     '/seeker/fraud-reports' => 'My Fraud Reports',
                 ];

@@ -23,10 +23,10 @@ trait RecruiterApplicantTrait {
             $cid = (int)($ctx['company_id'] ?? 0);
         }
         if ($cid > 0) {
-            $stmt = $db->prepare("SELECT id FROM jobs WHERE (recruiter_id = :rid OR company_id = :cid) AND status != 'deleted' ORDER BY id DESC LIMIT 1");
+            $stmt = $db->prepare("SELECT id FROM jobs WHERE (recruiter_id = :rid OR company_id = :cid) AND deleted_at IS NULL AND status != 'removed' ORDER BY id DESC LIMIT 1");
             $stmt->execute(['rid' => $recruiterId, 'cid' => $cid]);
         } else {
-            $stmt = $db->prepare("SELECT id FROM jobs WHERE recruiter_id = :rid AND status != 'deleted' ORDER BY id DESC LIMIT 1");
+            $stmt = $db->prepare("SELECT id FROM jobs WHERE recruiter_id = :rid AND deleted_at IS NULL AND status != 'removed' ORDER BY id DESC LIMIT 1");
             $stmt->execute(['rid' => $recruiterId]);
         }
         $latest = $stmt->fetch();
@@ -495,7 +495,7 @@ trait RecruiterApplicantTrait {
 
         foreach ($allInterviews as $iv) {
             $schedDateTime = $iv['interview_date'] . ' ' . $iv['interview_time'];
-            if ($iv['status'] === 'scheduled' && $schedDateTime >= date('Y-m-d 00:00:00')) {
+            if (in_array($iv['status'], ['scheduled', 'rescheduled'], true) && $schedDateTime >= date('Y-m-d 00:00:00')) {
                 $upcoming[] = $iv;
             } else {
                 $past[] = $iv;
@@ -594,12 +594,14 @@ trait RecruiterApplicantTrait {
         $db = getDB();
         
         $scheduleId = (int) $this->input('schedule_id');
-        $feedback = $this->input('feedback');
-        $rating = (int) $this->input('rating');
-        $status = $this->input('interview_status', 'completed');
-        
-        // Validate rating (1-5)
-        $rating = max(1, min(5, $rating));
+        $feedback = trim((string) $this->input('feedback', ''));
+        $rawRating = (int) $this->input('rating', 0);
+        $rawStatus = trim((string)($this->input('interview_status') ?: $this->input('status', 'completed')));
+        $allowedIvStatuses = ['scheduled', 'rescheduled', 'completed', 'no_show', 'cancelled'];
+        $status = in_array($rawStatus, $allowedIvStatuses, true) ? $rawStatus : 'completed';
+
+        // Rating is optional when logging no_show/cancelled; only clamp 1..5 if supplied
+        $rating = $rawRating > 0 ? max(1, min(5, $rawRating)) : 0;
         
         // Verify interview belongs to this recruiter or an authorized company teammate
         $stmt = $db->prepare("
@@ -623,20 +625,29 @@ trait RecruiterApplicantTrait {
             $this->flash('error', 'Interview not found.'); $this->back(); return;
         }
         
-        // Update feedback
-        $stmt = $db->prepare("UPDATE interview_schedules SET feedback = ?, status = ?, updated_at = NOW() WHERE id = ?");
+        // Update feedback & schedule status
+        $clearTokenSql = ($status === 'cancelled') ? ', room_token = NULL' : '';
+        $stmt = $db->prepare("UPDATE interview_schedules SET feedback = ?, status = ?{$clearTokenSql}, updated_at = NOW() WHERE id = ?");
         $stmt->execute([$feedback, $status, $scheduleId]);
-        
-        // Synchronize with detailed feedback table
-        (new InterviewService())->saveDetailedFeedback($scheduleId, [
-            'overall_score' => $rating,
-            'notes'         => (string)$feedback,
-            'overall_recommendation' => ($rating >= 4 ? 'hire' : ($rating <= 2 ? 'no_hire' : 'neutral'))
-        ], [
-            'author_role' => 'recruiter',
-            'author_id'   => (int)Session::userId(),
-            'author_name' => Session::get('user_name') ?: 'Recruiter'
-        ]);
+        if ($status === 'cancelled') {
+            $db->prepare("UPDATE video_interviews SET status = 'cancelled', updated_at = NOW() WHERE interview_schedule_id = ?")->execute([$scheduleId]);
+        }
+
+        // Synchronize with detailed feedback table when rating or evaluation notes were provided
+        if ($rating > 0 || $feedback !== '') {
+            $detailedPayload = [
+                'notes' => $feedback,
+            ];
+            if ($rating > 0) {
+                $detailedPayload['overall_score'] = $rating;
+                $detailedPayload['overall_recommendation'] = ($rating >= 4 ? 'hire' : ($rating <= 2 ? 'no_hire' : 'neutral'));
+            }
+            (new InterviewService())->saveDetailedFeedback($scheduleId, $detailedPayload, [
+                'author_role' => 'recruiter',
+                'author_id'   => (int)Session::userId(),
+                'author_name' => Session::get('user_name') ?: 'Recruiter'
+            ]);
+        }
         
         logActivity('interview_feedback', "Feedback submitted for interview #{$scheduleId} (rating: {$rating})", 'interview_schedules', $scheduleId);
         

@@ -369,7 +369,7 @@ trait RecruiterAdsTrait {
             $booking,
             'ad_promotion',
             trim((string)$this->input('gateway', '')),
-            ((string)$this->input('apply_wallet', '0')) === '1'
+            false
         );
         if (!empty($prep['expired'])) {
             $this->flash('error', 'Your 15-minute soft hold has expired. Please select your promotion dates again.');
@@ -398,7 +398,7 @@ trait RecruiterAdsTrait {
         }
 
         require_once ROOT_PATH . '/app/Services/PaymentService.php';
-        require_once ROOT_PATH . '/app/Services/ReferralService.php';
+        // ReferralService removed
 
         $bookingId = (int)$this->input('booking_id');
         if ($bookingId <= 0) {
@@ -429,12 +429,8 @@ trait RecruiterAdsTrait {
         }
 
         $totalAmt = (float)$booking['total_amount'];
-        $applyWallet = ((string)$this->input('apply_wallet', '0')) === '1';
+        $applyWallet = false;
         $walletCredits = 0.0;
-        if ($applyWallet && ReferralService::isWalletCheckoutEnabled()) {
-            $wPrev = ReferralService::previewCheckoutRedemption($userId, $totalAmt);
-            $walletCredits = (float)($wPrev['max_usable'] ?? 0.0);
-        }
         $payableAmount = max(0.0, round($totalAmt - $walletCredits, 2));
 
         $method = strtolower(trim((string)$this->input('payment_method', '')));
@@ -505,7 +501,7 @@ trait RecruiterAdsTrait {
         }
 
         require_once ROOT_PATH . '/app/Services/PaymentService.php';
-        require_once ROOT_PATH . '/app/Services/ReferralService.php';
+        // ReferralService removed
 
         $ctx = PaymentService::getPendingPhonePeContext($txnId);
         $bookingId = (int)(($ctx && (int)($ctx['user_id'] ?? 0) === $userId) ? ($ctx['booking_id'] ?? 0) : Session::get('ad_checkout_booking_id', 0));

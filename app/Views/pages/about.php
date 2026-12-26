@@ -1,4 +1,4 @@
-<?php $curSiteName = function_exists('siteBrandName') ? siteBrandName() : getSetting('site_name', 'Job Portal'); ?>
+<?php $rawSiteName = function_exists('siteBrandName') ? siteBrandName() : getSetting('site_name', 'Job Portal'); $curSiteName = ($rawSiteName !== '' && stripos($rawSiteName, 'NexHire') !== false) ? (trim((string)getSetting('header_brand_name', 'NexHire')) ?: 'NexHire') : $rawSiteName; ?>
 <section class="hero" style="padding-bottom:60px">
     <div class="container text-center">
         <h1 class="hero-title fade-in-up">About <span class="highlight"><?= e($curSiteName) ?></span></h1>

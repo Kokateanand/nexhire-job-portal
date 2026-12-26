@@ -749,7 +749,7 @@ class SeekerAccountService {
                 JOIN job_applications ja ON i.application_id = ja.id
                 JOIN jobs j ON ja.job_id = j.id
                 LEFT JOIN companies c ON j.company_id = c.id
-                WHERE ja.jobseeker_id = :uid AND i.status = 'scheduled' AND i.interview_date >= CURRENT_DATE()
+                WHERE ja.jobseeker_id = :uid AND i.status IN ('scheduled', 'rescheduled') AND i.interview_date >= CURRENT_DATE()
                 ORDER BY i.interview_date ASC, i.interview_time ASC
                 LIMIT 1
             ");
@@ -760,7 +760,7 @@ class SeekerAccountService {
                 SELECT COUNT(*) AS c
                 FROM interview_schedules i
                 JOIN job_applications ja ON i.application_id = ja.id
-                WHERE ja.jobseeker_id = :uid AND i.status = 'scheduled' AND i.interview_date >= CURRENT_DATE()
+                WHERE ja.jobseeker_id = :uid AND i.status IN ('scheduled', 'rescheduled') AND i.interview_date >= CURRENT_DATE()
             ");
             $ivCountStmt->execute(['uid' => $userId]);
             $upcomingInterviewsCount = (int)($ivCountStmt->fetch(PDO::FETCH_ASSOC)['c'] ?? 0);

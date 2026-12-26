@@ -39,6 +39,7 @@ $benefitItems   = [
 
         <form class="auth-form auth-form-col" method="POST" action="<?= url('/register/recruiter/step1') ?>" id="recruiterStep1Form" novalidate>
             <?= csrf_field() ?>
+            <input type="hidden" name="_reg_form_ui" value="1">
 
             <!-- Account Type -->
             <div class="form-group">
@@ -151,22 +152,23 @@ $benefitItems   = [
                 </div>
             </div>
 
-            <!-- Optional Referral Code (Progressive Disclosure) -->
-            <?php if (!class_exists('ReferralService') || ReferralService::isEnabled()): ?>
-            <?php $prefillRef = strtoupper(trim((string)($_GET['ref'] ?? Session::get('pending_referral_code', $s1['referral_code'] ?? '')))); ?>
-            <div class="auth-optional-toggle-wrap">
-                <button type="button" class="auth-optional-toggle" id="toggleRecruiterReferral" data-toggle-target="recReferralFieldGroup" aria-expanded="<?= $prefillRef !== '' ? 'true' : 'false' ?>" aria-controls="recReferralFieldGroup">
-                    <span><?= $prefillRef !== '' ? 'Referral code applied' : '+ Have a referral code?' ?></span>
-                </button>
-            </div>
-            <div class="form-group" id="recReferralFieldGroup"<?= $prefillRef !== '' ? '' : ' hidden' ?>>
-                <label for="recReferralCode" class="form-label">Referral code <span class="auth-opt-tag">(Optional)</span></label>
+            <!-- Confirm Password -->
+            <div class="form-group">
+                <label class="form-label" for="confirmPassword">Confirm password <span class="req-star">*</span></label>
                 <div class="auth-input-wrap">
-                    <input type="text" name="referral_code" id="recReferralCode" class="auth-input nh-tt-upper"
-                           value="<?= e($prefillRef) ?>" placeholder="e.g. NH4K92A1" maxlength="32">
+                    <input type="password" name="confirm_password" id="confirmPassword"
+                           class="auth-input auth-input-pwd <?= Validator::hasError('confirm_password') ? 'is-invalid' : '' ?>"
+                           placeholder="Re-enter your password"
+                           required autocomplete="new-password" minlength="8">
+                    <button type="button" class="password-toggle" data-toggle-password="confirmPassword" title="Show or hide password" aria-label="Toggle password visibility">
+                        <i class="fas fa-eye" aria-hidden="true"></i>
+                    </button>
                 </div>
+                <div class="password-match-badge" id="passwordMatchBadge"></div>
+                <?php if (Validator::hasError('confirm_password')): ?>
+                <div class="form-error"><i class="fas fa-exclamation-circle" aria-hidden="true"></i> <?= e(Validator::getError('confirm_password')) ?></div>
+                <?php endif; ?>
             </div>
-            <?php endif; ?>
 
             <!-- Bot Protection -->
             <?= CaptchaService::renderWidget('recruiter_register') ?>

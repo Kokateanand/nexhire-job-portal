@@ -33,6 +33,7 @@
                        autocomplete="new-password" required <?= Validator::hasError('confirm_password') ? 'aria-invalid="true" aria-describedby="confirm_password_error"' : '' ?>>
                 <button type="button" class="password-toggle" data-toggle-password="confirm_password" aria-label="Toggle password visibility"><i class="fas fa-eye" aria-hidden="true"></i></button>
             </div>
+            <div class="password-match-badge" id="passwordMatchBadge"></div>
             <?php if (Validator::hasError('confirm_password')): ?>
             <div class="form-error" id="confirm_password_error" role="alert"><i class="fas fa-exclamation-circle" aria-hidden="true"></i> <?= e(Validator::getError('confirm_password')) ?></div>
             <?php endif; ?>

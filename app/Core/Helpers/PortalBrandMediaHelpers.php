@@ -54,12 +54,12 @@ function getDynamicPortalStats(bool $forceRefresh = false): array {
         1 => [
             'val'   => number_format($live['active_jobs']),
             'count' => $live['active_jobs'],
-            'lbl'   => getSetting('hero_stat_1_lbl', getSetting('homepage_stat1_label', 'Active Positions')),
+            'lbl'   => getSetting('hero_stat_1_lbl', getSetting('homepage_stat1_label', 'Total Positions')),
         ],
         2 => [
             'val'   => number_format($live['total_companies']),
             'count' => $live['total_companies'],
-            'lbl'   => getSetting('hero_stat_2_lbl', getSetting('homepage_stat2_label', 'Partner Companies')),
+            'lbl'   => getSetting('hero_stat_2_lbl', getSetting('homepage_stat2_label', 'IT Companies')),
         ],
         3 => [
             'val'   => number_format($live['total_seekers']),
@@ -205,8 +205,7 @@ function isModuleEnabled(string $settingKey, string $default = '1'): bool {
             && (string) getSetting('chatbot_enabled', $default) !== '0';
     }
     if (in_array($settingKey, ['module_referrals_enabled', 'referral_program_enabled'], true)) {
-        return (string) getSetting('module_referrals_enabled', $default) !== '0'
-            && (string) getSetting('referral_program_enabled', $default) !== '0';
+        return false;
     }
     return (string) getSetting($settingKey, $default) !== '0';
 }
@@ -262,14 +261,21 @@ function renderSiteLogo(string $context = 'navbar'): string {
     }
 
     $siteName = getSetting('site_name', APP_NAME);
+    $brandName = $siteName;
+    if (in_array($context, ['nav', 'navbar', 'mobile', 'footer', 'tablet', 'auth'], true)) {
+        $headerBrand = trim((string)getSetting('header_brand_name', ''));
+        if ($headerBrand !== '' && ($siteName === '' || stripos($siteName, 'NexHire') !== false)) {
+            $brandName = $headerBrand;
+        }
+    }
     $logoType = getSetting('site_logo_type', 'badge_text');
-    $badgeText = getSetting('site_logo_badge', '');
-    if (empty($badgeText)) {
-        $badgeText = mb_strtoupper(mb_substr($siteName, 0, 1));
+    $badgeText = trim((string)getSetting('header_logo_badge_text', getSetting('site_logo_badge', '')));
+    if ($badgeText === '') {
+        $badgeText = mb_strtoupper(mb_substr($brandName, 0, 1));
     }
 
     if ($logoType === 'text_only') {
-        return '<span class="brand-text-only">' . htmlspecialchars($siteName) . '</span>';
+        return '<span class="brand-text-only">' . htmlspecialchars($brandName) . '</span>';
     }
 
     $lazyAttr = ($context === 'footer') ? ' loading="lazy" decoding="async"' : ' decoding="async"';
@@ -296,14 +302,14 @@ function renderSiteLogo(string $context = 'navbar'): string {
                 }
             }
         }
-        $imgHtml = '<div class="brand-custom-logo-wrap ' . htmlspecialchars($context) . '-logo-wrap"><img src="' . htmlspecialchars($logoUrl) . '" alt="' . htmlspecialchars($siteName) . '" width="' . $logoW . '" height="' . $logoH . '" class="site-custom-logo"' . $lazyAttr . '></div>';
+        $imgHtml = '<div class="brand-custom-logo-wrap ' . htmlspecialchars($context) . '-logo-wrap"><img src="' . htmlspecialchars($logoUrl) . '" alt="' . htmlspecialchars($brandName) . '" width="' . $logoW . '" height="' . $logoH . '" class="site-custom-logo"' . $lazyAttr . '></div>';
         return ($logoType === 'image_text')
-            ? $imgHtml . '<span>' . htmlspecialchars($siteName) . '</span>'
+            ? $imgHtml . '<span>' . htmlspecialchars($brandName) . '</span>'
             : $imgHtml;
     }
 
     // Default: Initial Badge + Brand Text
-    return '<div class="brand-icon" aria-hidden="true">' . htmlspecialchars($badgeText) . '</div><span>' . htmlspecialchars($siteName) . '</span>';
+    return '<div class="brand-icon" aria-hidden="true">' . htmlspecialchars($badgeText) . '</div><span>' . htmlspecialchars($brandName) . '</span>';
 }
 }
 
@@ -782,21 +788,30 @@ function isFooterColumnEnabled(string $colKey): bool {
 }
 }
 
+if (!function_exists('sanitizeCssFontStack')) {
+function sanitizeCssFontStack(string $val, string $fallback = "'Inter', sans-serif"): string {
+    $clean = html_entity_decode(trim($val), ENT_QUOTES, 'UTF-8');
+    $clean = preg_replace('/[^a-zA-Z0-9\s,\-\'"]/', '', $clean) ?? '';
+    $clean = trim(preg_replace('/\s+/', ' ', $clean) ?? '');
+    return $clean !== '' ? $clean : $fallback;
+}
+}
+
 if (!function_exists('siteThemeTokens')) {
 function siteThemeTokens(): array {
     $primary = function_exists('getSetting') ? trim((string)getSetting('theme_primary_color', '#6C63FF')) : '#6C63FF';
     $primaryDark = function_exists('getSetting') ? trim((string)getSetting('theme_primary_dark', '#5A52E0')) : '#5A52E0';
     $accent = function_exists('getSetting') ? trim((string)getSetting('theme_accent_color', '#00D2D3')) : '#00D2D3';
-    $fontSans = function_exists('getSetting') ? trim((string)getSetting('font_family', getSetting('theme_font_family', 'Inter, -apple-system, BlinkMacSystemFont, sans-serif'))) : 'Inter, -apple-system, BlinkMacSystemFont, sans-serif';
-    $fontHead = function_exists('getSetting') ? trim((string)getSetting('heading_font_family', getSetting('theme_heading_font_family', 'Outfit, -apple-system, BlinkMacSystemFont, sans-serif'))) : 'Outfit, -apple-system, BlinkMacSystemFont, sans-serif';
+    $fontSans = function_exists('getSetting') ? trim((string)getSetting('font_family', getSetting('theme_font_family', "'Inter', -apple-system, BlinkMacSystemFont, sans-serif"))) : "'Inter', -apple-system, BlinkMacSystemFont, sans-serif";
+    $fontHead = function_exists('getSetting') ? trim((string)getSetting('heading_font_family', getSetting('theme_heading_font_family', "'Outfit', 'Inter', sans-serif"))) : "'Outfit', 'Inter', sans-serif";
 
     $cleanHex = static fn(string $val, string $fallback): string => preg_match('/^#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?$/', $val) ? $val : $fallback;
     return [
         'primary'      => $cleanHex($primary, '#6C63FF'),
         'primary_dark' => $cleanHex($primaryDark, '#5A52E0'),
         'accent'       => $cleanHex($accent, '#00D2D3'),
-        'font_sans'    => $fontSans !== '' ? $fontSans : 'Inter, sans-serif',
-        'font_heading' => $fontHead !== '' ? $fontHead : 'Outfit, sans-serif',
+        'font_sans'    => sanitizeCssFontStack($fontSans, "'Inter', sans-serif"),
+        'font_heading' => sanitizeCssFontStack($fontHead, "'Outfit', 'Inter', sans-serif"),
     ];
 }
 }
@@ -929,8 +944,9 @@ function renderBrandThemeCssVars(string $extraCss = ''): string {
         . '        --primary: ' . htmlspecialchars($tokens['primary'], ENT_QUOTES, 'UTF-8') . ";\n"
         . '        --primary-hover: ' . htmlspecialchars($tokens['primary_dark'], ENT_QUOTES, 'UTF-8') . ";\n"
         . '        --accent: ' . htmlspecialchars($tokens['accent'], ENT_QUOTES, 'UTF-8') . ";\n"
-        . '        --font-sans: ' . htmlspecialchars($tokens['font_sans'], ENT_QUOTES, 'UTF-8') . ";\n"
-        . '        --font-heading: ' . htmlspecialchars($tokens['font_heading'], ENT_QUOTES, 'UTF-8') . ";\n"
+        . '        --font-sans: ' . sanitizeCssFontStack($tokens['font_sans'], "'Inter', sans-serif") . ";\n"
+        . '        --font-heading: ' . sanitizeCssFontStack($tokens['font_heading'], "'Outfit', 'Inter', sans-serif") . ";\n"
+        . '        --font-heading-theme: ' . sanitizeCssFontStack($tokens['font_heading'], "'Outfit', 'Inter', sans-serif") . ";\n"
         . "    }\n"
         . ($extraCss !== '' ? "    {$extraCss}\n" : '')
         . '</style>';

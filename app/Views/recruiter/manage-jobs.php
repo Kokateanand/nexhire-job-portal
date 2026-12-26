@@ -51,11 +51,11 @@
                             <td class="nh-p-16" data-label="Status">
                                 <span class="badge <?= match($job['status']) {
                                     'active' => 'success',
+                                    'pending_review', 'paused' => 'warning',
                                     'draft' => 'secondary',
-                                    'paused' => 'warning',
                                     default => 'error'
                                 } ?>">
-                                    <?= e(ucfirst($job['status'])) ?>
+                                    <?= e($job['status'] === 'pending_review' ? 'Pending Review' : ucfirst($job['status'])) ?>
                                 </span>
                             </td>
                             <td class="nh-p-16 nh-ta-right" data-label="Actions">
@@ -82,9 +82,14 @@
                                     </a>
                                     
                                     <!-- Toggle status (Pause/Resume) -->
-                                    <?php if ($job['status'] === 'draft'): ?>
-                                        <button type="button" class="btn btn-ghost" style="padding:6px 12px; font-size:13px; color:var(--text-muted); cursor:not-allowed;" title="Pending Admin Approval" disabled aria-label="Pending Admin Approval">
-                                            <i class="fas fa-hourglass-start"></i>
+                                    <?php if (in_array($job['status'], ['draft', 'pending_review', 'rejected', 'expired'], true)): ?>
+                                        <button type="button" class="btn btn-ghost" style="padding:6px 12px; font-size:13px; color:var(--text-muted); cursor:not-allowed;" title="<?= e(match($job['status']) {
+                                            'pending_review' => 'Pending Admin Approval',
+                                            'rejected' => 'Rejected by Admin',
+                                            'expired' => 'Expired — Edit deadline to renew',
+                                            default => 'Draft — Complete KYC & Save to Submit'
+                                        }) ?>" disabled aria-label="Status Locked">
+                                            <i class="fas <?= $job['status'] === 'rejected' ? 'fa-ban' : 'fa-hourglass-start' ?>"></i>
                                         </button>
                                     <?php else: ?>
                                         <form action="<?= e(url('/recruiter/jobs/toggle/' . $job['id'])) ?>" method="POST" class="nh-m-0">

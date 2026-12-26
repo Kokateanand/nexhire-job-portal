@@ -1,5 +1,5 @@
 <section class="hero pricing-hero">
-    <div class="container container-narrow">
+    <div class="container">
         <span class="badge badge-accent nh-mb-12 nh-fw-700 nh-p-6-14">
             <i class="fas fa-gem"></i> FLEXIBLE RECRUITER TIERS
         </span>

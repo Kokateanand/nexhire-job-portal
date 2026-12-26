@@ -71,12 +71,6 @@ $curSym = class_exists('PaymentService') ? PaymentService::getConfiguredCurrency
                     <span class="nh-c-muted">GST (<?= e($taxPctLabel) ?>%):</span>
                     <span><?= e(formatCurrency((float)$booking['gst_amount'])) ?></span>
                 </div>
-                <?php if (!empty($walletCreditsApplied) && $walletCreditsApplied > 0): ?>
-                <div class="nh-d-flex nh-jc-between nh-c-green">
-                    <span>Wallet Credits Applied:</span>
-                    <span class="nh-fw-700">-<?= e(formatCurrency((float)$walletCreditsApplied)) ?></span>
-                </div>
-                <?php endif; ?>
             </div>
 
             <div style="display: flex; justify-content: space-between; align-items: baseline;">

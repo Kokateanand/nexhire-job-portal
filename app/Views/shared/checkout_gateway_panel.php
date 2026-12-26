@@ -1,6 +1,6 @@
 <?php
 /**
- * Shared Unified Multi-Gateway & Referral Wallet Checkout Panel
+ * Shared Unified Multi-Gateway Checkout Panel
  * Expected variables:
  *   $confirmAction (string URL), $reloadBaseUrl (string URL), $descriptionLabel (string),
  *   $payableAmount (float), $gateway (string), $availableGateways (array),
@@ -47,40 +47,6 @@ $renderPostCheckoutForm = static function (string $paymentMethod, string $button
 <?php
 $payableLabel = function_exists('formatCurrency') ? formatCurrency($payableAmount) : (e($curSym) . number_format($payableAmount, 2));
 ?>
-<?php if (!empty($walletPreview['enabled']) && (float)($walletPreview['wallet_balance'] ?? 0) > 0): ?>
-<div class="nh-checkout-wallet-banner">
-    <div>
-        <div class="nh-checkout-wallet-title">
-            <i class="fas fa-wallet"></i> Referral Credit Wallet (Available: <?= e(formatCurrency((float)$walletPreview['wallet_balance'])) ?>)
-        </div>
-        <div class="nh-fs-12 nh-c-sec nh-mt-2">
-            <?php if ($applyWallet && $walletCreditsApplied > 0): ?>
-                Applied <strong>-<?= e(formatCurrency($walletCreditsApplied)) ?></strong> credits to this order.
-            <?php else: ?>
-                You can redeem up to <strong><?= e(formatCurrency((float)($walletPreview['max_usable'] ?? 0))) ?></strong> credits on this checkout.
-            <?php endif; ?>
-        </div>
-    </div>
-    <?php
-    $nextWalletState = $applyWallet ? '0' : '1';
-    $toggleHref = $reloadBaseUrl . $sep . 'gateway=' . urlencode((string)$gateway) . '&apply_wallet=' . $nextWalletState;
-    ?>
-    <a href="<?= e($toggleHref) ?>" class="btn btn-sm <?= $applyWallet ? 'btn-outline' : 'btn-primary' ?> nh-br-8 nh-fw-700">
-        <?= $applyWallet ? '<i class="fas fa-times"></i> Remove Credits' : '<i class="fas fa-check"></i> Apply Wallet Credits' ?>
-    </a>
-</div>
-<?php endif; ?>
-
-<?php if ($payableAmount <= 0.0 && $walletCreditsApplied > 0): ?>
-    <?php
-    $walletBody = '<div class="nh-checkout-wallet-box">'
-        . '<i class="fas fa-gift nh-checkout-wallet-gift"></i>'
-        . '<div class="nh-fw-700 nh-c-text nh-fs-15">100% Covered by Referral Credits!</div>'
-        . '<div class="nh-fs-125 nh-c-sec nh-mt-4">' . e(formatCurrency($walletCreditsApplied)) . ' will be deducted from your credit balance.</div>'
-        . '</div>';
-    $renderPostCheckoutForm('wallet', '<i class="fas fa-check-circle"></i> Complete Order Using Wallet Credits', $walletBody, '', '1');
-    ?>
-<?php else: ?>
 
     <?php if (count($availableGateways) > 1): ?>
     <div class="nh-d-flex nh-gap-8 nh-flex-wrap nh-mb-18">
@@ -250,5 +216,3 @@ $payableLabel = function_exists('formatCurrency') ? formatCurrency($payableAmoun
             <a href="<?= e($cancelReturnUrl ?? url('/dashboard')) ?>" class="btn btn-secondary btn-sm nh-shrink-0"><i class="fas fa-arrow-left"></i> Go Back</a>
         </div>
     <?php endif; ?>
-
-<?php endif; ?>

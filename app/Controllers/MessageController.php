@@ -102,6 +102,7 @@ class MessageController extends Controller {
             'messages'               => $data['messages'],
             'isRecipientActive'      => $data['isRecipientActive'],
             'isCommunicationBlocked' => $data['isBlocked'],
+            'currentFilter'          => (string)$this->input('filter', 'inbox'),
         ], 'dashboard');
     }
 

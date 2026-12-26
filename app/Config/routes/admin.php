@@ -398,9 +398,7 @@ $router->get('/admin/blog', 'AdminCmsController', 'cmsRedirect', 'admin.blog.ali
 $router->get('/admin/data-transfer', 'DataTransferController', 'index', 'admin.data-transfer.alias');
 $router->get('/admin/teams', 'AdminSystemController', 'teams', 'admin.teams');
 $router->post('/admin/teams/remove/{id}', 'AdminSystemController', 'removeTeamSeat', 'admin.teams.remove');
-$router->get('/admin/referrals', 'AdminSystemController', 'referrals', 'admin.referrals');
-$router->post('/admin/referrals/moderate/{id}', 'AdminSystemController', 'moderateReferral', 'admin.referrals.moderate');
-$router->post('/admin/referrals/adjust-wallet', 'AdminSystemController', 'adjustWalletCredits', 'admin.referrals.adjust');
+// Admin System Routes
 $router->post('/admin/push/generate-vapid', 'AdminSystemController', 'generateVapidKeys', 'admin.push.vapid');
 });
 

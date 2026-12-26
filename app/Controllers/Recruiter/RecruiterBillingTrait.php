@@ -620,16 +620,15 @@ trait RecruiterBillingTrait {
         Session::set('checkout_coupon', $coupon);
         
         require_once ROOT_PATH . '/app/Services/PaymentService.php';
-        require_once ROOT_PATH . '/app/Services/ReferralService.php';
 
         $userId = (int)Session::userId();
-        $applyWallet = ((string)$this->input('apply_wallet', Session::get('checkout_apply_wallet', '0'))) === '1';
-        Session::set('checkout_apply_wallet', $applyWallet ? '1' : '0');
+        $applyWallet = false;
+        Session::remove('checkout_apply_wallet');
 
-        $walletPreview = ReferralService::previewCheckoutRedemption($userId, $amount);
-        $walletCreditsApplied = ($applyWallet && $walletPreview['enabled']) ? $walletPreview['max_usable'] : 0.0;
-        $payableAfterCredits = max(0.0, round($amount - $walletCreditsApplied, 2));
-        Session::set('checkout_wallet_credits', $walletCreditsApplied);
+        $walletPreview = ['enabled' => false, 'wallet_balance' => 0.0, 'max_usable' => 0.0];
+        $walletCreditsApplied = 0.0;
+        $payableAfterCredits = round($amount, 2);
+        Session::set('checkout_wallet_credits', 0.0);
 
         $requestedGw = trim((string)$this->input('gateway', Session::get('checkout_gateway', '')));
         if ($requestedGw !== '') {
@@ -788,15 +787,10 @@ trait RecruiterBillingTrait {
         $coupon = $validatedCouponCode;
         
         require_once ROOT_PATH . '/app/Services/PaymentService.php';
-        require_once ROOT_PATH . '/app/Services/ReferralService.php';
 
-        $applyWallet = ((string)$this->input('apply_wallet', Session::get('checkout_apply_wallet', '0'))) === '1';
+        $applyWallet = false;
         $walletCredits = 0.0;
-        if ($applyWallet && ReferralService::isWalletCheckoutEnabled()) {
-            $wPrev = ReferralService::previewCheckoutRedemption($userId, $amount);
-            $walletCredits = (float)($wPrev['max_usable'] ?? 0.0);
-        }
-        $gatewayPayable = max(0.0, round($amount - $walletCredits, 2));
+        $gatewayPayable = round($amount, 2);
 
         $gateway = strtolower(trim((string)(Session::get('checkout_gateway') ?: getSetting('payment_gateway', 'razorpay'))));
         $paymentMethod = strtolower(trim((string)$this->input('payment_method', '')));
@@ -897,8 +891,6 @@ trait RecruiterBillingTrait {
         }
 
         require_once ROOT_PATH . '/app/Services/PaymentService.php';
-        require_once ROOT_PATH . '/app/Services/ReferralService.php';
-
         $ctx = PaymentService::getPendingPhonePeContext($txnId);
         if (!$ctx || (int)($ctx['user_id'] ?? 0) !== $userId || ($ctx['scope'] ?? '') !== 'plan') {
             $planId = (int)Session::get('checkout_plan_id', 0);
@@ -1025,29 +1017,8 @@ trait RecruiterBillingTrait {
                     return;
                 }
 
-                // Deduct wallet credits atomically if applied
+                // Wallet credit redemption removed with referral program
                 $actualCreditsUsed = 0.0;
-                if ($walletCredits > 0) {
-                    $redeemRes = ReferralService::redeemForCheckout(
-                        $userId,
-                        $amount,
-                        'checkout_redemption',
-                        'subscription_plan',
-                        (int)$planId,
-                        'Applied wallet credits toward ' . ($plan['name'] ?? 'Subscription') . ' plan'
-                    );
-                    $actualCreditsUsed = (float)($redeemRes['credits_used'] ?? 0.0);
-                    if ($actualCreditsUsed + $gatewayPayable + 0.01 < $amount) {
-                        $db->rollBack();
-                        if (!empty($idempotencyKey)) {
-                            $db->prepare("UPDATE idempotency_keys SET status = 'failed' WHERE idempotency_key = :key")
-                               ->execute(['key' => $idempotencyKey]);
-                        }
-                        $this->flash('error', 'Insufficient wallet credits remaining. Please retry checkout.');
-                        $this->redirect(url('/recruiter/checkout'));
-                        return;
-                    }
-                }
 
                 // Atomically lock & increment coupon use count (checks expiration + max_uses inside TX!)
                 if (!empty($coupon)) {

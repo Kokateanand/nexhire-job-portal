@@ -229,6 +229,24 @@
                     <div class="nh-d-flex nh-jc-between"><span class="nh-c-muted">Address</span><span class="nh-ta-right nh-maxw-180"><?= e($dispAddress) ?></span></div>
                     <?php endif; ?>
 
+                    <?php if (Session::isLoggedIn() && Session::isRole(ROLE_JOBSEEKER)): ?>
+                        <?php if (!empty($isBlocked)): ?>
+                            <form method="POST" action="<?= e(url('/seeker/unblock-company/' . $company['id'])) ?>" class="nh-m-0">
+                                <?= csrf_field() ?>
+                                <button type="submit" class="btn btn-outline btn-block nh-fs-13" title="Unblock this company to see their jobs again">
+                                    <i class="fas fa-unlock"></i> Unblock Company
+                                </button>
+                            </form>
+                        <?php else: ?>
+                            <form method="POST" action="<?= e(url('/seeker/block-company/' . $company['id'])) ?>" data-confirm="Block <?= e($company['name']) ?>? Their jobs will be hidden from your search results and their recruiters cannot view your profile." data-confirm-type="danger" data-confirm-title="Block Company" data-confirm-text="Block Company" class="nh-m-0">
+                                <?= csrf_field() ?>
+                                <button type="submit" class="btn btn-outline btn-block nh-fs-13 nh-c-danger" title="Hide jobs and block recruiters from this company">
+                                    <i class="fas fa-ban"></i> Block this Company
+                                </button>
+                            </form>
+                        <?php endif; ?>
+                    <?php endif; ?>
+
                     <button type="button" class="btn btn-ghost btn-block comp-report-trigger" data-csp-click="openReportCompanyModal">
                         <i class="fas fa-flag"></i> Report this Company
                     </button>

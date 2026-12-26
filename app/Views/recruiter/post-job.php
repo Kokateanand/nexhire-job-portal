@@ -57,7 +57,7 @@ $kycStatus = $kycStatus ?? 'not_submitted';
 
 <div class="dashboard-header">
     <div>
-        <h1 class="dashboard-title" style="font-family:'Outfit',sans-serif; font-weight:800; letter-spacing:-0.5px"><?= $isEdit ? 'Edit Job Posting' : 'Post a New Job' ?></h1>
+        <h1 class="dashboard-title" style="font-family:var(--font-heading); font-weight:800; letter-spacing:-0.5px"><?= $isEdit ? 'Edit Job Posting' : 'Post a New Job' ?></h1>
         <p class="dashboard-subtitle nh-c-sec"><?= $isEdit ? 'Update details of your existing job listing.' : 'Create a job posting to find the best matching talent.' ?></p>
     </div>
     <a href="<?= url('/recruiter/jobs') ?>" class="btn btn-secondary nh-br-10 nh-d-iflex nh-ai-center nh-gap-8"><i class="fas fa-arrow-left"></i> Back to Jobs</a>
@@ -85,7 +85,7 @@ $kycStatus = $kycStatus ?? 'not_submitted';
         
         <!-- SECTION 1: Basic Job Detail -->
         <div class="dashboard-card mb-4" style="border-radius:16px; padding:28px; border:1px solid var(--border-color); box-shadow:0 4px 20px rgba(0,0,0,0.02)">
-            <h3 style="font-family:'Outfit',sans-serif; font-size:1.15rem; font-weight:700; margin-bottom:20px; color:var(--text-primary); border-bottom:2px solid var(--primary-light); padding-bottom:8px">
+            <h3 style="font-family:var(--font-heading); font-size:1.15rem; font-weight:700; margin-bottom:20px; color:var(--text-primary); border-bottom:2px solid var(--primary-light); padding-bottom:8px">
                 <i class="fas fa-info-circle nh-c-primary nh-mr-8"></i> Basic Job Detail
             </h3>
             
@@ -193,7 +193,7 @@ $kycStatus = $kycStatus ?? 'not_submitted';
 
         <!-- SECTION 2: Candidate Requirement -->
         <div class="dashboard-card mb-4" style="border-radius:16px; padding:28px; border:1px solid var(--border-color); box-shadow:0 4px 20px rgba(0,0,0,0.02)">
-            <h3 style="font-family:'Outfit',sans-serif; font-size:1.15rem; font-weight:700; margin-bottom:20px; color:var(--text-primary); border-bottom:2px solid var(--primary-light); padding-bottom:8px">
+            <h3 style="font-family:var(--font-heading); font-size:1.15rem; font-weight:700; margin-bottom:20px; color:var(--text-primary); border-bottom:2px solid var(--primary-light); padding-bottom:8px">
                 <i class="fas fa-user-check nh-c-primary nh-mr-8"></i> Candidate Requirement
             </h3>
             
@@ -251,7 +251,7 @@ $kycStatus = $kycStatus ?? 'not_submitted';
 
         <!-- SECTION 3: Job Info & Description -->
         <div class="dashboard-card mb-4" style="border-radius:16px; padding:28px; border:1px solid var(--border-color); box-shadow:0 4px 20px rgba(0,0,0,0.02)">
-            <h3 style="font-family:'Outfit',sans-serif; font-size:1.15rem; font-weight:700; margin-bottom:20px; color:var(--text-primary); border-bottom:2px solid var(--primary-light); padding-bottom:8px">
+            <h3 style="font-family:var(--font-heading); font-size:1.15rem; font-weight:700; margin-bottom:20px; color:var(--text-primary); border-bottom:2px solid var(--primary-light); padding-bottom:8px">
                 <i class="fas fa-file-alt nh-c-primary nh-mr-8"></i> Job Info / Job Description
             </h3>
 
@@ -283,7 +283,7 @@ $kycStatus = $kycStatus ?? 'not_submitted';
 
         <!-- SECTION 4: Screening Questions -->
         <div class="dashboard-card mb-4" style="border-radius:16px; padding:28px; border:1px solid var(--border-color); box-shadow:0 4px 20px rgba(0,0,0,0.02)">
-            <h3 style="font-family:'Outfit',sans-serif; font-size:1.15rem; font-weight:700; margin-bottom:8px; color:var(--text-primary)"><i class="fas fa-question-circle nh-c-primary nh-mr-8"></i> Pre-Screening Questions</h3>
+            <h3 style="font-family:var(--font-heading); font-size:1.15rem; font-weight:700; margin-bottom:8px; color:var(--text-primary)"><i class="fas fa-question-circle nh-c-primary nh-mr-8"></i> Pre-Screening Questions</h3>
             <p class="nh-fs-13 nh-c-muted nh-mb-20">Add questions to ask candidates during their application. Answers will be shown on their applications.</p>
             
             <div id="questionsContainer" class="nh-d-flex nh-flex-col nh-gap-16 nh-mb-16">
@@ -338,7 +338,7 @@ $kycStatus = $kycStatus ?? 'not_submitted';
 
         <!-- External Apply Link (Optional) -->
         <div class="dashboard-card mb-4" style="border-radius:16px; padding:28px; border:1px solid var(--border-color); box-shadow:0 4px 20px rgba(0,0,0,0.02)">
-            <h3 style="font-family:'Outfit',sans-serif; font-size:1.15rem; font-weight:700; margin-bottom:20px; color:var(--text-primary); border-bottom:2px solid var(--primary-light); padding-bottom:8px">
+            <h3 style="font-family:var(--font-heading); font-size:1.15rem; font-weight:700; margin-bottom:20px; color:var(--text-primary); border-bottom:2px solid var(--primary-light); padding-bottom:8px">
                 <i class="fas fa-external-link-alt nh-c-primary nh-mr-8"></i> External Apply Link <span style="font-weight:400; font-size:0.8rem; color:var(--text-muted)">(Optional)</span>
             </h3>
             <div class="form-group">
@@ -353,7 +353,7 @@ $kycStatus = $kycStatus ?? 'not_submitted';
         <!-- SECTION 5: About Your Company (Autofill details) -->
         <div class="dashboard-card mb-4" style="border-radius:16px; padding:28px; border:1px solid var(--border-color); box-shadow:0 4px 20px rgba(0,0,0,0.02)">
             <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid var(--primary-light); padding-bottom:8px; margin-bottom:16px;">
-                <h3 style="font-family:'Outfit',sans-serif; font-size:1.15rem; font-weight:700; margin-bottom:0; color:var(--text-primary)">
+                <h3 style="font-family:var(--font-heading); font-size:1.15rem; font-weight:700; margin-bottom:0; color:var(--text-primary)">
                     <i class="fas fa-building nh-c-primary nh-mr-8"></i> About Your Company
                 </h3>
                 <span class="nh-fs-12 nh-c-primary nh-fw-600 nh-d-iflex nh-ai-center nh-gap-6">
@@ -490,15 +490,23 @@ $kycStatus = $kycStatus ?? 'not_submitted';
         <!-- Submit buttons -->
         <div class="nh-d-flex nh-gap-16 nh-ai-center nh-flex-wrap">
             <?php if ($kycStatus === 'approved'): ?>
+                <?php $reqJobAppr = !function_exists('getSetting') || getSetting('require_job_approval', '1') === '1'; ?>
                 <button type="submit" class="btn btn-primary" style="padding:14px 36px; font-size:15px; border-radius:10px; font-weight:700" aria-label="<?= $isEdit ? 'Update Job Posting' : 'Post job now' ?>">
                     <i class="fas fa-paper-plane" aria-hidden="true"></i> <?= $isEdit ? 'Update Job Posting' : 'Post job now' ?>
                 </button>
+                <div class="nh-fs-13 nh-c-muted">
+                    <?php if ($reqJobAppr): ?>
+                        <i class="fas fa-shield-alt nh-c-primary"></i> Verified account: submitted jobs go to <strong>Pending Approval</strong> before appearing live.
+                    <?php else: ?>
+                        <i class="fas fa-bolt nh-c-green"></i> Verified account: submitted jobs publish live immediately.
+                    <?php endif; ?>
+                </div>
             <?php else: ?>
                 <button type="submit" class="btn" style="background:#4b5563; color:#fff; border:none; padding:14px 36px; font-size:15px; border-radius:10px; font-weight:700; cursor:pointer">
                     <i class="fas fa-save"></i> Save as Draft (KYC Pending)
                 </button>
                 <div class="nh-fs-135 nh-c-muted">
-                    <i class="fas fa-info-circle nh-c-primary"></i> Your job will be saved as draft. It will automatically submit for review once your KYC is approved.
+                    <i class="fas fa-info-circle nh-c-primary"></i> Your job will be saved as draft until you complete <a href="<?= url('/recruiter/approval') ?>" class="nh-c-primary nh-fw-600">KYC Verification</a>.
                 </div>
             <?php endif; ?>
         </div>

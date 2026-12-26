@@ -23,6 +23,16 @@
         
         <!-- A. Conversations Sidebar -->
         <div class="chat-sidebar">
+            <!-- Inbox / Archived Filter Tabs -->
+            <?php $curMsgFilter = $currentFilter ?? 'inbox'; ?>
+            <div class="nh-d-flex nh-gap-6 nh-p-12 nh-pb-4">
+                <a href="<?= url('/messages') ?>" class="btn btn-sm nh-flex-1 nh-ta-center <?= $curMsgFilter !== 'archived' ? 'btn-primary' : 'btn-outline' ?>">
+                    <i class="fas fa-inbox"></i> Inbox
+                </a>
+                <a href="<?= url('/messages?filter=archived') ?>" class="btn btn-sm nh-flex-1 nh-ta-center <?= $curMsgFilter === 'archived' ? 'btn-primary' : 'btn-outline' ?>">
+                    <i class="fas fa-archive"></i> Archived
+                </a>
+            </div>
             <!-- Sidebar Search Filter Box -->
             <div class="sidebar-search-box">
                 <label for="conversationSearchInput" class="sr-only">Search conversations by name or job</label>
@@ -99,7 +109,23 @@
                             <div class="chat-header-job"><i class="fas fa-briefcase"></i> <?= e($activeConv['job_title']) ?></div>
                         <?php endif; ?>
                     </div>
-                    <div class="nh-ml-auto nh-d-flex nh-ai-center nh-gap-8">
+                    <div class="nh-ml-auto nh-d-flex nh-ai-center nh-gap-8 nh-flex-wrap">
+                        <?php
+                        $isSeekerParticipant = ((int)Session::userId() === (int)($activeConv['seeker_id'] ?? 0));
+                        $isConvArchived = $isSeekerParticipant ? !empty($activeConv['seeker_archived']) : !empty($activeConv['recruiter_archived']);
+                        ?>
+                        <form method="POST" action="<?= e(url('/messages/archive/' . (int)$activeConv['id'])) ?>" class="nh-m-0">
+                            <?= csrf_field() ?>
+                            <button type="submit" class="btn btn-ghost btn-sm nh-c-sec nh-fs-12 nh-br-20 nh-p-5-12 nh-b-border" title="<?= $isConvArchived ? 'Move back to Inbox' : 'Archive conversation' ?>">
+                                <i class="fas fa-archive nh-c-primary"></i> <?= $isConvArchived ? 'Unarchive' : 'Archive' ?>
+                            </button>
+                        </form>
+                        <form method="POST" action="<?= e(url('/messages/delete/' . (int)$activeConv['id'])) ?>" data-confirm="Delete this conversation from your inbox?" class="nh-m-0">
+                            <?= csrf_field() ?>
+                            <button type="submit" class="btn btn-ghost btn-sm nh-c-danger nh-fs-12 nh-br-20 nh-p-5-12 nh-b-border" title="Delete conversation">
+                                <i class="fas fa-trash-alt"></i> Delete
+                            </button>
+                        </form>
                         <button type="button" class="btn btn-ghost btn-sm nh-c-muted nh-fs-12 nh-br-20 nh-p-5-12 nh-b-border" data-csp-click="openChatReportModal" title="Report suspicious messages, payment demands, or harassment">
                             <i class="fas fa-flag nh-c-danger"></i> Report Chat
                         </button>

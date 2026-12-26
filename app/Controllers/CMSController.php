@@ -65,8 +65,14 @@ class CMSController extends Controller {
             return;
         }
         
-        $context = \App\Services\CmsPublicService::getBlogContext((int)$blog['id']);
+        $context = \App\Services\CmsPublicService::getBlogContext(
+            (int)$blog['id'],
+            !empty($blog['category_id']) ? (int)$blog['category_id'] : null,
+            (string)($blog['tags'] ?? '')
+        );
         $recent = $context['recent'];
+        $related = $context['related'] ?? [];
+        $categories = $context['categories'] ?? [];
         $comments = $context['comments'];
         
         $blogKws = array_filter([
@@ -87,6 +93,8 @@ class CMSController extends Controller {
             'canonicalUrl' => url('/blogs/' . $blog['slug']),
             'blog' => $blog,
             'recent' => $recent,
+            'related' => $related,
+            'categories' => $categories,
             'comments' => $comments
         ], 'main');
     }

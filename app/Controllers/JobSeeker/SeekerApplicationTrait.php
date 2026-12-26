@@ -80,10 +80,21 @@ trait SeekerApplicationTrait {
         
         $jobId = (int) $id;
         $userId = Session::userId();
-        $appModel = new Application();
-        
-        if ($appModel->hasApplied($jobId, $userId)) {
-            $this->respondWith(false, 'You have already applied for this job.', [], null, 400);
+
+        $eligibility = $this->validateSeekerJobEligibility($jobId, $userId);
+        if (!$eligibility['success']) {
+            $this->respondWith(false, (string) ($eligibility['error'] ?? 'Job posting is not available.'), [], null, (int) ($eligibility['status'] ?? 400));
+            return;
+        }
+        $job = $eligibility['job'];
+        $jobModel = new Job();
+
+        $existingStatus = $this->getExistingApplicationStatus($jobId, $userId);
+        if ($existingStatus !== null) {
+            $dupMsg = $existingStatus === 'withdrawn'
+                ? 'You have previously withdrawn your application for this job and cannot reapply.'
+                : 'You have already applied for this job.';
+            $this->respondWith(false, $dupMsg, [], null, 400);
             return;
         }
         
@@ -144,8 +155,6 @@ trait SeekerApplicationTrait {
         }
         
         $coverLetter = $this->input('cover_letter');
-        $jobModel = new Job();
-        $job = $jobModel->findById($jobId);
         
         // Auto-generate contextual cover letter if Quick Apply or cover letter is empty
         // Decoupled from synchronous external AI calls for sub-10ms atomic application submission
@@ -362,6 +371,17 @@ trait SeekerApplicationTrait {
 
 
     /**
+     * Fetch the seeker's existing application status for a job, if any.
+     */
+    private function getExistingApplicationStatus(int $jobId, int $userId): ?string {
+        $db = Database::getInstance();
+        $stmt = $db->prepare("SELECT status FROM job_applications WHERE job_id = ? AND jobseeker_id = ? LIMIT 1");
+        $stmt->execute([$jobId, $userId]);
+        $status = $stmt->fetchColumn();
+        return $status === false ? null : (string) $status;
+    }
+
+    /**
      * Validate that a job posting exists, is actively open, belongs to an active
      * company/recruiter, and is not from a company blocked by the seeker.
      *
@@ -491,12 +511,8 @@ trait SeekerApplicationTrait {
             return;
         }
 
-        $db = Database::getInstance();
-        $existingStmt = $db->prepare("SELECT id, status FROM job_applications WHERE job_id = ? AND jobseeker_id = ? LIMIT 1");
-        $existingStmt->execute([$jobId, $userId]);
-        $existingApp = $existingStmt->fetch(\PDO::FETCH_ASSOC);
-
-        if ($existingApp && ($existingApp['status'] ?? '') === 'withdrawn') {
+        $existingStatus = $this->getExistingApplicationStatus($jobId, $userId);
+        if ($existingStatus === 'withdrawn') {
             $withdrawnErr = 'You have previously withdrawn your application for this job and cannot reapply.';
             if ($this->isAjax()) {
                 $this->json(['success' => false, 'error' => $withdrawnErr], 400);
@@ -507,7 +523,7 @@ trait SeekerApplicationTrait {
             return;
         }
 
-        if (!$existingApp) {
+        if ($existingStatus === null) {
             $profileModel = new Profile();
             $profile = $profileModel->getByUserId($userId);
             $resumePath = $profile['resume_path'] ?? null;

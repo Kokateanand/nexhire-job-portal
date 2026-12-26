@@ -4,17 +4,28 @@ $hiringFor   = $profile['hiring_for']   ?? 'own_company';
 $isIndividual = ($accountType === 'individual');
 $isConsultancy = ($hiringFor === 'consultancy');
 
+$normalizeKycDoc = static function (?string $raw): string {
+    return match (strtolower(trim((string)($raw ?? '')))) {
+        'verified', 'approved'      => 'approved',
+        'pending', 'pending_review',
+        'under_review', 'in_review' => 'pending',
+        'changes_requested'         => 'changes_requested',
+        'rejected'                  => 'rejected',
+        default                     => 'not_submitted',
+    };
+};
+
 // Owner document status
-$ownerStatus = $profile['owner_document_status'] ?? 'not_submitted';
+$ownerStatus = $normalizeKycDoc($profile['owner_document_status'] ?? null);
 $ownerNotes  = $profile['owner_document_notes'] ?? '';
 $ownerPath   = $profile['owner_document_path'] ?? '';
 
 // Company/business document status
-$compStatus  = $company['company_document_status'] ?? 'not_submitted';
+$compStatus  = $normalizeKycDoc($company['company_document_status'] ?? null);
 $compNotes   = $company['company_document_notes'] ?? '';
 $compPath    = $company['company_document_path'] ?? '';
 $compVerified = !empty($company['is_verified']) && $company['is_verified'] == 1;
-if ($compVerified || $compStatus === 'verified') $compStatus = 'approved';
+if ($compVerified) $compStatus = 'approved';
 
 $needsCompanyDoc = !$isIndividual;
 

@@ -42,6 +42,16 @@ class AuthController extends Controller {
         Session::remove('2fa_pending_user_id');
         Session::remove('2fa_remember');
         Session::remove('2fa_fail_count');
+        $rawIntended = trim((string)($_GET['intended'] ?? $_GET['redirect'] ?? ''));
+        if ($rawIntended !== '' && !preg_match('/[\r\n\0]/', $rawIntended)) {
+            $baseUrl = rtrim(url('/'), '/');
+            if ($baseUrl !== '' && str_starts_with($rawIntended, $baseUrl . '/')) {
+                $rawIntended = substr($rawIntended, strlen($baseUrl));
+            }
+            if (str_starts_with($rawIntended, '/') && !str_starts_with($rawIntended, '//') && !str_starts_with($rawIntended, '/\\') && !str_contains(strtolower($rawIntended), '/login')) {
+                Session::set('intended_url', $rawIntended);
+            }
+        }
         Session::set('login_page_loaded_at', time());
         $siteName = getSetting('site_name', APP_NAME);
         $this->view('auth.login', [

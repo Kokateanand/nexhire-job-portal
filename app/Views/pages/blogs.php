@@ -62,7 +62,15 @@
             <?php if (empty($blogs)): ?>
                 <div class="glass-card text-center" style="grid-column: span <?= (int)($blogColumns ?? 3) ?>; padding:50px; color:var(--text-muted)">
                     <i class="fas fa-book-open" style="font-size:3rem; margin-bottom:15px"></i>
-                    <p>No blog posts published yet.</p>
+                    <?php if (!empty($totalPages) && (int)($currentPage ?? 1) > (int)$totalPages): 
+                        $firstPageParams = array_merge($_GET, ['page' => 1]);
+                        if ($currentCategory !== 'all') { $firstPageParams['category'] = $currentCategory; }
+                    ?>
+                        <p>Page <?= (int)$currentPage ?> exceeds available articles (<?= (int)$totalPages ?> total page(s)).</p>
+                        <a href="<?= e(url('/blogs?' . http_build_query($firstPageParams))) ?>" class="btn btn-primary mt-2">Back to Page 1</a>
+                    <?php else: ?>
+                        <p>No blog posts published yet.</p>
+                    <?php endif; ?>
                 </div>
             <?php endif; ?>
         </div>

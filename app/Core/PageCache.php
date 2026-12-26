@@ -39,9 +39,6 @@ class PageCache {
         '/communities'               => true,
         '/blogs'                     => true,
         '/interview-questions'       => true,
-        '/tools/resume-checker'      => true,
-        '/tools/linkedin-optimizer'  => true,
-        '/tools/mock-interview'      => true,
     ];
 
     private const SAFE_QUERY_KEYS = [

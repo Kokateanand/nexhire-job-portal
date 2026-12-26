@@ -227,7 +227,12 @@
             <?php if (empty($questions)): ?>
             <div class="glass-card text-center" style="padding:50px; color:var(--text-muted)">
                 <i class="far fa-question-circle" style="font-size:3rem; color:var(--border-color); margin-bottom:15px; display:block"></i>
-                <p>No query matching interview questions in our database yet. Be the first to share one!</p>
+                <?php if (!empty($totalPages) && (int)($currentPage ?? 1) > (int)$totalPages): ?>
+                    <p>Page <?= (int)$currentPage ?> is beyond the <?= (int)$totalPages ?> available page(s).</p>
+                    <a href="?<?= e(http_build_query(['page' => 1, 'company' => $company, 'role' => $role, 'type' => $type, 'difficulty' => $difficulty])) ?>" class="btn btn-primary btn-sm mt-2">Back to Page 1</a>
+                <?php else: ?>
+                    <p>No query matching interview questions in our database yet. Be the first to share one!</p>
+                <?php endif; ?>
             </div>
             <?php endif; ?>
 

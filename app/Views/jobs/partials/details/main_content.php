@@ -107,7 +107,15 @@
                         <button type="button" class="btn btn-outline nh-br-30 nh-p-8-16 nh-fs-13 nh-c-muted" data-csp-click="openReportJobModal" data-csp-args='["__EVENT__"]' title="Report suspicious listing">
                             <i class="fas fa-flag"></i> Report
                         </button>
-                        <?php if (!empty($isExpired) || !empty($isClosed)): ?>
+                        <?php if (!empty($isPaused)): ?>
+                            <button type="button" class="btn btn-secondary job-action-pill job-action-pill--disabled" disabled>
+                                <i class="fas fa-pause-circle"></i> Applications Paused
+                            </button>
+                        <?php elseif (!empty($isExpired)): ?>
+                            <button type="button" class="btn btn-secondary job-action-pill job-action-pill--disabled" disabled>
+                                <i class="fas fa-clock"></i> Deadline Passed
+                            </button>
+                        <?php elseif (!empty($isClosed)): ?>
                             <button type="button" class="btn btn-secondary job-action-pill job-action-pill--disabled" disabled>
                                 <i class="fas fa-lock"></i> Position Closed
                             </button>
@@ -132,7 +140,7 @@
                                 <?php endif; ?>
                             <?php endif; ?>
                         <?php elseif (!Session::isLoggedIn()): ?>
-                            <a href="<?= url('/login') ?>" class="btn btn-primary job-action-pill">
+                            <a href="<?= e(url('/login?intended=' . urlencode('/jobs/' . (!empty($job['slug']) ? $job['slug'] : $job['id'])))) ?>" class="btn btn-primary job-action-pill">
                                 <i class="fas fa-sign-in-alt"></i> Login to Apply
                             </a>
                         <?php endif; ?>
@@ -140,11 +148,25 @@
                 </div>
             </div>
 
-            <?php if (!empty($isExpired) || !empty($isClosed)): ?>
+            <?php if (!empty($isPaused)): ?>
+            <div class="alert alert-warning job-closed-alert">
+                <i class="fas fa-pause-circle alert-icon"></i>
+                <div class="nh-fs-13 nh-lh-15">
+                    <strong>Applications Paused:</strong> This job posting is temporarily paused by the recruiter while existing candidates are reviewed. Browse similar open roles below.
+                </div>
+            </div>
+            <?php elseif (!empty($isExpired)): ?>
+            <div class="alert alert-warning job-closed-alert">
+                <i class="fas fa-clock alert-icon"></i>
+                <div class="nh-fs-13 nh-lh-15">
+                    <strong>Position Expired:</strong> The application deadline<?php if (!empty($job['deadline'])): ?> (<?= e(date('M d, Y', strtotime((string)$job['deadline']))) ?>)<?php endif; ?> for this listing has passed. Applications are no longer accepted.
+                </div>
+            </div>
+            <?php elseif (!empty($isClosed)): ?>
             <div class="alert alert-warning job-closed-alert">
                 <i class="fas fa-exclamation-triangle alert-icon"></i>
                 <div class="nh-fs-13 nh-lh-15">
-                    <strong>Position Inactive / Closed:</strong> This job posting has reached its deadline or has been closed by the recruiter. Applications are no longer accepted.
+                    <strong>Position Closed:</strong> This job posting has been closed by the recruiter. Applications are no longer accepted.
                 </div>
             </div>
             <?php endif; ?>

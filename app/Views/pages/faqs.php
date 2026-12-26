@@ -133,8 +133,8 @@
                 <?php endforeach; ?>
         <?php else: ?>
             <!-- Fallback standard FAQs -->
-                <div class="faq-accordion-item active" id="faq-item-1" data-faq-id="1" data-category="for-job-seekers">
-                    <button type="button" class="faq-accordion-toggle" id="faq-toggle-1" aria-expanded="true" aria-controls="faq-content-1">
+                <div class="faq-accordion-item active" id="faq-item-fallback-1" data-faq-id="fallback-1" data-category="for-job-seekers">
+                    <button type="button" class="faq-accordion-toggle" id="faq-toggle-fallback-1" aria-expanded="true" aria-controls="faq-content-fallback-1">
                         <div class="faq-toggle-left nh-d-flex nh-ai-center nh-gap-12 nh-flex-1 nh-ta-left">
                             <span class="faq-question-text">How do I apply for jobs on <?= e(function_exists('siteBrandName') ? siteBrandName() : 'the portal') ?>?</span>
                             <span class="badge badge-subtle faq-category-badge">For Job Seekers</span>
@@ -143,7 +143,7 @@
                             <i class="fas fa-chevron-down faq-accordion-icon"></i>
                         </div>
                     </button>
-                    <div class="faq-accordion-content" id="faq-content-1" role="region" aria-labelledby="faq-toggle-1">
+                    <div class="faq-accordion-content" id="faq-content-fallback-1" role="region" aria-labelledby="faq-toggle-fallback-1">
                         <div class="faq-answer-inner">
                             Simply create a free job seeker profile, upload your resume, browse available vacancies in the Jobs section, and click "Apply Now".
                         </div>

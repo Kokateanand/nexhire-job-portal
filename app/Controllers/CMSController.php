@@ -71,8 +71,8 @@ class CMSController extends Controller {
             (string)($blog['tags'] ?? '')
         );
         $recent = $context['recent'];
-        $related = $context['related'] ?? [];
-        $categories = $context['categories'] ?? [];
+        $related = $context['related'];
+        $categories = $context['categories'];
         $comments = $context['comments'];
         
         $blogKws = array_filter([

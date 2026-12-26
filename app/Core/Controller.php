@@ -784,11 +784,16 @@ class Controller {
             $db = getDB();
             $stmt = $db->prepare("SELECT * FROM users WHERE id = ? LIMIT 1");
             $stmt->execute([$userId]);
-            self::$cachedCurrentUser = $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+            $rawUser = $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+            self::$cachedCurrentUser = $rawUser
+                ? (class_exists('User')
+                    ? User::decryptRecord($rawUser)
+                    : \App\Core\Crypto::decryptRow($rawUser, ['mobile' => 'users.mobile'], false))
+                : null;
         }
         $userRecord = self::$cachedCurrentUser;
 
-        if (!$userRecord || in_array($userRecord['status'], ['suspended', 'banned', 'deleted'])) {
+        if (!$userRecord || !empty($userRecord['deleted_at']) || in_array($userRecord['status'], ['suspended', 'banned', 'deleted'])) {
             self::$cachedCurrentUser = null;
             Session::logout();
             if ($this->isAjax()) {

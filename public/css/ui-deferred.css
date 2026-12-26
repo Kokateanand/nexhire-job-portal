@@ -3153,6 +3153,11 @@ button.close, .drawer-close, .sheet-close {
     gap: 8px;
 }
 
+.breadcrumb li:not(:last-child) {
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
 .breadcrumb a {
     color: var(--text-secondary);
     text-decoration: none;

@@ -1983,6 +1983,7 @@ body.mobile-menu-open {
     color: white;
     background: var(--danger);
     border-radius: 10px;
+    pointer-events: none;
     animation: badgePulse 2s infinite;
 }
 
@@ -3711,6 +3712,7 @@ html[data-theme="dark"] .last-updated-badge:hover {
     transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease, color 0.2s ease;
 }
 
+.notification-container .notification-badge,
 .notification-bell .notification-badge {
     position: absolute;
     top: -2px;
@@ -3728,6 +3730,7 @@ html[data-theme="dark"] .last-updated-badge:hover {
     justify-content: center;
     border: 2px solid var(--bg-secondary, #ffffff);
     padding: 0 3px;
+    pointer-events: none;
 }
 
 .notification-dropdown-panel {

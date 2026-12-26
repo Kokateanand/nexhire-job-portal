@@ -152,7 +152,7 @@ class InterviewController extends Controller {
 
         $ctx = $this->resolveRoomAccess($token, true);
         if (($ctx['status'] ?? 404) === 404) {
-            $this->view('errors.404', ['pageTitle' => 'Room Not Found']);
+            $this->render404('Room Not Found');
             return;
         }
         if ($ctx['status'] !== 200) {

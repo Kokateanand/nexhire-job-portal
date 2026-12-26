@@ -373,7 +373,7 @@
                 </button>
                 <?php endif; ?>
                 <?php if (!class_exists('CalendarInviteService') || CalendarInviteService::isIcsAttachmentEnabled()): ?>
-                <a href="<?= e(url('/interview/room/' . e($interview['room_token'] ?? ('id-' . (int)$interview['id'])) . '/calendar.ics')) ?>" class="btn-info-invite nh-d-flex nh-ai-center nh-jc-center nh-gap-6 nh-mt-8 nh-td-none">
+                <a href="<?= e(url('/interview/room/' . ($interview['room_token'] ?? ('id-' . (int)$interview['id'])) . '/calendar.ics')) ?>" class="btn-info-invite nh-d-flex nh-ai-center nh-jc-center nh-gap-6 nh-mt-8 nh-td-none">
                     <i class="fas fa-calendar-plus"></i> Download Calendar Invite (.ics)
                 </a>
                 <?php endif; ?>

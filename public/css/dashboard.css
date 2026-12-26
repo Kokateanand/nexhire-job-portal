@@ -2662,6 +2662,14 @@ img[loading="lazy"] {
 @media (max-width: 768px) {
     .rec-job-actions { justify-content: flex-start; width: 100%; }
 }
+.custom-dropdown-wrap.open { position: relative; z-index: 70; }
+.dashboard-card:has(.custom-dropdown-wrap.open),
+.dashboard-card:has(.select-dropdown[style*="block"]),
+.card:has(.custom-dropdown-wrap.open),
+.glass-card:has(.custom-dropdown-wrap.open) {
+    position: relative;
+    z-index: 60;
+}
 
 
 

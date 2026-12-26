@@ -43,13 +43,10 @@ class AuthController extends Controller {
         Session::remove('2fa_remember');
         Session::remove('2fa_fail_count');
         $rawIntended = trim((string)($_GET['intended'] ?? $_GET['redirect'] ?? ''));
-        if ($rawIntended !== '' && !preg_match('/[\r\n\0]/', $rawIntended)) {
-            $baseUrl = rtrim(url('/'), '/');
-            if ($baseUrl !== '' && str_starts_with($rawIntended, $baseUrl . '/')) {
-                $rawIntended = substr($rawIntended, strlen($baseUrl));
-            }
-            if (str_starts_with($rawIntended, '/') && !str_starts_with($rawIntended, '//') && !str_starts_with($rawIntended, '/\\') && !str_contains(strtolower($rawIntended), '/login')) {
-                Session::set('intended_url', $rawIntended);
+        if ($rawIntended !== '') {
+            $safeIntended = $this->normalizeIntendedUrl($rawIntended);
+            if ($safeIntended !== '') {
+                Session::set('intended_url', $safeIntended);
             }
         }
         Session::set('login_page_loaded_at', time());
@@ -277,20 +274,57 @@ class AuthController extends Controller {
             return;
         }
         
-        // Redirect to intended URL or role-specific dashboard (validate it's a local path to prevent open redirect)
-        $defaultDashboard = match($user['role'] ?? '') {
+        $this->redirect($this->resolvePostLoginRedirect($user));
+    }
+
+    /**
+     * Normalize and validate an internal redirect target (prevents open redirects & login loops).
+     */
+    private function normalizeIntendedUrl(string $raw): string {
+        $intended = trim($raw);
+        if ($intended === '' || preg_match('/[\r\n\0]/', $intended)) {
+            return '';
+        }
+        $baseUrl = rtrim(url('/'), '/');
+        if ($baseUrl !== '' && ($intended === $baseUrl || $intended === $baseUrl . '/')) {
+            return '';
+        }
+        if ($baseUrl !== '' && str_starts_with($intended, $baseUrl . '/')) {
+            $intended = substr($intended, strlen($baseUrl));
+        } elseif (!str_starts_with($intended, '/')) {
+            return '';
+        }
+        $lower = strtolower($intended);
+        if ($intended === '/' || str_starts_with($intended, '//') || str_starts_with($intended, '/\\') || str_contains($lower, '/login')) {
+            return '';
+        }
+        return $intended;
+    }
+
+    /**
+     * Resolve role-safe destination after login / 2FA / Login-OTP authentication.
+     */
+    private function resolvePostLoginRedirect(array $user): string {
+        $role = (string)($user['role'] ?? '');
+        $defaultDashboard = match($role) {
+            ROLE_ADMIN     => url('/admin/dashboard'),
             ROLE_RECRUITER => url('/recruiter/dashboard'),
             default        => url('/seeker/dashboard'),
         };
-        $intended = trim((string)Session::get('intended_url', ''));
+        $rawIntended = (string)Session::get('intended_url', '');
         Session::remove('intended_url');
-        $baseUrl = rtrim(url('/'), '/');
-        if (empty($intended) || $intended === '/' || $intended === $baseUrl || $intended === $baseUrl . '/' || str_contains($intended, '/login') || str_starts_with($intended, '//') || str_starts_with($intended, '/\\')) {
-            $intended = $defaultDashboard;
-        } elseif (!str_starts_with($intended, $baseUrl) && !str_starts_with($intended, '/')) {
-            $intended = $defaultDashboard;
+        $safePath = $this->normalizeIntendedUrl($rawIntended);
+        if ($safePath === '') {
+            return $defaultDashboard;
         }
-        $this->redirect($intended);
+        $lower = strtolower($safePath);
+        if ($role !== ROLE_ADMIN && (str_starts_with($lower, '/admin/') || $lower === '/admin')) {
+            return $defaultDashboard;
+        }
+        if ($role === ROLE_ADMIN && (str_starts_with($lower, '/seeker/') || str_starts_with($lower, '/jobseeker/') || str_starts_with($lower, '/recruiter/'))) {
+            return $defaultDashboard;
+        }
+        return url($safePath);
     }
 
 
@@ -461,12 +495,7 @@ class AuthController extends Controller {
             return;
         }
 
-        $defaultDashboard = match($user['role'] ?? '') {
-            ROLE_ADMIN     => url('/admin/dashboard'),
-            ROLE_RECRUITER => url('/recruiter/dashboard'),
-            default        => url('/seeker/dashboard'),
-        };
-        $this->redirect($defaultDashboard);
+        $this->redirect($this->resolvePostLoginRedirect($user));
     }
 
 
@@ -1679,24 +1708,7 @@ class AuthController extends Controller {
             return;
         }
 
-        if ($user['role'] === ROLE_ADMIN) {
-            $this->redirect(url('/admin/dashboard'));
-            return;
-        }
-
-        $defaultDashboard = match($user['role'] ?? '') {
-            ROLE_RECRUITER => url('/recruiter/dashboard'),
-            default        => url('/seeker/dashboard'),
-        };
-        $intended = trim((string)Session::get('intended_url', ''));
-        Session::remove('intended_url');
-        $baseUrl = rtrim(url('/'), '/');
-        if (empty($intended) || $intended === '/' || $intended === $baseUrl || $intended === $baseUrl . '/' || str_contains($intended, '/login') || str_starts_with($intended, '//') || str_starts_with($intended, '/\\')) {
-            $intended = $defaultDashboard;
-        } elseif (!str_starts_with($intended, $baseUrl) && !str_starts_with($intended, '/')) {
-            $intended = $defaultDashboard;
-        }
-        $this->redirect($intended);
+        $this->redirect($this->resolvePostLoginRedirect($user));
     }
 
     /**

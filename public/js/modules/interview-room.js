@@ -15,8 +15,9 @@ const CSRF_TOKEN_NAME = String(CFG.csrfTokenName || 'csrf_token');
 const CSRF_TOKEN = String(CFG.csrfToken || '');
 const DYNAMIC_ICE_SERVERS = Array.isArray(CFG.iceServers) && CFG.iceServers.length ? CFG.iceServers : [{ urls: 'stun:stun.l.google.com:19302' }];
 
-// Unique peer ID for this tab session (supports multi-user mesh up to 10 attendees)
-const myPeerId = 'nex_' + roomToken.substring(0, 8) + '_' + currentUserId + '_' + Math.random().toString(36).substring(2, 7);
+// Unique peer ID for this tab session (PeerJS IDs require alphanumeric segments separated by single underscores/hyphens)
+const safeRoomPrefix = roomToken.replace(/[^a-zA-Z0-9]/g, '').substring(0, 8) || 'room';
+const myPeerId = 'nex_' + safeRoomPrefix + '_' + currentUserId + '_' + Math.random().toString(36).substring(2, 7);
 
 // Media & Connection States
 let localStream = null;

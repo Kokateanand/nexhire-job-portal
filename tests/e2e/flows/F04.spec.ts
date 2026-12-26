@@ -3,6 +3,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRoleContext } from '../helpers/auth';
 import { loadSeedManifest, ROOT_DIR } from '../helpers/report';
+import {
+  assertAxeClean,
+  assertKeyboardFocusWorks,
+  assertModalCloseUX,
+  assertNoDuplicateHtmlIds,
+  assertTouchTargetsAtMobile,
+} from '../helpers/completeness';
 
 const manifest = loadSeedManifest();
 const VIEWPORTS = [360, 390, 768, 1024, 1366, 1920] as const;
@@ -424,7 +431,56 @@ test.describe('Flow F04 — Job Search, Save, Alert & Apply (Seeker)', () => {
     expect(monS.serverErrors).toEqual([]);
   });
 
-  test('3. Screening question validation & External Apply (/seeker/apply-external) blocked/URL security guards', async ({ browser, baseURL }) => {
+  test('3. F04 search, saved jobs & applications responsive audit across 6 viewports (360..1920px)', async ({ page }) => {
+    const mon = attachRuntimeMonitors(page);
+    await loginViaUi(page, manifest.emails.seeker, manifest.password);
+
+    const targets = [
+      { name: 'jobs-search', url: '/jobs' },
+      { name: 'job-details', url: `/jobs/${manifest.job_slugs.active}` },
+      { name: 'saved-jobs', url: '/seeker/saved-jobs' },
+      { name: 'applications', url: '/seeker/applications' },
+    ];
+
+    ensureDir(SHOTS_DIR);
+
+    for (const width of VIEWPORTS) {
+      const height = width <= 420 ? 800 : 900;
+      await page.setViewportSize({ width, height });
+      for (const t of targets) {
+        await page.goto(t.url, { waitUntil: 'load' });
+        await page.evaluate(() => (document as any).fonts?.ready);
+        const metrics = await page.evaluate(() => ({
+          scrollW: document.documentElement.scrollWidth,
+          innerW: window.innerWidth,
+        }));
+        expect(
+          metrics.scrollW,
+          `Horizontal overflow on ${t.url} at ${width}px (scrollWidth=${metrics.scrollW}, innerWidth=${metrics.innerW})`
+        ).toBeLessThanOrEqual(metrics.innerW + 2);
+
+        if (width === 1366) {
+          await assertNoDuplicateHtmlIds(page, `F04:${t.url}`);
+          await assertAxeClean(page, `F04:${t.url}`);
+          await assertKeyboardFocusWorks(page, `F04:${t.url}`);
+        }
+        if (width === 360) {
+          await assertTouchTargetsAtMobile(page, `F04:${t.url}`);
+        }
+
+        await page.screenshot({
+          path: path.join(SHOTS_DIR, `${t.name}-${width}px.png`),
+          fullPage: false,
+        });
+      }
+    }
+
+    expect(mon.consoleErrors).toEqual([]);
+    expect(mon.pageErrors).toEqual([]);
+    expect(mon.serverErrors).toEqual([]);
+  });
+
+  test('4. Screening question validation & External Apply (/seeker/apply-external) blocked/URL security guards', async ({ browser, baseURL }) => {
     const resolvedBase = baseURL || 'http://127.0.0.1:8012';
     const uniq = Date.now();
     const jobTitle = `F4 External & Screener Role ${uniq}`;
@@ -522,18 +578,46 @@ test.describe('Flow F04 — Job Search, Save, Alert & Apply (Seeker)', () => {
     expect(mon.serverErrors).toEqual([]);
   });
 
-  test('4. Applications tracking, Details modal, Proof screenshot upload + IDOR & Withdraw lifecycle', async ({ browser, baseURL }) => {
+  test('5. Applications tracking, Details modal, Proof screenshot upload + IDOR & Withdraw lifecycle', async ({ browser, baseURL }) => {
     const resolvedBase = baseURL || 'http://127.0.0.1:8012';
-    const uniq = Date.now();
-    const trackJobTitle = `F4 Tracking Role ${uniq}`;
-    const trackJob = await createTestJobAsRecruiter(browser, resolvedBase, { title: trackJobTitle });
-    const { ctx: sCtx, page: sPage } = await loginFreshUserContext(browser, resolvedBase, manifest.emails.seeker_b);
+    const uniq = `${Date.now()}${Math.floor(Math.random() * 90 + 10)}`;
+    const trackEmail = `f4_track_${uniq}@example.test`;
+    const trackMobile = `93${uniq.slice(-8)}`;
+    const admCtx = await createRoleContext(browser, 'admin', resolvedBase);
+    try {
+      const admPage = await admCtx.newPage();
+      await admPage.goto('/admin/users', { waitUntil: 'domcontentloaded' });
+      const admCsrf = await getCsrfToken(admPage);
+      const cRes = await admPage.request.post('/admin/users/create', {
+        headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': admCsrf },
+        form: {
+          _csrf_token: admCsrf,
+          full_name: `F4 Tracker ${uniq}`,
+          email: trackEmail,
+          mobile: trackMobile,
+          role: 'jobseeker',
+          status: 'active',
+          mark_verified: '1',
+          password: manifest.password,
+          confirm_password: manifest.password,
+        },
+      });
+      expect(cRes.status()).toBeLessThan(400);
+    } finally {
+      await admCtx.close();
+    }
+
+    const activeSlug = manifest.job_slugs.active;
+    const { ctx: sCtx, page: sPage } = await loginFreshUserContext(browser, resolvedBase, trackEmail);
     const mon = attachRuntimeMonitors(sPage);
 
     try {
-      // Submit application via UI modal first
-      await sPage.goto(`/jobs/${trackJob.slug}`, { waitUntil: 'domcontentloaded' });
-      await sPage.locator('button[data-csp-click="openOneClickApplyModal"]').first().click();
+      // Submit application via UI modal first on active seeded job
+      await sPage.goto(`/jobs/${activeSlug}`, { waitUntil: 'domcontentloaded' });
+      const trackJobTitle = ((await sPage.locator('h1').first().textContent()) || '').trim();
+      const applyBtn = sPage.locator('button[data-csp-click="openOneClickApplyModal"]').first();
+      const trackJob = { id: Number(manifest.jobs.active), slug: activeSlug };
+      await applyBtn.click();
       await expect(sPage.locator('#oneClickApplyModal')).toBeVisible();
       await sPage.locator('#applyResumeFile').setInputFiles({
         name: 'f4_track_cv.pdf',
@@ -554,11 +638,20 @@ test.describe('Flow F04 — Job Search, Save, Alert & Apply (Seeker)', () => {
       const appId = (await row.getAttribute('data-app-id')) || '';
       expect(appId).toMatch(/^\d+$/);
 
-      // Details modal opens & closes cleanly
-      await row.locator('button[data-csp-click="viewNotes"]').click();
-      await expect(sPage.locator('#notesModal')).toBeVisible();
-      await sPage.locator('#notesModal button[data-csp-click="closeModal"]').first().click();
-      await expect(sPage.locator('#notesModal')).toBeHidden();
+      // Details modal opens & closes cleanly via both X button and Escape
+      await assertModalCloseUX(
+        sPage,
+        row.locator('button[data-csp-click="viewNotes"]'),
+        sPage.locator('#notesModal'),
+        sPage.locator('#notesModal button[data-csp-click="closeModal"]').first()
+      );
+
+      // Verify CSRF 419 guard on /seeker/apply/{id} rejects cleanly
+      const csrfFailRes = await sPage.request.post(`/seeker/apply/${trackJob.id}`, {
+        headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+        form: { _csrf_token: 'invalid_csrf_token_for_419_check', quick_apply: '1' },
+      });
+      expect(csrfFailRes.status()).toBe(419);
 
       // Proof screenshot invalid file fails, valid PNG succeeds & loads via /secure-document/screenshots/...
       await row.locator('button[data-csp-click="openScreenshotModal"]').click();
@@ -621,8 +714,17 @@ test.describe('Flow F04 — Job Search, Save, Alert & Apply (Seeker)', () => {
         await sbCtx.close();
       }
 
-      // Withdraw via #withdrawModal UI -> transitions to Withdrawn & prevents reapply
+      // Verify #withdrawModal closes cleanly via both X and Escape before submitting withdrawal
       await sPage.goto('/seeker/applications', { waitUntil: 'domcontentloaded' });
+      await assertModalCloseUX(
+        sPage,
+        sPage.locator(`#app-row-${appId} button[data-csp-click="openWithdrawModal"]`),
+        sPage.locator('#withdrawModal'),
+        sPage.locator('#withdrawModal button[data-csp-click="closeWithdrawModal"]').first()
+      );
+      await expect(sPage.locator(`#app-row-${appId}`)).toHaveCount(1);
+
+      // Withdraw via #withdrawModal UI -> transitions to Withdrawn & prevents reapply
       await sPage.locator(`#app-row-${appId} button[data-csp-click="openWithdrawModal"]`).click();
       await expect(sPage.locator('#withdrawModal')).toBeVisible();
       const reasonSel = sPage.locator('#withdrawForm select[name="withdrawal_reason"]');
@@ -657,46 +759,6 @@ test.describe('Flow F04 — Job Search, Save, Alert & Apply (Seeker)', () => {
       expect(String((await reapplyRes.json()).error || '')).toMatch(/withdrawn/i);
     } finally {
       await sCtx.close();
-    }
-
-    expect(mon.consoleErrors).toEqual([]);
-    expect(mon.pageErrors).toEqual([]);
-    expect(mon.serverErrors).toEqual([]);
-  });
-
-  test('5. F04 search, saved jobs & applications responsive audit across 6 viewports (360..1920px)', async ({ page }) => {
-    const mon = attachRuntimeMonitors(page);
-    await loginViaUi(page, manifest.emails.seeker, manifest.password);
-
-    const targets = [
-      { name: 'jobs-search', url: '/jobs' },
-      { name: 'job-details', url: `/jobs/${manifest.job_slugs.active}` },
-      { name: 'saved-jobs', url: '/seeker/saved-jobs' },
-      { name: 'applications', url: '/seeker/applications' },
-    ];
-
-    ensureDir(SHOTS_DIR);
-
-    for (const width of VIEWPORTS) {
-      const height = width <= 420 ? 800 : 900;
-      await page.setViewportSize({ width, height });
-      for (const t of targets) {
-        await page.goto(t.url, { waitUntil: 'load' });
-        await page.evaluate(() => (document as any).fonts?.ready);
-        const metrics = await page.evaluate(() => ({
-          scrollW: document.documentElement.scrollWidth,
-          innerW: window.innerWidth,
-        }));
-        expect(
-          metrics.scrollW,
-          `Horizontal overflow on ${t.url} at ${width}px (scrollWidth=${metrics.scrollW}, innerWidth=${metrics.innerW})`
-        ).toBeLessThanOrEqual(metrics.innerW + 2);
-
-        await page.screenshot({
-          path: path.join(SHOTS_DIR, `${t.name}-${width}px.png`),
-          fullPage: false,
-        });
-      }
     }
 
     expect(mon.consoleErrors).toEqual([]);

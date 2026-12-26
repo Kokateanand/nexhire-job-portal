@@ -3,6 +3,12 @@ import fs from 'fs';
 import path from 'path';
 import { generateTotp } from '../helpers/auth';
 import { loadSeedManifest, ROOT_DIR } from '../helpers/report';
+import {
+  assertAxeClean,
+  assertKeyboardFocusWorks,
+  assertNoDuplicateHtmlIds,
+  assertTouchTargetsAtMobile,
+} from '../helpers/completeness';
 
 const manifest = loadSeedManifest();
 const VIEWPORTS = [360, 390, 768, 1024, 1366, 1920] as const;
@@ -62,6 +68,17 @@ test.describe('Flow F02 — Signup, Verification, Recovery, 2FA & Login', () => 
     await page.locator('#candidateSubmitBtn').click();
     await page.waitForLoadState('domcontentloaded');
     await expect(page.locator('body')).toContainText(/Password cannot contain your name|email|mobile/i);
+    await expect(page.locator('#fullName')).toHaveValue('F2 CandidateTester');
+    await expect(page.locator('#email')).toHaveValue(candEmail);
+
+    // CSRF 419 check: invalid _csrf_token renders standalone 419 page without nested footer
+    const csrf419Res = await page.request.post('/login', {
+      form: { _csrf_token: 'invalid_csrf_token_for_419_check', identifier: candEmail, password: candPass },
+    });
+    expect(csrf419Res.status()).toBe(419);
+    const csrf419Body = await csrf419Res.text();
+    expect(csrf419Body).toContain('419');
+    expect(csrf419Body).not.toContain('footer-container');
 
     // Failure B: Duplicate email rejected by server
     await page.waitForTimeout(2200);
@@ -307,6 +324,8 @@ test.describe('Flow F02 — Signup, Verification, Recovery, 2FA & Login', () => 
     // Navigate to dual-channel /verify-account screen
     await page.goto('/verify-account', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('.auth-dev-otp-box')).toBeVisible();
+    await assertNoDuplicateHtmlIds(page, 'F02:/verify-account');
+    await assertAxeClean(page, 'F02:/verify-account');
 
     // Test changing pending mobile (duplicate seeded mobile rejected, then valid new mobile updates OTP)
     await page.locator('button[data-toggle-display="edit-mobile-box"]').click();
@@ -361,6 +380,15 @@ test.describe('Flow F02 — Signup, Verification, Recovery, 2FA & Login', () => 
           metrics.scrollW,
           `Horizontal overflow on ${t.url} at ${width}px (scrollWidth=${metrics.scrollW}, innerWidth=${metrics.innerW})`
         ).toBeLessThanOrEqual(metrics.innerW + 2);
+
+        if (width === 1366) {
+          await assertNoDuplicateHtmlIds(page, `F02:${t.url}`);
+          await assertAxeClean(page, `F02:${t.url}`);
+          await assertKeyboardFocusWorks(page, `F02:${t.url}`);
+        }
+        if (width === 360) {
+          await assertTouchTargetsAtMobile(page, `F02:${t.url}`);
+        }
 
         await page.screenshot({
           path: path.join(SHOTS_DIR, `${t.name}-${width}px.png`),

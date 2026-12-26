@@ -2,6 +2,12 @@ import { test, expect, Page } from '@playwright/test';
 import fs from 'fs';
 import path from 'path';
 import { loadSeedManifest, ROOT_DIR } from '../helpers/report';
+import {
+  assertAxeClean,
+  assertKeyboardFocusWorks,
+  assertNoDuplicateHtmlIds,
+  assertTouchTargetsAtMobile,
+} from '../helpers/completeness';
 
 const manifest = loadSeedManifest();
 const VIEWPORTS = [360, 390, 768, 1024, 1366, 1920] as const;
@@ -351,10 +357,23 @@ test.describe('Flow F01 — Visitor Public Browse, Search, Read & Tool Tryout', 
       `/companies/${manifest.companies.approved}/review`,
       `/companies/${manifest.companies.approved}/report`,
       `/communities/join/${manifest.community.id}`,
+      `/communities/leave/${manifest.community.id}`,
       '/interview-questions/submit',
+      '/interview-questions/upvote/1',
     ]) {
       const res = await request.post(postPath, { maxRedirects: 0, form: { reason: 'test' } });
       expect([302, 401, 403, 419]).toContain(res.status());
+    }
+
+    // 4.7 Public location & autocomplete JSON helpers return clean HTTP 200 JSON
+    for (const pubJsonPath of [
+      '/api/jobs/suggestions?q=PHP',
+      '/api/talukas?district_id=1',
+      '/api/villages?taluka_id=1',
+      '/api/pincode/560001',
+    ]) {
+      const jRes = await request.get(pubJsonPath);
+      expect(jRes.status(), `GET ${pubJsonPath} must return 200`).toBe(200);
     }
 
     expect(mon.serverErrors).toEqual([]);
@@ -386,6 +405,15 @@ test.describe('Flow F01 — Visitor Public Browse, Search, Read & Tool Tryout', 
           metrics.scrollW,
           `Horizontal overflow on ${t.url} at ${width}px (scrollWidth=${metrics.scrollW}, innerWidth=${metrics.innerW})`
         ).toBeLessThanOrEqual(metrics.innerW + 2);
+
+        if (width === 1366) {
+          await assertNoDuplicateHtmlIds(page, `F01:${t.url}`);
+          await assertAxeClean(page, `F01:${t.url}`);
+          await assertKeyboardFocusWorks(page, `F01:${t.url}`);
+        }
+        if (width === 360) {
+          await assertTouchTargetsAtMobile(page, `F01:${t.url}`);
+        }
 
         await page.screenshot({
           path: path.join(SHOTS_DIR, `${t.name}-${width}px.png`),

@@ -2132,7 +2132,7 @@ select.auth-input {
 .auth-progress-count {
     font-size: 12px;
     font-weight: 700;
-    color: var(--primary, #2563eb);
+    color: #4338CA;
 }
 .auth-progress-count.is-done {
     color: #16a34a;
@@ -2244,7 +2244,7 @@ select.auth-input {
 .auth-resend-link {
     background: none;
     border: none;
-    color: var(--primary, #2563eb);
+    color: #4338CA;
     font-size: 12px;
     font-weight: 600;
     cursor: pointer;
@@ -2259,7 +2259,7 @@ select.auth-input {
 .auth-change-mobile-btn {
     background: none;
     border: none;
-    color: var(--primary, #2563eb);
+    color: #4338CA;
     font-size: 12px;
     font-weight: 600;
     margin-left: 8px;

@@ -279,7 +279,7 @@ test.describe('Flow F01 — Visitor Public Browse, Search, Read & Tool Tryout', 
     await page.locator('#password').fill(manifest.password);
     await page.locator('button[type="submit"].btn-auth-pill').click();
     await page.waitForURL(new RegExp(`/jobs/${activeSlug}`));
-    await expect(page.locator('button[data-csp-click="openOneClickApplyModal"], button:has-text("Already Applied")')).toBeVisible();
+    await expect(page.locator('button.job-action-pill[data-csp-click="openOneClickApplyModal"], button.job-action-pill:has-text("Already Applied")').first()).toBeVisible();
 
     expect(mon.consoleErrors).toEqual([]);
     expect(mon.pageErrors).toEqual([]);

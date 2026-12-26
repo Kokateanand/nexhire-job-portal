@@ -361,15 +361,80 @@ trait SeekerApplicationTrait {
     }
 
 
+    /**
+     * Validate that a job posting exists, is actively open, belongs to an active
+     * company/recruiter, and is not from a company blocked by the seeker.
+     *
+     * @return array{success: bool, status?: int, error?: string, job?: array<string, mixed>}
+     */
+    private function validateSeekerJobEligibility(int $jobId, int $userId, string $inactiveMessage = 'This job posting has expired or is no longer accepting applications.'): array {
+        if ($jobId <= 0) {
+            return ['success' => false, 'status' => 404, 'error' => 'Job posting not found.'];
+        }
+
+        $job = (new Job())->findById($jobId);
+        if (!$job || !empty($job['deleted_at'])) {
+            return ['success' => false, 'status' => 404, 'error' => 'Job posting not found.'];
+        }
+
+        if (($job['status'] ?? '') !== 'active' || (!empty($job['deadline']) && strtotime((string) $job['deadline']) < strtotime(date('Y-m-d')))) {
+            return ['success' => false, 'status' => 400, 'error' => $inactiveMessage, 'job' => $job];
+        }
+
+        if ((int) ($job['recruiter_id'] ?? 0) === $userId) {
+            return ['success' => false, 'status' => 403, 'error' => 'Recruiters cannot apply to their own job postings.', 'job' => $job];
+        }
+
+        $db = Database::getInstance();
+        $companyId = (int) ($job['company_id'] ?? 0);
+        if ($companyId > 0) {
+            $compStmt = $db->prepare("SELECT is_active, deleted_at, company_document_status FROM companies WHERE id = ? LIMIT 1");
+            $compStmt->execute([$companyId]);
+            $comp = $compStmt->fetch(\PDO::FETCH_ASSOC);
+            if (
+                !$comp
+                || !empty($comp['deleted_at'])
+                || (int) ($comp['is_active'] ?? 0) === 0
+                || ($comp['company_document_status'] ?? '') === 'rejected'
+            ) {
+                return ['success' => false, 'status' => 400, 'error' => 'This company is no longer active.', 'job' => $job];
+            }
+
+            $blkStmt = $db->prepare("SELECT 1 FROM blocked_companies WHERE user_id = ? AND company_id = ? LIMIT 1");
+            $blkStmt->execute([$userId, $companyId]);
+            if ($blkStmt->fetchColumn()) {
+                return ['success' => false, 'status' => 400, 'error' => 'You have blocked this company. Unblock the company in your profile settings to continue.', 'job' => $job];
+            }
+        }
+
+        $recruiterId = (int) ($job['recruiter_id'] ?? 0);
+        if ($recruiterId > 0) {
+            $recStmt = $db->prepare("SELECT status, deleted_at FROM users WHERE id = ? LIMIT 1");
+            $recStmt->execute([$recruiterId]);
+            $recUser = $recStmt->fetch(\PDO::FETCH_ASSOC);
+            if (!$recUser || !empty($recUser['deleted_at']) || ($recUser['status'] ?? '') !== 'active') {
+                return ['success' => false, 'status' => 400, 'error' => 'This job posting is currently unavailable.', 'job' => $job];
+            }
+        }
+
+        return ['success' => true, 'job' => $job];
+    }
+
     public function saveJob(string $id): void {
         $this->requireRole(ROLE_JOBSEEKER);
         if (!$this->validateCsrf()) return;
         $jobId = (int) $id;
-        if ($jobId <= 0 || !(new Job())->findById($jobId)) {
-            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Job posting not found.'], 404); return; }
-            $this->flash('error', 'Job posting not found.'); $this->back(); return;
+        $userId = Session::userId();
+        $eligibility = $this->validateSeekerJobEligibility(
+            $jobId,
+            $userId,
+            'This job posting has expired or is no longer active and cannot be saved.'
+        );
+        if (!$eligibility['success']) {
+            $this->respondWith(false, $eligibility['error'], [], null, (int) ($eligibility['status'] ?? 400));
+            return;
         }
-        (new SavedJob())->saveJob(Session::userId(), $jobId);
+        (new SavedJob())->saveJob($userId, $jobId);
         if ($this->isAjax()) { $this->json(['success' => true, 'message' => 'Job saved successfully!']); return; }
         $this->flash('success', 'Job saved!'); $this->back();
     }

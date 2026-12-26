@@ -67,7 +67,7 @@
         </div>
     <?php else: ?>
         <div class="table-responsive">
-            <table class="table nh-w-100 nh-b-collapse nh-ta-left">
+            <table class="table table-stacked nh-w-100 nh-b-collapse nh-ta-left">
                 <thead>
                     <tr class="nh-bb-border nh-c-muted nh-fs-125">
                         <th scope="col" class="nh-p-16">Reference #</th>
@@ -81,12 +81,12 @@
                 <tbody>
                     <?php foreach ($items as $rep): ?>
                         <tr class="nh-bb-border nh-fs-135">
-                            <td class="nh-p-16">
+                            <td class="nh-p-16" data-label="Reference #">
                                 <strong class="nh-ff-mono nh-c-primary nh-fs-13">
                                     <?= e($rep['report_reference'] ?: ('FR-' . $rep['id'])) ?>
                                 </strong>
                             </td>
-                            <td class="nh-p-16">
+                            <td class="nh-p-16" data-label="Target">
                                 <?php if ($rep['target_type'] === 'job'): ?>
                                     <div>
                                         <span class="badge" style="font-size:10px; background:rgba(108,99,255,0.1); color:var(--primary); padding:2px 6px; border-radius:4px;">JOB</span>
@@ -109,15 +109,15 @@
                                     <span><?= e(ucfirst($rep['target_type'])) ?> #<?= (int)$rep['target_id'] ?></span>
                                 <?php endif; ?>
                             </td>
-                            <td class="nh-p-16">
+                            <td class="nh-p-16" data-label="Category">
                                 <span style="text-transform:capitalize; font-weight:500;">
-                                    <?= e(str_replace('_', ' ', e($rep['category']))) ?>
+                                    <?= e(str_replace('_', ' ', (string)($rep['category'] ?? ''))) ?>
                                 </span>
                             </td>
-                            <td class="nh-p-16 nh-c-muted">
+                            <td class="nh-p-16 nh-c-muted" data-label="Reported Date">
                                 <?= e(formatDateTime((string)$rep['created_at'])) ?>
                             </td>
-                            <td class="nh-p-16">
+                            <td class="nh-p-16" data-label="Status">
                                 <?php if ($rep['status'] === 'open'): ?>
                                     <span class="badge" style="background:rgba(245,158,11,0.16); color:#92400e; padding:4px 10px; border-radius:12px; font-weight:600; font-size:11px;">
                                         <i class="fas fa-clock"></i> Received
@@ -136,13 +136,13 @@
                                     </span>
                                 <?php endif; ?>
                             </td>
-                            <td class="nh-p-16">
+                            <td class="nh-p-16" data-label="Resolution">
                                 <?php if (!empty($rep['action_taken'])): ?>
-                                    <span style="font-weight:600; text-transform:capitalize; color:<?= ($rep['action_taken'] === 'ban' || $rep['action_taken'] === 'suspend') ? '#e74c3c' : 'var(--text-primary)' ?>;">
+                                    <span style="font-weight:600; text-transform:capitalize; color:<?= ($rep['action_taken'] === 'ban' || $rep['action_taken'] === 'suspend') ? '#b91c1c' : 'var(--text-primary)' ?>;">
                                         <?= e($rep['action_taken']) ?> Applied
                                     </span>
                                 <?php elseif ($rep['status'] === 'resolved'): ?>
-                                    <span style="color:#27ae60; font-weight:500;">Policy Enforced</span>
+                                    <span style="color:#047857; font-weight:600;">Policy Enforced</span>
                                 <?php else: ?>
                                     <span class="nh-c-muted nh-fs-12">Under Review</span>
                                 <?php endif; ?>

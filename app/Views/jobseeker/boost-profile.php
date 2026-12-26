@@ -30,7 +30,7 @@
                 <i class="fas fa-history nh-c-primary"></i> Your Profile Boost History &amp; Status
             </h3>
             <div class="table-responsive" tabindex="0">
-                <table class="table nh-w-100 nh-b-collapse">
+                <table class="table table-stacked nh-w-100 nh-b-collapse">
                     <thead>
                         <tr style="border-bottom: 2px solid var(--border-color); text-align: left; font-size: 12px; text-transform: uppercase; color: var(--text-muted);">
                             <th scope="col" class="nh-p-10-12">Reference</th>
@@ -45,14 +45,14 @@
                     <tbody>
                         <?php foreach ($activeCampaigns as $c): ?>
                             <tr class="nh-bb-border nh-fs-14">
-                                <td class="nh-p-12"><code class="nh-fw-700 nh-c-primary"><?= e($c['booking_reference']) ?></code></td>
-                                <td class="nh-p-12 nh-fw-600"><?= e($c['package_name']) ?></td>
-                                <td class="nh-p-12 nh-fs-13 nh-c-sec">
+                                <td class="nh-p-12" data-label="Reference"><code class="nh-fw-700 nh-c-primary"><?= e($c['booking_reference']) ?></code></td>
+                                <td class="nh-p-12 nh-fw-600" data-label="Package"><?= e($c['package_name']) ?></td>
+                                <td class="nh-p-12 nh-fs-13 nh-c-sec" data-label="Dates">
                                     <?= e(formatDate((string)$c['start_date'])) ?> &mdash; <?= e(formatDate((string)$c['end_date'])) ?>
                                 </td>
-                                <td class="nh-p-12 nh-fw-700"><?= number_format((int)$c['impressions_count']) ?></td>
-                                <td class="nh-p-12 nh-fw-700 nh-c-green"><?= number_format((int)$c['clicks_count']) ?></td>
-                                <td class="nh-p-12">
+                                <td class="nh-p-12 nh-fw-700" data-label="Views"><?= number_format((int)$c['impressions_count']) ?></td>
+                                <td class="nh-p-12 nh-fw-700 nh-c-green" data-label="Clicks"><?= number_format((int)$c['clicks_count']) ?></td>
+                                <td class="nh-p-12" data-label="Status">
                                     <?php if ($c['status'] === 'active'): ?>
                                         <span class="badge" style="background: rgba(16,185,129,0.12); color: #047857; font-weight: 700;">Active</span>
                                     <?php elseif ($c['status'] === 'paid_pending_review'): ?>
@@ -61,7 +61,7 @@
                                         <span class="badge" style="background: rgba(107,114,128,0.12); color: #475569; font-weight: 700;"><?= e(ucfirst($c['status'])) ?></span>
                                     <?php endif; ?>
                                 </td>
-                                <td class="nh-p-12 nh-ta-right">
+                                <td class="nh-p-12 nh-ta-right" data-label="Actions">
                                     <?php if (!empty($c['payment_id']) || in_array($c['status'], ['active', 'paid_pending_review', 'completed'])): ?>
                                         <a href="<?= e(url('/seeker/boost-profile/invoice/' . $c['id'])) ?>" class="btn btn-outline-secondary btn-sm nh-fs-12 nh-p-4-8" title="Tax Invoice" target="_blank">
                                             <i class="fas fa-file-invoice"></i> Invoice

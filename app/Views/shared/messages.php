@@ -54,8 +54,8 @@
                     ?>
                         <a href="<?= e(url('/messages/' . $conv['id'])) ?>" 
                            class="conversation-list-item <?= $isCurrent ? 'active' : '' ?>" 
-                           data-name="<?= e(strtolower(e($conv['other_name']))) ?>" 
-                           data-job="<?= e(strtolower(e($conv['job_title'] ?? ''))) ?>"
+                           data-name="<?= e(strtolower((string)($conv['other_name'] ?? ''))) ?>" 
+                           data-job="<?= e(strtolower((string)($conv['job_title'] ?? ''))) ?>"
                            id="conv-item-<?= (int)$conv['id'] ?>">
                             
                             <!-- Avatar Indicator -->

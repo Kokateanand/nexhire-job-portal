@@ -46,15 +46,16 @@
     display: flex;
     align-items: center;
 }
+.mobile-details-top-bar .top-right a.install-app-btn,
 .mobile-details-top-bar .install-app-btn {
-    background: #E03F19;
+    background: #C93310;
     color: #FFFFFF !important;
     font-size: 12px;
     font-weight: 700;
     border-radius: 20px;
     padding: 6px 14px;
     text-decoration: none;
-    box-shadow: 0 2px 6px rgba(224, 63, 25, 0.2);
+    box-shadow: 0 2px 6px rgba(201, 51, 16, 0.25);
 }
 
 /* Premium Naukri Job Card */

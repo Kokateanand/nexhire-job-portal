@@ -219,16 +219,12 @@ class JobSeekerController extends Controller {
             }
         }
 
-        $totalAmt = (float)$booking['total_amount'];
-        $walletCredits = 0.0;
-        $payableAmount = round($totalAmt, 2);
+        $payableAmount = round((float)$booking['total_amount'], 2);
 
         $method = strtolower(trim((string)$this->input('payment_method', '')));
         $txId = '';
 
-        if ($payableAmount <= 0.0 && $walletCredits > 0 && $method === 'wallet') {
-            $txId = 'TXN_BOOST_WALLET_' . strtoupper(bin2hex(random_bytes(6)));
-        } elseif (in_array($method, ['razorpay', 'stripe', 'phonepe'], true) && PaymentService::hasGatewayCredentials($method) && PaymentService::isGatewayEnabled($method)) {
+        if (in_array($method, ['razorpay', 'stripe', 'phonepe'], true) && PaymentService::hasGatewayCredentials($method) && PaymentService::isGatewayEnabled($method)) {
             $verifyRes = PaymentService::verifyGatewayCheckoutSubmission(
                 $method,
                 $payableAmount,
@@ -239,7 +235,7 @@ class JobSeekerController extends Controller {
                     'scope'          => 'boost',
                     'booking_id'     => $bookingId,
                     'booking_ref'    => (string)$booking['booking_reference'],
-                    'wallet_credits' => $walletCredits,
+                    'wallet_credits' => 0.0,
                 ]
             );
             if (!empty($verifyRes['redirect_url'])) {
@@ -264,7 +260,7 @@ class JobSeekerController extends Controller {
             $txId = 'TXN_BOOST_' . strtoupper(bin2hex(random_bytes(6)));
         }
 
-        $this->finalizeBoostCheckout($bookingId, $userId, $txId, $method ?: 'upi', $walletCredits);
+        $this->finalizeBoostCheckout($bookingId, $userId, $txId, $method ?: 'upi', 0.0);
         if ($idempotencyKey !== '') {
             $doneCheck = AdMarketplaceService::getBookingById($bookingId);
             $okStatus = $doneCheck && in_array($doneCheck['status'] ?? '', ['active', 'scheduled', 'paid_pending_review', 'completed'], true);
@@ -308,7 +304,6 @@ class JobSeekerController extends Controller {
             return;
         }
 
-        $walletCredits = 0.0;
         $payableAmount = round((float)$booking['total_amount'], 2);
 
         $verifyRes = PaymentService::verifyGatewayCheckoutSubmission(
@@ -325,7 +320,7 @@ class JobSeekerController extends Controller {
         }
 
         Session::remove('phonepe_txn_id');
-        $this->finalizeBoostCheckout($bookingId, $userId, (string)$verifyRes['transaction_id'], 'phonepe', $walletCredits);
+        $this->finalizeBoostCheckout($bookingId, $userId, (string)$verifyRes['transaction_id'], 'phonepe', 0.0);
     }
 
     private function finalizeBoostCheckout(int $bookingId, int $userId, string $txId, string $method, float $walletCredits): void {
@@ -417,14 +412,6 @@ class JobSeekerController extends Controller {
             'past'       => $ivData['past'],
             'totalCount' => $ivData['totalCount'],
         ], 'dashboard');
-    }
-
-    /**
-     * Seeker Refer & Earn & Credit Wallet Hub
-     */
-    public function referrals(): void {
-        $this->requireRole(ROLE_JOBSEEKER);
-        $this->render404();
     }
 
     /**

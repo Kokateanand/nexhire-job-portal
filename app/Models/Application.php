@@ -366,11 +366,11 @@ class Application extends Model {
      */
     public function countBySeekerResume(int $seekerId, string $resumePath): int {
         $normalized = ltrim(trim($resumePath), '/');
-        $base = basename($normalized);
-        $candidates = array_values(array_unique(array_filter([$resumePath, $normalized, $base, 'resumes/' . $base])));
-        if (empty($candidates)) {
+        if ($normalized === '') {
             return 0;
         }
+        $base = basename($normalized);
+        $candidates = array_values(array_unique(array_filter([$resumePath, $normalized, $base, 'resumes/' . $base])));
         $placeholders = implode(', ', array_fill(0, count($candidates), '?'));
         $stmt = $this->db->prepare("SELECT COUNT(*) FROM job_applications WHERE jobseeker_id = ? AND resume_path IN ({$placeholders}) AND deleted_at IS NULL");
         $stmt->execute(array_merge([$seekerId], $candidates));

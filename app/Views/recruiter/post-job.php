@@ -314,9 +314,17 @@ $kycStatus = $kycStatus ?? 'not_submitted';
                 <label for="qualification" class="form-label nh-fw-600 nh-fs-14">Required Education / Qualification <span class="nh-c-danger">*</span></label>
                 <select name="qualification" id="qualification" class="form-control nh-br-10 nh-p-12 nh-b-border" required>
                     <option value="">Select Minimum Education Qualification</option>
-                    <?php foreach (getEducationList() as $eduKey => $eduLabel): ?>
-                        <option value="<?= e($eduKey) ?>" <?= ($qualVal === $eduKey || stripos($qualVal, $eduKey) !== false) ? 'selected' : '' ?>><?= e($eduLabel) ?></option>
+                    <?php
+                    $qualMatched = false;
+                    foreach (getEducationList() as $eduKey => $eduLabel):
+                        $isQualSel = ($qualVal !== '' && (strcasecmp($qualVal, $eduKey) === 0 || stripos($qualVal, $eduKey) !== false));
+                        if ($isQualSel) $qualMatched = true;
+                    ?>
+                        <option value="<?= e($eduKey) ?>" <?= $isQualSel ? 'selected' : '' ?>><?= e($eduLabel) ?></option>
                     <?php endforeach; ?>
+                    <?php if ($qualVal !== '' && !$qualMatched): ?>
+                        <option value="<?= e((string)$qualVal) ?>" selected><?= e((string)$qualVal) ?></option>
+                    <?php endif; ?>
                 </select>
             </div>
         </div>

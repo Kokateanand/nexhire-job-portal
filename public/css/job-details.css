@@ -960,16 +960,16 @@
     display: inline-block;
 }
 .ats-compat-badge--high {
-    background: rgba(0, 217, 165, 0.1);
-    color: var(--accent);
+    background: rgba(4, 120, 87, 0.1);
+    color: #047857;
 }
 .ats-compat-badge--mid {
-    background: rgba(241, 196, 15, 0.1);
-    color: var(--warning);
+    background: rgba(180, 83, 9, 0.1);
+    color: #92400E;
 }
 .ats-compat-badge--low {
-    background: rgba(231, 76, 60, 0.1);
-    color: var(--danger);
+    background: rgba(185, 28, 28, 0.1);
+    color: #B91C1C;
 }
 .ats-skills-row {
     display: flex;
@@ -980,17 +980,17 @@
 .ats-pill-matched {
     font-size: 10px;
     padding: 2px 6px;
-    background: rgba(0, 217, 165, 0.05);
-    color: var(--accent);
-    border: 1px solid rgba(0, 217, 165, 0.15);
+    background: rgba(4, 120, 87, 0.08);
+    color: #047857;
+    border: 1px solid rgba(4, 120, 87, 0.22);
     border-radius: 10px;
 }
 .ats-pill-missing {
     font-size: 10px;
     padding: 2px 6px;
-    background: rgba(231, 76, 60, 0.05);
-    color: var(--danger);
-    border: 1px solid rgba(231, 76, 60, 0.15);
+    background: rgba(185, 28, 28, 0.08);
+    color: #B91C1C;
+    border: 1px solid rgba(185, 28, 28, 0.22);
     border-radius: 10px;
 }
 .ats-pill-more {

@@ -1899,8 +1899,18 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
         border-radius: 10px !important;
     }
 
-    .table {
+    .table:not(.table-stacked) {
         min-width: 580px;
+    }
+
+    .table-stacked,
+    .table-responsive .table-stacked {
+        min-width: 0 !important;
+        width: 100% !important;
+    }
+
+    .table-stacked td {
+        word-break: break-word;
     }
 }
 

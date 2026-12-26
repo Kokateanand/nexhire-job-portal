@@ -40,6 +40,9 @@ class JobController extends Controller {
         $jobModel = new Job();
         $perPage = function_exists('getItemsPerPage') ? getItemsPerPage() : ITEMS_PER_PAGE;
         $queryFilters = $filters;
+        if (Session::isLoggedIn() && Session::isRole(ROLE_JOBSEEKER)) {
+            $queryFilters['viewer_seeker_id'] = (int)Session::userId();
+        }
         if ($filters['sort'] === 'recommended' && $seekerContext) {
             $queryFilters['seeker_context'] = $seekerContext;
         }
@@ -351,9 +354,12 @@ class JobController extends Controller {
         $filters['sort'] = $filters['sort'] ?? 'latest';
 
         $compact = ($this->input('compact') === '1' || $this->input('card') === '1' || $this->input('full') !== '1');
-        $cacheKey = 'api_search_' . md5(json_encode($filters) . "_{$page}_{$compact}");
+        $viewerSeekerId = (Session::isLoggedIn() && Session::isRole(ROLE_JOBSEEKER)) ? (int)Session::userId() : 0;
+        if ($viewerSeekerId > 0) {
+            $filters['viewer_seeker_id'] = $viewerSeekerId;
+        }
 
-        $response = Cache::remember($cacheKey, 30, function() use ($page, $filters, $compact) {
+        $buildPayload = static function () use ($page, $filters, $compact): array {
             $data = (new Job())->getActiveJobs($page, 10, $filters);
             if (!empty($data['jobs'])) {
                 $prunedJobs = [];
@@ -386,10 +392,19 @@ class JobController extends Controller {
                 $data['jobs'] = $prunedJobs;
             }
             return $data;
-        });
+        };
+
+        if ($viewerSeekerId > 0) {
+            $response = $buildPayload();
+            $cacheHeader = 'private, no-store';
+        } else {
+            $cacheKey = 'api_search_' . md5(json_encode($filters) . "_{$page}_{$compact}");
+            $response = Cache::remember($cacheKey, 30, $buildPayload);
+            $cacheHeader = 'public, max-age=60, stale-while-revalidate=120';
+        }
 
         $this->json($response, 200, [
-            'Cache-Control' => 'public, max-age=60, stale-while-revalidate=120'
+            'Cache-Control' => $cacheHeader
         ]);
     }
     

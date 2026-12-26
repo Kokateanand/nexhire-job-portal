@@ -873,24 +873,12 @@ class PageController extends Controller {
         $ftQuery = implode(' ', array_unique($baseTokens));
 
         $govtJobCols = "j.id, j.title, j.slug, j.company_id, j.work_type, j.job_type, j.salary_min, j.salary_max, j.experience_min, j.experience_max, j.vacancies, j.deadline, j.created_at";
-        if (empty($userSearch)) {
-            $jobs = Cache::remember('govt_jobs_default_list', 900, function() use ($db, $ftQuery, $govtJobCols) {
-                $stmt = $db->prepare("
-                    SELECT {$govtJobCols}, c.name as company_name, c.logo_path as company_logo, c.is_verified as company_verified, 
-                           st.name as state, COALESCE(vl.name, tk.name, j.location_text) as city
-                    FROM jobs j 
-                    LEFT JOIN companies c ON j.company_id = c.id 
-                    LEFT JOIN states st ON j.state_id = st.id 
-                    LEFT JOIN talukas tk ON j.taluka_id = tk.id 
-                    LEFT JOIN villages vl ON j.village_id = vl.id
-                    WHERE j.status = 'active' 
-                      AND MATCH(j.title, j.description, j.location_text) AGAINST(:ft_query IN BOOLEAN MODE)
-                    ORDER BY j.created_at DESC LIMIT 40
-                ");
-                $stmt->execute(['ft_query' => $ftQuery]);
-                return $stmt->fetchAll();
-            });
-        } else {
+        $viewerSeekerId = (Session::isLoggedIn() && Session::isRole(ROLE_JOBSEEKER)) ? (int)Session::userId() : 0;
+        $blockedClause = $viewerSeekerId > 0
+            ? " AND NOT EXISTS (SELECT 1 FROM blocked_companies bc WHERE bc.user_id = :blocked_viewer_id AND bc.company_id = j.company_id)"
+            : "";
+
+        $runGovtQuery = static function () use ($db, $ftQuery, $govtJobCols, $blockedClause, $viewerSeekerId): array {
             $stmt = $db->prepare("
                 SELECT {$govtJobCols}, c.name as company_name, c.logo_path as company_logo, c.is_verified as company_verified, 
                        st.name as state, COALESCE(vl.name, tk.name, j.location_text) as city
@@ -900,11 +888,21 @@ class PageController extends Controller {
                 LEFT JOIN talukas tk ON j.taluka_id = tk.id 
                 LEFT JOIN villages vl ON j.village_id = vl.id
                 WHERE j.status = 'active' 
-                  AND MATCH(j.title, j.description, j.location_text) AGAINST(:ft_query IN BOOLEAN MODE)
+                  AND MATCH(j.title, j.description, j.location_text) AGAINST(:ft_query IN BOOLEAN MODE){$blockedClause}
                 ORDER BY j.created_at DESC LIMIT 40
             ");
-            $stmt->execute(['ft_query' => $ftQuery]);
-            $jobs = $stmt->fetchAll();
+            $execParams = ['ft_query' => $ftQuery];
+            if ($viewerSeekerId > 0) {
+                $execParams['blocked_viewer_id'] = $viewerSeekerId;
+            }
+            $stmt->execute($execParams);
+            return $stmt->fetchAll();
+        };
+
+        if (empty($userSearch) && $viewerSeekerId === 0) {
+            $jobs = Cache::remember('govt_jobs_default_list', 900, $runGovtQuery);
+        } else {
+            $jobs = $runGovtQuery();
         }
 
         $siteName = getSetting('site_name', APP_NAME);
@@ -927,23 +925,27 @@ class PageController extends Controller {
         $conditions = ["j.status = 'active'", "j.job_type = 'internship'"];
         $params = [];
         if ($search) { $conditions[] = "(j.title LIKE :s OR c.name LIKE :s2)"; $params['s'] = $params['s2'] = "%{$search}%"; }
+        $govtJobCols = "j.id, j.title, j.slug, j.company_id, j.work_type, j.job_type, j.salary_min, j.salary_max, j.experience_min, j.experience_max, j.vacancies, j.deadline, j.created_at";
+        $viewerSeekerId = (Session::isLoggedIn() && Session::isRole(ROLE_JOBSEEKER)) ? (int)Session::userId() : 0;
+        if ($viewerSeekerId > 0) {
+            $conditions[] = "NOT EXISTS (SELECT 1 FROM blocked_companies bc WHERE bc.user_id = :blocked_viewer_id AND bc.company_id = j.company_id)";
+            $params['blocked_viewer_id'] = $viewerSeekerId;
+        }
         $where = implode(' AND ', $conditions);
         
         $internJobCols = "j.id, j.title, j.slug, j.company_id, j.work_type, j.job_type, j.salary_min, j.salary_max, j.experience_min, j.experience_max, j.vacancies, j.deadline, j.created_at";
-        if (empty($search)) {
-            $jobs = Cache::remember('internships_default_list', 900, function() use ($db, $where, $params, $internJobCols) {
-                $stmt = $db->prepare("SELECT {$internJobCols}, c.name as company_name, c.logo_path as company_logo, c.is_verified as company_verified, st.name as state, COALESCE(vl.name, tk.name, j.location_text) as city
-                                       FROM jobs j LEFT JOIN companies c ON j.company_id = c.id LEFT JOIN states st ON j.state_id = st.id LEFT JOIN talukas tk ON j.taluka_id = tk.id LEFT JOIN villages vl ON j.village_id = vl.id
-                                       WHERE {$where} ORDER BY j.created_at DESC LIMIT 40");
-                $stmt->execute($params);
-                return $stmt->fetchAll();
-            });
-        } else {
+        $runInternQuery = static function () use ($db, $where, $params, $internJobCols): array {
             $stmt = $db->prepare("SELECT {$internJobCols}, c.name as company_name, c.logo_path as company_logo, c.is_verified as company_verified, st.name as state, COALESCE(vl.name, tk.name, j.location_text) as city
                                    FROM jobs j LEFT JOIN companies c ON j.company_id = c.id LEFT JOIN states st ON j.state_id = st.id LEFT JOIN talukas tk ON j.taluka_id = tk.id LEFT JOIN villages vl ON j.village_id = vl.id
                                    WHERE {$where} ORDER BY j.created_at DESC LIMIT 40");
             $stmt->execute($params);
-            $jobs = $stmt->fetchAll();
+            return $stmt->fetchAll();
+        };
+
+        if (empty($search) && $viewerSeekerId === 0) {
+            $jobs = Cache::remember('internships_default_list', 900, $runInternQuery);
+        } else {
+            $jobs = $runInternQuery();
         }
         $siteName = getSetting('site_name', APP_NAME);
         $this->view('pages.internships', [

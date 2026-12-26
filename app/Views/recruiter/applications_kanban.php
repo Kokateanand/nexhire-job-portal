@@ -336,13 +336,24 @@ function syncApplicantStatus(appId, newStatus, sourceStatus = null, cardEl = nul
 document.addEventListener('dragend', function() {
     document.querySelectorAll('.kanban-card').forEach(card => card.classList.remove('dragging'));
 });
+if (!window.__nhKanbanEscBound) {
+    window.__nhKanbanEscBound = true;
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') {
+            var d = document.getElementById('candidateDetailsDrawer');
+            if (d && d.classList.contains('active') && typeof closeCandidateDetailsDrawer === 'function') {
+                closeCandidateDetailsDrawer();
+            }
+        }
+    });
+}
 </script>
 
 <!-- Drawer Backdrop (Placed outside sliding drawer for clean viewport stacking) -->
 <div id="drawerBackdrop" data-csp-click="closeCandidateDetailsDrawer" class="kanban-drawer-backdrop"></div>
 
 <!-- Candidate Details Sliding Drawer -->
-<div id="candidateDetailsDrawer" class="candidate-drawer candidate-drawer-panel">
+<div id="candidateDetailsDrawer" class="candidate-drawer candidate-drawer-panel" role="dialog" aria-modal="true" aria-label="Candidate Details">
     
     <!-- Drawer Header -->
     <div class="kanban-drawer-head">
@@ -545,8 +556,8 @@ document.addEventListener('dragend', function() {
 
 
 <script nonce="<?= cspNonce() ?>">
-let activeDrawerAppId = null;
-let activeDrawerCurrentStage = null;
+var activeDrawerAppId = null;
+var activeDrawerCurrentStage = null;
 
 function openCandidateDetails(appId) {
     activeDrawerAppId = appId;
@@ -906,10 +917,10 @@ function switchDrawerTab(tabId) {
     const targetContent = document.getElementById(tabId);
     if (targetContent) targetContent.style.display = 'block';
     
-    // Find matching button
+    // Find matching button via CSP data attribute
     const activeBtn = Array.from(document.querySelectorAll('.drawer-tab-btn')).find(btn => {
-        const onc = btn.getAttribute('onclick') || '';
-        return onc.includes(tabId);
+        const arg0 = btn.getAttribute('data-csp-arg0') || '';
+        return arg0 === tabId;
     });
     if (activeBtn) {
         activeBtn.classList.add('active');

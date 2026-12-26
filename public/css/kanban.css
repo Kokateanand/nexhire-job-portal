@@ -390,6 +390,12 @@
     font-size: 28px;
     cursor: pointer;
     line-height: 1;
+    min-width: 44px;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
 }
 .kanban-skel-avatar { width: 60px; height: 60px; }
 .kanban-skel-w60 { width: 60%; height: 16px; margin-bottom: 8px; }

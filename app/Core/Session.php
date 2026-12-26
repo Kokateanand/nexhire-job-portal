@@ -266,17 +266,20 @@ class Session {
         }
         
         // Drain flash messages into request memory only on full HTML/PJAX document requests so
-        // concurrent background API/fetch polls or static/manifest/bot requests never steal pending flashes.
+        // speculative prefetches, concurrent background API polls, or static/bot requests never steal pending flashes.
         $flashReqPath = '/' . trim((string)parse_url((string)($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH), '/');
-        $isPjaxDoc = isset($_SERVER['HTTP_X_PJAX']) || isset($_SERVER['HTTP_X_FRAGMENT']) || isset($_SERVER['HTTP_X_TAB_NAV']) || isset($_GET['_fragment']);
+        $isPrefetchReq = isset($_SERVER['HTTP_X_PREFETCH'])
+            || strtolower((string)($_SERVER['HTTP_PURPOSE'] ?? '')) === 'prefetch'
+            || strtolower((string)($_SERVER['HTTP_SEC_PURPOSE'] ?? '')) === 'prefetch';
+        $isPjaxDoc = !$isPrefetchReq && (isset($_SERVER['HTTP_X_PJAX']) || isset($_SERVER['HTTP_X_FRAGMENT']) || isset($_SERVER['HTTP_X_TAB_NAV']) || isset($_GET['_fragment']));
         $isNonDocumentResource = preg_match('#^/(favicon\.ico|robots\.txt|(\.well-known/)?llms\.txt|sitemap(-[a-z-]+)?\.xml|site\.webmanifest|manifest\.json|sw\.js|service-worker\.js|cron/)#i', $flashReqPath) === 1
             || preg_match('#\.(css|js|mjs|map|png|jpe?g|gif|webp|avif|svg|ico|woff2?|ttf|eot|pdf|xml|json)$#i', $flashReqPath) === 1;
-        $isBackgroundApiOrFetch = !$isPjaxDoc && (
+        $isBackgroundApiOrFetch = $isPrefetchReq || (!$isPjaxDoc && (
             $isNonDocumentResource
             || str_starts_with($flashReqPath, '/api/')
             || str_starts_with($flashReqPath, '/admin/api/')
             || strtolower((string)($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) === 'xmlhttprequest'
-        );
+        ));
         if (!$isBackgroundApiOrFetch && isset($_SESSION['_flash']) && is_array($_SESSION['_flash'])) {
             foreach ($_SESSION['_flash'] as $fType => $fMsgs) {
                 if (is_array($fMsgs)) {

@@ -692,11 +692,16 @@ class Controller {
      * Check if request is AJAX
      */
     protected function isAjax(): bool {
+        $accept = (string) ($_SERVER['HTTP_ACCEPT'] ?? '');
+        $isPjaxFragment = (isset($_SERVER['HTTP_X_PJAX']) || isset($_SERVER['HTTP_X_FRAGMENT']) || isset($_SERVER['HTTP_X_TAB_NAV']))
+            && !str_contains($accept, 'application/json');
+        if ($isPjaxFragment) {
+            return false;
+        }
         if (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && 
             strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest') {
             return true;
         }
-        $accept = $_SERVER['HTTP_ACCEPT'] ?? '';
         if (str_contains($accept, 'application/json')) {
             return true;
         }

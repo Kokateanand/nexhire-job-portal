@@ -132,7 +132,8 @@ test.describe('Flow F02 — Signup, Verification, Recovery, 2FA & Login', () => 
     expect(rememberCookie, 'nexhire_remember cookie should be set').toBeTruthy();
     expect(rememberCookie?.httpOnly).toBeTruthy();
 
-    // Simulate PHP session expiry by keeping ONLY nexhire_remember cookie
+    // Simulate browser close + reopen carrying ONLY nexhire_remember cookie
+    await page.goto('about:blank');
     await page.context().clearCookies();
     await page.context().addCookies([{ ...rememberCookie! }]);
     await page.goto('/seeker/dashboard', { waitUntil: 'domcontentloaded' });

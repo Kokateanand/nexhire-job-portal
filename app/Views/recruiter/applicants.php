@@ -267,7 +267,7 @@
 </div>
 
 <!-- Modal: Update Applicant Status -->
-<div id="statusModal" class="nh-appl-modal-overlay">
+<div id="statusModal" class="nh-appl-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="statusModalHeading" data-csp-click="closeStatusModalBackdrop" data-csp-args='["__EVENT__"]'>
     <div class="nh-modal-panel nh-mw-480 nh-appl-modal-panel">
         <button type="button" class="nh-appl-modal-close" data-csp-click="closeStatusModal" aria-label="Close">&times;</button>
         
@@ -276,7 +276,7 @@
                 <i class="fas fa-tasks"></i>
             </div>
             <div>
-                <h3 class="nh-m-0 nh-fs-18 nh-ff-heading nh-c-text nh-fw-800">Update Application Status</h3>
+                <h3 id="statusModalHeading" class="nh-m-0 nh-fs-18 nh-ff-heading nh-c-text nh-fw-800">Update Application Status</h3>
                 <p class="nh-appl-modal-sub">Progress applicant through your hiring pipeline</p>
             </div>
         </div>
@@ -389,7 +389,7 @@
 </div>
 
 <!-- Modal: Schedule Interview -->
-<div id="interviewModal" class="nh-appl-modal-overlay">
+<div id="interviewModal" class="nh-appl-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="interviewModalHeading" data-csp-click="closeInterviewModalBackdrop" data-csp-args='["__EVENT__"]'>
     <div class="nh-modal-panel nh-mw-520 nh-appl-modal-panel">
         <button type="button" class="nh-appl-modal-close" data-csp-click="closeInterviewModal" aria-label="Close">&times;</button>
         
@@ -398,7 +398,7 @@
                 <i class="fas fa-calendar-alt"></i>
             </div>
             <div>
-                <h3 class="nh-m-0 nh-fs-18 nh-ff-heading nh-c-text nh-fw-800">Schedule Interview</h3>
+                <h3 id="interviewModalHeading" class="nh-m-0 nh-fs-18 nh-ff-heading nh-c-text nh-fw-800">Schedule Interview</h3>
                 <p class="nh-appl-modal-sub">Candidate: <strong id="candidateName" class="nh-c-primary"></strong></p>
             </div>
         </div>
@@ -472,6 +472,31 @@
     </div>
 </div>
 
+<!-- Modal: Batch Rejection Reason -->
+<div id="batchRejectModal" class="nh-appl-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="batchRejectHeading" data-csp-click="closeBatchRejectBackdrop" data-csp-args='["__EVENT__"]'>
+    <div class="nh-modal-panel nh-mw-480 nh-appl-modal-panel">
+        <button type="button" class="nh-appl-modal-close" data-csp-click="closeBatchRejectModal" aria-label="Close">&times;</button>
+        <div class="nh-d-flex nh-ai-center nh-gap-12 nh-mb-6">
+            <div class="nh-appl-modal-icon nh-appl-modal-icon--primary">
+                <i class="fas fa-user-times"></i>
+            </div>
+            <div>
+                <h3 id="batchRejectHeading" class="nh-m-0 nh-fs-18 nh-ff-heading nh-c-text nh-fw-800">Reject Selected Applicants</h3>
+                <p class="nh-appl-modal-sub">Optionally include feedback notes (<span id="batchRejectCountLabel">0</span> selected)</p>
+            </div>
+        </div>
+        <hr class="nh-appl-modal-hr">
+        <div class="form-group nh-mb-20">
+            <label for="batchRejectNotes" class="nh-fw-700 nh-fs-13 nh-c-text nh-mb-6 nh-d-block">Rejection Reason / Feedback Notes</label>
+            <textarea id="batchRejectNotes" class="form-control nh-appl-textarea" rows="3" placeholder="e.g. Does not match current criteria"></textarea>
+        </div>
+        <div class="nh-d-flex nh-jc-end nh-gap-12">
+            <button type="button" data-csp-click="closeBatchRejectModal" class="btn btn-outline nh-appl-btn-cancel">Cancel</button>
+            <button type="button" data-csp-click="submitBatchRejectModal" class="btn btn-danger nh-appl-btn-submit">Confirm Reject</button>
+        </div>
+    </div>
+</div>
+
 <script nonce="<?= cspNonce() ?>">
 // Pipeline Status Definitions
 const pipelineStatuses = {
@@ -496,6 +521,10 @@ function openStatusModal(appId, currentStatus) {
 }
 function closeStatusModal() {
     document.getElementById('statusModal').style.display = 'none';
+}
+function closeStatusModalBackdrop(e) {
+    const m = document.getElementById('statusModal');
+    if (e && m && e.target === m) closeStatusModal();
 }
 
 function selectStatusOption(statusVal) {
@@ -532,6 +561,31 @@ function openInterviewModal(appId, name) {
 }
 function closeInterviewModal() {
     document.getElementById('interviewModal').style.display = 'none';
+}
+function closeInterviewModalBackdrop(e) {
+    const m = document.getElementById('interviewModal');
+    if (e && m && e.target === m) closeInterviewModal();
+}
+function closeBatchRejectModal() {
+    const m = document.getElementById('batchRejectModal');
+    if (m) m.style.display = 'none';
+}
+function closeBatchRejectBackdrop(e) {
+    const m = document.getElementById('batchRejectModal');
+    if (e && m && e.target === m) closeBatchRejectModal();
+}
+if (!window.__nhApplEscBound) {
+    window.__nhApplEscBound = true;
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') {
+            const sm = document.getElementById('statusModal');
+            if (sm && sm.style.display === 'flex') closeStatusModal();
+            const im = document.getElementById('interviewModal');
+            if (im && im.style.display === 'flex') closeInterviewModal();
+            const bm = document.getElementById('batchRejectModal');
+            if (bm && bm.style.display === 'flex') closeBatchRejectModal();
+        }
+    });
 }
 
 function selectInterviewMode(val) {
@@ -669,60 +723,100 @@ function updateSelectedCount() {
     if (countSpan) countSpan.innerText = selected;
 }
 
-function runBatchStatus(targetStatus) {
-    const checked = Array.from(document.querySelectorAll('.applicant-checkbox:checked')).map(cb => parseInt(cb.value));
-    if (checked.length === 0) {
-        alert('Please select at least one candidate first.');
-        return;
+var pendingBatchIds = [];
+function notifyBatch(msg, type) {
+    if (typeof window.showToast === 'function') {
+        window.showToast(msg, type || 'info');
+    } else if (typeof window.showNotification === 'function') {
+        window.showNotification(msg, type || 'info');
     }
-    
-    let reason = '';
-    if (targetStatus === 'rejected') {
-        reason = prompt('Optional rejection reason / feedback notes:', 'Does not match current criteria') || '';
-    }
-    
-    if (!confirm(`Are you sure you want to update ${checked.length} selected candidate(s) to "${targetStatus.replace(/_/g, ' ')}"?`)) {
-        return;
-    }
-    
+}
+
+async function executeBatchUpdate(checked, targetStatus, reason) {
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '<?= csrf_token() ?>';
     const formData = new URLSearchParams();
     formData.append('action', targetStatus === 'rejected' ? 'reject' : 'status_update');
     formData.append('status', targetStatus);
-    formData.append('notes', reason);
+    formData.append('notes', reason || '');
     checked.forEach(id => formData.append('application_ids[]', id));
     formData.append('<?= CSRF_TOKEN_NAME ?>', csrfToken);
     formData.append('csrf_token', csrfToken);
-    
-    fetch('<?= url('/api/v1/recruiter/applicants/batch-action') ?>', {
-        method: 'POST',
-        headers: {
-            'X-Requested-With': 'XMLHttpRequest',
-            'X-CSRF-TOKEN': csrfToken,
-            'Content-Type': 'application/x-www-form-urlencoded'
-        },
-        body: formData.toString()
-    })
-    .then(async res => {
+
+    try {
+        const res = await fetch('<?= url('/api/v1/recruiter/applicants/batch-action') ?>', {
+            method: 'POST',
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-TOKEN': csrfToken,
+                'Content-Type': 'application/x-www-form-urlencoded'
+            },
+            body: formData.toString()
+        });
         const data = await res.json().catch(() => ({}));
         if (data.success) {
-            alert(data.message);
+            notifyBatch(data.message || 'Applicants updated successfully.', 'success');
             window.location.reload();
         } else {
-            alert('Batch update error: ' + (data.error || (data.errors ? data.errors.join('\n') : 'Action failed')));
+            notifyBatch('Batch update error: ' + (data.error || (data.errors ? data.errors.join(', ') : 'Action failed')), 'error');
         }
-    })
-    .catch(err => {
-        alert('Connection error during batch update.');
-    });
+    } catch (err) {
+        notifyBatch('Connection error during batch update.', 'error');
+    }
+}
+
+async function runBatchStatus(targetStatus) {
+    const checked = Array.from(document.querySelectorAll('.applicant-checkbox:checked')).map(cb => parseInt(cb.value, 10)).filter(Boolean);
+    if (checked.length === 0) {
+        notifyBatch('Please select at least one candidate first.', 'warning');
+        return;
+    }
+
+    if (targetStatus === 'rejected') {
+        pendingBatchIds = checked;
+        const cntEl = document.getElementById('batchRejectCountLabel');
+        if (cntEl) cntEl.textContent = String(checked.length);
+        const notesEl = document.getElementById('batchRejectNotes');
+        if (notesEl) notesEl.value = 'Does not match current criteria';
+        const modal = document.getElementById('batchRejectModal');
+        if (modal) modal.style.display = 'flex';
+        return;
+    }
+
+    const label = targetStatus.replace(/_/g, ' ');
+    const confirmed = typeof window.confirmModal === 'function'
+        ? await window.confirmModal({
+            title: 'Confirm Batch Status Update',
+            message: `Update ${checked.length} selected candidate(s) to "${label}"?`,
+            confirmText: 'Update Selected',
+            cancelText: 'Cancel',
+            type: targetStatus === 'shortlisted' ? 'success' : 'primary'
+        })
+        : true;
+    if (!confirmed) return;
+
+    await executeBatchUpdate(checked, targetStatus, '');
+}
+
+async function submitBatchRejectModal() {
+    const notesEl = document.getElementById('batchRejectNotes');
+    const reason = notesEl ? notesEl.value.trim() : '';
+    const ids = pendingBatchIds.slice();
+    closeBatchRejectModal();
+    if (ids.length === 0) return;
+    await executeBatchUpdate(ids, 'rejected', reason);
 }
 if (window.NexHireActions) {
     window.NexHireActions.register({
         openStatusModal: openStatusModal,
         closeStatusModal: closeStatusModal,
+        closeStatusModalBackdrop: closeStatusModalBackdrop,
         selectStatusOption: selectStatusOption,
         openInterviewModal: openInterviewModal,
         closeInterviewModal: closeInterviewModal,
+        closeInterviewModalBackdrop: closeInterviewModalBackdrop,
+        closeBatchRejectModal: closeBatchRejectModal,
+        closeBatchRejectBackdrop: closeBatchRejectBackdrop,
+        submitBatchRejectModal: submitBatchRejectModal,
         selectInterviewMode: selectInterviewMode,
         toggleSelectAll: toggleSelectAll,
         updateSelectedCount: updateSelectedCount,

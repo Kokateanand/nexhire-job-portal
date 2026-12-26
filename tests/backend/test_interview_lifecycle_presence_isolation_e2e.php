@@ -70,6 +70,16 @@ class TestInterviewController extends InterviewController {
         $this->lastJson = $data;
         $this->lastStatusCode = $status;
     }
+    protected function render403(string $message = 'Access Denied', array $context = []): void {
+        $this->lastStatusCode = 403;
+        $this->viewName = 'errors.403';
+        $this->flashType = 'error';
+        $this->flashMessage = $message;
+    }
+    protected function render404(): void {
+        $this->lastStatusCode = 404;
+        $this->viewName = 'errors.404';
+    }
     protected function validateCsrf(): bool { return true; }
     protected function requireRole(string ...$roles): void {}
     protected function requireAuth(): void {}
@@ -112,6 +122,16 @@ class TestRecruiterController extends RecruiterController {
     protected function json($data, int $status = 200): void {
         $this->lastJson = $data;
         $this->lastStatusCode = $status;
+    }
+    protected function render403(string $message = 'Access Denied', array $context = []): void {
+        $this->lastStatusCode = 403;
+        $this->viewName = 'errors.403';
+        $this->flashType = 'error';
+        $this->flashMessage = $message;
+    }
+    protected function render404(): void {
+        $this->lastStatusCode = 404;
+        $this->viewName = 'errors.404';
     }
     protected function validateCsrf(): bool { return true; }
     protected function requireRole(string ...$roles): void {}
@@ -580,7 +600,7 @@ assertTest(
 
 // 3.4 Panelist Access to Recruiter Dashboard Blocked
 // When guest panelist tries to access RecruiterController, requireRole(ROLE_RECRUITER) blocks them
-$recTestCtrl = new RecruiterController();
+$recTestCtrl = new TestRecruiterController();
 $panelIsLoggedIn = Session::isLoggedIn(); // Checks Session::has('user_id')
 assertTest(
     $panelIsLoggedIn === false,

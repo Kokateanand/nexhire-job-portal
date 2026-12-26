@@ -164,7 +164,7 @@
     <div class="nh-modal-panel nh-mw-450" style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:16px; padding:24px; box-shadow:0 10px 40px rgba(0,0,0,0.2); position:relative;">
         <div class="nh-d-flex nh-jc-between nh-ai-center nh-mb-12">
             <h3 id="modalTitle" class="nh-m-0 nh-ff-heading nh-c-text">Application Info</h3>
-            <button type="button" class="modal-close-btn" data-csp-click="closeModal" aria-label="Close dialog" title="Close (Esc)">
+            <button type="button" class="modal-close-btn" data-csp-click="closeModal" aria-label="Close dialog" title="Close (Esc)" style="min-width:44px; min-height:44px; display:inline-flex; align-items:center; justify-content:center;">
                 <i class="fas fa-times"></i>
             </button>
         </div>
@@ -180,9 +180,9 @@
 </div>
 
 <!-- Modal: Withdraw Application -->
-<div id="withdrawModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.65); backdrop-filter:blur(8px); z-index:99999; align-items:center; justify-content:center">
+<div id="withdrawModal" role="dialog" aria-modal="true" aria-label="Withdraw Application" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.65); backdrop-filter:blur(8px); z-index:99999; align-items:center; justify-content:center" data-backdrop-hide="withdrawModal">
     <div class="nh-modal-panel nh-mw-480" style="background:var(--bg-card, #ffffff); border:1px solid var(--border-color); border-radius:20px; padding:28px; box-shadow:0 25px 60px rgba(0,0,0,0.25); position:relative">
-        <button type="button" data-csp-click="closeWithdrawModal" style="position:absolute; top:20px; right:20px; background:none; border:none; color:var(--text-muted); font-size:22px; cursor:pointer; line-height:1" aria-label="Close">&times;</button>
+        <button type="button" data-csp-click="closeWithdrawModal" style="position:absolute; top:12px; right:12px; width:44px; height:44px; display:inline-flex; align-items:center; justify-content:center; background:none; border:none; color:var(--text-muted); font-size:22px; cursor:pointer; line-height:1" aria-label="Close">&times;</button>
         
         <div class="nh-d-flex nh-ai-center nh-gap-12 nh-mb-6">
             <div style="width:40px; height:40px; border-radius:10px; background:rgba(231,76,60,0.12); color:var(--danger); display:flex; align-items:center; justify-content:center; font-size:18px">
@@ -204,10 +204,10 @@
             <?= csrf_field() ?>
             
             <div class="form-group nh-mb-16">
-                <label class="nh-fw-700 nh-fs-13 nh-c-text nh-mb-8 nh-d-block">
+                <label for="withdrawReasonSelect" class="nh-fw-700 nh-fs-13 nh-c-text nh-mb-8 nh-d-block">
                     Reason for Withdrawal <span class="nh-c-danger">*</span>
                 </label>
-                <select name="withdrawal_reason" class="form-control" style="width:100%; height:44px; border-radius:10px; font-size:13.5px; font-weight:600; padding:8px 12px; border:1px solid var(--border-color); background:var(--bg-input, #fff); color:var(--text-primary)" required>
+                <select id="withdrawReasonSelect" name="withdrawal_reason" class="form-control" style="width:100%; height:44px; border-radius:10px; font-size:13.5px; font-weight:600; padding:8px 12px; border:1px solid var(--border-color); background:var(--bg-input, #fff); color:var(--text-primary)" required>
                     <option value="Accepted another job offer">🎉 Accepted another job offer</option>
                     <option value="No longer interested in this role">👋 No longer interested in this role</option>
                     <option value="Salary expectation mismatch">💰 Salary / compensation mismatch</option>
@@ -219,10 +219,10 @@
             </div>
             
             <div class="form-group nh-mb-24">
-                <label class="nh-fw-700 nh-fs-13 nh-c-text nh-mb-8 nh-d-block">
+                <label for="withdrawNotesTextarea" class="nh-fw-700 nh-fs-13 nh-c-text nh-mb-8 nh-d-block">
                     Optional Note for the Recruiter
                 </label>
-                <textarea name="withdrawal_notes" class="form-control" rows="3" style="width:100%; border-radius:10px; font-size:13px; padding:12px; border:1px solid var(--border-color); background:var(--bg-input, #fff); color:var(--text-primary); resize:vertical; font-family:inherit" placeholder="e.g. Thank you for your consideration, but I have decided to accept an offer elsewhere..."></textarea>
+                <textarea id="withdrawNotesTextarea" name="withdrawal_notes" class="form-control" rows="3" style="width:100%; border-radius:10px; font-size:13px; padding:12px; border:1px solid var(--border-color); background:var(--bg-input, #fff); color:var(--text-primary); resize:vertical; font-family:inherit" placeholder="e.g. Thank you for your consideration, but I have decided to accept an offer elsewhere..."></textarea>
             </div>
             
             <div class="nh-d-flex nh-jc-end nh-gap-12">
@@ -238,7 +238,7 @@
 <!-- Modal: Upload Submission Screenshot Proof -->
 <div id="screenshotModal" role="dialog" aria-modal="true" aria-label="Upload Application Proof Screenshot" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.65); backdrop-filter:blur(6px); z-index:99999; align-items:center; justify-content:center" data-backdrop-hide="screenshotModal">
     <div class="nh-modal-panel nh-mw-480" style="background:var(--bg-card, #ffffff); border:1px solid var(--border-color); border-radius:20px; padding:28px; box-shadow:0 25px 60px rgba(0,0,0,0.25); position:relative">
-        <button type="button" data-csp-click="closeScreenshotModal" style="position:absolute; top:20px; right:20px; background:none; border:none; color:var(--text-muted); font-size:22px; cursor:pointer; line-height:1" aria-label="Close">&times;</button>
+        <button type="button" data-csp-click="closeScreenshotModal" style="position:absolute; top:12px; right:12px; width:44px; height:44px; display:inline-flex; align-items:center; justify-content:center; background:none; border:none; color:var(--text-muted); font-size:22px; cursor:pointer; line-height:1" aria-label="Close">&times;</button>
         <h3 class="nh-m-0 nh-fs-18 nh-ff-heading nh-c-text nh-fw-800"><i class="fas fa-camera nh-c-primary nh-mr-6"></i> Application Submission Proof</h3>
         <p id="screenshotModalJob" class="nh-fs-13 nh-c-muted nh-mt-4 nh-mb-16"></p>
         <div id="screenshotFeedback" class="nh-mb-14" style="display:none"></div>
@@ -360,6 +360,13 @@ if (window.NexHireActions) {
 var bindTab = typeof window.registerTabListener === 'function'
     ? window.registerTabListener
     : function(target, evt, fn, opts) { target.addEventListener(evt, fn, opts); };
+bindTab(document, 'keydown', function(e) {
+    if (e.key === 'Escape') {
+        closeModal();
+        closeWithdrawModal();
+        closeScreenshotModal();
+    }
+});
 function escAppHtml(v) {
     return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }

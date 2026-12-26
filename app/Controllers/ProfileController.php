@@ -1458,7 +1458,7 @@ class ProfileController extends Controller {
         $this->requireRole(ROLE_JOBSEEKER);
         if (!$this->validateCsrf()) return;
 
-        $isVisible = (int)$this->input('is_visible_to_recruiters', 1) === 1 ? 1 : 0;
+        $isVisible = (int)$this->input('is_visible_to_recruiters', 0) === 1 ? 1 : 0;
         $hideContact = (int)$this->input('hide_contact_info', 0) === 1 ? 1 : 0;
 
         $profileModel = new Profile();

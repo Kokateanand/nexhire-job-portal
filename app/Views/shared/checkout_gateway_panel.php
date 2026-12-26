@@ -6,31 +6,25 @@
  *   $payableAmount (float), $gateway (string), $availableGateways (array),
  *   $isMockMode (bool), $stripePublishableKey (?string), $stripeClientSecret (?string),
  *   $razorpayKeyId (?string), $razorpayOrderId (?string),
- *   $walletPreview (array), $applyWallet (bool), $walletCreditsApplied (float),
  *   $user (array), $hiddenInputs (array, optional), $allowDevSandbox (bool, optional),
  *   $cancelReturnUrl (string, optional)
  */
 $hiddenInputs = $hiddenInputs ?? [];
 $allowDevSandbox = $allowDevSandbox ?? false;
 $availableGateways = $availableGateways ?? [];
-$walletPreview = $walletPreview ?? ['enabled' => false, 'wallet_balance' => 0, 'max_usable' => 0];
-$applyWallet = !empty($applyWallet);
-$walletCreditsApplied = (float)($walletCreditsApplied ?? 0.0);
 $payableAmount = (float)($payableAmount ?? 0.0);
 $cancelReturnUrl = $cancelReturnUrl ?? url('/dashboard');
 $curSym = class_exists('PaymentService') ? PaymentService::getConfiguredCurrencySymbol() : (function_exists('getSetting') ? (string)getSetting('currency_symbol', '₹') : '₹');
 $curCode = class_exists('PaymentService') ? PaymentService::getConfiguredCurrencyCode() : (function_exists('getSetting') ? (string)getSetting('currency', 'INR') : 'INR');
 $sep = str_contains($reloadBaseUrl, '?') ? '&' : '?';
 
-$renderPostCheckoutForm = static function (string $paymentMethod, string $buttonHtml, string $bodyHtml = '', string $formId = '', string $applyWalletOverride = '') use ($confirmAction, $applyWallet, $hiddenInputs): void {
-    $walletVal = $applyWalletOverride !== '' ? $applyWalletOverride : ($applyWallet ? '1' : '0');
+$renderPostCheckoutForm = static function (string $paymentMethod, string $buttonHtml, string $bodyHtml = '', string $formId = '') use ($confirmAction, $hiddenInputs): void {
     ?>
     <form action="<?= e($confirmAction) ?>" method="POST"<?= $formId !== '' ? ' id="' . e($formId) . '"' : '' ?>>
         <?= csrf_field() ?>
         <?php if ($paymentMethod !== ''): ?>
             <input type="hidden" name="payment_method" value="<?= e($paymentMethod) ?>">
         <?php endif; ?>
-        <input type="hidden" name="apply_wallet" value="<?= e($walletVal) ?>">
         <?php foreach ($hiddenInputs as $hk => $hv): ?>
             <input type="hidden" name="<?= e((string)$hk) ?>" value="<?= e((string)$hv) ?>">
         <?php endforeach; ?>
@@ -59,7 +53,7 @@ $payableLabel = function_exists('formatCurrency') ? formatCurrency($payableAmoun
         foreach ($availableGateways as $gwItem):
             $meta = $gwLabels[$gwItem] ?? ['name' => ucfirst($gwItem), 'icon' => 'fa-credit-card'];
             $isActiveGw = ($gwItem === $gateway);
-            $switchHref = $reloadBaseUrl . $sep . 'gateway=' . urlencode($gwItem) . '&apply_wallet=' . ($applyWallet ? '1' : '0');
+            $switchHref = $reloadBaseUrl . $sep . 'gateway=' . urlencode($gwItem);
         ?>
         <a href="<?= e($switchHref) ?>" class="btn btn-sm <?= $isActiveGw ? 'btn-primary' : 'btn-outline' ?> nh-br-10 nh-fw-700">
             <i class="fas <?= e($meta['icon']) ?>"></i> <?= e($meta['name']) ?>
@@ -72,7 +66,6 @@ $payableLabel = function_exists('formatCurrency') ? formatCurrency($payableAmoun
         <form id="stripe-payment-form" action="<?= e($confirmAction) ?>" method="POST">
             <?= csrf_field() ?>
             <input type="hidden" name="payment_method" value="stripe">
-            <input type="hidden" name="apply_wallet" value="<?= $applyWallet ? '1' : '0' ?>">
             <input type="hidden" name="payment_intent_id" id="stripe-payment-intent-id">
             <?php foreach ($hiddenInputs as $hk => $hv): ?>
                 <input type="hidden" name="<?= e((string)$hk) ?>" value="<?= e((string)$hv) ?>">
@@ -156,7 +149,6 @@ $payableLabel = function_exists('formatCurrency') ? formatCurrency($payableAmoun
         <form id="razorpay-confirm-form" class="nh-d-none" action="<?= e($confirmAction) ?>" method="POST">
             <?= csrf_field() ?>
             <input type="hidden" name="payment_method" value="razorpay">
-            <input type="hidden" name="apply_wallet" value="<?= $applyWallet ? '1' : '0' ?>">
             <input type="hidden" name="razorpay_payment_id" id="rzp-payment-id">
             <input type="hidden" name="razorpay_order_id" id="rzp-order-id">
             <input type="hidden" name="razorpay_signature" id="rzp-signature">

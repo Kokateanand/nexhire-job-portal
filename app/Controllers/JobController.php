@@ -149,32 +149,74 @@ class JobController extends Controller {
             return $jobModel->getJobBySlug($slug);
         }, ['jobs']);
 
-        if (!$job) { 
+        if (!$job) {
             Cache::forget($cacheKey);
+            $job = $jobModel->getJobBySlug($slug, true);
+        }
+
+        if (!$job) { 
             http_response_code(404); 
+            header('X-Robots-Tag: noindex, follow');
             $this->view('errors.404', ['pageTitle' => 'Job Not Found']); 
             return; 
         }
         
-        // Safety & Moderation: Suspended recruiter or rejected company KYC jobs can only be viewed by an admin or owner
+        // Safety & Moderation: Draft, pending_review, rejected, suspended recruiter or rejected company KYC jobs
+        // can only be viewed by an admin or owning recruiter
+        $jobStatus = strtolower((string)($job['status'] ?? 'active'));
         $isRecruiterActive = empty($job['recruiter_status']) || $job['recruiter_status'] === 'active';
         $isCompanyValid = empty($job['company_document_status']) || $job['company_document_status'] !== 'rejected';
-        $isExpired = !empty($job['deadline']) && $job['deadline'] < date('Y-m-d');
-        $isClosed = ($job['status'] !== 'active');
+        $isModerationHidden = in_array($jobStatus, ['draft', 'pending_review', 'rejected'], true);
+        $canViewRestricted = Session::isLoggedIn() && (
+            Session::isRole(ROLE_ADMIN)
+            || ((int)Session::userId() === (int)$job['recruiter_id'] && $isRecruiterActive)
+        );
 
-        if (!$isRecruiterActive || !$isCompanyValid) {
-            $canView = false;
-            if (Session::isLoggedIn()) {
-                if (Session::isRole(ROLE_ADMIN) || (Session::userId() == $job['recruiter_id'] && $isRecruiterActive)) {
-                    $canView = true;
-                }
-            }
-            if (!$canView) {
-                http_response_code(404);
-                $this->view('errors.404', ['pageTitle' => 'Job Not Found']);
-                return;
-            }
+        if (($isModerationHidden || !$isRecruiterActive || !$isCompanyValid) && !$canViewRestricted) {
+            http_response_code(404);
+            header('X-Robots-Tag: noindex, follow');
+            $this->view('errors.404', ['pageTitle' => 'Job Not Found']);
+            return;
         }
+
+        // Removed / soft-deleted listings: return HTTP 410 Gone with explanation & similar active roles
+        if ($jobStatus === 'removed' || !empty($job['deleted_at'])) {
+            $catId = (int)($job['category_id'] ?? 0);
+            $similarJobs = $catId > 0 ? $jobModel->getRelated((int)$job['id'], $catId, 4) : [];
+            if (empty($similarJobs)) {
+                $similarJobs = array_values(array_filter(
+                    $jobModel->getLatest(6),
+                    static fn(array $r): bool => (int)$r['id'] !== (int)$job['id']
+                ));
+                $similarJobs = array_slice($similarJobs, 0, 4);
+            }
+            http_response_code(410);
+            header('X-Robots-Tag: noindex, follow');
+            $this->view('jobs.unavailable', [
+                'pageTitle'   => 'Job No Longer Available',
+                'metaRobots'  => 'noindex, follow',
+                'extraCss'    => ['job-details.css', 'jobs-cards.css'],
+                'jobTitle'    => (string)($job['title'] ?? ''),
+                'categoryId'  => $catId,
+                'similarJobs' => $similarJobs,
+            ]);
+            return;
+        }
+
+        // Canonical 301 redirect from legacy /job/{slug} or numeric /jobs/id/{id} to /jobs/{slug}
+        $reqPath = trim((string)parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH), '/');
+        if (!empty($job['slug']) && (str_starts_with($reqPath, 'job/') || str_starts_with($reqPath, 'jobs/id/'))) {
+            $targetUrl = url('/jobs/' . $job['slug']);
+            if (!headers_sent()) {
+                header('Location: ' . $targetUrl, true, 301);
+            }
+            exit;
+        }
+
+        $isPaused = ($jobStatus === 'paused');
+        $isExpired = ($jobStatus === 'expired') || (!$isPaused && !empty($job['deadline']) && $job['deadline'] < date('Y-m-d'));
+        $isClosed = !$isPaused && !$isExpired && ($jobStatus !== 'active');
+        $isUnavailableForApply = ($isPaused || $isExpired || $isClosed);
         
         // Deduplicate view count per active session; anonymous cached visits avoid session writes
         if (Session::isActive()) {
@@ -208,7 +250,15 @@ class JobController extends Controller {
         
         $relatedCacheKey = 'job_related_' . (int)$job['id'];
         $relatedJobs = Cache::remember($relatedCacheKey, 600, function() use ($jobModel, $job) {
-            return $jobModel->getRelated($job['id'], (int)($job['category_id'] ?? 0), 4);
+            $rel = $jobModel->getRelated((int)$job['id'], (int)($job['category_id'] ?? 0), 4);
+            if (empty($rel)) {
+                $rel = array_values(array_filter(
+                    $jobModel->getLatest(6),
+                    static fn(array $r): bool => (int)$r['id'] !== (int)$job['id']
+                ));
+                $rel = array_slice($rel, 0, 4);
+            }
+            return $rel;
         }, ['jobs']);
 
         // Fetch Screening Questions (for Modal Application Flow)
@@ -259,8 +309,10 @@ class JobController extends Controller {
             'extraCss' => ['job-details.css', 'jobs-cards.css'], 
             'canonicalUrl' => url('/jobs/' . (!empty($job['slug']) ? $job['slug'] : $job['id'])),
             'job' => $job, 
+            'isPaused' => $isPaused,
             'isExpired' => $isExpired,
             'isClosed' => $isClosed,
+            'metaRobots' => $isUnavailableForApply ? 'noindex, follow' : null,
             'hasApplied' => $hasApplied,
             'isSaved' => $isSaved, 
             'relatedJobs' => $relatedJobs,

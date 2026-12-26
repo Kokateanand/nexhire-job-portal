@@ -5,7 +5,11 @@
         <span>Similar jobs</span>
     </a>
     <div class="apply-btn-wrapper">
-        <?php if (!empty($isExpired) || !empty($isClosed)): ?>
+        <?php if (!empty($isPaused)): ?>
+            <button type="button" class="apply-pill-btn apply-pill-btn--closed" disabled>Paused</button>
+        <?php elseif (!empty($isExpired)): ?>
+            <button type="button" class="apply-pill-btn apply-pill-btn--closed" disabled>Expired</button>
+        <?php elseif (!empty($isClosed)): ?>
             <button type="button" class="apply-pill-btn apply-pill-btn--closed" disabled>Closed</button>
         <?php elseif (Session::isLoggedIn() && Session::isRole(ROLE_JOBSEEKER)): ?>
             <?php if ($hasApplied): ?>

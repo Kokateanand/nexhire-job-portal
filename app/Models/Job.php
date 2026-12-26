@@ -437,12 +437,13 @@ class Job extends Model {
     /**
      * Get job detail with company info
      */
-    public function getJobBySlug(string $slug): ?array {
+    public function getJobBySlug(string $slug, bool $includeDeleted = false): ?array {
         $id = is_numeric($slug) ? (int)$slug : 0;
-        $where = "j.slug = :slug AND j.deleted_at IS NULL";
+        $deletedCond = $includeDeleted ? '' : ' AND j.deleted_at IS NULL';
+        $where = 'j.slug = :slug' . $deletedCond;
         $params = ['slug' => $slug];
         if ($id > 0) {
-            $where = "(j.slug = :slug OR j.id = :id) AND j.deleted_at IS NULL";
+            $where = '(j.slug = :slug OR j.id = :id)' . $deletedCond;
             $params['id'] = $id;
         }
         return $this->findSingleJobWhere($where, $params);

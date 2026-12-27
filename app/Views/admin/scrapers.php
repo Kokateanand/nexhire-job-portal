@@ -140,7 +140,7 @@ document.getElementById('bulkFile')?.addEventListener('change', function () {
                                     <td class="nh-p-16 nh-ta-right">
                                         <form action="<?= e(url('/admin/scrapers/delete/' . $s['id'])) ?>" method="POST" class="nh-m-0" data-confirm="Remove this scraper link?">
                                             <?= csrf_field() ?>
-                                            <button type="submit" class="btn btn-ghost nh-p-6-12 nh-fs-13 nh-c-danger" title="Remove Link">
+                                            <button type="submit" class="btn btn-ghost nh-p-6-12 nh-fs-13 nh-c-danger" style="min-height:44px;min-width:44px" title="Remove Link">
                                                 <i class="fas fa-trash-alt"></i> Delete
                                             </button>
                                         </form>

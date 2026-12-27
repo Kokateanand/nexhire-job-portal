@@ -323,6 +323,12 @@ trait AdminJobModerationTrait {
 
         $rawTitle = (string)$this->input('title');
         $cleanTitle = trim(strip_tags($rawTitle));
+        $allowedStatuses = ['active', 'pending_review', 'draft', 'paused', 'expired', 'rejected', 'closed'];
+        $statusInput = strtolower(trim((string)$this->input('status', $job['status'] ?? 'draft')));
+        if (!in_array($statusInput, $allowedStatuses, true)) {
+            $this->respondAdminJobResult(false, 'Invalid job status selected.', 400, [], true, 'error');
+            return;
+        }
 
         $jobModel->update((int) $id, [
             'title' => $cleanTitle ?: $job['title'],
@@ -337,7 +343,7 @@ trait AdminJobModerationTrait {
             'salary_max' => $this->sanitizeSalary($this->input('salary_max'), $this->input('salary_min')),
             'experience_min' => $this->sanitizeExp($this->input('experience_min')),
             'experience_max' => $this->sanitizeExp($this->input('experience_max'), $this->input('experience_min')),
-            'status' => $this->input('status'),
+            'status' => $statusInput,
             'is_featured' => $this->input('is_featured', 0) ? 1 : 0,
             'is_urgent' => $this->input('is_urgent', 0) ? 1 : 0,
             'is_walk_in' => $this->input('is_walk_in', 0) ? 1 : 0,
@@ -348,6 +354,9 @@ trait AdminJobModerationTrait {
         ]);
         
         logActivity('job_edited_by_admin', "Job #{$id} edited by admin", 'job', (int) $id);
+        if (class_exists('CacheInvalidator')) {
+            \CacheInvalidator::onJobMutated((int) $id, $job['slug'] ?? null);
+        }
         if (class_exists('Job')) {
             \Job::invalidateJobCaches();
         }

@@ -42,6 +42,13 @@ trait AdminCategoryScraperTrait {
         ];
     }
 
+    private function invalidateCategoryCaches(): void {
+        if (class_exists('Cache')) {
+            Cache::forget('active_categories_with_counts');
+            Cache::forget('active_categories_all');
+        }
+    }
+
     public function storeCategory(): void {
         $this->requireRole(ROLE_ADMIN);
         if (!AdminScopeService::assertAnyModuleAccess(['cms', 'jobs'])) return;
@@ -55,7 +62,7 @@ trait AdminCategoryScraperTrait {
             $this->redirect(url('/admin/categories'));
             return;
         }
-        if (class_exists('Cache')) { Cache::forget('active_categories_with_counts'); }
+        $this->invalidateCategoryCaches();
         $this->flash('success', 'Category created!'); $this->redirect(url('/admin/categories'));
     }
 
@@ -64,16 +71,22 @@ trait AdminCategoryScraperTrait {
         if (!AdminScopeService::assertAnyModuleAccess(['cms', 'jobs'])) return;
         if (!$this->validateCsrf()) return;
         $catId = (int) $id;
+        $catModel = new Category();
+        if ($catId <= 0 || !$catModel->findById($catId)) {
+            $this->flash('error', 'Category not found.');
+            $this->redirect(url('/admin/categories'));
+            return;
+        }
         $data = $this->validateCategoryPayload($catId);
         if ($data === null) return;
         try {
-            (new Category())->update($catId, $data);
+            $catModel->update($catId, $data);
         } catch (\PDOException $e) {
             $this->flash('error', 'Unable to update category: duplicate or invalid data.');
             $this->redirect(url('/admin/categories'));
             return;
         }
-        if (class_exists('Cache')) { Cache::forget('active_categories_with_counts'); }
+        $this->invalidateCategoryCaches();
         $this->flash('success', 'Category updated!'); $this->redirect(url('/admin/categories'));
     }
 
@@ -81,8 +94,15 @@ trait AdminCategoryScraperTrait {
         $this->requireRole(ROLE_ADMIN);
         if (!AdminScopeService::assertAnyModuleAccess(['cms', 'jobs'])) return;
         if (!$this->validateCsrf()) return;
-        (new Category())->delete((int) $id);
-        if (class_exists('Cache')) { Cache::forget('active_categories_with_counts'); }
+        $catId = (int) $id;
+        $catModel = new Category();
+        if ($catId <= 0 || !$catModel->findById($catId)) {
+            $this->flash('error', 'Category not found.');
+            $this->redirect(url('/admin/categories'));
+            return;
+        }
+        $catModel->delete($catId);
+        $this->invalidateCategoryCaches();
         $this->flash('success', 'Category deleted.'); $this->redirect(url('/admin/categories'));
     }
 
@@ -93,15 +113,47 @@ trait AdminCategoryScraperTrait {
         $this->view('admin.scrapers', ['pageTitle' => 'Job Scrapers', 'scrapers' => $scrapers], 'dashboard');
     }
 
+    /**
+     * Validate a scraper source entry; returns error message or null when valid.
+     */
+    private function validateScraperSource(string $companyName, string $portalUrl, string $parserType): ?string {
+        if ($companyName === '' || mb_strlen($companyName) > 150) {
+            return 'Company name is required and must be 150 characters or fewer.';
+        }
+        if ($portalUrl === '' || mb_strlen($portalUrl) > 500) {
+            return 'Portal URL or board slug is required and must be 500 characters or fewer.';
+        }
+        $allowedEngines = ['lever', 'greenhouse', 'rss', 'generic_html'];
+        if (!in_array($parserType, $allowedEngines, true)) {
+            return 'Unsupported scraper parser engine selected.';
+        }
+        if (in_array($parserType, ['rss', 'generic_html'], true)) {
+            $scheme = strtolower((string) parse_url($portalUrl, PHP_URL_SCHEME));
+            if (!filter_var($portalUrl, FILTER_VALIDATE_URL) || !in_array($scheme, ['http', 'https'], true)) {
+                return 'RSS and HTML scrapers require a valid http:// or https:// URL.';
+            }
+            if (method_exists($this, 'isSafeRemoteUrl') && !$this->isSafeRemoteUrl($portalUrl)) {
+                return 'Scraper URL points to a disallowed or internal network address.';
+            }
+        }
+        return null;
+    }
+
     public function addScraper(): void {
         $this->requireRole(ROLE_ADMIN);
         if (!AdminScopeService::assertAnyModuleAccess(['scrapers'])) return;
         if (!$this->validateCsrf()) return;
-        JobIngestionService::addCareerPortal(
-            (string)$this->input('company_name'),
-            (string)$this->input('portal_url'),
-            (string)$this->input('parser_type')
-        );
+        $companyName = trim(strip_tags((string) $this->input('company_name')));
+        $portalUrl = trim((string) $this->input('portal_url'));
+        $parserType = strtolower(trim((string) $this->input('parser_type')));
+
+        if ($err = $this->validateScraperSource($companyName, $portalUrl, $parserType)) {
+            $this->flash('error', $err);
+            $this->redirect(url('/admin/scrapers'));
+            return;
+        }
+
+        JobIngestionService::addCareerPortal($companyName, $portalUrl, $parserType);
         $this->flash('success', 'Scraper source added!');
         $this->redirect(url('/admin/scrapers'));
     }
@@ -164,8 +216,18 @@ trait AdminCategoryScraperTrait {
                 }
             }
             
-            if (empty($name) || empty($url)) continue;
+            $name = trim(strip_tags($name));
+            $type = strtolower(trim($type));
+            if ($this->validateScraperSource($name, $url, $type) !== null) {
+                continue;
+            }
             $rows[] = [$name, $url, $type];
+        }
+
+        if (empty($rows)) {
+            $this->flash('error', 'No valid scraper entries found to import.');
+            $this->redirect(url('/admin/scrapers'));
+            return;
         }
 
         try {

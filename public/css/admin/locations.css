@@ -80,8 +80,12 @@
     font-size: 13px;
     padding: 8px 16px;
     border-radius: 8px;
-    min-height: 40px;
+    min-height: 44px;
     transition: all 0.2s;
+}
+label.loc-btn-action.btn-primary,
+.loc-btn-action.btn-primary {
+    color: #ffffff !important;
 }
 
 /* Stats Cards Grid */
@@ -446,7 +450,7 @@
 
 .loc-badge {
     background: var(--bg-secondary, #f1f5f9);
-    color: var(--text-secondary, #64748b);
+    color: var(--text-secondary, #334155);
     font-size: 10px;
     padding: 2px 6px;
     border-radius: 8px;
@@ -678,9 +682,20 @@
         scroll-snap-align: start;
         border-right: none;
     }
-    /* Always keep action buttons visible on touch screens */
+    /* Always keep action buttons visible and >= 44px touch target on touch screens */
     .loc-action-btn {
-        opacity: 0.85 !important;
+        opacity: 1 !important;
+        min-width: 44px;
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .loc-stage-tab,
+    .loc-btn-back,
+    .loc-panel-add .btn {
+        min-height: 44px;
+        min-width: 44px;
     }
 }
 
@@ -692,9 +707,16 @@
     }
     .loc-bulk-actions {
         width: 100%;
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .loc-bulk-actions > form {
+        width: 100%;
+        display: flex;
     }
     .loc-btn-action {
-        flex: 1;
+        width: 100%;
+        min-height: 44px;
         justify-content: center;
     }
     .loc-stats-grid {

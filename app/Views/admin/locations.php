@@ -304,11 +304,11 @@
 </div>
 
 <!-- Clean In-App Modal for Editing Item -->
-<div id="locEditModal" class="loc-modal" style="display: none;" data-backdrop-hide="locEditModal">
+<div id="locEditModal" class="loc-modal" role="dialog" aria-modal="true" aria-labelledby="locModalTitle" style="display: none;" data-backdrop-hide="locEditModal">
     <div class="loc-modal-dialog">
         <div class="loc-modal-header">
             <h4 class="loc-modal-title" id="locModalTitle"><i class="fas fa-pen"></i> Edit Location</h4>
-            <button type="button" class="loc-modal-close" data-csp-click="closeEditModal" aria-label="Close">&times;</button>
+            <button type="button" class="loc-modal-close nh-modal-close-44" data-csp-click="closeEditModal" aria-label="Close">&times;</button>
         </div>
         <form id="locEditForm" data-csp-submit="submitEditModal" data-csp-arg0-type="event" data-csp-prevent="1">
             <div class="loc-modal-body">
@@ -335,7 +335,11 @@
 <link rel="stylesheet" href="<?= asset('css/admin/locations.css') ?>">
 
 <script nonce="<?= cspNonce() ?>">
-const CSRF = '<?= csrf_token() ?>';
+(function() {
+function getCsrfTokenValue() {
+    var meta = document.querySelector('meta[name="csrf-token"]');
+    return (meta && meta.getAttribute('content')) ? meta.getAttribute('content') : '<?= csrf_token() ?>';
+}
 const BASE = '<?= rtrim(BASE_URL, '/') ?>';
 let selectedStateId = null, selectedDistrictId = null, selectedTalukaId = null;
 let currentStageIndex = 0;
@@ -378,16 +382,17 @@ function switchStage(stageIdx) {
 }
 
 // Update scroll position listener on mobile to keep tabs in sync if user swipes manually
-document.addEventListener('DOMContentLoaded', () => {
+function initLocationsScrollSync() {
     const track = document.getElementById('hierarchyGrid');
-    if (track) {
+    if (track && !track.dataset.scrollBound) {
+        track.dataset.scrollBound = '1';
         let scrollTimeout;
         track.addEventListener('scroll', () => {
             if (window.innerWidth > 991) return;
             clearTimeout(scrollTimeout);
             scrollTimeout = setTimeout(() => {
                 const scrollLeft = track.scrollLeft;
-                const panelWidth = track.clientWidth;
+                const panelWidth = track.clientWidth || 1;
                 const activeIndex = Math.round(scrollLeft / panelWidth);
                 if (activeIndex >= 0 && activeIndex <= 3 && activeIndex !== currentStageIndex) {
                     currentStageIndex = activeIndex;
@@ -398,7 +403,13 @@ document.addEventListener('DOMContentLoaded', () => {
             }, 80);
         });
     }
-});
+}
+if (document.readyState !== 'loading') {
+    initLocationsScrollSync();
+} else {
+    document.addEventListener('DOMContentLoaded', initLocationsScrollSync);
+}
+window.addEventListener('tab:loaded', initLocationsScrollSync);
 
 // ── Search & Filter ─────────────────────────────────────────────
 let locPanelFilterTimer = null;
@@ -431,7 +442,7 @@ function filterVillagePanel(input) {
 // ── Ajax Helpers ────────────────────────────────────────────────
 async function postAjax(url, data) {
     const fd = new FormData();
-    fd.append('_csrf_token', CSRF);
+    fd.append('_csrf_token', getCsrfTokenValue());
     for (const k in data) fd.append(k, data[k]);
     try {
         const r = await fetch(BASE + url, { method: 'POST', body: fd, credentials: 'same-origin' });
@@ -575,7 +586,15 @@ async function submitEditModal(e) {
 
 // ── Delete Operation ────────────────────────────────────────────
 async function deleteItem(type, id, name) {
-    if (!confirm(`Delete "${name}"? This cannot be undone.`)) return;
+    const confirmed = (typeof window.confirmModal === 'function')
+        ? await window.confirmModal({
+            title: 'Confirm Deletion',
+            message: `Delete "${name}"? This cannot be undone.`,
+            confirmText: 'Delete',
+            type: 'danger'
+        })
+        : false;
+    if (!confirmed) return;
     const res = await postAjax(`/admin/locations/${type}/delete/${id}`, {});
     showToast(res.message, res.success);
     if (res.success) {
@@ -745,7 +764,7 @@ function escJs(s) {
 }
 
 // ── Enter key listeners ─────────────────────────────────────────
-document.addEventListener('keydown', function(e) {
+const onLocKeydown = function(e) {
     if (e.key === 'Escape') {
         closeEditModal();
         return;
@@ -755,7 +774,12 @@ document.addEventListener('keydown', function(e) {
     if (e.target.id === 'addDistrictInput') addDistrictItem();
     if (e.target.id === 'addTalukaInput') addTalukaItem();
     if (e.target.id === 'addVillageInput' || e.target.id === 'addVillagePincode') addVillageItem();
-});
+};
+if (typeof window.registerTabListener === 'function') {
+    window.registerTabListener(document, 'keydown', onLocKeydown);
+} else {
+    document.addEventListener('keydown', onLocKeydown);
+}
 
 function selectStateRow(id, el, evt) {
     if (evt && evt.target && evt.target.closest('button, a, input, [data-stop-prop="1"]')) return;
@@ -788,4 +812,5 @@ if (window.NexHireActions && typeof window.NexHireActions.register === 'function
         deleteItem: deleteItem
     });
 }
+})();
 </script>

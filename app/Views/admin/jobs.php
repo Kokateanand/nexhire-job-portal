@@ -182,11 +182,11 @@
 
 
 <!-- Modal: Edit Job Listing -->
-<div id="editJobModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); backdrop-filter:blur(5px); z-index:9999; align-items:center; justify-content:center">
+<div id="editJobModal" role="dialog" aria-modal="true" aria-labelledby="editJobModalTitle" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); backdrop-filter:blur(5px); z-index:9999; align-items:center; justify-content:center">
     <div class="nh-modal-panel nh-mw-650" style="background:var(--bg-secondary); border:1px solid var(--border-color); border-radius:16px; padding:24px; box-shadow:var(--shadow-lg);">
         <div class="nh-d-flex nh-jc-between nh-ai-center nh-mb-12">
-            <h3 class="nh-ff-heading">Edit Job Listing</h3>
-            <button type="button" data-csp-click="closeEditJobModal" class="nh-bg-none nh-b-none nh-c-muted nh-cur-pointer nh-fs-20" aria-label="Close"><i class="fas fa-times"></i></button>
+            <h3 id="editJobModalTitle" class="nh-ff-heading">Edit Job Listing</h3>
+            <button type="button" data-csp-click="closeEditJobModal" class="nh-bg-none nh-b-none nh-c-muted nh-cur-pointer nh-fs-20 nh-modal-close-44" aria-label="Close"><i class="fas fa-times"></i></button>
         </div>
         <hr style="border:0; border-top:1px solid var(--border-color); margin-bottom:16px">
         
@@ -199,7 +199,7 @@
                 <input type="text" name="title" id="editJobTitle" class="form-control" required style="background-color:var(--bg-input); color:var(--text-primary); border:1px solid var(--border-color)">
             </div>
             
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px">
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:16px; margin-bottom:16px">
                 <div class="form-group nh-mb-0">
                     <label for="editJobCategory" class="form-label">Category</label>
                     <select name="category_id" id="editJobCategory" class="form-control" style="background-color:var(--bg-input); color:var(--text-primary); border:1px solid var(--border-color)">
@@ -219,7 +219,7 @@
                 </div>
             </div>
             
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px">
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:16px; margin-bottom:16px">
                 <div class="form-group nh-mb-0">
                     <label for="editJobType" class="form-label">Job Type</label>
                     <select name="job_type" id="editJobType" class="form-control" style="background-color:var(--bg-input); color:var(--text-primary); border:1px solid var(--border-color)">
@@ -241,7 +241,7 @@
             </div>
 
             <?php $curSym = function_exists('currencySymbol') ? currencySymbol() : '₹'; $minSalFloor = max(0, (int)getSetting('min_job_salary', 10000)); ?>
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px">
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:16px; margin-bottom:16px">
                 <div class="form-group nh-mb-0">
                     <label class="form-label">Salary Range (Monthly <?= e($curSym) ?>)</label>
                     <div class="nh-d-flex nh-gap-8 nh-ai-center">
@@ -260,7 +260,7 @@
                 </div>
             </div>
 
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px">
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:16px; margin-bottom:16px">
                 <div class="form-group nh-mb-0">
                     <label for="editJobVacancies" class="form-label">Vacancies</label>
                     <input type="number" name="vacancies" id="editJobVacancies" class="form-control" min="1" style="background-color:var(--bg-input); color:var(--text-primary); border:1px solid var(--border-color)">
@@ -271,7 +271,7 @@
                 </div>
             </div>
 
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px">
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:16px; margin-bottom:16px">
                 <div class="form-group nh-mb-0">
                     <label for="editJobSkills" class="form-label">Required Skills (Comma separated)</label>
                     <input type="text" name="skills_required" id="editJobSkills" class="form-control" placeholder="e.g. PHP, Laravel, Javascript" style="background-color:var(--bg-input); color:var(--text-primary); border:1px solid var(--border-color)">
@@ -287,7 +287,7 @@
                 </div>
             </div>
 
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px">
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:16px; margin-bottom:16px">
                 <div class="form-group nh-mb-0">
                     <label for="editJobStatus" class="form-label">Job Status</label>
                     <select name="status" id="editJobStatus" class="form-control" style="background-color:var(--bg-input); color:var(--text-primary); border:1px solid var(--border-color)">
@@ -405,7 +405,7 @@ function closeEditJobModal() {
                     if (typeof showToast === 'function') showToast(res.message || 'Job updated!', 'success');
                     if (window.NexHireRealtime) window.NexHireRealtime.notifyTabsSync();
                 } else {
-                    alert((res && res.message) || 'Action failed.');
+                    if (typeof showToast === 'function') showToast((res && res.message) || 'Action failed.', 'error');
                 }
             })
             .catch(() => { if (btn) btn.disabled = false; });
@@ -435,6 +435,22 @@ function closeEditJobModal() {
         window.registerTabListener(window, 'nexhire:new_job_posted', onNewJob);
     } else {
         window.addEventListener('nexhire:new_job_posted', onNewJob);
+    }
+
+    const editModal = document.getElementById('editJobModal');
+    if (editModal && !editModal.dataset.modalBound) {
+        editModal.dataset.modalBound = '1';
+        editModal.addEventListener('click', function(ev) {
+            if (ev.target === editModal) closeEditJobModal();
+        });
+    }
+    const onEscEditModal = function(ev) {
+        if (ev.key === 'Escape') closeEditJobModal();
+    };
+    if (typeof window.registerTabListener === 'function') {
+        window.registerTabListener(document, 'keydown', onEscEditModal);
+    } else {
+        document.addEventListener('keydown', onEscEditModal);
     }
 })();
 

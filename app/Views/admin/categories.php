@@ -74,13 +74,13 @@
                                     <td class="nh-p-16"><?= e($cat['sort_order']) ?></td>
                                     <td class="nh-p-16 nh-ta-right">
                                         <div class="nh-d-iflex nh-gap-8">
-                                            <button type="button" class="btn btn-ghost btn-edit-category nh-p-6-12 nh-fs-13 nh-c-accent" data-id="<?= (int)$cat['id'] ?>" data-name="<?= e($cat['name']) ?>" data-icon="<?= e($cat['icon']) ?>" data-sort="<?= (int)$cat['sort_order'] ?>" title="Edit">
+                                            <button type="button" class="btn btn-ghost btn-edit-category nh-p-6-12 nh-fs-13 nh-c-accent" style="min-height:44px;min-width:44px" data-id="<?= (int)$cat['id'] ?>" data-name="<?= e($cat['name']) ?>" data-icon="<?= e($cat['icon']) ?>" data-sort="<?= (int)$cat['sort_order'] ?>" title="Edit">
                                                 <i class="fas fa-edit"></i> Edit
                                             </button>
                                             
                                             <form action="<?= e(url('/admin/categories/delete/' . $cat['id'])) ?>" method="POST" class="nh-m-0" data-confirm="Are you sure you want to delete this category? Jobs under this category may become uncategorized.">
                                                 <?= csrf_field() ?>
-                                                <button type="submit" class="btn btn-ghost nh-p-6-12 nh-fs-13 nh-c-danger" title="Delete" aria-label="Delete">
+                                                <button type="submit" class="btn btn-ghost nh-p-6-12 nh-fs-13 nh-c-danger" style="min-height:44px;min-width:44px" title="Delete" aria-label="Delete">
                                                     <i class="fas fa-trash-alt"></i>
                                                 </button>
                                             </form>
@@ -97,13 +97,21 @@
 </div>
 
 <script nonce="<?= cspNonce() ?>">
-document.addEventListener('DOMContentLoaded', function() {
+function initAdminCategoriesPage() {
     document.querySelectorAll('.btn-edit-category').forEach(function(btn) {
+        if (btn.dataset.catBound === '1') return;
+        btn.dataset.catBound = '1';
         btn.addEventListener('click', function() {
             editCategory(this.dataset.id, this.dataset.name, this.dataset.icon, this.dataset.sort);
         });
     });
-});
+}
+if (document.readyState !== 'loading') {
+    initAdminCategoriesPage();
+} else {
+    document.addEventListener('DOMContentLoaded', initAdminCategoriesPage);
+}
+window.addEventListener('tab:loaded', initAdminCategoriesPage);
 
 function editCategory(id, name, icon, sortOrder) {
     document.getElementById('formHeading').innerText = 'Edit Job Category';

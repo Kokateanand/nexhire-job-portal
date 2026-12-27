@@ -280,8 +280,13 @@ if (window.NexHireActions) {
             stagedScripts.forEach(({ marker, oldScript, hasNonce }) => {
                 if (!marker || !marker.parentNode) return;
                 const newScript = document.createElement('script');
-                Array.from(oldScript.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value));
+                Array.from(oldScript.attributes).forEach(attr => {
+                    if (attr.name !== 'nonce') {
+                        newScript.setAttribute(attr.name, attr.value);
+                    }
+                });
                 if (hasNonce && resolvedNonce) {
+                    newScript.setAttribute('nonce', resolvedNonce);
                     newScript.nonce = resolvedNonce;
                 }
                 if (oldScript.src) {
@@ -297,9 +302,14 @@ if (window.NexHireActions) {
         const scripts = Array.from(container.querySelectorAll('script'));
         scripts.forEach(oldScript => {
             const newScript = document.createElement('script');
-            const hadNonceAttr = oldScript.hasAttribute('nonce');
-            Array.from(oldScript.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value));
+            const hadNonceAttr = oldScript.hasAttribute('nonce') || Boolean(oldScript.nonce);
+            Array.from(oldScript.attributes).forEach(attr => {
+                if (attr.name !== 'nonce') {
+                    newScript.setAttribute(attr.name, attr.value);
+                }
+            });
             if (hadNonceAttr && resolvedNonce) {
+                newScript.setAttribute('nonce', resolvedNonce);
                 newScript.nonce = resolvedNonce;
             }
             if (oldScript.src) {
@@ -354,13 +364,13 @@ if (window.NexHireActions) {
         const stagedScripts = [];
         if (activeNonce) {
             tmpl.content.querySelectorAll('style[nonce]').forEach(styleEl => {
-                if (styleEl.getAttribute('nonce') && styleEl.getAttribute('nonce').trim() !== '') {
+                if (styleEl.hasAttribute('nonce') || Boolean(styleEl.nonce)) {
                     styleEl.setAttribute('nonce', activeNonce);
                 }
             });
         }
         tmpl.content.querySelectorAll('script').forEach(oldScript => {
-            const hasNonce = Boolean(oldScript.getAttribute('nonce') && oldScript.getAttribute('nonce').trim() !== '');
+            const hasNonce = oldScript.hasAttribute('nonce') || Boolean(oldScript.nonce);
             const marker = document.createComment('pjax-script');
             oldScript.parentNode.replaceChild(marker, oldScript);
             stagedScripts.push({ marker, oldScript, hasNonce });

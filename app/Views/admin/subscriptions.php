@@ -639,12 +639,12 @@
 </div>
 
 <!-- ADD/EDIT PLAN MODAL -->
-<div id="planModal" class="admin-modal" style="display:none">
+<div id="planModal" class="admin-modal" role="dialog" aria-modal="true" aria-labelledby="planModalTitle" style="display:none">
     <div class="admin-modal-overlay" data-csp-click="closePlanModal" aria-hidden="true"></div>
     <div class="admin-modal-container glass-card nh-maxw-600" >
         <div class="admin-modal-header">
             <h3 id="planModalTitle">Add Pricing Plan</h3>
-            <button type="button" class="admin-modal-close" data-csp-click="closePlanModal" aria-label="Close">&times;</button>
+            <button type="button" class="admin-modal-close nh-modal-close-44" data-csp-click="closePlanModal" aria-label="Close">&times;</button>
         </div>
         <form id="planForm" method="POST" action="">
             <?= csrf_field() ?>
@@ -652,59 +652,59 @@
             <div class="admin-modal-body">
                 <div class="grid grid-2 gap-2">
                     <div class="form-group">
-                        <label class="form-label nh-fs-12">Plan Name <span class="nh-c-danger">*</span></label>
+                        <label for="field-name" class="form-label nh-fs-12">Plan Name <span class="nh-c-danger">*</span></label>
                         <input type="text" name="name" id="field-name" class="form-control nh-fs-13" placeholder="e.g. Professional Plan" required>
                     </div>
                     <div class="form-group">
-                        <label class="form-label nh-fs-12">Price (<?= e($curSym) ?> <?= e($curCode) ?>) <span class="nh-c-danger">*</span></label>
+                        <label for="field-price" class="form-label nh-fs-12">Price (<?= e($curSym) ?> <?= e($curCode) ?>) <span class="nh-c-danger">*</span></label>
                         <input type="number" step="0.01" name="price" id="field-price" class="form-control nh-fs-13" placeholder="e.g. 2999.00" required>
                     </div>
                 </div>
 
                 <div class="grid grid-2 gap-2 mt-2">
                     <div class="form-group">
-                        <label class="form-label nh-fs-12">Duration (Days) <span class="nh-c-danger">*</span></label>
+                        <label for="field-duration" class="form-label nh-fs-12">Duration (Days) <span class="nh-c-danger">*</span></label>
                         <input type="number" name="duration_days" id="field-duration" class="form-control nh-fs-13" placeholder="30" required>
                     </div>
                     <div class="form-group">
-                        <label class="form-label nh-fs-12">Sort Order</label>
+                        <label for="field-sort" class="form-label nh-fs-12">Sort Order</label>
                         <input type="number" name="sort_order" id="field-sort" class="form-control nh-fs-13" placeholder="0">
                     </div>
                 </div>
 
                 <div class="grid grid-2 gap-2 mt-2">
                     <div class="form-group">
-                        <label class="form-label nh-fs-12">Job Post Limit <span class="nh-fs-10 nh-c-muted">(Leave blank for unlimited)</span></label>
+                        <label for="field-job-limit" class="form-label nh-fs-12">Job Post Limit <span class="nh-fs-10 nh-c-muted">(Leave blank for unlimited)</span></label>
                         <input type="number" name="job_post_limit" id="field-job-limit" class="form-control nh-fs-13" placeholder="e.g. 15">
                     </div>
                     <div class="form-group">
-                        <label class="form-label nh-fs-12">Resume View Limit <span class="nh-fs-10 nh-c-muted">(Leave blank for unlimited)</span></label>
+                        <label for="field-resume-limit" class="form-label nh-fs-12">Resume View Limit <span class="nh-fs-10 nh-c-muted">(Leave blank for unlimited)</span></label>
                         <input type="number" name="resume_view_limit" id="field-resume-limit" class="form-control nh-fs-13" placeholder="e.g. 100">
                     </div>
                 </div>
 
                 <div class="grid grid-3 gap-2 mt-2">
                     <div class="form-group">
-                        <label class="form-label nh-fs-12">Featured Jobs</label>
+                        <label for="field-featured-limit" class="form-label nh-fs-12">Featured Jobs</label>
                         <input type="number" name="featured_jobs" id="field-featured-limit" class="form-control nh-fs-13" placeholder="0">
                     </div>
                     <div class="form-group">
-                        <label class="form-label nh-fs-12">Urgent Jobs</label>
+                        <label for="field-urgent-limit" class="form-label nh-fs-12">Urgent Jobs</label>
                         <input type="number" name="urgent_jobs" id="field-urgent-limit" class="form-control nh-fs-13" placeholder="0">
                     </div>
                     <div class="form-group">
-                        <label class="form-label nh-fs-12">Team Seats Quota</label>
+                        <label for="field-team-seats" class="form-label nh-fs-12">Team Seats Quota</label>
                         <input type="number" name="max_team_seats" id="field-team-seats" class="form-control nh-fs-13" placeholder="3" min="1" value="3">
                     </div>
                 </div>
 
                 <div class="form-group mt-2">
-                    <label class="form-label nh-fs-12">Plan Description</label>
+                    <label for="field-desc" class="form-label nh-fs-12">Plan Description</label>
                     <textarea name="description" id="field-desc" class="form-control nh-fs-13" rows="2" placeholder="Brief summary of the target plan audience..."></textarea>
                 </div>
 
                 <div class="form-group mt-2">
-                    <label class="form-label nh-fs-12">Plan Features <span class="nh-fs-10 nh-c-muted">(Write one feature per line)</span></label>
+                    <label for="field-features" class="form-label nh-fs-12">Plan Features <span class="nh-fs-10 nh-c-muted">(Write one feature per line)</span></label>
                     <textarea name="features_list" id="field-features" class="form-control nh-fs-13" rows="3" placeholder="15 Job Postings&#10;100 Resume views&#10;3 Featured jobs included&#10;Email alerts support"></textarea>
                 </div>
 
@@ -726,12 +726,12 @@
 </div>
 
 <!-- EDIT COUPON MODAL -->
-<div id="editCouponModal" class="admin-modal" style="display:none">
+<div id="editCouponModal" class="admin-modal" role="dialog" aria-modal="true" aria-labelledby="editCouponModalTitle" style="display:none">
     <div class="admin-modal-overlay" data-csp-click="closeEditCouponModal" aria-hidden="true"></div>
     <div class="admin-modal-container glass-card nh-maxw-500">
         <div class="admin-modal-header">
-            <h3><i class="fas fa-ticket-alt nh-c-primary nh-mr-6"></i> Edit Coupon Code</h3>
-            <button type="button" class="admin-modal-close" data-csp-click="closeEditCouponModal" aria-label="Close">&times;</button>
+            <h3 id="editCouponModalTitle"><i class="fas fa-ticket-alt nh-c-primary nh-mr-6"></i> Edit Coupon Code</h3>
+            <button type="button" class="admin-modal-close nh-modal-close-44" data-csp-click="closeEditCouponModal" aria-label="Close">&times;</button>
         </div>
         <form id="editCouponForm" method="POST" action="">
             <?= csrf_field() ?>
@@ -781,6 +781,7 @@
 <link rel="stylesheet" href="<?= asset('css/admin/subscriptions.css') ?>">
 
 <script nonce="<?= cspNonce() ?>">
+(function() {
 function switchSubTab(tab) {
     const logsTab = document.getElementById('tab-content-logs');
     const plansTab = document.getElementById('tab-content-plans');
@@ -928,8 +929,21 @@ function openEditCouponModal(coupon) {
 
 function closeEditCouponModal() {
     const modal = document.getElementById('editCouponModal');
+    if (!modal) return;
     modal.classList.remove('show');
     setTimeout(() => modal.style.display = 'none', 300);
+}
+
+const onEscSubModal = function(e) {
+    if (e.key === 'Escape') {
+        closePlanModal();
+        closeEditCouponModal();
+    }
+};
+if (typeof window.registerTabListener === 'function') {
+    window.registerTabListener(document, 'keydown', onEscSubModal);
+} else {
+    document.addEventListener('keydown', onEscSubModal);
 }
 
 if (window.NexHireActions && typeof window.NexHireActions.register === 'function') {
@@ -942,4 +956,5 @@ if (window.NexHireActions && typeof window.NexHireActions.register === 'function
         closeEditCouponModal: closeEditCouponModal
     });
 }
+})();
 </script>

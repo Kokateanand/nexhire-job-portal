@@ -68,3 +68,29 @@
 .admin-modal-close:hover {
     color: var(--danger);
 }
+@media (max-width: 767px) {
+    .community-filter-btn {
+        min-height: 44px;
+        width: 100%;
+        justify-content: flex-start;
+    }
+    #tab-content-coupons .grid.grid-3,
+    #planModal .grid-2,
+    #planModal .grid-3,
+    #editCouponModal .grid-2 {
+        grid-template-columns: 1fr !important;
+    }
+    #tab-content-coupons .grid-col-2 {
+        grid-column: span 1 !important;
+    }
+    #tab-content-logs .btn-xs,
+    #tab-content-plans .btn-sm,
+    #tab-content-coupons .btn-sm {
+        min-height: 44px;
+        min-width: 44px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 8px 12px !important;
+    }
+}

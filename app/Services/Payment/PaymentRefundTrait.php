@@ -301,6 +301,23 @@ trait PaymentRefundTrait {
 
             $db->commit();
             logActivity('payment_refunded', "Payment #{$paymentId} confirmed refunded (Refund ID: " . ($refundId ?: 'internal') . "). Reason: {$reason}", 'payments', $paymentId);
+
+            if (!empty($locked3['user_id']) && empty($bkRows) && class_exists('NotificationService')) {
+                try {
+                    $curSym = function_exists('currencySymbol') ? currencySymbol() : '₹';
+                    $refundFmt = function_exists('formatCurrency') ? formatCurrency((float)$refundAmount) : ($curSym . number_format((float)$refundAmount, 2));
+                    (new NotificationService())->send(
+                        (int)$locked3['user_id'],
+                        'Payment Refund Approved',
+                        "Your refund of {$refundFmt} for payment #{$paymentId} has been processed.",
+                        'success',
+                        '/recruiter/billing',
+                        'fa-undo'
+                    );
+                } catch (\Throwable $ne) {
+                    error_log('PaymentService::refundPayment notification failed: ' . $ne->getMessage());
+                }
+            }
             return [
                 'success'   => true,
                 'code'      => 200,

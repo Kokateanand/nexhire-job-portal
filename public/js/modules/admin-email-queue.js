@@ -9,10 +9,6 @@
         if (inp && inp.value) return inp.value;
         return CFG.csrfToken || '';
     }
-    function getLiveNonce() {
-        const meta = document.querySelector('meta[name="csp-nonce"]');
-        return (meta && meta.content) ? meta.content : (CFG.cspNonce || '');
-    }
     let savedLinkRange = null;
 // Open Modal dialog
 function openModal(id) {
@@ -409,6 +405,7 @@ function updateLivePreview() {
     // Check if body is already a styled container or full HTML document
     let finalHtml = parsedBody;
     if (!parsedBody.includes('<html') && !parsedBody.includes('<body')) {
+        const previewCssHref = CFG.previewCssUrl || (window.location.origin + '/css/email-preview.css');
         const hasCardContainer = parsedBody.includes('<div') && (parsedBody.includes('style=') || parsedBody.includes('background') || parsedBody.includes('max-width'));
         if (hasCardContainer) {
             // Already contains styled email card container; wrap in minimal clean HTML5 scaffold
@@ -417,16 +414,9 @@ function updateLivePreview() {
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <style nonce="${getLiveNonce()}">
-        * { box-sizing: border-box; }
-        body { margin: 0; padding: 16px 8px; background: #F8FAFC; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #1A1A24; }
-        img { max-width: 100%; height: auto; }
-        a:not(.btn):not([style*="background" i]) { color: #1d4ed8 !important; text-decoration: underline !important; }
-        a[style*="6C63FF" i] { background-color: #4338CA !important; background: #4338CA !important; color: #ffffff !important; text-decoration: none !important; }
-        strong[style*="6C63FF" i], span[style*="6C63FF" i] { color: #4338CA !important; }
-    </style>
+    <link rel="stylesheet" href="${previewCssHref}">
 </head>
-<body>
+<body class="eml-card-mode">
     <main>${parsedBody}</main>
 </body>
 </html>`;
@@ -437,20 +427,9 @@ function updateLivePreview() {
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <style nonce="${getLiveNonce()}">
-        * { box-sizing: border-box; }
-        body { margin: 0; padding: 16px; background: #F4F6F9; font-family: 'Inter', -apple-system, sans-serif; color: #1A1A24; }
-        .wrapper { max-width: 580px; margin: 0 auto; background: #FFFFFF; border-radius: 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.05); overflow: hidden; border: 1px solid #E2E8F0; }
-        .hdr { background: linear-gradient(135deg, #6C63FF, #8B5CF6); padding: 24px; text-align: center; color: #FFFFFF; }
-        .hdr h1 { margin: 0; font-size: 20px; font-weight: 800; color: #FFF; }
-        .bdy { padding: 28px 24px; font-size: 14px; line-height: 1.6; }
-        .ftr { background: #F8FAFC; padding: 16px 24px; text-align: center; font-size: 11px; color: #475569; border-top: 1px solid #E2E8F0; }
-        a:not(.btn):not([style*="background" i]) { color: #1d4ed8 !important; text-decoration: underline !important; }
-        a[style*="6C63FF" i] { background-color: #4338CA !important; background: #4338CA !important; color: #ffffff !important; text-decoration: none !important; }
-        strong[style*="6C63FF" i], span[style*="6C63FF" i] { color: #4338CA !important; }
-    </style>
+    <link rel="stylesheet" href="${previewCssHref}">
 </head>
-<body>
+<body class="eml-plain-mode">
     <main class="wrapper">
         <div class="hdr"><h1>${escHtml(previewSiteName)} Notification</h1></div>
         <div class="bdy">${parsedBody}</div>

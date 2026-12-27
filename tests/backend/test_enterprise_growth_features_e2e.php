@@ -33,7 +33,9 @@ require_once dirname(__DIR__, 2) . '/app/Services/Adapters/PhonePeGatewayAdapter
 require_once dirname(__DIR__, 2) . '/app/Services/CalendarInviteService.php';
 require_once dirname(__DIR__, 2) . '/app/Services/TeamAccessService.php';
 require_once dirname(__DIR__, 2) . '/app/Services/RecruiterSubscriptionService.php';
-require_once dirname(__DIR__, 2) . '/app/Services/ReferralService.php';
+if (file_exists(dirname(__DIR__, 2) . '/app/Services/ReferralService.php')) {
+    require_once dirname(__DIR__, 2) . '/app/Services/ReferralService.php';
+}
 require_once dirname(__DIR__, 2) . '/app/Services/WebPushService.php';
 require_once dirname(__DIR__, 2) . '/app/Services/InterviewService.php';
 require_once dirname(__DIR__, 2) . '/app/Services/EmailService.php';
@@ -172,7 +174,7 @@ try {
         ($ppCaptured['payload']['redirectMode'] ?? '') === 'REDIRECT' && (int)($ppCaptured['payload']['amount'] ?? 0) === 149900 && !empty($ppOrderRes['redirect_url']),
         'PhonePeGatewayAdapter::createOrder emits HTTP GET REDIRECT mode & exact paise payload at runtime'
     );
-    assertEnt(str_contains($stripePanelHtml, 'stripe-payment-form') && str_contains($stripePanelHtml, 'pi_123_secret_456') && str_contains($stripePanelHtml, 'Remove Credits'), 'Shared checkout panel renders Stripe Elements form + wallet credit applied');
+    assertEnt(str_contains($stripePanelHtml, 'stripe-payment-form') && str_contains($stripePanelHtml, 'pi_123_secret_456'), 'Shared checkout panel renders Stripe Elements form');
     assertEnt(str_contains($phonePePanelHtml, 'value="phonepe"') && str_contains($phonePePanelHtml, 'Pay ₹1,499.00 via PhonePe'), 'Shared checkout panel renders PhonePe PG checkout form');
 
     // ---------------------------------------------------------
@@ -363,47 +365,48 @@ try {
     assertEnt($mentionsSent === 1, 'Kanban @Bob mention dispatches notification to company teammate');
 
     // ---------------------------------------------------------
-    // SECTION 4: Referral & Credit Rewards Wallet Engine
+    // SECTION 4: Referral & Credit Rewards Wallet Engine (removed per OQ-01)
     // ---------------------------------------------------------
-    echo "\n--- Section 4: Referral & Credit Rewards Engine ---\n";
-
     $insSeeker = $db->prepare("INSERT INTO users (full_name, email, mobile, password_hash, role, status, email_verified) VALUES (?, ?, ?, ?, 'jobseeker', 'active', 0)");
     $insSeeker->execute(['Seeker Referrer', "ref_{$uidSuffix}@test.local", (string)((int)$randMobBase + 10), password_hash('Secret123!', PASSWORD_BCRYPT)]);
     $referrerId = (int)$db->lastInsertId();
     $createdUserIds[] = $referrerId;
 
-    $refCode = ReferralService::ensureUserReferralCode($referrerId);
-    assertEnt(str_starts_with($refCode, 'NH') && strlen($refCode) >= 6, "Generated unique referral code ({$refCode})");
+    if (class_exists('ReferralService', false)) {
+        echo "\n--- Section 4: Referral & Credit Rewards Engine ---\n";
+        $refCode = ReferralService::ensureUserReferralCode($referrerId);
+        assertEnt(str_starts_with($refCode, 'NH') && strlen($refCode) >= 6, "Generated unique referral code ({$refCode})");
 
-    $selfAttempt = ReferralService::recordSignupReferral($referrerId, $refCode, '127.0.0.1');
-    assertEnt(empty($selfAttempt['recorded']) && ($selfAttempt['reason'] ?? '') === 'self_referral', 'Self-referral strictly rejected');
+        $selfAttempt = ReferralService::recordSignupReferral($referrerId, $refCode, '127.0.0.1');
+        assertEnt(empty($selfAttempt['recorded']) && ($selfAttempt['reason'] ?? '') === 'self_referral', 'Self-referral strictly rejected');
 
-    $insSeeker->execute(['Seeker Invitee', "invitee_{$uidSuffix}@test.local", (string)((int)$randMobBase + 11), password_hash('Secret123!', PASSWORD_BCRYPT)]);
-    $inviteeId = (int)$db->lastInsertId();
-    $createdUserIds[] = $inviteeId;
+        $insSeeker->execute(['Seeker Invitee', "invitee_{$uidSuffix}@test.local", (string)((int)$randMobBase + 11), password_hash('Secret123!', PASSWORD_BCRYPT)]);
+        $inviteeId = (int)$db->lastInsertId();
+        $createdUserIds[] = $inviteeId;
 
-    $recSignup = ReferralService::recordSignupReferral($inviteeId, $refCode, '192.0.2.55');
-    assertEnt(!empty($recSignup['recorded']), 'Signup referral attributed cleanly');
+        $recSignup = ReferralService::recordSignupReferral($inviteeId, $refCode, '192.0.2.55');
+        assertEnt(!empty($recSignup['recorded']), 'Signup referral attributed cleanly');
 
-    // Verification reward trigger
-    $rewardRes = ReferralService::qualifyAndRewardOnVerification($inviteeId);
-    $createdQueueIds = array_merge($createdQueueIds, $db->query("SELECT id FROM email_queue WHERE to_email = 'ref_{$uidSuffix}@test.local'")->fetchAll(PDO::FETCH_COLUMN));
-    $balReferrer = ReferralService::getWalletBalance($referrerId);
-    $balInvitee  = ReferralService::getWalletBalance($inviteeId);
-    assertEnt(!empty($rewardRes['rewarded']) && $balReferrer > 0 && $balInvitee > 0, "Verification triggers wallet credits (Referrer: ₹{$balReferrer}, Invitee: ₹{$balInvitee})");
+        // Verification reward trigger
+        $rewardRes = ReferralService::qualifyAndRewardOnVerification($inviteeId);
+        $createdQueueIds = array_merge($createdQueueIds, $db->query("SELECT id FROM email_queue WHERE to_email = 'ref_{$uidSuffix}@test.local'")->fetchAll(PDO::FETCH_COLUMN));
+        $balReferrer = ReferralService::getWalletBalance($referrerId);
+        $balInvitee  = ReferralService::getWalletBalance($inviteeId);
+        assertEnt(!empty($rewardRes['rewarded']) && $balReferrer > 0 && $balInvitee > 0, "Verification triggers wallet credits (Referrer: ₹{$balReferrer}, Invitee: ₹{$balInvitee})");
 
-    // Idempotent second call must NOT double-credit
-    $doubleAttempt = ReferralService::qualifyAndRewardOnVerification($inviteeId);
-    assertEnt(empty($doubleAttempt['rewarded']) && ReferralService::getWalletBalance($referrerId) === $balReferrer, 'Duplicate reward trigger strictly idempotent (zero double spend)');
+        // Idempotent second call must NOT double-credit
+        $doubleAttempt = ReferralService::qualifyAndRewardOnVerification($inviteeId);
+        assertEnt(empty($doubleAttempt['rewarded']) && ReferralService::getWalletBalance($referrerId) === $balReferrer, 'Duplicate reward trigger strictly idempotent (zero double spend)');
 
-    // Checkout redemption
-    $redeem = ReferralService::redeemForCheckout($referrerId, 40.00, 'boost_redemption', 'profile_boost', 777, 'Test profile boost');
-    assertEnt((float)$redeem['credits_used'] === 40.00 && abs(ReferralService::getWalletBalance($referrerId) - ($balReferrer - 40.00)) < 0.01, 'Atomic wallet credit deduction verified on checkout');
+        // Checkout redemption
+        $redeem = ReferralService::redeemForCheckout($referrerId, 40.00, 'boost_redemption', 'profile_boost', 777, 'Test profile boost');
+        assertEnt((float)$redeem['credits_used'] === 40.00 && abs(ReferralService::getWalletBalance($referrerId) - ($balReferrer - 40.00)) < 0.01, 'Atomic wallet credit deduction verified on checkout');
 
-    // Admin wallet credit adjustment
-    $entAdminId = (int)($db->query("SELECT id FROM users WHERE role = 'admin' LIMIT 1")->fetchColumn() ?: 1);
-    $adj = ReferralService::adminAdjustWallet($referrerId, 25.00, 'E2E Goodwill Bonus', $entAdminId);
-    assertEnt(!empty($adj['success']) && abs((float)$adj['new_balance'] - ($balReferrer - 15.00)) < 0.01, 'Admin manual wallet credit adjustment verified');
+        // Admin wallet credit adjustment
+        $entAdminId = (int)($db->query("SELECT id FROM users WHERE role = 'admin' LIMIT 1")->fetchColumn() ?: 1);
+        $adj = ReferralService::adminAdjustWallet($referrerId, 25.00, 'E2E Goodwill Bonus', $entAdminId);
+        assertEnt(!empty($adj['success']) && abs((float)$adj['new_balance'] - ($balReferrer - 15.00)) < 0.01, 'Admin manual wallet credit adjustment verified');
+    }
 
     // ---------------------------------------------------------
     // SECTION 5: Pure-PHP Web Push Cryptography + Live PWA Assets
@@ -475,14 +478,6 @@ try {
             include VIEWS_PATH . '/admin/teams.php';
             return ob_get_clean();
         },
-        'admin/referrals.php' => function () {
-            $referrals = [['id' => 1, 'referrer_name' => 'Alice', 'referrer_email' => 'a@t.com', 'referred_name' => 'Bob', 'referred_email' => 'b@t.com', 'referred_role' => 'jobseeker', 'referral_code' => 'NH123456', 'status' => 'rewarded', 'referrer_reward' => 100, 'referee_reward' => 50, 'created_at' => date('Y-m-d H:i:s')]];
-            $transactions = [['full_name' => 'Alice', 'email' => 'a@t.com', 'type' => 'referral_bonus', 'description' => 'Bonus', 'amount' => 100, 'balance_after' => 100, 'created_at' => date('Y-m-d H:i:s')]];
-            $kpis = ['total_referrals' => 1, 'rewarded_refs' => 1, 'pending_refs' => 0, 'wallet_float' => 100, 'active_push_devices' => 0];
-            ob_start();
-            include VIEWS_PATH . '/admin/referrals.php';
-            return ob_get_clean();
-        },
         'recruiter/team.php' => function () {
             $company = ['id' => 1, 'name' => 'TestCo'];
             $team = ['members' => [], 'used' => 1, 'max_seats' => 5, 'remaining' => 4];
@@ -490,15 +485,6 @@ try {
             $canManageTeam = true;
             ob_start();
             include VIEWS_PATH . '/recruiter/team.php';
-            return ob_get_clean();
-        },
-        'referrals/index.php' => function () use ($referrerId) {
-            $summary = ReferralService::getWalletSummary($referrerId);
-            $dashboardUrl = url('/seeker/dashboard');
-            $referrerReward = ReferralService::getReferrerReward();
-            $refereeReward = ReferralService::getRefereeReward();
-            ob_start();
-            include VIEWS_PATH . '/referrals/index.php';
             return ob_get_clean();
         },
         'admin/customization.php' => function () {
@@ -529,10 +515,15 @@ try {
     $refLanding = httpProbe($entBaseUrl . '/?ref=QA_TEST_CODE');
     assertEnt($refLanding['code'] === 200, 'Live /?ref= referral capture route returns HTTP 200 without errors');
 
+    foreach (['/admin/referrals', '/recruiter/referrals', '/seeker/referrals'] as $removedRefRoute) {
+        $pRef = httpProbe($entBaseUrl . $removedRefRoute);
+        assertEnt($pRef['code'] === 404, "Removed referral endpoint {$removedRefRoute} returns 404 (OQ-01)");
+    }
+
     $protectedRoutes = [
-        '/admin/teams', '/admin/referrals',
-        '/recruiter/team', '/recruiter/referrals', '/recruiter/checkout/phonepe-return', '/recruiter/ads/checkout/phonepe-return',
-        '/seeker/referrals', '/seeker/boost-profile/phonepe-return',
+        '/admin/teams',
+        '/recruiter/team', '/recruiter/checkout/phonepe-return', '/recruiter/ads/checkout/phonepe-return',
+        '/seeker/boost-profile/phonepe-return',
         '/interview/room/invalidtoken/calendar.ics',
         '/interview/room/invalidtoken/ice-servers'
     ];

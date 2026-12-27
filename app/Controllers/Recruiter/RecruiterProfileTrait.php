@@ -416,16 +416,20 @@ trait RecruiterProfileTrait {
         $userId = Session::userId();
         $company = (new Company())->getByRecruiterId($userId);
         $quota = $this->getSubscriptionQuota($userId);
+        $canManageCompany = class_exists('TeamAccessService')
+            ? TeamAccessService::hasPermission((int)$userId, 'manage_company')
+            : true;
 
         require_once dirname(__DIR__) . '/../Services/RecruiterProfileService.php';
         $completeness = RecruiterProfileService::calculateCompleteness($userId);
 
         $this->view('recruiter.company-profile', [
-            'pageTitle'    => 'Company Profile', 
-            'company'      => $company,
-            'quota'        => $quota,
-            'completeness' => $completeness,
-            'companyTypes' => RecruiterProfileService::COMPANY_TYPES,
+            'pageTitle'        => 'Company Profile', 
+            'company'          => $company,
+            'quota'            => $quota,
+            'completeness'     => $completeness,
+            'companyTypes'     => RecruiterProfileService::COMPANY_TYPES,
+            'canManageCompany' => $canManageCompany,
         ], 'dashboard');
     }
 

@@ -334,6 +334,15 @@ class RecruiterController extends Controller {
         $type = (string)($this->input('type') ?? 'summary');
         $format = (string)($this->input('format') ?? 'csv');
         $userId = (int)(Session::get('user_id') ?? 0);
+        if (strtolower(trim($type)) === 'billing' && class_exists('TeamAccessService') && !TeamAccessService::hasPermission($userId, 'manage_billing')) {
+            if ($this->isAjax()) {
+                $this->json(['success' => false, 'error' => 'Your team role does not have permission to export billing reports.'], 403);
+                return;
+            }
+            $this->flash('error', 'Your team role does not have permission to export billing reports.');
+            $this->redirect(url('/recruiter/dashboard'));
+            return;
+        }
         if (!$this->ensureKycApprovedForExport('Please complete your employer KYC verification to export recruiter reports and data.')) {
             return;
         }

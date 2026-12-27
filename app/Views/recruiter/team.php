@@ -97,7 +97,7 @@
                 </thead>
                 <tbody>
                     <tr class="nh-bb-border">
-                        <td style="padding:8px 6px;">Kanban Notes (`@teammate` mentions) &amp; Interviews</td>
+                        <td style="padding:8px 6px;">Kanban Notes (<code>@teammate</code> mentions) &amp; Interviews</td>
                         <td class="nh-ta-center nh-c-green"><i class="fas fa-check"></i></td>
                         <td class="nh-ta-center nh-c-green"><i class="fas fa-check"></i></td>
                         <td class="nh-ta-center nh-c-green"><i class="fas fa-check"></i></td>
@@ -161,7 +161,7 @@
                                 <option value="hiring_manager" <?= $m['team_role'] === 'hiring_manager' ? 'selected' : '' ?>>Hiring Manager</option>
                                 <option value="interviewer" <?= $m['team_role'] === 'interviewer' ? 'selected' : '' ?>>Interviewer</option>
                             </select>
-                            <button type="submit" class="btn btn-ghost btn-sm" title="Save Role"><i class="fas fa-save"></i></button>
+                            <button type="submit" class="btn btn-ghost btn-sm" title="Save Role" aria-label="Save workspace role for <?= e($m['user_full_name'] ?: $m['full_name'] ?: $m['email']) ?>"><i class="fas fa-save"></i></button>
                         </form>
                         <?php else: ?>
                             <span class="badge badge-primary"><?= e(TeamAccessService::getRoleLabel($m['team_role'])) ?></span>
@@ -184,13 +184,13 @@
                                 </button>
                                 <form method="POST" action="<?= e(url('/recruiter/team/resend/' . (int)$m['id'])) ?>" class="nh-m-0">
                                     <?= csrf_field() ?>
-                                    <button type="submit" class="btn btn-outline btn-sm" title="Resend Invitation"><i class="fas fa-redo"></i></button>
+                                    <button type="submit" class="btn btn-outline btn-sm" title="Resend Invitation" aria-label="Resend invitation to <?= e($m['email']) ?>"><i class="fas fa-redo"></i></button>
                                 </form>
                             <?php endif; ?>
                             <?php if ($m['team_role'] !== 'owner' && (int)$m['user_id'] !== (int)Session::userId() && $m['status'] !== 'revoked'): ?>
                                 <form method="POST" action="<?= e(url('/recruiter/team/remove/' . (int)$m['id'])) ?>" data-confirm="Revoke workspace seat for <?= e($m['email']) ?>?" class="nh-m-0">
                                     <?= csrf_field() ?>
-                                    <button type="submit" class="btn btn-ghost btn-sm nh-c-danger" title="Revoke Seat"><i class="fas fa-user-times"></i></button>
+                                    <button type="submit" class="btn btn-ghost btn-sm nh-c-danger" title="Revoke Seat" aria-label="Revoke workspace seat for <?= e($m['email']) ?>"><i class="fas fa-user-times"></i></button>
                                 </form>
                             <?php endif; ?>
                         </div>
@@ -205,13 +205,20 @@
 
 <script nonce="<?= cspNonce() ?>">
 document.querySelectorAll('.copy-invite-btn').forEach(function(btn) {
+    if (btn.dataset.copyBound === '1') return;
+    btn.dataset.copyBound = '1';
     btn.addEventListener('click', function() {
         var u = this.getAttribute('data-invite-url');
-        if (navigator.clipboard && u) {
-            navigator.clipboard.writeText(u).then(() => {
-                this.innerHTML = '<i class="fas fa-check"></i> Copied';
-                setTimeout(() => { this.innerHTML = '<i class="fas fa-link"></i> Copy Link'; }, 2000);
-            });
+        if (!u) return;
+        var markCopied = () => {
+            this.innerHTML = '<i class="fas fa-check"></i> Copied';
+            setTimeout(() => { this.innerHTML = '<i class="fas fa-link"></i> Copy Link'; }, 2000);
+        };
+        if (typeof window.copyToClipboard === 'function') {
+            window.copyToClipboard(u, this);
+            markCopied();
+        } else if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(u).then(markCopied).catch(() => {});
         }
     });
 });

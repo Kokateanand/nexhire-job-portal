@@ -1,12 +1,12 @@
 <div style="padding:30px 0">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:30px">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:30px">
         <div>
             <h1 style="font-family:var(--font-heading);font-size:1.8rem;margin-bottom:4px"><i class="fas fa-chart-line nh-c-primary"></i> Job Analytics</h1>
             <p class="nh-c-muted nh-fs-14">Performance insights for all your job postings</p>
         </div>
         <div class="nh-d-flex nh-gap-10 nh-ai-center nh-flex-wrap">
-            <div class="report-export-btn-group nh-d-iflex nh-gap-6 nh-ai-center">
-                <span class="nh-fs-12 nh-fw-600 nh-c-muted nh-mr-4"><i class="fas fa-download"></i> Export:</span>
+            <div class="report-export-btn-group nh-d-iflex nh-gap-6 nh-ai-center nh-flex-wrap">
+                <span class="nh-fs-12 nh-fw-600 nh-c-muted nh-mr-4" style="white-space:nowrap;flex-shrink:0;"><i class="fas fa-download"></i> Export:</span>
                 <a href="<?= url('/recruiter/reports/export?type=jobs&format=csv') ?>" class="btn btn-outline btn-sm"><i class="fas fa-file-csv"></i> CSV</a>
                 <a href="<?= url('/recruiter/reports/export?type=jobs&format=xlsx') ?>" class="btn btn-outline btn-sm" style="border-color:#047857; color:#047857;"><i class="fas fa-file-excel"></i> Excel</a>
                 <a href="<?= url('/recruiter/reports/export?type=jobs&format=pdf') ?>" class="btn btn-outline btn-sm" style="border-color:#b91c1c; color:#b91c1c;"><i class="fas fa-file-pdf"></i> PDF</a>

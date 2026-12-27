@@ -50,18 +50,18 @@ function renderKycStatusBadge(string $status): string {
     return match($status) {
         'approved' => '<span class="badge success" style="font-size:12px"><i class="fas fa-check-circle"></i> Approved</span>',
         'pending' => '<span class="badge warning" style="font-size:12px"><i class="fas fa-hourglass-half"></i> Under Review</span>',
-        'rejected' => '<span class="badge" style="font-size:12px; background:rgba(255,74,90,0.12); color:#e74c3c"><i class="fas fa-times-circle"></i> Rejected</span>',
+        'rejected' => '<span class="badge" style="font-size:12px; background:rgba(185,28,28,0.12); color:#b91c1c"><i class="fas fa-times-circle"></i> Rejected</span>',
         'changes_requested' => '<span class="badge warning" style="font-size:12px"><i class="fas fa-exclamation-triangle"></i> Correction Needed</span>',
         default => '<span class="badge" style="font-size:12px; background:rgba(108,99,255,0.08); color:var(--primary)"><i class="fas fa-upload"></i> Not Submitted</span>',
     };
 }
 function renderKycAlert(string $status, string $notes, string $docRejectedMsg): string {
     if ($status === 'pending') {
-        return '<div style="background:rgba(243,156,18,0.08); border:1px solid rgba(243,156,18,0.2); border-radius:8px; padding:12px; font-size:13px; margin-bottom:14px; display:flex; align-items:center; gap:10px"><i class="fas fa-hourglass-half" style="color:var(--warning)"></i><div><strong>Under Review:</strong> Your document is being reviewed by our team. This usually takes 2-4 hours.</div></div>';
+        return '<div style="background:rgba(243,156,18,0.08); border:1px solid rgba(243,156,18,0.2); border-radius:8px; padding:12px; font-size:13px; margin-bottom:14px; display:flex; align-items:center; gap:10px"><i class="fas fa-hourglass-half" style="color:#92400e"></i><div><strong>Under Review:</strong> Your document is being reviewed by our team. This usually takes 2-4 hours.</div></div>';
     } elseif ($status === 'rejected') {
-        return '<div style="background:rgba(255,74,90,0.08); border:1px solid rgba(255,74,90,0.2); border-radius:8px; padding:12px; font-size:13px; margin-bottom:14px; color:var(--text-color)"><strong style="color:var(--danger)"><i class="fas fa-times-circle"></i> Rejected:</strong> ' . e($notes ?: $docRejectedMsg) . '</div>';
+        return '<div style="background:rgba(185,28,28,0.08); border:1px solid rgba(185,28,28,0.25); border-radius:8px; padding:12px; font-size:13px; margin-bottom:14px; color:var(--text-primary)"><strong style="color:#b91c1c"><i class="fas fa-times-circle"></i> Rejected:</strong> ' . e($notes ?: $docRejectedMsg) . '</div>';
     } elseif ($status === 'changes_requested') {
-        return '<div style="background:rgba(243,156,18,0.08); border:1px solid rgba(243,156,18,0.2); border-radius:8px; padding:12px; font-size:13px; margin-bottom:14px; color:var(--text-color)"><strong style="color:var(--warning)"><i class="fas fa-exclamation-triangle"></i> Correction Required:</strong> ' . e($notes ?: 'Please re-upload a clearer document.') . '</div>';
+        return '<div style="background:rgba(243,156,18,0.08); border:1px solid rgba(243,156,18,0.25); border-radius:8px; padding:12px; font-size:13px; margin-bottom:14px; color:var(--text-primary)"><strong style="color:#92400e"><i class="fas fa-exclamation-triangle"></i> Correction Required:</strong> ' . e($notes ?: 'Please re-upload a clearer document.') . '</div>';
     }
     return '';
 }
@@ -186,12 +186,12 @@ function renderKycAlert(string $status, string $notes, string $docRejectedMsg): 
                         
                         <!-- Drag-and-Drop Area -->
                         <div class="form-group nh-mb-16">
-                            <div class="drag-drop-zone" id="ownerDragDropZone">
+                            <div class="drag-drop-zone" id="ownerDragDropZone" role="button" tabindex="0" aria-label="Upload personal identity verification document (PDF, PNG, or JPG)">
                                 <i class="fas fa-cloud-upload-alt"></i>
                                 <div class="upload-status-text nh-fs-135 nh-fw-600 nh-c-text nh-mb-4">Drag & drop your file here or <span class="nh-c-primary">browse</span></div>
                                 <div class="nh-fs-115 nh-c-muted">PDF, PNG, JPG or JPEG up to <?= function_exists('getMaxDocMb') ? getMaxDocMb() : 5 ?>MB</div>
-                                <input type="file" name="owner_document" id="ownerDoc" accept=".pdf,.png,.jpg,.jpeg" style="display: none;">
-                                <div class="file-name-preview" style="display: none; margin-top: 10px; font-size: 12.5px; font-weight: 600; color: var(--accent);"><i class="fas fa-file-alt nh-fs-14 nh-m-0"></i> <span></span></div>
+                                <input type="file" name="owner_document" id="ownerDoc" aria-label="Identity document file" accept=".pdf,.png,.jpg,.jpeg" style="display: none;">
+                                <div class="file-name-preview" style="display: none; margin-top: 10px; font-size: 12.5px; font-weight: 600; color: #047857;"><i class="fas fa-file-alt nh-fs-14 nh-m-0"></i> <span></span></div>
                             </div>
                         </div>
                     <?php endif; ?>
@@ -276,12 +276,12 @@ function renderKycAlert(string $status, string $notes, string $docRejectedMsg): 
                         
                         <!-- Drag-and-Drop Area -->
                         <div class="form-group nh-mb-16">
-                            <div class="drag-drop-zone" id="companyDragDropZone">
+                            <div class="drag-drop-zone" id="companyDragDropZone" role="button" tabindex="0" aria-label="Upload business verification document (PDF, PNG, or JPG)">
                                 <i class="fas fa-cloud-upload-alt"></i>
                                 <div class="upload-status-text nh-fs-135 nh-fw-600 nh-c-text nh-mb-4">Drag & drop your file here or <span class="nh-c-primary">browse</span></div>
                                 <div class="nh-fs-115 nh-c-muted">PDF, PNG, JPG or JPEG up to <?= function_exists('getMaxDocMb') ? getMaxDocMb() : 5 ?>MB</div>
-                                <input type="file" name="company_document" id="companyDoc" accept=".pdf,.png,.jpg,.jpeg" style="display: none;">
-                                <div class="file-name-preview" style="display: none; margin-top: 10px; font-size: 12.5px; font-weight: 600; color: var(--accent);"><i class="fas fa-file-alt nh-fs-14 nh-m-0"></i> <span></span></div>
+                                <input type="file" name="company_document" id="companyDoc" aria-label="Business verification document file" accept=".pdf,.png,.jpg,.jpeg" style="display: none;">
+                                <div class="file-name-preview" style="display: none; margin-top: 10px; font-size: 12.5px; font-weight: 600; color: #047857;"><i class="fas fa-file-alt nh-fs-14 nh-m-0"></i> <span></span></div>
                             </div>
                         </div>
                     <?php endif; ?>
@@ -301,6 +301,9 @@ function renderKycAlert(string $status, string $notes, string $docRejectedMsg): 
             </div>
             <?php endif; ?>
             
+            <!-- Inline Upload Validation Feedback -->
+            <div id="kycUploadAlert" role="alert" class="alert alert-error nh-mb-16" style="display:none;"></div>
+
             <!-- Submit Button -->
             <?php if ($canSubmit): ?>
                 <button type="submit" class="btn btn-primary" style="padding:12px 28px; font-size:14px; font-weight:600; border-radius:10px">
@@ -331,16 +334,45 @@ function renderKycAlert(string $status, string $notes, string $docRejectedMsg): 
 </form>
 
 <script nonce="<?= cspNonce() ?>">
-document.addEventListener('DOMContentLoaded', function() {
+function initKycApprovalPage() {
+    function showKycInlineError(msg) {
+        var box = document.getElementById('kycUploadAlert');
+        if (box) {
+            box.textContent = msg;
+            box.style.display = 'flex';
+        }
+        if (typeof window.showToast === 'function') {
+            window.showToast(msg, 'error');
+        }
+    }
+
+    function clearKycInlineError() {
+        var box = document.getElementById('kycUploadAlert');
+        if (box) {
+            box.textContent = '';
+            box.style.display = 'none';
+        }
+    }
+
     function setupDragDrop(zoneId, inputId) {
         const zone = document.getElementById(zoneId);
-        if (!zone) return;
+        if (!zone || zone.dataset.kycBound === '1') return;
+        zone.dataset.kycBound = '1';
         const input = document.getElementById(inputId);
+        if (!input) return;
         const preview = zone.querySelector('.file-name-preview');
-        const previewText = preview.querySelector('span');
+        const previewText = preview ? preview.querySelector('span') : null;
         const statusText = zone.querySelector('.upload-status-text');
         
-        zone.addEventListener('click', () => input.click());
+        zone.addEventListener('click', (e) => {
+            if (e.target !== input) input.click();
+        });
+        zone.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                input.click();
+            }
+        });
         
         ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
             zone.addEventListener(eventName, e => {
@@ -366,7 +398,7 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
         
-        input.addEventListener('change', e => {
+        input.addEventListener('change', () => {
             if (input.files.length) {
                 handleFileSelect(input.files[0]);
             }
@@ -378,24 +410,25 @@ document.addEventListener('DOMContentLoaded', function() {
             const maxSize = maxMb * 1024 * 1024;
             
             if (!allowedTypes.includes(file.type)) {
-                alert('Invalid file format. Please upload a PDF, PNG, or JPG/JPEG image.');
+                showKycInlineError('Invalid file format. Please upload a PDF, PNG, or JPG/JPEG image.');
                 input.value = '';
-                preview.style.display = 'none';
-                statusText.style.display = 'block';
+                if (preview) preview.style.display = 'none';
+                if (statusText) statusText.style.display = 'block';
                 return;
             }
             
             if (file.size > maxSize) {
-                alert('File size exceeds the ' + maxMb + 'MB limit. Please compress your file and try again.');
+                showKycInlineError('File size exceeds the ' + maxMb + 'MB limit. Please compress your file and try again.');
                 input.value = '';
-                preview.style.display = 'none';
-                statusText.style.display = 'block';
+                if (preview) preview.style.display = 'none';
+                if (statusText) statusText.style.display = 'block';
                 return;
             }
             
-            previewText.textContent = file.name + ' (' + (file.size / (1024 * 1024)).toFixed(2) + ' MB)';
-            preview.style.display = 'block';
-            statusText.style.display = 'none';
+            clearKycInlineError();
+            if (previewText) previewText.textContent = file.name + ' (' + (file.size / (1024 * 1024)).toFixed(2) + ' MB)';
+            if (preview) preview.style.display = 'block';
+            if (statusText) statusText.style.display = 'none';
         }
     }
     
@@ -406,7 +439,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const badgeHtml = (status) => {
         if (status === 'approved' || status === 'verified') return '<span class="badge success" style="font-size:12px"><i class="fas fa-check-circle"></i> Approved</span>';
         if (status === 'pending') return '<span class="badge warning" style="font-size:12px"><i class="fas fa-hourglass-half"></i> Under Review</span>';
-        if (status === 'rejected') return '<span class="badge" style="font-size:12px; background:rgba(255,74,90,0.12); color:#e74c3c"><i class="fas fa-times-circle"></i> Rejected</span>';
+        if (status === 'rejected') return '<span class="badge" style="font-size:12px; background:rgba(185,28,28,0.12); color:#b91c1c"><i class="fas fa-times-circle"></i> Rejected</span>';
         if (status === 'changes_requested') return '<span class="badge warning" style="font-size:12px"><i class="fas fa-exclamation-triangle"></i> Correction Needed</span>';
         return '<span class="badge" style="font-size:12px; background:rgba(108,99,255,0.08); color:var(--primary)"><i class="fas fa-upload"></i> Not Submitted</span>';
     };
@@ -432,10 +465,18 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     };
 
-    if (typeof window.registerTabListener === 'function') {
-        window.registerTabListener(window, 'nexhire:kyc_updated', onKycUpdated);
-    } else {
-        window.addEventListener('nexhire:kyc_updated', onKycUpdated);
+    if (!window.__nhKycListenerBound) {
+        window.__nhKycListenerBound = true;
+        if (typeof window.registerTabListener === 'function') {
+            window.registerTabListener(window, 'nexhire:kyc_updated', onKycUpdated);
+        } else {
+            window.addEventListener('nexhire:kyc_updated', onKycUpdated);
+        }
     }
-});
+}
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initKycApprovalPage);
+} else {
+    initKycApprovalPage();
+}
 </script>

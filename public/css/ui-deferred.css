@@ -2538,7 +2538,7 @@ img[loading="lazy"] {
     min-height: 18px;
     transition: color 0.2s;
 }
-.pincode-info.valid    { color: #16a34a; font-weight: 600; }
+.pincode-info.valid    { color: #047857; font-weight: 600; }
 .pincode-info.invalid  { color: #dc2626; font-weight: 500; }
 .pincode-info.checking { color: #6b7280; }
 
@@ -2731,7 +2731,7 @@ button.close, .drawer-close, .sheet-close {
 
 @keyframes slideInRight {
     from {
-        opacity: 0;
+        opacity: 1;
         transform: translateX(100px);
     }
 

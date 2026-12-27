@@ -906,10 +906,10 @@ trait BackupRestoreEngineTrait {
                     }
                 } else {
                     $cols = array_keys($bUser);
-                    $colsNoId = array_filter($cols, fn($c) => $c !== 'id');
+                    $colsNoId = array_values(array_filter($cols, fn($c) => $c !== 'id'));
                     $colNames = '`' . implode('`, `', $colsNoId) . '`';
                     $placeholders = implode(', ', array_fill(0, count($colsNoId), '?'));
-                    $vals = array_map(fn($c) => $bUser[$c], $colsNoId);
+                    $vals = array_values(array_map(fn($c) => $bUser[$c], $colsNoId));
 
                     $insertStmt = $db->prepare("INSERT INTO users ({$colNames}) VALUES ({$placeholders})");
                     $insertStmt->execute($vals);
@@ -953,7 +953,7 @@ trait BackupRestoreEngineTrait {
                     $idMap['companies'][$bId] = $existingId;
                 } else {
                     $cols = array_keys($bComp);
-                    $colsNoId = array_filter($cols, fn($c) => $c !== 'id');
+                    $colsNoId = array_values(array_filter($cols, fn($c) => $c !== 'id'));
                     $colNames = '`' . implode('`, `', $colsNoId) . '`';
                     $placeholders = implode(', ', array_fill(0, count($colsNoId), '?'));
                     $vals = [];
@@ -991,7 +991,7 @@ trait BackupRestoreEngineTrait {
 
                 if (!isset($existingRpUsers[$newUid])) {
                     $cols = array_keys($bProf);
-                    $colsNoId = array_filter($cols, fn($c) => $c !== 'id');
+                    $colsNoId = array_values(array_filter($cols, fn($c) => $c !== 'id'));
                     $colNames = '`' . implode('`, `', $colsNoId) . '`';
                     $placeholders = implode(', ', array_fill(0, count($colsNoId), '?'));
                     $vals = [];
@@ -1064,7 +1064,7 @@ trait BackupRestoreEngineTrait {
                     }
                 } else {
                     $cols = array_keys($bJob);
-                    $colsNoId = array_filter($cols, fn($c) => $c !== 'id');
+                    $colsNoId = array_values(array_filter($cols, fn($c) => $c !== 'id'));
                     $colNames = '`' . implode('`, `', $colsNoId) . '`';
                     $placeholders = implode(', ', array_fill(0, count($colsNoId), '?'));
                     $vals = [];
@@ -1103,7 +1103,7 @@ trait BackupRestoreEngineTrait {
 
                 if (!isset($existingAppPairs[$pairKey])) {
                     $cols = array_keys($bApp);
-                    $colsNoId = array_filter($cols, fn($c) => $c !== 'id');
+                    $colsNoId = array_values(array_filter($cols, fn($c) => $c !== 'id'));
                     $colNames = '`' . implode('`, `', $colsNoId) . '`';
                     $placeholders = implode(', ', array_fill(0, count($colsNoId), '?'));
                     $vals = [];
@@ -1147,10 +1147,12 @@ trait BackupRestoreEngineTrait {
             'interview_room_participants' => true,
             'community_members' => true,
             'llm_providers' => true,
+            'migration_history' => true,
+            'migrations' => true,
         ];
         $chunkSize = 500;
         foreach ($stgTables as $origTable => $stgTable) {
-            if (in_array($origTable, ['users', 'companies', 'recruiter_profiles', 'jobs', 'job_applications', 'migration_history', 'migrations'], true)) {
+            if (in_array($origTable, ['users', 'companies', 'recruiter_profiles', 'jobs', 'job_applications'], true)) {
                 continue;
             }
 

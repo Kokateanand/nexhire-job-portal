@@ -109,9 +109,10 @@ function dropAllTablesS12(PDO $db): void {
     $db->exec("SET FOREIGN_KEY_CHECKS = 1");
 }
 
-function runSandboxOp(string $sandboxRoot, string $backupDir, string $dbName, string $phpCode): array {
+function runSandboxOp(string $sandboxRoot, string $backupDir, string $dbName, string $phpCode, bool $skipAutoSchema = false): array {
     $runner = $sandboxRoot . '/_runner_' . bin2hex(random_bytes(4)) . '.php';
     $repoRoot = realpath(__DIR__ . '/../..');
+    $skipEnvVal = $skipAutoSchema ? '1' : '0';
     $bootstrapCode = <<<PHP
 <?php
 declare(strict_types=1);
@@ -125,6 +126,7 @@ define('UPLOAD_PATH', %s);
 define('DB_NAME', %s);
 putenv('APP_ENV=testing');
 putenv('NEXHIRE_THROWAWAY_DB=0');
+putenv('NEXHIRE_SKIP_AUTO_SCHEMA={$skipEnvVal}');
 putenv('DB_NAME=' . %s);
 putenv('DB_TEST_NAME=' . %s);
 \$_ENV['APP_ENV'] = 'testing';
@@ -287,7 +289,7 @@ PHP
     );
 
     $codeRestore1 = sprintf('return \BackupManager::restore(%s, "replace");', var_export($createdBackupFile, true));
-    $rst1Run = runSandboxOp($sandboxRoot, $backupDir, $dbName, $codeRestore1);
+    $rst1Run = runSandboxOp($sandboxRoot, $backupDir, $dbName, $codeRestore1, true);
     $rst1 = $rst1Run['data'] ?? [];
     $snap1 = snapshotDbCounts($db);
     $pub1 = countNonHtaccessFilesS12($sandboxRoot . '/public/uploads');
@@ -324,7 +326,7 @@ PHP
     rrmdirS12($sandboxRoot . '/writable/uploads');
 
     $codeMerge = sprintf('return \BackupManager::restore(%s, "merge");', var_export($createdBackupFile, true));
-    $mrgRun = runSandboxOp($sandboxRoot, $backupDir, $dbName, $codeMerge);
+    $mrgRun = runSandboxOp($sandboxRoot, $backupDir, $dbName, $codeMerge, true);
     $mrgRes = $mrgRun['data'] ?? [];
     $snapMrg = snapshotDbCounts($db);
     $stgLeft = array_filter($snapMrg['tables'], static fn ($t) => str_starts_with((string)$t, 'stg_rst_') || str_starts_with((string)$t, 'tmp_rst_'));

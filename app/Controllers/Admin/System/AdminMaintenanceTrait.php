@@ -7,7 +7,7 @@ trait AdminMaintenanceTrait {
 
     public function maintenance(): void {
         $this->requireRole(ROLE_ADMIN);
-        if (!AdminScopeService::assertModuleAccess('maintenance') && !AdminScopeService::assertModuleAccess('system')) return;
+        if (!AdminScopeService::assertAnyModuleAccess(['maintenance', 'system'])) return;
         
         // Fetch completed migrations (tables managed by migrations; read-only check on GET view)
         $db = getDB();
@@ -155,6 +155,7 @@ trait AdminMaintenanceTrait {
 
     public function securityFix(): void {
         $this->requireRole(ROLE_ADMIN);
+        if (!$this->assertSuperAdminMaintenance()) return;
         if (!$this->validateCsrf()) return;
         
         $issues = $this->runSecurityScan();

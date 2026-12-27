@@ -34,7 +34,7 @@ if ($isTesting) {
         $selfContainedFile = dirname(__DIR__, 2) . '/tests/Support/SelfContainedTestBootstrap.php';
         if (is_file($selfContainedFile)) {
             require_once $selfContainedFile;
-            \Tests\Support\SelfContainedTestBootstrap::ensureReady();
+            \Tests\Support\SelfContainedTestBootstrap::prepareEnvironment();
             $overrideTestDb = (string)(getenv('DB_TEST_NAME') ?: ($_ENV['DB_TEST_NAME'] ?? ''));
             if ($overrideTestDb !== '') {
                 \App\Core\Env::set('DB_TEST_NAME', $overrideTestDb);
@@ -264,4 +264,8 @@ if (!function_exists('getMigrationDB')) {
             PDO::MYSQL_ATTR_INIT_COMMAND => "SET NAMES " . DB_CHARSET . ", time_zone = '{$mysqlTzOffset}', sql_mode = 'STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION'",
         ]);
     }
+}
+
+if ($isTesting && PHP_SAPI === 'cli' && class_exists(\Tests\Support\SelfContainedTestBootstrap::class, false)) {
+    \Tests\Support\SelfContainedTestBootstrap::ensureReady();
 }

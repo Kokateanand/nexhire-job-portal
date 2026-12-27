@@ -141,7 +141,7 @@ class SelfContainedTestBootstrap {
     }
 
     public static function ensureReady(): void {
-        if (self::$schemaReady) {
+        if (self::$schemaReady || (string)getenv('NEXHIRE_SKIP_AUTO_SCHEMA') === '1') {
             return;
         }
         self::prepareEnvironment();

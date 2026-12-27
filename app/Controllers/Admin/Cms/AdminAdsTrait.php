@@ -453,6 +453,13 @@ trait AdminAdsTrait {
         }
 
         $db = getDB();
+        $plCheck = $db->prepare("SELECT id FROM ad_placements WHERE id = ? LIMIT 1");
+        $plCheck->execute([$placementId]);
+        if ($placementId <= 0 || !$plCheck->fetch()) {
+            $this->flash('error', 'Selected ad placement not found.');
+            $this->redirect(url('/admin/ads'));
+            return;
+        }
         // Check for confirmed bookings on these dates
         $stmtConflict = $db->prepare("
             SELECT COUNT(*) FROM ad_bookings 

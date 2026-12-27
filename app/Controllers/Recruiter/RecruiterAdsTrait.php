@@ -11,6 +11,23 @@
 trait RecruiterAdsTrait {
 
     /**
+     * Require team permission `manage_ads` (owner/admin/hiring_manager allowed; interviewer blocked).
+     */
+    private function requireAdsAccess(bool $jsonOnFail = false): int {
+        $userId = (int)Session::userId();
+        if (class_exists('TeamAccessService') && !TeamAccessService::hasPermission($userId, 'manage_ads')) {
+            if ($jsonOnFail) {
+                $this->json(['error' => 'Your team role does not have permission to manage advertising campaigns.'], 403);
+            } else {
+                $this->flash('error', 'Your team role does not have permission to manage advertising campaigns.');
+                $this->redirect(url('/recruiter/dashboard'));
+            }
+            return 0;
+        }
+        return $userId;
+    }
+
+    /**
      * Recruiter Promote / Ads Dashboard
      */
     public function ads(): void {
@@ -20,12 +37,8 @@ trait RecruiterAdsTrait {
             $this->redirect(url('/recruiter/dashboard'));
             return;
         }
-        $userId = (int)Session::userId();
-        if (class_exists('TeamAccessService') && !TeamAccessService::hasPermission($userId, 'manage_ads')) {
-            $this->flash('error', 'Your team role does not have permission to manage advertising campaigns.');
-            $this->redirect(url('/recruiter/dashboard'));
-            return;
-        }
+        $userId = $this->requireAdsAccess();
+        if ($userId <= 0) return;
 
         $campaigns = AdMarketplaceService::getBookingsByUser($userId);
 
@@ -106,12 +119,8 @@ trait RecruiterAdsTrait {
             $this->redirect(url('/recruiter/dashboard'));
             return;
         }
-        $userId = (int)Session::userId();
-        if (class_exists('TeamAccessService') && !TeamAccessService::hasPermission($userId, 'manage_ads')) {
-            $this->flash('error', 'Your team role does not have permission to create advertising campaigns.');
-            $this->redirect(url('/recruiter/dashboard'));
-            return;
-        }
+        $userId = $this->requireAdsAccess();
+        if ($userId <= 0) return;
         // Ensure company exists & is verified
         $company = (new Company())->getByRecruiterId($userId);
 
@@ -154,11 +163,10 @@ trait RecruiterAdsTrait {
      * API: Check Slot Availability & Price Breakdown for dynamic date/slot selection
      */
     public function apiCheckAdAvailability(): void {
-        if (!Session::isLoggedIn()) {
-            $this->json(['error' => 'Authentication required.'], 401);
-            return;
-        }
+        $this->requireRole(ROLE_RECRUITER);
         if (!$this->validateCsrf()) return;
+        $userId = $this->requireAdsAccess(true);
+        if ($userId <= 0) return;
 
         $placementId = (int)$this->input('placement_id');
         $packageId   = (int)$this->input('package_id');
@@ -217,12 +225,8 @@ trait RecruiterAdsTrait {
             return;
         }
 
-        $userId      = (int)Session::userId();
-        if (class_exists('TeamAccessService') && !TeamAccessService::hasPermission($userId, 'manage_ads')) {
-            $this->flash('error', 'Your team role does not have permission to book advertising campaigns.');
-            $this->redirect(url('/recruiter/dashboard'));
-            return;
-        }
+        $userId = $this->requireAdsAccess();
+        if ($userId <= 0) return;
         $placementId = (int)$this->input('placement_id');
         $packageId   = (int)$this->input('package_id');
         $startDate   = trim((string)$this->input('start_date', date('Y-m-d')));
@@ -347,7 +351,8 @@ trait RecruiterAdsTrait {
             $this->redirect(url('/recruiter/dashboard'));
             return;
         }
-        $userId = (int)Session::userId();
+        $userId = $this->requireAdsAccess();
+        if ($userId <= 0) return;
 
         $booking = AdMarketplaceService::getBookingByReference($ref);
 
@@ -391,7 +396,8 @@ trait RecruiterAdsTrait {
         $this->requireRole(ROLE_RECRUITER);
         if (!$this->validateCsrf()) return;
 
-        $userId    = (int)Session::userId();
+        $userId = $this->requireAdsAccess();
+        if ($userId <= 0) return;
         if (!RateLimiter::checkPaid('ad_payment_confirm', $userId, 10, 60)) {
             $this->render429('Too many ad payment requests. Please wait a moment.', ['retry_in' => 60, 'limit' => 10]);
             return;
@@ -491,7 +497,8 @@ trait RecruiterAdsTrait {
      */
     public function phonepeAdReturn(): void {
         $this->requireRole(ROLE_RECRUITER);
-        $userId = (int)Session::userId();
+        $userId = $this->requireAdsAccess();
+        if ($userId <= 0) return;
         $txnId = trim((string)($this->input('pp_txn') ?: Session::get('phonepe_txn_id', '')));
 
         if ($txnId === '') {
@@ -595,7 +602,8 @@ trait RecruiterAdsTrait {
      */
     public function adAnalytics(string $id): void {
         $this->requireRole(ROLE_RECRUITER);
-        $userId = (int)Session::userId();
+        $userId = $this->requireAdsAccess();
+        if ($userId <= 0) return;
         $bookingId = (int)$id;
 
         $booking = AdMarketplaceService::getBookingById($bookingId);
@@ -625,7 +633,8 @@ trait RecruiterAdsTrait {
         $this->requireRole(ROLE_RECRUITER);
         if (!$this->validateCsrf()) return;
 
-        $userId = (int)Session::userId();
+        $userId = $this->requireAdsAccess();
+        if ($userId <= 0) return;
         $bookingId = (int)$id;
 
         $res = AdMarketplaceService::pauseCampaign($bookingId, $userId, false);
@@ -645,7 +654,8 @@ trait RecruiterAdsTrait {
         $this->requireRole(ROLE_RECRUITER);
         if (!$this->validateCsrf()) return;
 
-        $userId = (int)Session::userId();
+        $userId = $this->requireAdsAccess();
+        if ($userId <= 0) return;
         $bookingId = (int)$id;
 
         $res = AdMarketplaceService::resumeCampaign($bookingId, $userId, false);
@@ -665,7 +675,8 @@ trait RecruiterAdsTrait {
         $this->requireRole(ROLE_RECRUITER);
         if (!$this->validateCsrf()) return;
 
-        $userId = (int)Session::userId();
+        $userId = $this->requireAdsAccess();
+        if ($userId <= 0) return;
         $bookingId = (int)$id;
 
         $res = AdMarketplaceService::duplicateCampaign($bookingId, $userId);
@@ -685,7 +696,8 @@ trait RecruiterAdsTrait {
      */
     public function previewAd(string $id): void {
         $this->requireRole(ROLE_RECRUITER);
-        $userId = (int)Session::userId();
+        $userId = $this->requireAdsAccess(true);
+        if ($userId <= 0) return;
         $bookingId = (int)$id;
 
         $booking = AdMarketplaceService::getBookingById($bookingId);
@@ -705,7 +717,8 @@ trait RecruiterAdsTrait {
      */
     public function exportAds(): void {
         $this->requireRole(ROLE_RECRUITER);
-        $userId = (int)Session::userId();
+        $userId = $this->requireAdsAccess();
+        if ($userId <= 0) return;
 
         $campaigns = AdMarketplaceService::getBookingsByUser($userId);
 
@@ -761,7 +774,8 @@ trait RecruiterAdsTrait {
         $this->requireRole(ROLE_RECRUITER);
         if (!$this->validateCsrf()) return;
 
-        $userId = (int)Session::userId();
+        $userId = $this->requireAdsAccess();
+        if ($userId <= 0) return;
         $packageId = (int)$this->input('package_id');
         $res = AdMarketplaceService::extendCampaign((int)$id, $userId, $packageId);
 
@@ -782,7 +796,8 @@ trait RecruiterAdsTrait {
         $this->requireRole(ROLE_RECRUITER);
         if (!$this->validateCsrf()) return;
 
-        $userId = (int)Session::userId();
+        $userId = $this->requireAdsAccess();
+        if ($userId <= 0) return;
         $bookingId = (int)$id;
 
         $res = AdMarketplaceService::cancelBooking($bookingId, $userId, false, 'Cancelled by recruiter');
@@ -800,7 +815,8 @@ trait RecruiterAdsTrait {
      */
     public function adInvoice(string $id): void {
         $this->requireRole(ROLE_RECRUITER);
-        $userId = (int)Session::userId();
+        $userId = $this->requireAdsAccess();
+        if ($userId <= 0) return;
         $bookingId = (int)$id;
 
         $booking = AdMarketplaceService::getBookingById($bookingId);

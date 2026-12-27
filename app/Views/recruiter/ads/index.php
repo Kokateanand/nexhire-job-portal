@@ -70,13 +70,13 @@
     </div>
 
     <div class="card metric-card nh-p-18 nh-br-12 nh-bg-card nh-b-border nh-d-flex nh-ai-center nh-gap-14">
-        <div style="width:46px; height:46px; border-radius:12px; background:rgba(245, 158, 11, 0.1); color:#f59e0b; display:flex; align-items:center; justify-content:center; font-size:20px;">
+        <div style="width:46px; height:46px; border-radius:12px; background:rgba(180, 83, 9, 0.1); color:#b45309; display:flex; align-items:center; justify-content:center; font-size:20px;">
             <i class="fas fa-mouse-pointer"></i>
         </div>
         <div>
             <div class="nh-fs-12 nh-c-muted nh-fw-500">Total Clicks</div>
             <div style="font-size:22px; font-weight:700; color:var(--text-main);"><?= number_format($totalClicks) ?></div>
-            <div class="nh-fs-11 nh-c-amber"><i class="fas fa-fingerprint"></i> <?= number_format($totalUniqueClicks ?? 0) ?> unique clicks</div>
+            <div class="nh-fs-11" style="color:#b45309;"><i class="fas fa-fingerprint"></i> <?= number_format($totalUniqueClicks ?? 0) ?> unique clicks</div>
         </div>
     </div>
 
@@ -197,6 +197,11 @@
                                 <div class="nh-fs-12 nh-c-muted">
                                     <?= e($c['package_name'] ?? ($c['duration_days'] . ' Days')) ?> &bull; <span class="nh-tt-upper nh-fs-10 nh-fw-700 nh-c-primary"><?= e($c['ad_type'] ?? 'sponsored_job') ?></span>
                                 </div>
+                                <?php if ($status === 'rejected_refunded'): ?>
+                                    <div class="nh-fs-12 nh-fw-600 nh-mt-4" style="color:#b91c1c;">
+                                        <i class="fas fa-undo-alt nh-mr-4"></i>Full refund issued<?= !empty($c['rejection_reason']) ? (' &bull; Reason: ' . e($c['rejection_reason'])) : '' ?>
+                                    </div>
+                                <?php endif; ?>
                             </td>
                             <td class="nh-p-14-16">
                                 <span class="badge" style="background:rgba(99, 102, 241, 0.1); color:var(--primary); border:1px solid rgba(99, 102, 241, 0.2); border-radius:6px; padding:4px 8px; font-size:12px;">

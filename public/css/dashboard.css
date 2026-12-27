@@ -1529,6 +1529,14 @@ img[loading="lazy"] {
         @media (max-width: 560px) {
             .ads-meta-grid { grid-template-columns: 1fr; }
         }
+        .ads-promote-layout { display: grid; grid-template-columns: 2fr 1fr; gap: 24px; align-items: start; }
+        .ads-promote-two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+        @media (max-width: 900px) {
+            .ads-promote-layout { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 640px) {
+            .ads-promote-two-col { grid-template-columns: 1fr; }
+        }
 
 /* Source: app/Views/recruiter/ads/checkout.php */
 @keyframes pulse {

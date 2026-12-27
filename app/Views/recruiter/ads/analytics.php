@@ -107,6 +107,23 @@
         </div>
     </div>
 
+    <?php if (($booking['status'] ?? '') === 'rejected_refunded'): ?>
+    <div class="card" role="alert" style="border-radius: 14px; border: 1px solid rgba(185, 28, 28, 0.3); border-left: 4px solid #b91c1c; background: rgba(185, 28, 28, 0.05); padding: 18px 22px; margin-bottom: 24px;">
+        <div class="nh-d-flex nh-ai-start nh-gap-12">
+            <i class="fas fa-times-circle" style="color: #b91c1c; font-size: 20px; margin-top: 2px;"></i>
+            <div>
+                <h3 style="margin: 0 0 6px 0; font-size: 15px; font-weight: 700; color: #b91c1c;">Campaign Rejected &amp; Full Refund Issued</h3>
+                <p style="margin: 0; font-size: 13.5px; color: var(--text-primary); line-height: 1.5;">
+                    <?php if (!empty($booking['rejection_reason'])): ?>
+                        <strong>Reason:</strong> <?= e($booking['rejection_reason']) ?><br>
+                    <?php endif; ?>
+                    A full refund of <strong><?= e(formatCurrency((float)($booking['total_amount'] ?? 0))) ?></strong> has been issued for this booking and the slot has been released.
+                </p>
+            </div>
+        </div>
+    </div>
+    <?php endif; ?>
+
     <!-- Campaign Pacing & Delivery Health Card -->
     <?php
         $durationDays = max(1, (int)$booking['duration_days']);
@@ -244,7 +261,7 @@
         <div class="card" style="border-radius: 14px; border: 1px solid var(--border-color); background: var(--bg-card); padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.02);">
             <div class="nh-d-flex nh-jc-between nh-ai-center nh-mb-8">
                 <span class="nh-fs-12 nh-fw-700 nh-tt-upper nh-c-muted">Total Clicks</span>
-                <div style="width: 32px; height: 32px; border-radius: 8px; background: rgba(16,185,129,0.1); color: #10b981; display: flex; align-items: center; justify-content: center;">
+                <div style="width: 32px; height: 32px; border-radius: 8px; background: rgba(4,120,87,0.1); color: #047857; display: flex; align-items: center; justify-content: center;">
                     <i class="fas fa-mouse-pointer"></i>
                 </div>
             </div>
@@ -268,7 +285,7 @@
         <div class="card" style="border-radius: 14px; border: 1px solid var(--border-color); background: var(--bg-card); padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.02);">
             <div class="nh-d-flex nh-jc-between nh-ai-center nh-mb-8">
                 <span class="nh-fs-12 nh-fw-700 nh-tt-upper nh-c-muted">Effective Cost Per Click</span>
-                <div style="width: 32px; height: 32px; border-radius: 8px; background: rgba(245,158,11,0.1); color: #f59e0b; display: flex; align-items: center; justify-content: center;">
+                <div style="width: 32px; height: 32px; border-radius: 8px; background: rgba(180,83,9,0.1); color: #b45309; display: flex; align-items: center; justify-content: center;">
                     <i class="fas fa-coins"></i>
                 </div>
             </div>
@@ -413,13 +430,13 @@
 </div>
 
 <!-- Extend Campaign Modal -->
-<div id="extendModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); z-index:9999; align-items:center; justify-content:center; padding:16px;">
+<div id="extendModal" role="dialog" aria-modal="true" aria-labelledby="extendModalHeading" data-csp-click="closeExtendModalBackdrop" data-csp-arg0-type="event" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); z-index:9999; align-items:center; justify-content:center; padding:16px;">
     <div class="card nh-maxw-550" style="width:100%; border-radius:16px; background:var(--bg-card); padding:26px; box-shadow:0 20px 40px rgba(0,0,0,0.25); position:relative">
         <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border-color); padding-bottom:14px; margin-bottom:18px;">
-            <h3 style="margin:0; font-size:18px; font-weight:800; color:var(--text-main);">
+            <h3 id="extendModalHeading" style="margin:0; font-size:18px; font-weight:800; color:var(--text-main);">
                 <i class="fas fa-calendar-plus nh-c-primary nh-mr-6"></i> Extend Campaign Duration
             </h3>
-            <button type="button" data-csp-click="closeExtendModal" class="nh-b-none nh-bg-none nh-fs-18 nh-c-muted nh-cur-pointer">&times;</button>
+            <button type="button" data-csp-click="closeExtendModal" class="nh-modal-close-44" aria-label="Close extension dialog">&times;</button>
         </div>
 
         <p style="font-size:13px; color:var(--text-muted); margin:0 0 16px 0;">
@@ -430,8 +447,8 @@
             <?= csrf_field() ?>
 
             <div class="form-group mb-3">
-                <label class="form-label nh-fs-13 nh-fw-700">Select Extension Package</label>
-                <select name="package_id" class="form-control nh-p-10 nh-fs-14" required>
+                <label for="extend_package_id" class="form-label nh-fs-13 nh-fw-700">Select Extension Package</label>
+                <select id="extend_package_id" name="package_id" class="form-control nh-p-10 nh-fs-14" required>
                     <?php if (empty($availablePackages)): ?>
                         <option value="">No extension packages available for this placement</option>
                     <?php else: ?>
@@ -469,11 +486,11 @@
 </div>
 
 <!-- Sandboxed Ad Preview Modal -->
-<div id="previewModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); z-index:9999; align-items:center; justify-content:center; padding:16px;">
+<div id="previewModal" role="dialog" aria-modal="true" aria-labelledby="previewModalHeading" data-csp-click="closePreviewModalBackdrop" data-csp-arg0-type="event" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); z-index:9999; align-items:center; justify-content:center; padding:16px;">
     <div class="card nh-maxw-820" style="width:100%; max-height:90vh; overflow-y:auto; border-radius:16px; background:var(--bg-card); padding:24px; box-shadow:0 20px 40px rgba(0,0,0,0.25); position:relative">
-        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border-color); padding-bottom:14px; margin-bottom:18px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; border-bottom:1px solid var(--border-color); padding-bottom:14px; margin-bottom:18px;">
             <div>
-                <h3 style="margin:0; font-size:18px; font-weight:800; color:var(--text-main);">
+                <h3 id="previewModalHeading" style="margin:0; font-size:18px; font-weight:800; color:var(--text-main);">
                     <i class="fas fa-eye nh-c-primary nh-mr-6"></i> Sandboxed Placement Preview
                 </h3>
                 <span class="nh-fs-12 nh-c-muted">
@@ -482,14 +499,14 @@
             </div>
             <div class="nh-d-flex nh-gap-10 nh-ai-center">
                 <div style="display:flex; background:var(--bg-secondary); padding:3px; border-radius:8px; border:1px solid var(--border-color);">
-                    <button type="button" id="btnPreviewDesktop" data-csp-click="setPreviewMode" data-csp-arg0="desktop" class="nh-p-5-12 nh-fs-12 nh-fw-700 nh-b-none nh-br-6 nh-bg-primary nh-c-white nh-cur-pointer">
+                    <button type="button" id="btnPreviewDesktop" data-csp-click="setPreviewMode" data-csp-arg0="desktop" class="nh-p-5-12 nh-fs-12 nh-fw-700 nh-b-none nh-br-6 nh-bg-primary nh-c-white nh-cur-pointer" style="min-height:44px;">
                         <i class="fas fa-desktop"></i> Desktop
                     </button>
-                    <button type="button" id="btnPreviewMobile" data-csp-click="setPreviewMode" data-csp-arg0="mobile" class="nh-p-5-12 nh-fs-12 nh-fw-600 nh-b-none nh-br-6 nh-bg-none nh-c-muted nh-cur-pointer">
+                    <button type="button" id="btnPreviewMobile" data-csp-click="setPreviewMode" data-csp-arg0="mobile" class="nh-p-5-12 nh-fs-12 nh-fw-600 nh-b-none nh-br-6 nh-bg-none nh-c-muted nh-cur-pointer" style="min-height:44px;">
                         <i class="fas fa-mobile-alt"></i> Mobile
                     </button>
                 </div>
-                <button type="button" data-csp-click="closePreviewModal" class="nh-b-none nh-bg-none nh-fs-18 nh-c-muted nh-cur-pointer">&times;</button>
+                <button type="button" data-csp-click="closePreviewModal" class="nh-modal-close-44" aria-label="Close preview dialog">&times;</button>
             </div>
         </div>
 
@@ -552,12 +569,34 @@ function setPreviewMode(mode) {
         btnMob.style.color = 'var(--text-muted)';
     }
 }
+function closeExtendModalBackdrop(e) {
+    if (e && e.target && e.target.id === 'extendModal') closeExtendModal();
+}
+
+function closePreviewModalBackdrop(e) {
+    if (e && e.target && e.target.id === 'previewModal') closePreviewModal();
+}
+
+if (!window.__nhAdsEscBound) {
+    window.__nhAdsEscBound = true;
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') {
+            var ext = document.getElementById('extendModal');
+            if (ext && ext.style.display === 'flex') closeExtendModal();
+            var prev = document.getElementById('previewModal');
+            if (prev && prev.style.display === 'flex') closePreviewModal();
+        }
+    });
+}
+
 if (window.NexHireActions) {
     window.NexHireActions.register({
         openPreviewModal: openPreviewModal,
         closePreviewModal: closePreviewModal,
+        closePreviewModalBackdrop: closePreviewModalBackdrop,
         openExtendModal: openExtendModal,
         closeExtendModal: closeExtendModal,
+        closeExtendModalBackdrop: closeExtendModalBackdrop,
         setPreviewMode: setPreviewMode
     });
 }

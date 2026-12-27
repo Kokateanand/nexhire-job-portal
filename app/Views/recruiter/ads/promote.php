@@ -13,7 +13,7 @@
 <form id="promoteForm" method="POST" action="<?= url('/recruiter/ads/hold') ?>" enctype="multipart/form-data">
     <?= csrf_field() ?>
 
-    <div style="display:grid; grid-template-columns: 2fr 1fr; gap:24px; align-items:start;">
+    <div class="ads-promote-layout">
         
         <!-- Left Column: Steps -->
         <div class="nh-d-flex nh-flex-col nh-gap-20 nh-min-w-0">
@@ -64,16 +64,24 @@
                 <!-- Conditional Format Fields -->
                 <!-- 1. Sponsored Job Option -->
                 <div id="section_sponsored_job">
-                    <label for="job_id" class="nh-d-block nh-fs-13 nh-fw-600 nh-c-muted nh-mb-8">
-                        Select Active Job Listing <span class="nh-c-danger">*</span>
-                    </label>
-                    <select name="job_id" id="job_id" class="form-control" style="width:100%; padding:10px 14px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-main); color:var(--text-main); font-size:14px;">
-                        <?php foreach ($activeJobs as $j): ?>
-                            <option value="<?= (int)$j['id'] ?>" data-title="<?= e($j['title']) ?>" data-location="<?= e($j['location_text'] ?: 'Remote') ?>" <?= ($j['id'] == $selectedJobId) ? 'selected' : '' ?>>
-                                <?= e($j['title']) ?> (ID: #<?= (int)$j['id'] ?> — <?= e($j['location_text'] ?: 'Remote/Flexible') ?>)
-                            </option>
-                        <?php endforeach; ?>
-                    </select>
+                    <?php if (empty($activeJobs)): ?>
+                        <div class="nh-p-16 nh-br-10" style="background:rgba(180,83,9,0.08); border:1px solid rgba(180,83,9,0.28); color:var(--text-primary); font-size:13.5px;">
+                            <div class="nh-fw-700 nh-mb-4" style="color:#b45309;"><i class="fas fa-exclamation-triangle nh-mr-4"></i> No Active Jobs Available to Sponsor</div>
+                            <p class="nh-m-0 nh-mb-10 nh-c-sec">You need at least one active, published job listing before launching a Sponsored Job campaign (or choose Banner Graphic / Company Spotlight above).</p>
+                            <a href="<?= e(url('/recruiter/jobs/post')) ?>" class="btn btn-primary btn-sm"><i class="fas fa-plus"></i> Post a Job</a>
+                        </div>
+                    <?php else: ?>
+                        <label for="job_id" class="nh-d-block nh-fs-13 nh-fw-600 nh-c-muted nh-mb-8">
+                            Select Active Job Listing <span class="nh-c-danger">*</span>
+                        </label>
+                        <select name="job_id" id="job_id" class="form-control" style="width:100%; padding:10px 14px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-main); color:var(--text-main); font-size:14px;">
+                            <?php foreach ($activeJobs as $j): ?>
+                                <option value="<?= (int)$j['id'] ?>" data-title="<?= e($j['title']) ?>" data-location="<?= e($j['location_text'] ?: 'Remote') ?>" <?= ($j['id'] == $selectedJobId) ? 'selected' : '' ?>>
+                                    <?= e($j['title']) ?> (ID: #<?= (int)$j['id'] ?> — <?= e($j['location_text'] ?: 'Remote/Flexible') ?>)
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    <?php endif; ?>
                 </div>
 
                 <!-- 2. Banner Image Option -->
@@ -162,7 +170,7 @@
                     <h2 style="margin:0; font-size:18px; font-weight:600; color:var(--text-main);">Select Dates &amp; Duration Package</h2>
                 </div>
 
-                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px; margin-bottom:20px;">
+                <div class="ads-promote-two-col">
                     <div class="form-group nh-m-0">
                         <label for="start_date" class="nh-d-block nh-fs-13 nh-fw-600 nh-c-muted nh-mb-8">
                             Start Date <span class="nh-c-danger">*</span>
@@ -202,7 +210,7 @@
                     <h2 style="margin:0; font-size:18px; font-weight:600; color:var(--text-main);">Targeting &amp; Delivery (Optional)</h2>
                 </div>
 
-                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px;">
+                <div class="ads-promote-two-col nh-mb-0">
                     <div>
                         <label for="target_devices" class="nh-d-block nh-fs-13 nh-fw-600 nh-c-muted nh-mb-8">
                             Device Targeting
@@ -344,11 +352,12 @@ async function checkAvailability() {
     if (!placementId || !packageId || !startDate) return;
 
     try {
+        const liveCsrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '<?= csrf_token() ?>';
         const formData = new FormData();
         formData.append('placement_id', placementId);
         formData.append('package_id', packageId);
         formData.append('start_date', startDate);
-        formData.append('<?= CSRF_TOKEN_NAME ?>', '<?= csrf_token() ?>');
+        formData.append('<?= CSRF_TOKEN_NAME ?>', liveCsrf);
 
         const response = await fetch('<?= url("/api/recruiter/ads/check-availability") ?>', {
             method: 'POST',
@@ -403,9 +412,13 @@ function applyNextDate(dateStr) {
     }
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => {
+        updateSelection();
+    });
+} else {
     updateSelection();
-});
+}
 if (window.NexHireActions) {
     window.NexHireActions.register({
         switchAdType: switchAdType,

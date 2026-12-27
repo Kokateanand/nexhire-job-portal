@@ -372,7 +372,7 @@ try {
     $referrerId = (int)$db->lastInsertId();
     $createdUserIds[] = $referrerId;
 
-    if (class_exists('ReferralService')) {
+    if (class_exists('ReferralService', false)) {
         echo "\n--- Section 4: Referral & Credit Rewards Engine ---\n";
         $refCode = ReferralService::ensureUserReferralCode($referrerId);
         assertEnt(str_starts_with($refCode, 'NH') && strlen($refCode) >= 6, "Generated unique referral code ({$refCode})");
@@ -515,10 +515,15 @@ try {
     $refLanding = httpProbe($entBaseUrl . '/?ref=QA_TEST_CODE');
     assertEnt($refLanding['code'] === 200, 'Live /?ref= referral capture route returns HTTP 200 without errors');
 
+    foreach (['/admin/referrals', '/recruiter/referrals', '/seeker/referrals'] as $removedRefRoute) {
+        $pRef = httpProbe($entBaseUrl . $removedRefRoute);
+        assertEnt($pRef['code'] === 404, "Removed referral endpoint {$removedRefRoute} returns 404 (OQ-01)");
+    }
+
     $protectedRoutes = [
-        '/admin/teams', '/admin/referrals',
-        '/recruiter/team', '/recruiter/referrals', '/recruiter/checkout/phonepe-return', '/recruiter/ads/checkout/phonepe-return',
-        '/seeker/referrals', '/seeker/boost-profile/phonepe-return',
+        '/admin/teams',
+        '/recruiter/team', '/recruiter/checkout/phonepe-return', '/recruiter/ads/checkout/phonepe-return',
+        '/seeker/boost-profile/phonepe-return',
         '/interview/room/invalidtoken/calendar.ics',
         '/interview/room/invalidtoken/ice-servers'
     ];

@@ -516,10 +516,20 @@
 </div>
 
 <script nonce="<?= cspNonce() ?>">
+(function () {
+'use strict';
+function escHtml(v) {
+    return String(v == null ? '' : v)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
 // Get CSRF Token
 function getCsrfToken() {
     const meta = document.querySelector('meta[name="csrf-token"]');
-    if (meta) return meta.getAttribute('content');
+    if (meta && meta.content) return meta.content;
     const input = document.querySelector('input[name="_csrf_token"]');
     return input ? input.value : '';
 }
@@ -572,12 +582,12 @@ function testLlmConnection(providerKey, btn) {
                 resultBox.style.background = 'rgba(16,185,129,0.12)';
                 resultBox.style.border = '1px solid #10b981';
                 resultBox.style.color = '#10b981';
-                resultBox.innerHTML = '<strong><i class="fas fa-check-circle"></i> Connected!</strong> ' + (data.message || 'Ping successful.') + ' (' + (data.latency_ms || 0) + ' ms)<br><small style="color:var(--text-secondary);">' + (data.sample_response || '') + '</small>';
+                resultBox.innerHTML = '<strong><i class="fas fa-check-circle"></i> Connected!</strong> ' + escHtml(data.message || 'Ping successful.') + ' (' + escHtml(data.latency_ms || 0) + ' ms)<br><small style="color:var(--text-secondary);">' + escHtml(data.sample_response || '') + '</small>';
             } else {
                 resultBox.style.background = 'rgba(239,68,68,0.12)';
                 resultBox.style.border = '1px solid #ef4444';
                 resultBox.style.color = '#ef4444';
-                resultBox.innerHTML = '<strong><i class="fas fa-times-circle"></i> Failed:</strong> ' + (data.message || 'Connection error');
+                resultBox.innerHTML = '<strong><i class="fas fa-times-circle"></i> Failed:</strong> ' + escHtml(data.message || 'Connection error');
             }
         }
     })
@@ -608,7 +618,13 @@ function executePlaygroundPrompt() {
 
     const promptText = promptInput.value.trim();
     if (!promptText) {
-        alert('Please enter a prompt to test.');
+        if (statusBox) {
+            statusBox.textContent = 'Please enter a prompt to test.';
+            statusBox.style.color = '#ef4444';
+        }
+        if (typeof window.showToast === 'function') {
+            window.showToast('Please enter a prompt to test.', 'warning');
+        }
         promptInput.focus();
         return;
     }
@@ -666,12 +682,26 @@ function executePlaygroundPrompt() {
 
 // Copy Playground Output
 function copyPlaygroundOutput() {
-    const text = document.getElementById('playground-output').innerText;
+    const outEl = document.getElementById('playground-output');
+    const statusBox = document.getElementById('playground-status');
+    const text = outEl ? outEl.innerText : '';
     if (!text) return;
     navigator.clipboard.writeText(text).then(() => {
-        alert('Model output copied to clipboard!');
+        if (statusBox) {
+            statusBox.textContent = 'Copied to clipboard';
+            statusBox.style.color = '#10b981';
+        }
+        if (typeof window.showToast === 'function') {
+            window.showToast('Model output copied to clipboard!', 'success');
+        }
     }).catch(() => {
-        alert('Could not copy automatically. Please select and copy manually.');
+        if (statusBox) {
+            statusBox.textContent = 'Clipboard permission denied; please copy manually.';
+            statusBox.style.color = '#f59e0b';
+        }
+        if (typeof window.showToast === 'function') {
+            window.showToast('Could not copy automatically. Please select and copy manually.', 'warning');
+        }
     });
 }
 if (window.NexHireActions) {
@@ -682,4 +712,5 @@ if (window.NexHireActions) {
         copyPlaygroundOutput: copyPlaygroundOutput
     });
 }
+})();
 </script>

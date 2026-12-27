@@ -433,7 +433,7 @@
                 </div>
             </div>
 
-            <!-- Enabled Checkouts & Wallet Credit Policy -->
+            <!-- Enabled Checkouts Policy -->
             <div class="nh-bg-sec nh-b-border nh-br-12 nh-p-16 nh-mb-20">
                 <h4 class="nh-fs-14 nh-fw-700 nh-mb-12 nh-c-text"><i class="fas fa-toggle-on nh-c-indigo-d"></i> Multi-Gateway Checkout &amp; Credit Controls</h4>
                 <div class="cust-grid-2 nh-gap-12">

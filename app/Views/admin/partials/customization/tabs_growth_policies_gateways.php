@@ -1,5 +1,5 @@
     <!-- ========================================== -->
-    <!-- TAB 10B: CALENDAR INVITES, TEAMS, REFERRALS & PWA WEB PUSH -->
+    <!-- TAB 10B: CALENDAR INVITES, TEAMS & PWA WEB PUSH -->
     <!-- ========================================== -->
     <div class="cust-panel" id="panel_growth_pwa" style="display:<?= $currentTab === 'growth_pwa' ? 'block' : 'none' ?>;">
         <!-- 1. Interview Calendar Invites -->

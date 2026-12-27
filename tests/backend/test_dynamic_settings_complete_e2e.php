@@ -320,13 +320,13 @@ try {
         "cur={$curFmtVal} date={$dateFmtVal} time={$timeFmtVal}"
     );
     $admSubs = dynHttp("http://127.0.0.1:{$testPort}/admin/subscriptions", $adminCookie);
-    $admRefs = dynHttp("http://127.0.0.1:{$testPort}/admin/referrals", $adminCookie);
+    $admAds = dynHttp("http://127.0.0.1:{$testPort}/admin/ads", $adminCookie);
     $recPlans = dynHttp("http://127.0.0.1:{$testPort}/recruiter/plans", $recCookie);
     dynCheck(
         $admSubs['code'] === 200 && str_contains($admSubs['body'], '€')
-            && $admRefs['code'] === 200 && str_contains($admRefs['body'], '€')
+            && $admAds['code'] === 200 && str_contains($admAds['body'], '€')
             && $recPlans['code'] === 200 && str_contains($recPlans['body'], '0,00 €'),
-        'Admin subscriptions/referrals and Recruiter plans honor EUR symbol & after_space currency position'
+        'Admin subscriptions/ads and Recruiter plans honor EUR symbol & after_space currency position'
     );
 
     $invViewData = \App\Services\InvoiceService::prepareInvoiceViewModel([

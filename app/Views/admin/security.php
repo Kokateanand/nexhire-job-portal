@@ -465,7 +465,7 @@ function openSecurityTab(tabName) {
     }
 }
 
-document.addEventListener('DOMContentLoaded', function() {
+(function initSecurityShieldTabs() {
     const select = document.getElementById('captcha_provider_select');
     if (select) {
         toggleProviderFields(select.value);
@@ -474,7 +474,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const tabs = document.querySelectorAll('.profile-tab');
     const panels = document.querySelectorAll('.tab-content-panel');
     const scanExtra = document.getElementById('tab-scan-extra');
-    
+
     function activateTab(tabEl) {
         if (!tabEl) return;
         tabs.forEach(t => {
@@ -482,13 +482,13 @@ document.addEventListener('DOMContentLoaded', function() {
             t.setAttribute('aria-selected', 'false');
         });
         panels.forEach(p => p.style.display = 'none');
-        
+
         tabEl.classList.add('active');
         tabEl.setAttribute('aria-selected', 'true');
         const target = tabEl.dataset.tab;
         const targetPanel = document.getElementById(`tab-${target}`);
         if (targetPanel) targetPanel.style.display = 'block';
-        
+
         // Show scanning panel only under scan tab
         if (scanExtra) {
             scanExtra.style.display = (target === 'scan') ? 'block' : 'none';
@@ -496,6 +496,8 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     tabs.forEach(tab => {
+        if (tab.dataset.secBound === '1') return;
+        tab.dataset.secBound = '1';
         tab.setAttribute('tabindex', '0');
         tab.setAttribute('role', 'tab');
         tab.addEventListener('click', function() {
@@ -508,7 +510,7 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
     });
-});
+})();
 if (window.NexHireActions) {
     window.NexHireActions.register({
         openSecurityTab: openSecurityTab,

@@ -121,10 +121,10 @@ $errReportingLevel = (int)($runtimeStatus['error_reporting'] ?? 0);
             <table class="table table-hover nh-fs-13">
                 <thead>
                     <tr>
-                        <th class="nh-col-155">Timestamp</th>
-                        <th class="nh-col-105">Level</th>
-                        <th class="nh-col-180">Correlation</th>
-                        <th>Details</th>
+                        <th scope="col" class="nh-col-155">Timestamp</th>
+                        <th scope="col" class="nh-col-105">Level</th>
+                        <th scope="col" class="nh-col-180">Correlation</th>
+                        <th scope="col">Details</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -164,20 +164,37 @@ $errReportingLevel = (int)($runtimeStatus['error_reporting'] ?? 0);
 </div>
 
 <script nonce="<?= cspNonce() ?>">
-document.addEventListener('DOMContentLoaded', function () {
+(function initSystemLogsControls() {
     const clearForm = document.getElementById('clearLogForm');
-    if (clearForm) {
+    if (clearForm && clearForm.dataset.logBound !== '1') {
+        clearForm.dataset.logBound = '1';
         clearForm.addEventListener('submit', function (e) {
-            if (!window.confirm('Clear all entries in the selected log file? Download a copy first if you need historical diagnostics.')) {
-                e.preventDefault();
+            if (clearForm.dataset.logConfirmed === '1') {
+                return;
+            }
+            e.preventDefault();
+            const msg = 'Clear all entries in the selected log file? Download a copy first if you need historical diagnostics.';
+            if (typeof window.confirmModal === 'function') {
+                window.confirmModal({
+                    title: 'Clear System Log File',
+                    message: msg,
+                    confirmText: 'Clear Log',
+                    type: 'danger'
+                }).then(function (ok) {
+                    if (ok) {
+                        clearForm.dataset.logConfirmed = '1';
+                        clearForm.submit();
+                    }
+                });
             }
         });
     }
     const fileSelect = document.getElementById('logFileSelect');
-    if (fileSelect && fileSelect.form) {
+    if (fileSelect && fileSelect.form && fileSelect.dataset.logBound !== '1') {
+        fileSelect.dataset.logBound = '1';
         fileSelect.addEventListener('change', function () {
             fileSelect.form.submit();
         });
     }
-});
+})();
 </script>

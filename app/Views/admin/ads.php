@@ -1432,7 +1432,6 @@ function closeEditModal() {
     if (modal) modal.style.display = 'none';
 }
 
-(function() {
     var bindTab = typeof window.registerTabListener === 'function'
         ? window.registerTabListener
         : function(target, evt, fn, opts) { target.addEventListener(evt, fn, opts); };

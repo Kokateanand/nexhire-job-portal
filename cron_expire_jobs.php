@@ -31,6 +31,7 @@ if (!$lockFile || !flock($lockFile, LOCK_EX | LOCK_NB)) {
     exit(date('Y-m-d H:i:s') . " - Another instance of cron_expire_jobs is already running. Exiting cleanly.\n");
 }
 
+require_once __DIR__ . '/app/Config/constants.php';
 require_once __DIR__ . '/app/Config/database.php';
 
 $db = getDB();

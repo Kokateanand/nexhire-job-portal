@@ -158,7 +158,8 @@ trait RecruiterApplicantTrait {
         $updRes = $appService->updateStatus($appId, $status, (int)Session::userId(), (string)($notes ?? ''), null, null, false, $expectedStatus);
         if (!$updRes['success']) {
             if ($this->isAjax()) {
-                $this->json(['success' => false, 'error' => $updRes['error']], 400);
+                $httpCode = str_contains((string)($updRes['error'] ?? ''), 'Status conflict:') ? 409 : 400;
+                $this->json(['success' => false, 'error' => $updRes['error']], $httpCode);
                 return;
             }
             $this->flash('error', $updRes['error']);

@@ -148,7 +148,7 @@ test.describe('Flow F03 — Seeker Onboarding, Profile, Resume & Privacy', () =>
 
       // Confirm seeker B's education row still exists untouched!
       await seekerBPage.goto('/seeker/profile#education', { waitUntil: 'domcontentloaded' });
-      await expect(seekerBPage.locator(`form[action*="/seeker/profile/education/delete/${seekerBEduId}"]`)).toHaveCount(1);
+      await expect(seekerBPage.locator(`form[action$="/seeker/profile/education/delete/${seekerBEduId}"]`)).toHaveCount(1);
     } finally {
       await seekerBCtx.close();
     }

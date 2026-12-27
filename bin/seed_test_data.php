@@ -656,6 +656,10 @@ if ($seedUidList !== '') {
     $pdo->exec("DELETE FROM ad_analytics_daily WHERE booking_id IN (SELECT id FROM ad_bookings WHERE user_id IN ({$seedUidList}) AND booking_reference <> 'F1-AD-SANDBOX-001')");
     $pdo->exec("DELETE FROM ad_status_history WHERE booking_id IN (SELECT id FROM ad_bookings WHERE user_id IN ({$seedUidList}) AND booking_reference <> 'F1-AD-SANDBOX-001')");
     $pdo->exec("DELETE FROM ad_bookings WHERE user_id IN ({$seedUidList}) AND booking_reference <> 'F1-AD-SANDBOX-001'");
+    try {
+        $pdo->exec("DELETE FROM jobseeker_education WHERE degree LIKE 'F3 IDOR BTech %'");
+    } catch (\Throwable $_) {
+    }
 }
 $bookingRef = 'F1-AD-SANDBOX-001';
 $hasBooking = $pdo->prepare('SELECT id FROM ad_bookings WHERE booking_reference = ? LIMIT 1');

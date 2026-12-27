@@ -4,6 +4,16 @@ $curCode = function_exists('currencyCode') ? currencyCode() : 'INR';
 $billSiteName = function_exists('siteBrandName') ? siteBrandName() : getSetting('site_name', 'Job Portal');
 $billSupportEmail = function_exists('siteSupportEmail') ? siteSupportEmail() : getSetting('contact_email', getSetting('site_email', ''));
 $billTagline = getSetting('site_tagline', 'Smart Hiring & Talent Intelligence Platform');
+$latestSub = $latestSub ?? null;
+$latestSubStatus = strtolower((string)($latestSub['status'] ?? ''));
+$latestRefundStatus = strtolower((string)($latestSub['refund_status'] ?? 'none'));
+$latestFailedPayment = null;
+foreach ($payments as $pRow) {
+    if (($pRow['status'] ?? '') === 'failed') {
+        $latestFailedPayment = $pRow;
+        break;
+    }
+}
 ?>
 <div class="dashboard-header nh-mb-28">
     <div>
@@ -60,11 +70,59 @@ $billTagline = getSetting('site_tagline', 'Smart Hiring & Talent Intelligence Pl
         </div>
 
         <div class="nh-d-flex nh-ai-center nh-gap-12">
-            <span class="badge" style="font-size:13px; padding:8px 18px; border-radius:30px; font-weight:700; background:rgba(0, 217, 165, 0.12); color:#065f46; border:1px solid rgba(0, 217, 165, 0.25); display:inline-flex; align-items:center; gap:6px">
-                <i class="fas fa-check-circle"></i> Status: Active
+            <?php
+            if (!empty($quota['has_active_sub'])) {
+                $subBadgeLabel = 'Status: Active';
+                $subBadgeBg = 'rgba(4, 120, 87, 0.12)';
+                $subBadgeColor = '#065f46';
+                $subBadgeBorder = 'rgba(4, 120, 87, 0.3)';
+                $subBadgeIcon = 'fa-check-circle';
+            } elseif ($latestRefundStatus === 'requested') {
+                $subBadgeLabel = 'Refund Requested';
+                $subBadgeBg = 'rgba(245, 158, 11, 0.16)';
+                $subBadgeColor = '#92400e';
+                $subBadgeBorder = 'rgba(146, 64, 14, 0.3)';
+                $subBadgeIcon = 'fa-clock';
+            } elseif ($latestSubStatus === 'cancelled') {
+                $subBadgeLabel = 'Cancelled (Free Tier)';
+                $subBadgeBg = 'rgba(185, 28, 28, 0.12)';
+                $subBadgeColor = '#b91c1c';
+                $subBadgeBorder = 'rgba(185, 28, 28, 0.3)';
+                $subBadgeIcon = 'fa-ban';
+            } elseif ($latestSubStatus === 'expired') {
+                $subBadgeLabel = 'Expired (Free Tier)';
+                $subBadgeBg = 'rgba(245, 158, 11, 0.16)';
+                $subBadgeColor = '#92400e';
+                $subBadgeBorder = 'rgba(146, 64, 14, 0.3)';
+                $subBadgeIcon = 'fa-exclamation-circle';
+            } else {
+                $subBadgeLabel = 'Free Tier';
+                $subBadgeBg = 'rgba(108, 99, 255, 0.12)';
+                $subBadgeColor = '#4338ca';
+                $subBadgeBorder = 'rgba(67, 56, 202, 0.25)';
+                $subBadgeIcon = 'fa-layer-group';
+            }
+            ?>
+            <span class="badge" style="font-size:13px; padding:8px 18px; border-radius:30px; font-weight:700; background:<?= e($subBadgeBg) ?>; color:<?= e($subBadgeColor) ?>; border:1px solid <?= e($subBadgeBorder) ?>; display:inline-flex; align-items:center; gap:6px">
+                <i class="fas <?= e($subBadgeIcon) ?>"></i> <?= e($subBadgeLabel) ?>
             </span>
         </div>
     </div>
+
+    <?php if ($latestRefundStatus === 'requested'): ?>
+    <div style="margin-bottom:20px; padding:14px 18px; border-radius:12px; background:rgba(245,158,11,0.12); border:1px solid rgba(146,64,14,0.3); color:#92400e; font-size:13px;">
+        <strong><i class="fas fa-receipt nh-mr-6"></i> Refund Request Pending Review:</strong>
+        Your cancellation &amp; refund request for <strong><?= e((string)($latestSub['plan_name'] ?? 'Subscription')) ?></strong> has been logged for administrator approval.
+    </div>
+    <?php elseif (empty($quota['has_active_sub']) && ($latestFailedPayment || ($latestSubStatus === 'expired' && !empty($latestSub['auto_renew'])))): ?>
+    <div style="margin-bottom:20px; padding:14px 18px; border-radius:12px; background:rgba(185,28,28,0.08); border:1px solid rgba(185,28,28,0.28); color:#b91c1c; font-size:13px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <div>
+            <strong><i class="fas fa-exclamation-triangle nh-mr-6"></i> Subscription Expired / Renewal Attention Required:</strong>
+            Your previous plan expired or recorded a failed payment attempt. Renew on Pricing Plans to restore full quota.
+        </div>
+        <a href="<?= e(url('/recruiter/plans')) ?>" class="btn btn-sm btn-outline" style="border-color:#b91c1c; color:#b91c1c; font-weight:700;">Renew Plan</a>
+    </div>
+    <?php endif; ?>
 
     <!-- Usage Quota Progress Cards -->
     <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap:20px; padding-top:20px; border-top:1px solid var(--border-color)">
@@ -240,10 +298,10 @@ $billTagline = getSetting('site_tagline', 'Smart Hiring & Talent Intelligence Pl
 </div>
 
 <!-- SECTION 3: PRINTABLE GST-STYLE INVOICE MODAL -->
-<div id="invoiceModal" role="dialog" aria-modal="true" aria-labelledby="inv-modal-title" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.65); backdrop-filter:blur(8px); z-index:10000; align-items:center; justify-content:center; padding:20px">
+<div id="invoiceModal" role="dialog" aria-modal="true" aria-labelledby="inv-modal-title" data-csp-click="closeInvoiceBackdrop" data-csp-args='["__EVENT__"]' style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.65); backdrop-filter:blur(8px); z-index:10000; align-items:center; justify-content:center; padding:20px">
     <div class="nh-modal-panel nh-mw-650" style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:20px; box-shadow:0 24px 60px rgba(0,0,0,0.4); padding:32px; position:relative">
         
-        <button type="button" data-csp-click="closeInvoiceModal" aria-label="Close invoice dialog" style="position:absolute; top:20px; right:20px; background:transparent; border:none; color:var(--text-muted); font-size:22px; cursor:pointer">&times;</button>
+        <button type="button" data-csp-click="closeInvoiceModal" class="nh-modal-close-44" aria-label="Close invoice dialog" style="position:absolute; top:14px; right:14px; background:transparent; border:none; color:var(--text-muted); font-size:22px; cursor:pointer;">&times;</button>
 
         <div id="printableInvoiceArea">
             <!-- Invoice Header -->
@@ -266,7 +324,7 @@ $billTagline = getSetting('site_tagline', 'Smart Hiring & Talent Intelligence Pl
             </div>
 
             <!-- Billed To & Payment Info -->
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px; margin-bottom:24px; font-size:13px">
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap:16px; margin-bottom:24px; font-size:13px">
                 <div class="nh-p-14 nh-br-12 nh-bg-sec nh-b-border">
                     <div class="nh-fs-11 nh-fw-700 nh-tt-upper nh-c-muted nh-mb-6">BILLED TO:</div>
                     <div class="nh-fw-700 nh-c-text nh-fs-14"><?= e($company['name'] ?? Session::get('user_name', 'Recruiter Organization')) ?></div>
@@ -316,12 +374,12 @@ $billTagline = getSetting('site_tagline', 'Smart Hiring & Talent Intelligence Pl
                         <span>Subtotal:</span>
                         <span id="inv-subtotal" class="nh-c-text nh-fw-600"><?= e(formatCurrency(2999)) ?></span>
                     </div>
-                    <div id="inv-discount-row" style="display:none; justify-content:space-between; color:#10b981">
+                    <div id="inv-discount-row" style="display:none; justify-content:space-between; color:#047857; font-weight:600">
                         <span>Discount Applied:</span>
                         <span id="inv-discount">-<?= e(formatCurrency(0)) ?></span>
                     </div>
                     <div class="nh-d-flex nh-jc-between nh-c-sec">
-                        <span>Taxes (Inclusive):</span>
+                        <span>Taxes (Tax-Inclusive):</span>
                         <span id="inv-tax"><?= e(formatCurrency(0)) ?></span>
                     </div>
                     <hr style="border:none; border-top:1px solid var(--border-color); margin:4px 0">
@@ -350,12 +408,12 @@ $billTagline = getSetting('site_tagline', 'Smart Hiring & Talent Intelligence Pl
 </div>
 
 <script nonce="<?= cspNonce() ?>">
-const BILL_CURRENCY_SYMBOL = <?= json_encode(function_exists('currencySymbol') ? currencySymbol() : '₹') ?>;
-const BILL_CURRENCY_CODE   = <?= json_encode(function_exists('currencyCode') ? currencyCode() : 'INR') ?>;
-const BILL_CURRENCY_LOCALE = <?= json_encode(function_exists('currencyLocale') ? currencyLocale() : 'en-IN') ?>;
-const BILL_CURRENCY_POS    = <?= json_encode(function_exists('getSetting') ? trim((string)getSetting('currency_position', 'before')) : 'before') ?>;
-const BILL_CURRENCY_DEC    = <?= ((function_exists('getSetting') ? trim((string)getSetting('currency_decimals', '2')) : '2') === '0') ? 0 : 2 ?>;
-const BILL_CURRENCY_MAP    = <?= json_encode(function_exists('currencyDefaultsMap') ? currencyDefaultsMap() : []) ?>;
+var BILL_CURRENCY_SYMBOL = <?= json_encode(function_exists('currencySymbol') ? currencySymbol() : '₹') ?>;
+var BILL_CURRENCY_CODE   = <?= json_encode(function_exists('currencyCode') ? currencyCode() : 'INR') ?>;
+var BILL_CURRENCY_LOCALE = <?= json_encode(function_exists('currencyLocale') ? currencyLocale() : 'en-IN') ?>;
+var BILL_CURRENCY_POS    = <?= json_encode(function_exists('getSetting') ? trim((string)getSetting('currency_position', 'before')) : 'before') ?>;
+var BILL_CURRENCY_DEC    = <?= ((function_exists('getSetting') ? trim((string)getSetting('currency_decimals', '2')) : '2') === '0') ? 0 : 2 ?>;
+var BILL_CURRENCY_MAP    = <?= json_encode(function_exists('currencyDefaultsMap') ? currencyDefaultsMap() : []) ?>;
 
 function formatBillMoney(val, sym) {
     const num = Number(val || 0);
@@ -411,15 +469,26 @@ function openInvoiceModal(pay) {
 function closeInvoiceModal() {
     document.getElementById('invoiceModal').style.display = 'none';
 }
+function closeInvoiceBackdrop(e) {
+    const m = document.getElementById('invoiceModal');
+    if (e && m && e.target === m) closeInvoiceModal();
+}
 
 // Close modal on Escape
-document.addEventListener('keydown', function(e) {
-    if (e.key === 'Escape') closeInvoiceModal();
-});
+if (!window.__nhBillingEscBound) {
+    window.__nhBillingEscBound = true;
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') {
+            var invM = document.getElementById('invoiceModal');
+            if (invM && invM.style.display === 'flex') closeInvoiceModal();
+        }
+    });
+}
 if (window.NexHireActions) {
     window.NexHireActions.register({
         openInvoiceModal: openInvoiceModal,
-        closeInvoiceModal: closeInvoiceModal
+        closeInvoiceModal: closeInvoiceModal,
+        closeInvoiceBackdrop: closeInvoiceBackdrop
     });
 }
 </script>

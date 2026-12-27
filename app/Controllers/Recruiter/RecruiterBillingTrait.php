@@ -5,21 +5,49 @@
  */
 trait RecruiterBillingTrait {
 
-    public function billing(): void {
+    private function requireBillingAccess(): int {
         $this->requireRole(ROLE_RECRUITER);
         $userId = (int)Session::userId();
         if ($userId <= 0) {
-            $this->redirect(url('/login'));
-            return;
+            if ($this->isAjax()) {
+                $this->json(['success' => false, 'error' => 'Unauthorized access.'], 401);
+            } else {
+                $this->redirect(url('/login'));
+            }
+            return 0;
         }
-        if (!TeamAccessService::hasPermission($userId, 'manage_billing')) {
-            $this->flash('error', 'Only Company Owners or Team Admins can access subscription & billing management.');
-            $this->redirect(url('/recruiter/dashboard'));
+        if (class_exists('TeamAccessService') && !TeamAccessService::hasPermission($userId, 'manage_billing')) {
+            $errMsg = 'Only Company Owners or Team Admins can access subscription & billing management.';
+            if ($this->isAjax()) {
+                $this->json(['success' => false, 'error' => $errMsg], 403);
+            } else {
+                $this->flash('error', $errMsg);
+                $this->redirect(url('/recruiter/dashboard'));
+            }
+            return 0;
+        }
+        return $userId;
+    }
+
+    public function billing(): void {
+        $userId = $this->requireBillingAccess();
+        if ($userId <= 0) {
             return;
         }
         $db = getDB();
 
         $quota = $this->getSubscriptionQuota($userId);
+
+        $latestSubStmt = $db->prepare("
+            SELECT s.*, sp.name AS plan_name
+            FROM user_subscriptions s
+            LEFT JOIN subscription_plans sp ON s.plan_id = sp.id
+            WHERE s.user_id = :uid
+            ORDER BY s.id DESC
+            LIMIT 1
+        ");
+        $latestSubStmt->execute(['uid' => $userId]);
+        $latestSub = $latestSubStmt->fetch(PDO::FETCH_ASSOC) ?: null;
 
         // Fetch full payment & transaction history
         $payStmt = $db->prepare("
@@ -39,19 +67,18 @@ trait RecruiterBillingTrait {
 
         $this->view('recruiter.billing', [
             'pageTitle' => 'Billing & Purchase History',
-            'quota' => $quota,
-            'payments' => $payments,
-            'company' => $company,
-            'user' => $user
+            'quota'     => $quota,
+            'latestSub' => $latestSub,
+            'payments'  => $payments,
+            'company'   => $company,
+            'user'      => $user
         ], 'dashboard');
     }
 
 
     public function plans(): void {
-        $this->requireRole(ROLE_RECRUITER);
-        $userId = (int)Session::userId();
+        $userId = $this->requireBillingAccess();
         if ($userId <= 0) {
-            $this->redirect(url('/login'));
             return;
         }
         
@@ -86,13 +113,12 @@ trait RecruiterBillingTrait {
     public function toggleAutoRenew(): void {
         $this->requireRole(ROLE_RECRUITER);
         if (!$this->validateCsrf()) return;
-        
-        $db = getDB();
-        $userId = (int)Session::userId();
+        $userId = $this->requireBillingAccess();
         if ($userId <= 0) {
-            $this->redirect(url('/login'));
             return;
         }
+        
+        $db = getDB();
         
         // Find active subscription
         $subStmt = $db->prepare("SELECT * FROM user_subscriptions WHERE user_id = :uid AND status = 'active' AND ends_at > NOW() LIMIT 1");
@@ -142,9 +168,10 @@ trait RecruiterBillingTrait {
     public function cancelSubscription(): void {
         $this->requireRole(ROLE_RECRUITER);
         if (!$this->validateCsrf()) return;
+        $userId = $this->requireBillingAccess();
+        if ($userId <= 0) return;
         
         $db = getDB();
-        $userId = (int)Session::userId();
         $db->beginTransaction();
         try {
             // Find active subscription with row-locking
@@ -255,9 +282,10 @@ trait RecruiterBillingTrait {
 
 
     public function subscribePlan(): void {
-        $this->requireRole(ROLE_RECRUITER); if (!$this->validateCsrf()) return;
-        
-        $userId = (int)Session::userId();
+        $this->requireRole(ROLE_RECRUITER);
+        if (!$this->validateCsrf()) return;
+        $userId = $this->requireBillingAccess();
+        if ($userId <= 0) return;
         if (!RateLimiter::checkPaid('plan_subscribe', $userId, 10, 60)) {
             $this->render429('Too many subscription attempts. Please wait a moment before trying again.', ['retry_in' => 60, 'limit' => 10]);
             return;
@@ -425,8 +453,8 @@ trait RecruiterBillingTrait {
     public function validateCoupon(): void {
         $this->requireRole(ROLE_RECRUITER);
         if (!$this->validateCsrf()) return;
-
-        $userId = (int)Session::userId();
+        $userId = $this->requireBillingAccess();
+        if ($userId <= 0) return;
         $ip = RateLimiter::getClientIp();
         if (!RateLimiter::check('coupon_validate_' . $userId, 10, 60) || !RateLimiter::check('coupon_validate_ip_' . $ip, 20, 60)) {
             $this->json(['success' => false, 'error' => 'Too many coupon validation attempts. Please wait a moment.'], 429);
@@ -471,7 +499,8 @@ trait RecruiterBillingTrait {
         
         $planId = (int)$this->input('plan_id');
         // Strictly enforce authenticated session user ID - ignore any client-side user_id
-        $userId = (int)Session::userId();
+        $userId = $this->requireBillingAccess();
+        if ($userId <= 0) return;
         
         $db = getDB();
         
@@ -541,14 +570,11 @@ trait RecruiterBillingTrait {
                 'entity_id'      => $planId,
             ]);
             
-            // Create trial subscription for 14 days
-            $subStmt = $db->prepare("INSERT INTO user_subscriptions (user_id, plan_id, starts_at, ends_at, status, payment_id, is_trial, auto_renew) VALUES (:uid, :pid, NOW(), DATE_ADD(NOW(), INTERVAL 14 DAY), 'active', :pay_id, 1, 0)");
-            $subStmt->execute([
-                'uid' => $userId,
-                'pid' => $planId,
-                'pay_id' => $paymentId
-            ]);
-            $subscriptionId = $db->lastInsertId();
+            // Create trial subscription for 14 days with immutable plan snapshot columns
+            $trialPlan = array_merge($plan, ['duration_days' => 14]);
+            $trialAct = PaymentService::activateSubscriptionPeriodInTx($db, $userId, $trialPlan, (int)$paymentId, true);
+            $subscriptionId = (int)$trialAct['subscription_id'];
+            $db->prepare("UPDATE user_subscriptions SET auto_renew = 0 WHERE id = ?")->execute([$subscriptionId]);
 
             // Link payments table's subscription_id
             $db->prepare("UPDATE payments SET subscription_id = :sid WHERE id = :pid")
@@ -568,7 +594,8 @@ trait RecruiterBillingTrait {
 
 
     public function checkout(): void {
-        $this->requireRole(ROLE_RECRUITER);
+        $userId = $this->requireBillingAccess();
+        if ($userId <= 0) return;
         
         $planId = Session::get('checkout_plan_id');
         $amount = Session::get('checkout_amount');
@@ -709,8 +736,8 @@ trait RecruiterBillingTrait {
     public function confirmPayment(): void {
         $this->requireRole(ROLE_RECRUITER);
         if (!$this->validateCsrf()) return;
-        
-        $userId = (int)Session::userId();
+        $userId = $this->requireBillingAccess();
+        if ($userId <= 0) return;
         if (!RateLimiter::checkPaid('payment_confirm', $userId, 10, 60)) {
             $this->render429('Too many payment confirmation requests. Please wait a moment.', ['retry_in' => 60, 'limit' => 10]);
             return;
@@ -880,8 +907,8 @@ trait RecruiterBillingTrait {
      * PhonePe HTTP GET return handler for Plan Checkouts (S2S verified)
      */
     public function phonepeReturn(): void {
-        $this->requireRole(ROLE_RECRUITER);
-        $userId = (int)Session::userId();
+        $userId = $this->requireBillingAccess();
+        if ($userId <= 0) return;
         $txnId = trim((string)($this->input('pp_txn') ?: Session::get('phonepe_txn_id', '')));
 
         if ($txnId === '') {
@@ -1281,8 +1308,8 @@ trait RecruiterBillingTrait {
     public function verifyPendingPayments(): void {
         $this->requireRole(ROLE_RECRUITER);
         if (!$this->validateCsrf()) return;
-
-        $userId = (int)Session::userId();
+        $userId = $this->requireBillingAccess();
+        if ($userId <= 0) return;
         if (!RateLimiter::checkPaid('verify_pending_payments', $userId, 10, 60)) {
             $this->render429('Too many verification checks. Please wait a minute before checking again.', ['retry_in' => 60, 'limit' => 10]);
             return;
@@ -1332,6 +1359,8 @@ trait RecruiterBillingTrait {
     public function cancelCheckout(): void {
         $this->requireRole(ROLE_RECRUITER);
         if (!$this->validateCsrf()) return;
+        $userId = $this->requireBillingAccess();
+        if ($userId <= 0) return;
         $idempotencyKey = Session::get('checkout_idempotency_key');
         if (!empty($idempotencyKey)) {
             $db = getDB();

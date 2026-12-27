@@ -306,9 +306,9 @@
 .maint-changelog-scroll { max-height: 420px; overflow-y: auto; padding-right: 8px; }
 .maint-changelog-empty { text-align: center; padding: 40px; border: 1px dashed var(--border-color); border-radius: 8px; color: var(--text-muted); }
 .maint-changelog-desc { font-size: 0.85rem; color: var(--text-secondary); line-height: 1.6; background: rgba(0,0,0,0.015); padding: 10px 14px; border-radius: 8px; border: 1px solid var(--border-color); }
-.maint-changelog-err { margin-top: 10px; padding: 8px; background: rgba(239, 68, 68, 0.05); border: 1px solid rgba(239, 68, 68, 0.2); border-radius: 6px; font-family: monospace; font-size: 0.75rem; color: #EF4444; overflow-x: auto; white-space: pre-wrap; }
+.maint-changelog-err { margin-top: 10px; padding: 8px; background: rgba(239, 68, 68, 0.05); border: 1px solid rgba(239, 68, 68, 0.2); border-radius: 6px; font-family: monospace; font-size: 0.75rem; color: #B91C1C; overflow-x: auto; white-space: pre-wrap; }
 .maint-status-tag { font-size: 0.7rem; font-weight: 700; padding: 4px 8px; border-radius: 4px; display: inline-block; }
-.maint-status-tag--success { background: rgba(16, 185, 129, 0.1); color: #10B981; border: 1px solid rgba(16, 185, 129, 0.2); }
+.maint-status-tag--success { background: rgba(16, 185, 129, 0.1); color: #047857; border: 1px solid rgba(16, 185, 129, 0.2); }
 .maint-status-tag--failed { background: rgba(239, 68, 68, 0.1); color: #B91C1C; border: 1px solid rgba(239, 68, 68, 0.2); }
 
 .maint-cred-card { background: var(--bg-body); border: 1px solid var(--border-color); border-radius: 8px; padding: 16px; position: relative; }
@@ -366,6 +366,19 @@
 .maint-modal-foot--compact { padding: 14px 22px; background: var(--bg-body); }
 .maint-merge-opts { display: none; padding-top: 6px; border-top: 1px dashed var(--border-color); }
 
+@media (max-width: 1024px) {
+    .maint-backup-action,
+    .maint-btn-run,
+    .maint-btn-run-again,
+    .maint-btn-copy-cron,
+    .maint-btn-confirm,
+    .maint-btn-runall,
+    .maint-gate-btn,
+    .maint-modal-foot .btn {
+        min-height: 44px;
+        min-width: 44px;
+    }
+}
 @media (max-width: 900px) {
     .maint-updates-grid,
     .maint-guide-split {

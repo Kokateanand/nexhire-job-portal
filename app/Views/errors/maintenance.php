@@ -105,8 +105,9 @@ if (!headers_sent()) {
             align-items: center;
             justify-content: center;
             gap: 8px;
+            min-height: 44px;
             padding: 12px 28px;
-            background: var(--primary);
+            background: #4338ca;
             color: #ffffff;
             border: none;
             border-radius: 12px;
@@ -115,10 +116,10 @@ if (!headers_sent()) {
             text-decoration: none;
             cursor: pointer;
             transition: all 0.2s ease;
-            box-shadow: 0 4px 12px rgba(79, 70, 229, 0.25);
+            box-shadow: 0 4px 12px rgba(67, 56, 202, 0.28);
         }
         .btn-refresh:hover {
-            background: var(--primary-hover);
+            background: #3730a3;
             transform: translateY(-1px);
         }
         .maintenance-meta {
@@ -136,7 +137,7 @@ if (!headers_sent()) {
     </style>
 </head>
 <body>
-    <div class="maintenance-card">
+    <main class="maintenance-card">
         <div class="maintenance-icon-wrap">
             <i class="fas fa-tools"></i>
         </div>
@@ -166,9 +167,9 @@ if (!headers_sent()) {
         </div>
         <div class="maintenance-meta">
             <span>&copy; <?= date('Y') ?> <?= htmlspecialchars($maintBrand, ENT_QUOTES, 'UTF-8') ?> Portal</span>
-            <span>Status: <strong style="color: #d97706;">Restoration in Progress</strong></span>
+            <span>Status: <strong style="color: #92400e;">Restoration in Progress</strong></span>
         </div>
-    </div>
+    </main>
     <script nonce="<?= cspNonce() ?>">
         document.addEventListener('DOMContentLoaded', function() {
             var b = document.getElementById('btnMaintRefresh');

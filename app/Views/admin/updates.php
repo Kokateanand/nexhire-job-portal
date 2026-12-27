@@ -722,20 +722,20 @@
 <!-- ======================================================================= -->
 <!-- RESTORE BACKUP MODAL (Replace vs Merge Mode with Auto Safety Snapshot)  -->
 <!-- ======================================================================= -->
-<div id="restoreBackupModal" class="modal-overlay maint-modal-overlay" role="dialog" aria-modal="true" aria-label="Restore Database">
+<div id="restoreBackupModal" class="modal-overlay maint-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="restoreBackupModalTitle" aria-hidden="true">
     <div class="modal-card maint-modal-card">
         <!-- Header -->
         <div class="maint-modal-head">
             <div class="nh-d-flex nh-ai-center nh-gap-10">
                 <div class="maint-stat-icon-sm maint-stat-icon-sm--amber">
-                    <i class="fas fa-history"></i>
+                    <i class="fas fa-history" aria-hidden="true"></i>
                 </div>
                 <div>
-                    <h3 class="nh-m-0 nh-ff-heading nh-fs-18 nh-fw-700 nh-c-text">Restore Database</h3>
+                    <h3 id="restoreBackupModalTitle" class="nh-m-0 nh-ff-heading nh-fs-18 nh-fw-700 nh-c-text">Restore Database</h3>
                     <span class="nh-fs-12 nh-c-muted">Choose restoration strategy</span>
                 </div>
             </div>
-            <button type="button" class="modal-close-btn maint-modal-close" data-csp-click="closeRestoreModal" aria-label="Close modal">
+            <button type="button" class="modal-close-btn maint-modal-close nh-modal-close-44" data-csp-click="closeRestoreModal" aria-label="Close modal">
                 <span aria-hidden="true">&times;</span>
             </button>
         </div>
@@ -880,20 +880,20 @@
 <!-- ======================================================================= -->
 <!-- INSPECT BACKUP MODAL (Manifest & SHA-256 Checksum Inspection)           -->
 <!-- ======================================================================= -->
-<div id="inspectBackupModal" class="modal-overlay maint-modal-overlay" role="dialog" aria-modal="true" aria-label="Backup Integrity Inspection">
+<div id="inspectBackupModal" class="modal-overlay maint-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="inspectBackupModalTitle" aria-hidden="true">
     <div class="modal-card maint-modal-card maint-modal-card--lg">
         <!-- Header -->
         <div class="maint-modal-head">
             <div class="nh-d-flex nh-ai-center nh-gap-10">
                 <div class="maint-stat-icon-sm maint-stat-icon-sm--primary">
-                    <i class="fas fa-search-plus"></i>
+                    <i class="fas fa-search-plus" aria-hidden="true"></i>
                 </div>
                 <div>
-                    <h3 class="nh-m-0 nh-ff-heading nh-fs-18 nh-fw-700 nh-c-text">Backup Integrity Inspection</h3>
+                    <h3 id="inspectBackupModalTitle" class="nh-m-0 nh-ff-heading nh-fs-18 nh-fw-700 nh-c-text">Backup Integrity Inspection</h3>
                     <span class="nh-fs-12 nh-c-muted" id="inspectModalFilename">Loading...</span>
                 </div>
             </div>
-            <button type="button" class="modal-close-btn maint-modal-close" data-csp-click="closeInspectModal" aria-label="Close modal">
+            <button type="button" class="modal-close-btn maint-modal-close nh-modal-close-44" data-csp-click="closeInspectModal" aria-label="Close modal">
                 <span aria-hidden="true">&times;</span>
             </button>
         </div>
@@ -917,11 +917,11 @@
 <!-- ======================================================================= -->
 <!-- SIGNED BACKUP DOWNLOAD MODAL (Password + 2FA -> 120s Signed URL)        -->
 <!-- ======================================================================= -->
-<div id="downloadAuthModal" class="modal-overlay maint-modal-overlay" role="dialog" aria-modal="true" aria-label="Authorize Backup Download">
+<div id="downloadAuthModal" class="modal-overlay maint-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="downloadAuthModalTitle" aria-hidden="true">
     <div class="modal-card maint-modal-card maint-modal-card--rb">
         <div class="maint-modal-head maint-modal-head--compact">
-            <h3 class="nh-m-0 nh-fs-17 nh-fw-700 nh-c-text"><i class="fas fa-lock nh-c-emerald"></i> Authorize Secure Download</h3>
-            <button type="button" class="modal-close-btn maint-modal-close" data-csp-click="closeDownloadAuthModal" aria-label="Close">&times;</button>
+            <h3 id="downloadAuthModalTitle" class="nh-m-0 nh-fs-17 nh-fw-700 nh-c-text"><i class="fas fa-lock nh-c-emerald" aria-hidden="true"></i> Authorize Secure Download</h3>
+            <button type="button" class="modal-close-btn maint-modal-close nh-modal-close-44" data-csp-click="closeDownloadAuthModal" aria-label="Close">&times;</button>
         </div>
         <form id="downloadAuthForm" action="<?= url('/admin/maintenance/backups/request-download') ?>" method="POST" class="nh-p-20 nh-d-flex nh-flex-col nh-gap-14">
             <?= csrf_field() ?>
@@ -938,7 +938,7 @@
                 <label for="downloadAuthTwoFactor" class="nh-fs-12 nh-fw-700 nh-c-sec nh-d-block nh-mb-4">2FA Authenticator Code (6 digits)</label>
                 <input id="downloadAuthTwoFactor" type="text" name="two_factor_code" required pattern="[0-9]{6}" maxlength="6" inputmode="numeric" placeholder="123456" class="maint-input">
             </div>
-            <div id="downloadAuthErrorBox" class="maint-info-box maint-hidden" style="color:#ef4444;"></div>
+            <div id="downloadAuthErrorBox" class="maint-info-box maint-hidden" style="color:#b91c1c;"></div>
             <div class="nh-d-flex nh-jc-end nh-gap-10 nh-mt-4">
                 <button type="button" class="btn btn-sm btn-outline" data-csp-click="closeDownloadAuthModal">Cancel</button>
                 <button type="submit" id="downloadAuthSubmitBtn" class="btn btn-sm btn-primary">Verify &amp; Download</button>
@@ -948,11 +948,11 @@
 </div>
 
 <?php if (!empty($rollbackableUpdate)): ?>
-<div id="rollbackLastUpdateModal" class="modal-overlay maint-modal-overlay" role="dialog" aria-modal="true" aria-label="Rollback Last Update">
+<div id="rollbackLastUpdateModal" class="modal-overlay maint-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="rollbackLastUpdateModalTitle" aria-hidden="true">
     <div class="modal-card maint-modal-card maint-modal-card--rb">
         <div class="maint-modal-head maint-modal-head--compact">
-            <h3 class="nh-m-0 nh-fs-17 nh-fw-700 nh-c-text"><i class="fas fa-undo-alt nh-c-amber"></i> Confirm Update Rollback</h3>
-            <button type="button" class="btn btn-sm btn-outline" data-csp-click="closeRollbackLastModal" aria-label="Close">&times;</button>
+            <h3 id="rollbackLastUpdateModalTitle" class="nh-m-0 nh-fs-17 nh-fw-700 nh-c-text"><i class="fas fa-undo-alt nh-c-amber" aria-hidden="true"></i> Confirm Update Rollback</h3>
+            <button type="button" class="modal-close-btn maint-modal-close nh-modal-close-44" data-csp-click="closeRollbackLastModal" aria-label="Close">&times;</button>
         </div>
         <form action="<?= url('/admin/updates/rollback-last') ?>" method="POST" id="rollbackLastUpdateForm" class="nh-p-20 nh-d-flex nh-flex-col nh-gap-14">
             <?= csrf_field() ?>
@@ -977,12 +977,34 @@
 <?php endif; ?>
 
 <script nonce="<?= cspNonce() ?>">
+(function () {
+'use strict';
+
+function escHtml(s) {
+    return String(s ?? '').replace(/[&<>"']/g, function(c) {
+        return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+}
+
+function getLiveCsrf() {
+    const meta = document.querySelector('meta[name="csrf-token"]');
+    if (meta && meta.getAttribute('content')) return meta.getAttribute('content');
+    const inp = document.querySelector('#createBackupForm input[name="<?= CSRF_TOKEN_NAME ?>"]') || document.querySelector('input[name="<?= CSRF_TOKEN_NAME ?>"]');
+    return inp ? inp.value : '';
+}
+
 function copyCronCmd() {
-    const text = document.getElementById('cronCommandText').textContent.trim();
+    const cmdEl = document.getElementById('cronCommandText');
+    const text = cmdEl ? cmdEl.textContent.trim() : '';
+    if (!text) return;
+    if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') {
+        if (typeof window.showToast === 'function') window.showToast('Copy the command directly from the code box.', 'info');
+        return;
+    }
     navigator.clipboard.writeText(text).then(() => {
-        alert('cPanel Cron Command copied to clipboard!');
+        if (typeof window.showToast === 'function') window.showToast('Cron command copied to clipboard.', 'success');
     }).catch(() => {
-        prompt('Copy the cron command:', text);
+        if (typeof window.showToast === 'function') window.showToast('Clipboard permission denied; copy manually from box.', 'warning');
     });
 }
 
@@ -995,7 +1017,10 @@ function toggleMergeOptions() {
 }
 
 document.querySelectorAll('input[name="restore_mode"]').forEach(r => {
-    r.addEventListener('change', toggleMergeOptions);
+    if (!r.dataset.updBound) {
+        r.dataset.updBound = '1';
+        r.addEventListener('change', toggleMergeOptions);
+    }
 });
 
 function checkRestoreConfirmation() {
@@ -1034,11 +1059,12 @@ async function openRestoreModal(filename, passphrase = '') {
     const previewSpinner = document.getElementById('restorePreviewSpinner');
     const previewContent = document.getElementById('restoreComparisonContent');
     previewSpinner.style.display = 'inline-block';
-    previewContent.innerHTML = 'Verifying manifest, checksums & compatibility...';
+    previewContent.textContent = 'Verifying manifest, checksums & compatibility...';
 
     const modal = document.getElementById('restoreBackupModal');
     modal.style.display = 'flex';
     modal.classList.add('active');
+    modal.setAttribute('aria-hidden', 'false');
 
     try {
         const headers = passphrase ? { 'X-Backup-Passphrase': passphrase } : {};
@@ -1051,7 +1077,7 @@ async function openRestoreModal(filename, passphrase = '') {
         }
 
         if (!data.valid) {
-            previewContent.innerHTML = `<span style="color:#ef4444;"><i class="fas fa-exclamation-circle"></i> ${data.error || 'Unable to inspect backup.'}</span>`;
+            previewContent.innerHTML = `<span style="color:#b91c1c;"><i class="fas fa-exclamation-circle"></i> ${escHtml(data.error || 'Unable to inspect backup.')}</span>`;
             return;
         }
 
@@ -1060,14 +1086,14 @@ async function openRestoreModal(filename, passphrase = '') {
         const comp = data.live_comparison || {};
         const compKeys = Object.keys(comp);
 
-        let compSummary = `<div><strong>Type:</strong> ${(m.backup_type || 'database').toUpperCase()} | <strong>Schema:</strong> ${m.schema_version || 'N/A'} | <strong>Checksums:</strong> ${data.checksum_verified ? '<span style="color:#10b981;">Verified (' + Object.keys(m.checksums || {}).length + ' files)</span>' : '<span style="color:#ef4444;">Failed</span>'}</div>`;
-        compSummary += `<div style="margin-top:4px;"><strong>Compatibility:</strong> PHP ${c.php_backup || '?'} &rarr; ${c.php_current || '?'} | MySQL ${c.mysql_backup || '?'} &rarr; ${c.mysql_current || '?'} | App v${c.app_version_backup || '?'} &rarr; v${c.app_version_current || '?'}</div>`;
+        let compSummary = `<div><strong>Type:</strong> ${escHtml((m.backup_type || 'database').toUpperCase())} | <strong>Schema:</strong> ${escHtml(m.schema_version || 'N/A')} | <strong>Checksums:</strong> ${data.checksum_verified ? '<span style="color:#047857;">Verified (' + Object.keys(m.checksums || {}).length + ' files)</span>' : '<span style="color:#b91c1c;">Failed</span>'}</div>`;
+        compSummary += `<div style="margin-top:4px;"><strong>Compatibility:</strong> PHP ${escHtml(c.php_backup || '?')} &rarr; ${escHtml(c.php_current || '?')} | MySQL ${escHtml(c.mysql_backup || '?')} &rarr; ${escHtml(c.mysql_current || '?')} | App v${escHtml(c.app_version_backup || '?')} &rarr; v${escHtml(c.app_version_current || '?')}</div>`;
         const srcUrlEl = document.getElementById('modalRestoreSourceUrl');
         if (srcUrlEl && m.app_url && !srcUrlEl.value) {
             srcUrlEl.value = m.app_url;
         }
         if (data.schema_status === 'older_schema_allowed') {
-            compSummary += `<div style="color:#d97706; margin-top:4px;"><i class="fas fa-info-circle"></i> Older schema: ${data.pending_migrations_count} pending migrations will run automatically after restore.</div>`;
+            compSummary += `<div style="color:#92400e; margin-top:4px;"><i class="fas fa-info-circle"></i> Older schema: ${Number(data.pending_migrations_count || 0)} pending migrations will run automatically after restore.</div>`;
         }
 
         if (compKeys.length > 0) {
@@ -1076,17 +1102,17 @@ async function openRestoreModal(filename, passphrase = '') {
                     <table style="width: 100%; border-collapse: collapse; font-size: 11.5px;">
                         <thead style="background: var(--bg-card); position: sticky; top: 0;">
                             <tr>
-                                <th style="padding: 4px 8px; text-align: left;">Table</th>
-                                <th style="padding: 4px 8px; text-align: right;">Backup Rows</th>
-                                <th style="padding: 4px 8px; text-align: right;">Live Rows</th>
+                                <th scope="col" style="padding: 4px 8px; text-align: left;">Table</th>
+                                <th scope="col" style="padding: 4px 8px; text-align: right;">Backup Rows</th>
+                                <th scope="col" style="padding: 4px 8px; text-align: right;">Live Rows</th>
                             </tr>
                         </thead>
                         <tbody>
                             ${compKeys.slice(0, 15).map(k => `
                                 <tr style="border-top: 1px solid var(--border-color);">
-                                    <td style="padding: 3px 8px; font-family: monospace;">${k}</td>
-                                    <td style="padding: 3px 8px; text-align: right;">${comp[k].backup_rows.toLocaleString()}</td>
-                                    <td style="padding: 3px 8px; text-align: right;">${comp[k].live_rows.toLocaleString()}</td>
+                                    <td style="padding: 3px 8px; font-family: monospace;">${escHtml(k)}</td>
+                                    <td style="padding: 3px 8px; text-align: right;">${Number(comp[k].backup_rows || 0).toLocaleString()}</td>
+                                    <td style="padding: 3px 8px; text-align: right;">${Number(comp[k].live_rows || 0).toLocaleString()}</td>
                                 </tr>
                             `).join('')}
                         </tbody>
@@ -1098,7 +1124,7 @@ async function openRestoreModal(filename, passphrase = '') {
         previewContent.innerHTML = compSummary;
     } catch (e) {
         previewSpinner.style.display = 'none';
-        previewContent.innerHTML = `<span style="color:#ef4444;">Could not load live comparison: ${e.message}</span>`;
+        previewContent.innerHTML = `<span style="color:#b91c1c;">Could not load live comparison: ${escHtml(e.message)}</span>`;
     }
 }
 
@@ -1107,6 +1133,7 @@ function closeRestoreModal() {
     if (modal) {
         modal.classList.remove('active');
         modal.style.display = 'none';
+        modal.setAttribute('aria-hidden', 'true');
     }
 }
 
@@ -1115,6 +1142,7 @@ async function openInspectModal(filename) {
     const modal = document.getElementById('inspectBackupModal');
     modal.style.display = 'flex';
     modal.classList.add('active');
+    modal.setAttribute('aria-hidden', 'false');
     document.getElementById('inspectSpinner').style.display = 'block';
     document.getElementById('inspectContent').style.display = 'none';
 
@@ -1127,9 +1155,9 @@ async function openInspectModal(filename) {
 
         if (!data.valid) {
             container.innerHTML = `
-                <div style="background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.25); border-radius: 10px; padding: 18px; color: #ef4444;">
+                <div style="background: rgba(185, 28, 28, 0.08); border: 1px solid rgba(185, 28, 28, 0.25); border-radius: 10px; padding: 18px; color: #b91c1c;">
                     <i class="fas fa-exclamation-triangle" style="font-size: 20px; margin-bottom: 8px; display: block;"></i>
-                    <strong>Archive Inspection Error:</strong> ${data.error || 'Invalid or corrupted file.'}
+                    <strong>Archive Inspection Error:</strong> ${escHtml(data.error || 'Invalid or corrupted file.')}
                 </div>
             `;
             return;
@@ -1148,15 +1176,15 @@ async function openInspectModal(filename) {
                         <table style="width: 100%; border-collapse: collapse; font-size: 12.5px;">
                             <thead style="background: var(--bg-secondary); position: sticky; top: 0;">
                                 <tr>
-                                    <th style="padding: 6px 12px; text-align: left; color: var(--text-muted);">Table Name</th>
-                                    <th style="padding: 6px 12px; text-align: right; color: var(--text-muted);">Row Count</th>
+                                    <th scope="col" style="padding: 6px 12px; text-align: left; color: var(--text-secondary);">Table Name</th>
+                                    <th scope="col" style="padding: 6px 12px; text-align: right; color: var(--text-secondary);">Row Count</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 ${tableEntries.map(([t, info]) => `
                                     <tr style="border-top: 1px solid var(--border-color);">
-                                        <td style="padding: 6px 12px; font-weight: 600; color: var(--text-primary); font-family: monospace;">${t}</td>
-                                        <td style="padding: 6px 12px; text-align: right; color: var(--text-secondary);">${(info.rows || 0).toLocaleString()}</td>
+                                        <td style="padding: 6px 12px; font-weight: 600; color: var(--text-primary); font-family: monospace;">${escHtml(t)}</td>
+                                        <td style="padding: 6px 12px; text-align: right; color: var(--text-secondary);">${Number(info.rows || 0).toLocaleString()}</td>
                                     </tr>
                                 `).join('')}
                             </tbody>
@@ -1168,26 +1196,26 @@ async function openInspectModal(filename) {
 
         container.innerHTML = `
             <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px;">
-                <span class="badge" style="background: ${isVerified ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)'}; color: ${isVerified ? '#10b981' : '#ef4444'}; padding: 6px 12px; border-radius: 6px; font-weight: 700; font-size: 12px;">
+                <span class="badge" style="background: ${isVerified ? 'rgba(4, 120, 87, 0.12)' : 'rgba(185, 28, 28, 0.12)'}; color: ${isVerified ? '#047857' : '#b91c1c'}; padding: 6px 12px; border-radius: 6px; font-weight: 700; font-size: 12px;">
                     <i class="fas ${isVerified ? 'fa-shield-check' : 'fa-times-circle'}"></i> ${isVerified ? 'SHA-256 Checksum Verified' : 'Checksum Failed'}
                 </span>
-                <span class="badge" style="background: rgba(108, 99, 255, 0.12); color: var(--primary); padding: 6px 12px; border-radius: 6px; font-weight: 700; font-size: 12px;">
-                    Type: ${(m.backup_type || data.format).toUpperCase()}
+                <span class="badge" style="background: rgba(67, 56, 202, 0.12); color: #4338ca; padding: 6px 12px; border-radius: 6px; font-weight: 700; font-size: 12px;">
+                    Type: ${escHtml((m.backup_type || data.format || '').toUpperCase())}
                 </span>
-                <span class="badge" style="background: rgba(16, 185, 129, 0.12); color: #10b981; padding: 6px 12px; border-radius: 6px; font-weight: 700; font-size: 12px;">
+                <span class="badge" style="background: rgba(4, 120, 87, 0.12); color: #047857; padding: 6px 12px; border-radius: 6px; font-weight: 700; font-size: 12px;">
                     <i class="fas fa-check-circle"></i> <?= e(function_exists('siteBrandName') ? siteBrandName() : 'Platform') ?> Verified
                 </span>
             </div>
 
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; font-size: 13px; background: var(--bg-secondary); border-radius: 10px; padding: 14px;">
-                <div><span style="color:var(--text-muted);">Created:</span> <strong>${m.created_at ? new Date(m.created_at).toLocaleString() : 'N/A'}</strong></div>
-                <div><span style="color:var(--text-muted);">App Version:</span> <strong>${m.app_version || '2.0.5'}</strong></div>
-                <div><span style="color:var(--text-muted);">Schema Version:</span> <strong>${m.schema_version || 'N/A'}</strong></div>
-                <div><span style="color:var(--text-muted);">Total Tables:</span> <strong>${m.total_tables || (m.tables ? Object.keys(m.tables).length : 'N/A')}</strong></div>
-                <div><span style="color:var(--text-muted);">Total Rows:</span> <strong>${(m.total_rows || 0).toLocaleString()}</strong></div>
-                <div><span style="color:var(--text-muted);">Total Files:</span> <strong>${(m.total_files || 0).toLocaleString()}</strong></div>
+                <div><span style="color:var(--text-secondary);">Created:</span> <strong>${m.created_at ? escHtml(new Date(m.created_at).toLocaleString()) : 'N/A'}</strong></div>
+                <div><span style="color:var(--text-secondary);">App Version:</span> <strong>${escHtml(m.app_version || '2.0.5')}</strong></div>
+                <div><span style="color:var(--text-secondary);">Schema Version:</span> <strong>${escHtml(m.schema_version || 'N/A')}</strong></div>
+                <div><span style="color:var(--text-secondary);">Total Tables:</span> <strong>${escHtml(m.total_tables || (m.tables ? Object.keys(m.tables).length : 'N/A'))}</strong></div>
+                <div><span style="color:var(--text-secondary);">Total Rows:</span> <strong>${Number(m.total_rows || 0).toLocaleString()}</strong></div>
+                <div><span style="color:var(--text-secondary);">Total Files:</span> <strong>${Number(m.total_files || 0).toLocaleString()}</strong></div>
                 <div style="grid-column: 1 / -1; word-break: break-all; font-family: monospace; font-size: 11.5px; margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--border-color);">
-                    <span style="color:var(--text-muted); font-family: sans-serif;">SHA-256:</span> ${m.checksums && m.checksums['database.sql'] ? m.checksums['database.sql'] : 'N/A'}
+                    <span style="color:var(--text-secondary); font-family: sans-serif;">SHA-256:</span> ${escHtml(m.checksums && m.checksums['database.sql'] ? m.checksums['database.sql'] : 'N/A')}
                 </div>
             </div>
 
@@ -1197,7 +1225,7 @@ async function openInspectModal(filename) {
         document.getElementById('inspectSpinner').style.display = 'none';
         const container = document.getElementById('inspectContent');
         container.style.display = 'block';
-        container.innerHTML = `<div style="color: #ef4444; font-size: 13.5px;">Failed to inspect backup archive: ${e.message}</div>`;
+        container.innerHTML = `<div style="color: #b91c1c; font-size: 13.5px;">Failed to inspect backup archive: ${escHtml(e.message)}</div>`;
     }
 }
 
@@ -1206,30 +1234,38 @@ function closeInspectModal() {
     if (modal) {
         modal.classList.remove('active');
         modal.style.display = 'none';
+        modal.setAttribute('aria-hidden', 'true');
     }
 }
 
-// Global ESC close listener
-document.addEventListener('keydown', function(e) {
+const onUpdKeydown = function(e) {
     if (e.key === 'Escape') {
         closeRestoreModal();
         closeInspectModal();
         closeRollbackLastModal();
         closeDownloadAuthModal();
     }
-});
+};
+if (typeof window.registerTabListener === 'function') {
+    window.registerTabListener('keydown', onUpdKeydown, document);
+} else if (!window.__nhUpdEscBound) {
+    window.__nhUpdEscBound = true;
+    document.addEventListener('keydown', onUpdKeydown);
+}
 
-document.getElementById('restoreBackupModal')?.addEventListener('click', function(e) {
-    if (e.target === this) closeRestoreModal();
-});
-document.getElementById('inspectBackupModal')?.addEventListener('click', function(e) {
-    if (e.target === this) closeInspectModal();
-});
-document.getElementById('rollbackLastUpdateModal')?.addEventListener('click', function(e) {
-    if (e.target === this) closeRollbackLastModal();
-});
-document.getElementById('downloadAuthModal')?.addEventListener('click', function(e) {
-    if (e.target === this) closeDownloadAuthModal();
+[
+    { id: 'restoreBackupModal', fn: closeRestoreModal },
+    { id: 'inspectBackupModal', fn: closeInspectModal },
+    { id: 'rollbackLastUpdateModal', fn: closeRollbackLastModal },
+    { id: 'downloadAuthModal', fn: closeDownloadAuthModal }
+].forEach(function(item) {
+    const mEl = document.getElementById(item.id);
+    if (mEl && !mEl.dataset.updBound) {
+        mEl.dataset.updBound = '1';
+        mEl.addEventListener('click', function(e) {
+            if (e.target === mEl) item.fn();
+        });
+    }
 });
 
 function openRollbackLastModal() {
@@ -1237,6 +1273,7 @@ function openRollbackLastModal() {
     if (modal) {
         modal.style.display = 'flex';
         modal.classList.add('active');
+        modal.setAttribute('aria-hidden', 'false');
     }
 }
 
@@ -1245,6 +1282,7 @@ function closeRollbackLastModal() {
     if (modal) {
         modal.classList.remove('active');
         modal.style.display = 'none';
+        modal.setAttribute('aria-hidden', 'true');
     }
 }
 
@@ -1254,7 +1292,8 @@ function closeRollbackLastModal() {
     { formId: 'recoverInterruptedForm', btnId: 'recoverInterruptedSubmitBtn', busyHtml: '<i class="fas fa-circle-notch fa-spin"></i> Recovering Interrupted Update...' }
 ].forEach(function(cfg) {
     const f = document.getElementById(cfg.formId);
-    if (!f) return;
+    if (!f || f.dataset.updBound) return;
+    f.dataset.updBound = '1';
     f.addEventListener('submit', function(e) {
         if (f.dataset.submitting === '1') {
             e.preventDefault();
@@ -1270,7 +1309,10 @@ function closeRollbackLastModal() {
 });
 
 // Timeout-Safe Chunked Browser Backup Execution
-document.getElementById('createBackupForm')?.addEventListener('submit', async function(e) {
+const createBackupFormEl = document.getElementById('createBackupForm');
+if (createBackupFormEl && !createBackupFormEl.dataset.updBound) {
+createBackupFormEl.dataset.updBound = '1';
+createBackupFormEl.addEventListener('submit', async function(e) {
     if (!window.fetch || !window.FormData) return;
     e.preventDefault();
 
@@ -1302,8 +1344,7 @@ document.getElementById('createBackupForm')?.addEventListener('submit', async fu
             throw new Error(startData.error || 'Failed starting chunked backup');
         }
 
-        const csrfInput = form.querySelector('input[name="<?= CSRF_TOKEN_NAME ?>"]');
-        const csrfVal = csrfInput ? csrfInput.value : '';
+        const csrfVal = (form.querySelector('input[name="<?= CSRF_TOKEN_NAME ?>"]')?.value) || getLiveCsrf();
         await runChunkedStepLoop('<?= url('/admin/maintenance/backups/step') ?>', startData.job_id, csrfVal, progFill, progPct, progText);
     } catch (err) {
         if (progText) progText.textContent = 'Error: ' + (err.message || err);
@@ -1313,6 +1354,7 @@ document.getElementById('createBackupForm')?.addEventListener('submit', async fu
         }
     }
 });
+}
 
 function toggleRemoteProviderFields() {
     const sel = document.getElementById('remoteProviderSelect');
@@ -1396,6 +1438,7 @@ function openDownloadAuthModal(filename) {
     if (modal) {
         modal.style.display = 'flex';
         modal.classList.add('active');
+        modal.setAttribute('aria-hidden', 'false');
     }
 }
 
@@ -1404,10 +1447,14 @@ function closeDownloadAuthModal() {
     if (modal) {
         modal.classList.remove('active');
         modal.style.display = 'none';
+        modal.setAttribute('aria-hidden', 'true');
     }
 }
 
-document.getElementById('downloadAuthForm')?.addEventListener('submit', async function(e) {
+const downloadAuthFormEl = document.getElementById('downloadAuthForm');
+if (downloadAuthFormEl && !downloadAuthFormEl.dataset.updBound) {
+downloadAuthFormEl.dataset.updBound = '1';
+downloadAuthFormEl.addEventListener('submit', async function(e) {
     e.preventDefault();
     const form = this;
     const btn = document.getElementById('downloadAuthSubmitBtn');
@@ -1435,13 +1482,15 @@ document.getElementById('downloadAuthForm')?.addEventListener('submit', async fu
         if (btn) btn.disabled = false;
     }
 });
+}
 
 async function runChunkedStepLoop(stepUrl, jobId, csrfVal, progFill, progPct, progText) {
     let done = false;
     while (!done) {
         const fd = new FormData();
         fd.append('job_id', jobId);
-        if (csrfVal) fd.append('<?= CSRF_TOKEN_NAME ?>', csrfVal);
+        const tok = csrfVal || getLiveCsrf();
+        if (tok) fd.append('<?= CSRF_TOKEN_NAME ?>', tok);
         const resp = await fetch(stepUrl, {
             method: 'POST',
             headers: { 'X-Requested-With': 'XMLHttpRequest' },
@@ -1466,7 +1515,10 @@ async function runChunkedStepLoop(stepUrl, jobId, csrfVal, progFill, progPct, pr
     }
 }
 
-document.getElementById('restoreBackupForm')?.addEventListener('submit', async function(e) {
+const restoreBackupFormEl = document.getElementById('restoreBackupForm');
+if (restoreBackupFormEl && !restoreBackupFormEl.dataset.updBound) {
+restoreBackupFormEl.dataset.updBound = '1';
+restoreBackupFormEl.addEventListener('submit', async function(e) {
     if (!window.fetch || !window.FormData) return;
     e.preventDefault();
     const form = this;
@@ -1506,9 +1558,10 @@ document.getElementById('restoreBackupForm')?.addEventListener('submit', async f
         }
     }
 });
+}
 
 async function resumeChunkedJob(jobId, jobKind) {
-    const csrfVal = document.querySelector('#createBackupForm input[name="<?= CSRF_TOKEN_NAME ?>"]')?.value || '';
+    const csrfVal = (document.querySelector('#createBackupForm input[name="<?= CSRF_TOKEN_NAME ?>"]')?.value) || getLiveCsrf();
     const fillEl = document.getElementById('resumeJobFill_' + jobId);
     const pctEl = document.getElementById('resumeJobPct_' + jobId);
     const txtEl = document.getElementById('resumeJobStatus_' + jobId);
@@ -1613,4 +1666,5 @@ if (window.NexHireActions && typeof window.NexHireActions.register === 'function
         resumeChunkedJob: resumeChunkedJob
     });
 }
+})();
 </script>

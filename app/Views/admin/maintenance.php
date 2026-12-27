@@ -64,10 +64,10 @@
             <table class="table" style="width:100%; font-size:12.5px; margin:0;">
                 <thead>
                     <tr>
-                        <th>Cron Job</th>
-                        <th>Last Run (Local)</th>
-                        <th>Status</th>
-                        <th>Schedule Window</th>
+                        <th scope="col">Cron Job</th>
+                        <th scope="col">Last Run (Local)</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Schedule Window</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -772,13 +772,13 @@
 </div>
 
 <!-- Single Migration Safety Confirmation Modal -->
-<div id="singleMigrationModal" role="dialog" aria-modal="true" aria-labelledby="singleMigrationModalTitle" class="maint-modal-overlay maint-modal-overlay--soft">
+<div id="singleMigrationModal" role="dialog" aria-modal="true" aria-labelledby="singleMigrationModalTitle" aria-hidden="true" class="maint-modal-overlay maint-modal-overlay--soft">
     <div class="maint-modal-card maint-modal-card--sm">
         <div class="maint-modal-head maint-modal-head--compact">
             <h3 id="singleMigrationModalTitle" class="nh-m-0 nh-fs-17 nh-fw-700 nh-c-text">
                 <i class="fas fa-shield-alt nh-c-amber nh-mr-8"></i>Confirm Migration Execution
             </h3>
-            <button type="button" data-csp-click="closeSingleMigrationModal" aria-label="Close modal" class="maint-modal-close maint-modal-close--sm">
+            <button type="button" data-csp-click="closeSingleMigrationModal" aria-label="Close modal" class="maint-modal-close maint-modal-close--sm nh-modal-close-44">
                 <i class="fas fa-times"></i>
             </button>
         </div>
@@ -813,42 +813,54 @@
 
 <!-- JAVASCRIPT FOR TABS, SEARCH, AND COPY UTILS -->
 <script nonce="<?= cspNonce() ?>">
+(function () {
+    'use strict';
+
     function switchTab(tabId, btn) {
         document.querySelectorAll('.tab-content').forEach(el => el.style.display = 'none');
-        document.getElementById(tabId).style.display = 'block';
+        const target = document.getElementById(tabId);
+        if (target) target.style.display = 'block';
         document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
-        btn.classList.add('active');
+        if (btn) btn.classList.add('active');
     }
-    
+
     function switchFlow(flowId, btn) {
         document.querySelectorAll('.flow-content').forEach(el => el.style.display = 'none');
-        document.getElementById(flowId).style.display = 'block';
+        const target = document.getElementById(flowId);
+        if (target) target.style.display = 'block';
         document.querySelectorAll('.flow-tab-btn').forEach(el => el.classList.remove('active'));
-        btn.classList.add('active');
+        if (btn) btn.classList.add('active');
     }
-    
+
     function copyToClipboard(text, btn) {
+        if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') {
+            if (typeof window.showToast === 'function') window.showToast('Clipboard API unavailable in this browser context.', 'warning');
+            return;
+        }
         navigator.clipboard.writeText(text).then(() => {
-            const originalText = btn.innerHTML;
-            btn.innerHTML = '<i class="fas fa-check" style="color:#10B981;"></i> Copied!';
-            btn.style.borderColor = '#10B981';
-            setTimeout(() => {
-                btn.innerHTML = originalText;
-                btn.style.borderColor = '';
-            }, 2000);
+            if (btn) {
+                const originalText = btn.innerHTML;
+                btn.innerHTML = '<i class="fas fa-check" style="color:#047857;"></i> Copied!';
+                btn.style.borderColor = '#047857';
+                setTimeout(() => {
+                    btn.innerHTML = originalText;
+                    btn.style.borderColor = '';
+                }, 2000);
+            }
+            if (typeof window.showToast === 'function') window.showToast('Copied to clipboard.', 'success');
+        }).catch(() => {
+            if (typeof window.showToast === 'function') window.showToast('Failed to copy to clipboard.', 'error');
         });
     }
 
     function filterFeatures(query) {
-        query = query.toLowerCase();
+        const q = String(query || '').toLowerCase();
         document.querySelectorAll('.feature-guide-card').forEach(card => {
-            const title = card.querySelector('.feature-title').innerText.toLowerCase();
-            const desc = card.querySelector('.feature-desc').innerText.toLowerCase();
-            if (title.includes(query) || desc.includes(query)) {
-                card.style.display = 'block';
-            } else {
-                card.style.display = 'none';
-            }
+            const titleEl = card.querySelector('.feature-title');
+            const descEl = card.querySelector('.feature-desc');
+            const title = titleEl ? titleEl.innerText.toLowerCase() : '';
+            const desc = descEl ? descEl.innerText.toLowerCase() : '';
+            card.style.display = (title.includes(q) || desc.includes(q)) ? 'block' : 'none';
         });
     }
 
@@ -888,25 +900,40 @@
             checkSingleMigrationConfirm();
         }
         modal.style.display = 'flex';
+        modal.setAttribute('aria-hidden', 'false');
         if (confirmInput) confirmInput.focus();
     }
 
     function closeSingleMigrationModal() {
         const modal = document.getElementById('singleMigrationModal');
-        if (modal) modal.style.display = 'none';
+        if (modal) {
+            modal.style.display = 'none';
+            modal.setAttribute('aria-hidden', 'true');
+        }
     }
 
     function clearMigrationConsole() {
         const el = document.getElementById('migrationConsole');
-        if (el) el.innerHTML = 'Console cleared.';
+        if (el) el.textContent = 'Console cleared.';
     }
 
-    document.getElementById('singleMigrationModal')?.addEventListener('click', function(e) {
-        if (e.target === this) closeSingleMigrationModal();
-    });
-    document.addEventListener('keydown', function(e) {
+    const singleModal = document.getElementById('singleMigrationModal');
+    if (singleModal && !singleModal.dataset.maintBound) {
+        singleModal.dataset.maintBound = '1';
+        singleModal.addEventListener('click', function(e) {
+            if (e.target === singleModal) closeSingleMigrationModal();
+        });
+    }
+
+    const onEscapeMaint = function(e) {
         if (e.key === 'Escape') closeSingleMigrationModal();
-    });
+    };
+    if (typeof window.registerTabListener === 'function') {
+        window.registerTabListener('keydown', onEscapeMaint, document);
+    } else if (!window.__nhMaintEscBound) {
+        window.__nhMaintEscBound = true;
+        document.addEventListener('keydown', onEscapeMaint);
+    }
 
     if (window.NexHireActions && typeof window.NexHireActions.register === 'function') {
         window.NexHireActions.register({
@@ -922,6 +949,5 @@
             filterFeatures: filterFeatures
         });
     }
-
-    // System updates upload handler removed for security hardening
+})();
 </script>

@@ -523,6 +523,12 @@ function initEmailQueueWorkspace() {
         if (!ctx || typeof Chart === 'undefined' || ctx.dataset.chartInitialized === '1') {
             return;
         }
+        if (typeof Chart.getChart === 'function') {
+            const staleByEl = Chart.getChart(ctx);
+            if (staleByEl) staleByEl.destroy();
+            const staleById = Chart.getChart('growthChart');
+            if (staleById && staleById !== staleByEl) staleById.destroy();
+        }
         ctx.dataset.chartInitialized = '1';
         const gradientPrimary = ctx.getContext('2d').createLinearGradient(0, 0, 0, 300);
         gradientPrimary.addColorStop(0, 'rgba(108, 99, 255, 0.45)');

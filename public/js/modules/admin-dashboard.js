@@ -14,6 +14,12 @@ function initAdminDashboard() {
             growthChart.destroy();
             growthChart = null;
         }
+        if (typeof Chart.getChart === 'function') {
+            const staleByEl = Chart.getChart(growthCanvas);
+            if (staleByEl) staleByEl.destroy();
+            const staleById = Chart.getChart('growthChart');
+            if (staleById && staleById !== staleByEl) staleById.destroy();
+        }
 
         const growthCtx = growthCanvas.getContext('2d');
         const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
@@ -99,6 +105,12 @@ function initAdminDashboard() {
         if (jobStatusChart) {
             jobStatusChart.destroy();
             jobStatusChart = null;
+        }
+        if (typeof Chart.getChart === 'function') {
+            const staleByEl = Chart.getChart(statusCanvas);
+            if (staleByEl) staleByEl.destroy();
+            const staleById = Chart.getChart('jobStatusChart');
+            if (staleById && staleById !== staleByEl) staleById.destroy();
         }
         const statusCtx = statusCanvas.getContext('2d');
         const isDark = document.documentElement.getAttribute('data-theme') === 'dark';

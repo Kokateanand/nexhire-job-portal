@@ -149,11 +149,11 @@
 </div>
 
 <!-- Modal: View Transcript Details -->
-<div id="transcriptModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); backdrop-filter:blur(5px); z-index:9999; align-items:center; justify-content:center" data-backdrop-hide="transcriptModal">
+<div id="transcriptModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); backdrop-filter:blur(5px); z-index:9999; align-items:center; justify-content:center" role="dialog" aria-modal="true" aria-labelledby="transcriptModalTitle" data-backdrop-hide="transcriptModal">
     <div class="nh-modal-panel nh-mw-600" style="background:var(--card-bg); border:1px solid var(--border-color); border-radius:16px; padding:24px; position:relative;">
         <div class="nh-d-flex nh-jc-between nh-ai-center nh-mb-4">
-            <h3 style="margin:0; font-family:var(--font-display)">AI Chat Log Details</h3>
-            <button type="button" class="modal-close-btn" data-csp-click="closeTranscriptModal" aria-label="Close dialog" title="Close (Esc)">
+            <h3 id="transcriptModalTitle" style="margin:0; font-family:var(--font-display)">AI Chat Log Details</h3>
+            <button type="button" class="modal-close-btn nh-modal-close-44" data-csp-click="closeTranscriptModal" aria-label="Close dialog" title="Close (Esc)">
                 <i class="fas fa-times"></i>
             </button>
         </div>
@@ -180,49 +180,49 @@
 </div>
 
 <script nonce="<?= cspNonce() ?>">
-document.addEventListener('click', function(e) {
-    const btn = e.target.closest('.js-view-chat-btn');
-    if (!btn) return;
-    
-    const userMsg = btn.dataset.user || '';
-    const botReply = btn.dataset.reply || '';
-    const rating = btn.dataset.rating || '';
-    
-    document.getElementById('modalUserMsg').innerText = userMsg;
-    document.getElementById('modalBotReply').innerText = botReply;
-    
-    const badge = document.getElementById('modalRatingBadge');
-    if (rating === 'like') {
-        badge.className = 'badge success';
-        badge.innerHTML = '<i class="fas fa-thumbs-up"></i> Helpful Response';
-    } else {
-        badge.className = 'badge error';
-        badge.innerHTML = '<i class="fas fa-thumbs-down"></i> Unhelpful Response';
-    }
-    
-    document.getElementById('transcriptModal').style.display = 'flex';
-});
+(function() {
+    var bindTab = typeof window.registerTabListener === 'function'
+        ? window.registerTabListener
+        : function(target, evt, fn, opts) { target.addEventListener(evt, fn, opts); };
 
-function viewChatLog(id, userMsg, botReply, rating) {
-    document.getElementById('modalUserMsg').innerText = userMsg || '';
-    document.getElementById('modalBotReply').innerText = (typeof botReply === 'string') ? botReply : '';
-    
-    const badge = document.getElementById('modalRatingBadge');
-    if (rating === 'like') {
-        badge.className = 'badge success';
-        badge.innerHTML = '<i class="fas fa-thumbs-up"></i> Helpful Response';
-    } else {
-        badge.className = 'badge error';
-        badge.innerHTML = '<i class="fas fa-thumbs-down"></i> Unhelpful Response';
-    }
-    
-    document.getElementById('transcriptModal').style.display = 'flex';
-}
+    function viewChatLog(id, userMsg, botReply, rating) {
+        document.getElementById('modalUserMsg').innerText = userMsg || '';
+        document.getElementById('modalBotReply').innerText = (typeof botReply === 'string') ? botReply : '';
 
-function closeTranscriptModal() {
-    document.getElementById('transcriptModal').style.display = 'none';
-}
-if (window.NexHireActions) {
-    window.NexHireActions.register({ closeTranscriptModal: closeTranscriptModal });
-}
+        var badge = document.getElementById('modalRatingBadge');
+        if (rating === 'like') {
+            badge.className = 'badge success';
+            badge.innerHTML = '<i class="fas fa-thumbs-up"></i> Helpful Response';
+        } else {
+            badge.className = 'badge error';
+            badge.innerHTML = '<i class="fas fa-thumbs-down"></i> Unhelpful Response';
+        }
+
+        document.getElementById('transcriptModal').style.display = 'flex';
+    }
+
+    function closeTranscriptModal() {
+        var modal = document.getElementById('transcriptModal');
+        if (modal) modal.style.display = 'none';
+    }
+
+    bindTab(document, 'click', function(e) {
+        var btn = e.target.closest('.js-view-chat-btn');
+        if (!btn) return;
+        viewChatLog(btn.dataset.id || '', btn.dataset.user || '', btn.dataset.reply || '', btn.dataset.rating || '');
+    });
+
+    bindTab(document, 'keydown', function(ev) {
+        if (ev.key === 'Escape') {
+            closeTranscriptModal();
+        }
+    });
+
+    if (window.NexHireActions && typeof window.NexHireActions.register === 'function') {
+        window.NexHireActions.register({
+            viewChatLog: viewChatLog,
+            closeTranscriptModal: closeTranscriptModal
+        });
+    }
+})();
 </script>

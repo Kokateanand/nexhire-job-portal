@@ -229,25 +229,25 @@
 
 <div class="dashboard-card nh-p-0 nh-support-card">
     <!-- Category Tabs -->
-    <div class="nh-support-tabs" role="tablist" aria-label="Support message categories">
+    <nav class="nh-support-tabs" aria-label="Support message categories">
         <?php
         $rawType = (string)($_GET['type'] ?? 'all');
         $allowedTypes = ['all', 'ticket', 'inquiry', 'suggestion'];
         $activeType = in_array($rawType, $allowedTypes, true) ? $rawType : 'all';
         ?>
-        <a href="<?= url('/admin/contact-messages') ?>" class="nh-support-tab <?= $activeType === 'all' ? 'active' : '' ?>">
+        <a href="<?= url('/admin/contact-messages') ?>" class="nh-support-tab <?= $activeType === 'all' ? 'active' : '' ?>" <?= $activeType === 'all' ? 'aria-current="page"' : '' ?>>
             <i class="fas fa-list nh-fs-12" aria-hidden="true"></i> All Items
         </a>
-        <a href="<?= url('/admin/contact-messages?type=ticket') ?>" class="nh-support-tab <?= $activeType === 'ticket' ? 'active' : '' ?>">
+        <a href="<?= url('/admin/contact-messages?type=ticket') ?>" class="nh-support-tab <?= $activeType === 'ticket' ? 'active' : '' ?>" <?= $activeType === 'ticket' ? 'aria-current="page"' : '' ?>>
             <i class="fas fa-ticket-alt nh-fs-12" aria-hidden="true"></i> Support Tickets
         </a>
-        <a href="<?= url('/admin/contact-messages?type=inquiry') ?>" class="nh-support-tab <?= $activeType === 'inquiry' ? 'active' : '' ?>">
+        <a href="<?= url('/admin/contact-messages?type=inquiry') ?>" class="nh-support-tab <?= $activeType === 'inquiry' ? 'active' : '' ?>" <?= $activeType === 'inquiry' ? 'aria-current="page"' : '' ?>>
             <i class="fas fa-info-circle nh-fs-12" aria-hidden="true"></i> General Inquiries
         </a>
-        <a href="<?= url('/admin/contact-messages?type=suggestion') ?>" class="nh-support-tab <?= $activeType === 'suggestion' ? 'active' : '' ?>">
+        <a href="<?= url('/admin/contact-messages?type=suggestion') ?>" class="nh-support-tab <?= $activeType === 'suggestion' ? 'active' : '' ?>" <?= $activeType === 'suggestion' ? 'aria-current="page"' : '' ?>>
             <i class="fas fa-comment-dots nh-fs-12" aria-hidden="true"></i> Suggestions &amp; Feedback
         </a>
-    </div>
+    </nav>
 
     <?php if (empty($messages)): ?>
         <div class="empty-state" style="padding:60px 20px">
@@ -410,14 +410,14 @@
 </div>
 
 <!-- Modal: View Message & Action Tracker -->
-<div id="messageModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); backdrop-filter:blur(5px); z-index:9999; align-items:center; justify-content:center; padding:16px; overflow-y:auto" data-backdrop-hide="messageModal">
+<div id="messageModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); backdrop-filter:blur(5px); z-index:9999; align-items:center; justify-content:center; padding:16px; overflow-y:auto" role="dialog" aria-modal="true" aria-labelledby="modalSubject" data-backdrop-hide="messageModal">
     <div class="nh-modal-panel nh-mw-580" style="background:var(--card-bg); border:1px solid var(--border-color); border-radius:16px; padding:24px; position:relative;">
         <div class="nh-d-flex nh-jc-between nh-ai-center nh-mb-4">
             <div class="nh-d-flex nh-ai-center nh-gap-10">
                 <h3 id="modalSubject" style="margin:0; font-family:var(--font-display)">Message</h3>
                 <span id="modalIdBadge" style="font-family:var(--font-heading); font-weight:700; color:var(--primary); font-size:14px"></span>
             </div>
-            <button type="button" class="modal-close-btn" data-csp-click="closeModal" aria-label="Close dialog" title="Close (Esc)">
+            <button type="button" class="modal-close-btn nh-modal-close-44" data-csp-click="closeModal" aria-label="Close dialog" title="Close (Esc)">
                 <i class="fas fa-times"></i>
             </button>
         </div>
@@ -446,7 +446,7 @@
                     </select>
                 </div>
                 <div class="form-group" id="priorityGroupWrapper">
-                    <label class="nh-fw-600 nh-fs-13">Ticket Priority</label>
+                    <label for="modalPriorityDisplay" class="nh-fw-600 nh-fs-13">Ticket Priority</label>
                     <input type="text" id="modalPriorityDisplay" class="form-control nh-w-100 nh-tt-upper" readonly disabled>
                 </div>
             </div>
@@ -470,6 +470,11 @@
 </div>
 
 <script nonce="<?= cspNonce() ?>">
+(function() {
+var bindTab = typeof window.registerTabListener === 'function'
+    ? window.registerTabListener
+    : function(target, evt, fn, opts) { target.addEventListener(evt, fn, opts); };
+
 function showMessageFromBtn(btn) {
     try {
         const data = JSON.parse(btn.getAttribute('data-msg'));
@@ -565,6 +570,11 @@ function closeMessageModal() {
     if (replyForm) {
         replyForm.addEventListener('submit', function(e) {
             e.preventDefault();
+            const metaCsrf = document.querySelector('meta[name="csrf-token"]');
+            const csrfInp = replyForm.querySelector('input[name="_csrf_token"]');
+            if (metaCsrf && metaCsrf.getAttribute('content') && csrfInp) {
+                csrfInp.value = metaCsrf.getAttribute('content');
+            }
             const btn = replyForm.querySelector('button[type="submit"]');
             if (btn) btn.disabled = true;
 
@@ -601,7 +611,7 @@ function closeMessageModal() {
                     if (typeof showToast === 'function') showToast(res.message || 'Reply sent & user notified in real time!', 'success');
                     if (window.NexHireRealtime) window.NexHireRealtime.notifyTabsSync();
                 } else {
-                    alert((res && res.error) || 'Failed to save reply.');
+                    if (typeof showToast === 'function') showToast((res && res.error) || 'Failed to save reply.', 'error');
                 }
             })
             .catch(() => { if (btn) btn.disabled = false; });
@@ -648,12 +658,14 @@ function closeMessageModal() {
         tbody.insertBefore(tr, tbody.firstChild);
     }
 
-    if (typeof window.registerTabListener === 'function') {
-        window.registerTabListener(window, 'nexhire:new_contact_message', onNewTicket);
-    } else {
-        window.addEventListener('nexhire:new_contact_message', onNewTicket);
-    }
+    bindTab(window, 'nexhire:new_contact_message', onNewTicket);
 })();
+
+bindTab(document, 'keydown', function(ev) {
+    if (ev.key === 'Escape') {
+        closeModal();
+    }
+});
 
 if (window.NexHireActions && typeof window.NexHireActions.register === 'function') {
     window.NexHireActions.register({
@@ -662,4 +674,5 @@ if (window.NexHireActions && typeof window.NexHireActions.register === 'function
         handleModalStatusChange: handleModalStatusChange
     });
 }
+})();
 </script>

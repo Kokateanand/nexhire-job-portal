@@ -345,6 +345,8 @@ test.describe('Flow F03 — Seeker Onboarding, Profile, Resume & Privacy', () =>
           await f.fill(type === 'number' ? '5' : 'Yes');
         }
       }
+      // CaptchaService::checkBotTraps('job_apply', 2) requires >=2s between page render and submission
+      await cvPage.waitForTimeout(2300);
       const applyRespPromise = cvPage.waitForResponse((r) => r.url().includes(`/seeker/apply/${manifest.jobs.recruiter_b}`));
       await cvPage.locator('#submitOneClickBtn').click();
       const applyResp = await applyRespPromise;

@@ -1167,10 +1167,18 @@ class PageController extends Controller {
                         
                         $db->beginTransaction();
                         try {
-                            // Check if recruiter has already unlocked/viewed this candidate's profile previously
+                            // Check if recruiter has already unlocked this candidate's resume (a profile view alone does not unlock resume quota)
                             $viewCheck = $db->prepare("
-                                SELECT id FROM profile_views 
-                                WHERE profile_user_id = :cand_uid AND viewer_id = :rec_uid AND viewer_role = 'recruiter' 
+                                SELECT p.id
+                                FROM profile_views p
+                                INNER JOIN activity_log a
+                                    ON a.user_id = p.viewer_id
+                                   AND a.entity_type = 'user'
+                                   AND a.entity_id = p.profile_user_id
+                                   AND a.action = 'resume_unlocked'
+                                WHERE p.profile_user_id = :cand_uid
+                                  AND p.viewer_id = :rec_uid
+                                  AND p.viewer_role = 'recruiter'
                                 LIMIT 1 FOR UPDATE
                             ");
                             $viewCheck->execute(['cand_uid' => $candUserId, 'rec_uid' => $userId]);
@@ -1180,7 +1188,7 @@ class PageController extends Controller {
                             } else {
                                 // 3. Verify recruiter holds active candidate-viewing subscription with remaining quota
                                 $subStmt = $db->prepare("
-                                    SELECT s.id, s.resumes_viewed, p.resume_view_limit 
+                                    SELECT s.id, s.resumes_viewed, COALESCE(s.resume_view_limit, p.resume_view_limit) AS resume_view_limit
                                     FROM user_subscriptions s 
                                     JOIN subscription_plans p ON s.plan_id = p.id 
                                     WHERE s.user_id = :uid AND s.status = 'active' AND s.ends_at > NOW() 
@@ -1188,6 +1196,18 @@ class PageController extends Controller {
                                 ");
                                 $subStmt->execute(['uid' => $userId]);
                                 $sub = $subStmt->fetch();
+
+                                $markResumeUnlocked = static function (\PDO $conn, int $recUid, int $targetCandUid): void {
+                                    $stmtUnlock = $conn->prepare("
+                                        INSERT INTO activity_log (user_id, actor_role, action, category, description, entity_type, entity_id, created_at)
+                                        VALUES (:uid, 'recruiter', 'resume_unlocked', 'recruiter', :desc, 'user', :eid, NOW())
+                                    ");
+                                    $stmtUnlock->execute([
+                                        'uid'  => $recUid,
+                                        'desc' => 'Unlocked candidate resume #' . $targetCandUid,
+                                        'eid'  => $targetCandUid,
+                                    ]);
+                                };
 
                                 if ($sub) {
                                     $limit = ($sub['resume_view_limit'] === null) ? null : (int)$sub['resume_view_limit'];
@@ -1203,6 +1223,7 @@ class PageController extends Controller {
                                             $allowed = true;
                                             require_once __DIR__ . '/../Services/ProfileViewService.php';
                                             ProfileViewService::recordView($candUserId, $userId, 'recruiter');
+                                            $markResumeUnlocked($db, $userId, $candUserId);
                                         }
                                     } else {
                                         // Unlimited plan
@@ -1211,6 +1232,7 @@ class PageController extends Controller {
                                         $allowed = true;
                                         require_once __DIR__ . '/../Services/ProfileViewService.php';
                                         ProfileViewService::recordView($candUserId, $userId, 'recruiter');
+                                        $markResumeUnlocked($db, $userId, $candUserId);
                                     }
                                 }
                                 $db->commit();

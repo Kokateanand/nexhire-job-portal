@@ -28,7 +28,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'C:\\xampp\\php\\php.exe -S localhost:8000 -t public',
+    command: 'C:\\xampp\\php\\php.exe -S localhost:8000 -t public public/index.php',
     url: 'http://localhost:8000',
     reuseExistingServer: true,
     stdout: 'ignore',

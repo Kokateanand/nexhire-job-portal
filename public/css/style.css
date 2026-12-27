@@ -3928,6 +3928,10 @@ html[data-theme="dark"] .last-updated-badge:hover {
     box-shadow: 0 14px 36px rgba(15, 23, 42, 0.16);
 }
 
+.toast-container .toast.alert-success {
+    color: #064E3B;
+}
+
 [data-theme="dark"] .toast-container .toast {
     background: #141628;
     border-color: rgba(255, 255, 255, 0.12);

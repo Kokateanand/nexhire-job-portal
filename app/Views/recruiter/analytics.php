@@ -1,5 +1,5 @@
 <div style="padding:30px 0">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:30px">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:30px">
         <div>
             <h1 style="font-family:var(--font-heading);font-size:1.8rem;margin-bottom:4px"><i class="fas fa-chart-line nh-c-primary"></i> Job Analytics</h1>
             <p class="nh-c-muted nh-fs-14">Performance insights for all your job postings</p>

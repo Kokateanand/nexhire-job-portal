@@ -182,7 +182,7 @@ $canVillageBack  = (!$isTalukaOther && ($selectedVillageId === 'other' || $hasNo
                        data-role="district-custom">
             </div>
             <?php if ($hasNoDbDistricts): ?>
-            <div style="font-size:11px; color:#d97706; margin-top:4px; font-weight:500;">
+            <div style="font-size:11px; color:#92400e; margin-top:4px; font-weight:500;">
                 <i class="fas fa-info-circle"></i> No registered districts in master database for this state. Please enter manually.
             </div>
             <?php endif; ?>
@@ -234,7 +234,7 @@ $canVillageBack  = (!$isTalukaOther && ($selectedVillageId === 'other' || $hasNo
                        data-role="taluka-custom">
             </div>
             <?php if ($hasNoDbTalukas): ?>
-            <div style="font-size:11px; color:#d97706; margin-top:4px; font-weight:500;">
+            <div style="font-size:11px; color:#92400e; margin-top:4px; font-weight:500;">
                 <i class="fas fa-info-circle"></i> No registered talukas in master database for this district. Please enter manually.
             </div>
             <?php endif; ?>
@@ -286,7 +286,7 @@ $canVillageBack  = (!$isTalukaOther && ($selectedVillageId === 'other' || $hasNo
                        data-role="village-custom">
             </div>
             <?php if ($hasNoDbVillages): ?>
-            <div style="font-size:11px; color:#d97706; margin-top:4px; font-weight:500;">
+            <div style="font-size:11px; color:#92400e; margin-top:4px; font-weight:500;">
                 <i class="fas fa-info-circle"></i> No registered villages in master database for this taluka. Please enter manually.
             </div>
             <?php endif; ?>

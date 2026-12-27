@@ -153,6 +153,12 @@ $isVerified = !empty($company['is_verified']) && (int)$company['is_verified'] ==
 
     <!-- Right Column: Full Company Details Form -->
     <div class="grid-col-2">
+        <?php if (!($canManageCompany ?? true)): ?>
+        <div class="alert alert-info mb-3" role="status">
+            <i class="fas fa-lock"></i>
+            <div><strong>Read-Only View:</strong> Your current team role does not have permission to edit Company Profile details. Contact a Company Owner or Team Admin to request changes.</div>
+        </div>
+        <?php endif; ?>
         <form action="<?= url('/recruiter/company') ?>" method="POST" enctype="multipart/form-data" data-autosave="recruiter_company_profile">
             <?= csrf_field() ?>
 
@@ -385,7 +391,7 @@ $isVerified = !empty($company['is_verified']) && (int)$company['is_verified'] ==
             <!-- Submit Button -->
             <div class="nh-d-flex nh-jc-end nh-gap-12">
                 <a href="<?= url('/recruiter/dashboard') ?>" class="btn btn-ghost nh-b-border">Cancel</a>
-                <button type="submit" class="btn btn-primary" style="padding:10px 32px; font-weight:700;">
+                <button type="submit" class="btn btn-primary" style="padding:10px 32px; font-weight:700;" <?= !($canManageCompany ?? true) ? 'disabled' : '' ?>>
                     <i class="fas fa-save"></i> Save Company Profile
                 </button>
             </div>

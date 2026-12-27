@@ -2,15 +2,35 @@
 (function () {
     'use strict';
     const CFG = window.__NEXHIRE_EMAIL_QUEUE_CFG__ || {};
+    function getLiveCsrf() {
+        const meta = document.querySelector('meta[name="csrf-token"]');
+        if (meta && meta.content) return meta.content;
+        const inp = document.querySelector('input[name="_csrf_token"], input[name="' + (CFG.csrfName || '_csrf_token') + '"]');
+        if (inp && inp.value) return inp.value;
+        return CFG.csrfToken || '';
+    }
+    function getLiveNonce() {
+        const meta = document.querySelector('meta[name="csp-nonce"]');
+        return (meta && meta.content) ? meta.content : (CFG.cspNonce || '');
+    }
+    let savedLinkRange = null;
 // Open Modal dialog
 function openModal(id) {
     const el = document.getElementById(id);
-    if (el) el.style.display = 'flex';
+    if (!el) return;
+    el.style.display = 'flex';
+    el.setAttribute('aria-hidden', 'false');
+    const firstInput = el.querySelector('input:not([type="hidden"]), select, textarea, button:not(.modal-close-btn)');
+    if (firstInput && typeof firstInput.focus === 'function') {
+        setTimeout(() => firstInput.focus(), 20);
+    }
 }
 // Close Modal dialog
 function closeModal(id) {
     const el = document.getElementById(id);
-    if (el) el.style.display = 'none';
+    if (!el) return;
+    el.style.display = 'none';
+    el.setAttribute('aria-hidden', 'true');
 }
 
 // Global Templates Repository
@@ -37,12 +57,38 @@ function execFormat(cmd, value = null) {
     syncFromVisual();
 }
 
-// Prompt to insert a link or action URL
+// Prompt to insert a link or action URL without native prompt()
 function promptInsertLink() {
-    const url = prompt('Enter link or action destination URL:', 'https://');
-    if (url) {
-        execFormat('createLink', url);
+    const sel = window.getSelection();
+    savedLinkRange = (sel && sel.rangeCount > 0) ? sel.getRangeAt(0).cloneRange() : null;
+    const urlInput = document.getElementById('insertLinkUrlInput');
+    if (urlInput) urlInput.value = 'https://';
+    openModal('insertLinkModal');
+}
+
+function applyInsertLink() {
+    const urlInput = document.getElementById('insertLinkUrlInput');
+    const url = urlInput ? urlInput.value.trim() : '';
+    closeModal('insertLinkModal');
+    if (!url || !/^https?:\/\//i.test(url)) {
+        if (typeof window.showToast === 'function') {
+            window.showToast('Please enter a valid http:// or https:// URL.', 'warning');
+        }
+        return;
     }
+    const canvas = document.getElementById('visualEmailCanvas');
+    if (canvas) {
+        canvas.focus();
+        if (savedLinkRange) {
+            const sel = window.getSelection();
+            if (sel) {
+                sel.removeAllRanges();
+                sel.addRange(savedLinkRange);
+            }
+        }
+    }
+    savedLinkRange = null;
+    execFormat('createLink', url);
 }
 
 // Sync Visual Designer HTML -> Raw Textarea & Live Client Preview
@@ -180,22 +226,35 @@ function selectTemplate(tplOrId) {
         return true;
     };
     
-    document.getElementById('deleteTemplateBtn').onclick = function() {
-        if(confirm('Delete template "' + tpl.name + '"?')) {
-            const tempForm = document.createElement('form');
-            tempForm.method = 'POST';
-            tempForm.action = ((CFG.urls && CFG.urls.deleteBase) || "/admin/email-templates/delete") + "/" + tpl.id;
-            
-            const csrfInput = document.createElement('input');
-            csrfInput.type = 'hidden';
-            csrfInput.name = 'csrf_token';
-            csrfInput.value = CFG.csrfToken || '';
-            
-            tempForm.appendChild(csrfInput);
-            document.body.appendChild(tempForm);
-            tempForm.submit();
-        }
-    };
+    const delBtn = document.getElementById('deleteTemplateBtn');
+    if (delBtn) {
+        delBtn.onclick = function() {
+            const submitDelete = function() {
+                const tempForm = document.createElement('form');
+                tempForm.method = 'POST';
+                tempForm.action = ((CFG.urls && CFG.urls.deleteBase) || "/admin/email-templates/delete") + "/" + tpl.id;
+
+                const csrfInput = document.createElement('input');
+                csrfInput.type = 'hidden';
+                csrfInput.name = CFG.csrfName || '_csrf_token';
+                csrfInput.value = getLiveCsrf();
+
+                tempForm.appendChild(csrfInput);
+                document.body.appendChild(tempForm);
+                tempForm.submit();
+            };
+            if (typeof window.confirmModal === 'function') {
+                window.confirmModal({
+                    title: 'Delete Email Template',
+                    message: 'Delete template "' + (tpl.name || '') + '"?',
+                    confirmText: 'Delete Template',
+                    type: 'danger'
+                }).then(function(ok) {
+                    if (ok) submitDelete();
+                });
+            }
+        };
+    }
     
     updateLivePreview();
 }
@@ -358,8 +417,7 @@ function updateLivePreview() {
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <style nonce="${CFG.cspNonce || ''}">
+    <style nonce="${getLiveNonce()}">
         * { box-sizing: border-box; }
         body { margin: 0; padding: 16px 8px; background: #F8FAFC; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #1A1A24; }
         img { max-width: 100%; height: auto; }
@@ -379,8 +437,7 @@ function updateLivePreview() {
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <style nonce="${CFG.cspNonce || ''}">
+    <style nonce="${getLiveNonce()}">
         * { box-sizing: border-box; }
         body { margin: 0; padding: 16px; background: #F4F6F9; font-family: 'Inter', -apple-system, sans-serif; color: #1A1A24; }
         .wrapper { max-width: 580px; margin: 0 auto; background: #FFFFFF; border-radius: 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.05); overflow: hidden; border: 1px solid #E2E8F0; }
@@ -430,11 +487,12 @@ function setDeviceMode(mode) {
     updateLivePreview();
 }
 
-// Setup on load
-window.addEventListener('DOMContentLoaded', () => {
+// Setup on load (supports both initial page load and PJAX tab swaps)
+function initEmailQueueWorkspace() {
     // Bind canvas event listeners for instant 2-way sync
     const canvas = document.getElementById('visualEmailCanvas');
-    if (canvas) {
+    if (canvas && canvas.dataset.eqBound !== '1') {
+        canvas.dataset.eqBound = '1';
         canvas.addEventListener('input', syncFromVisual);
         canvas.addEventListener('keyup', syncFromVisual);
         canvas.addEventListener('blur', syncFromVisual);
@@ -442,18 +500,44 @@ window.addEventListener('DOMContentLoaded', () => {
             if (e.target.closest('a')) e.preventDefault();
         });
     }
-    
+
+    // Bind backdrop click & Escape dismissal for NexMail modals
+    document.querySelectorAll('.admin-modal-overlay').forEach(overlay => {
+        if (overlay.dataset.eqOverlayBound === '1') return;
+        overlay.dataset.eqOverlayBound = '1';
+        overlay.addEventListener('click', (e) => {
+            if (e.target === overlay && overlay.id) {
+                closeModal(overlay.id);
+            }
+        });
+    });
+
+    const escHandler = (e) => {
+        if (e.key !== 'Escape') return;
+        document.querySelectorAll('.admin-modal-overlay').forEach(overlay => {
+            if (overlay.style.display === 'flex' && overlay.id) {
+                closeModal(overlay.id);
+            }
+        });
+    };
+    if (typeof window.registerTabListener === 'function') {
+        window.registerTabListener(document, 'keydown', escHandler);
+    } else if (!document.body.dataset.eqEscBound) {
+        document.body.dataset.eqEscBound = '1';
+        document.addEventListener('keydown', escHandler);
+    }
+
     const urlParams = new URLSearchParams(window.location.search);
     const tabParam = urlParams.get('tab');
-    
+
     // Automatically select first template in list if on templates page
     if (tabParam === 'templates') {
         const firstItem = document.querySelector('.template-sidebar-item');
-        if (firstItem) {
+        if (firstItem && !firstItem.classList.contains('active')) {
             firstItem.click();
         }
     }
-    
+
     // Initialize chart if canvas element exists & Chart.js is ready
     function initEmailQueueChart() {
         const ctx = document.getElementById('growthChart');
@@ -464,7 +548,7 @@ window.addEventListener('DOMContentLoaded', () => {
         const gradientPrimary = ctx.getContext('2d').createLinearGradient(0, 0, 0, 300);
         gradientPrimary.addColorStop(0, 'rgba(108, 99, 255, 0.45)');
         gradientPrimary.addColorStop(1, 'rgba(108, 99, 255, 0.0)');
-        
+
         const gradientAccent = ctx.getContext('2d').createLinearGradient(0, 0, 0, 300);
         gradientAccent.addColorStop(0, 'rgba(0, 217, 165, 0.35)');
         gradientAccent.addColorStop(1, 'rgba(0, 217, 165, 0.0)');
@@ -534,7 +618,13 @@ window.addEventListener('DOMContentLoaded', () => {
             chartTag.addEventListener('load', initEmailQueueChart, { once: true });
         }
     }
-});
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initEmailQueueWorkspace, { once: true });
+} else {
+    initEmailQueueWorkspace();
+}
 
 function execFormatAndReset(cmd, selectEl) {
     if (!selectEl) return;
@@ -561,6 +651,7 @@ if (window.NexHireActions && typeof window.NexHireActions.register === 'function
         execFormat: execFormat,
         execFormatAndReset: execFormatAndReset,
         promptInsertLink: promptInsertLink,
+        applyInsertLink: applyInsertLink,
         syncFromCode: syncFromCode,
         setDeviceMode: setDeviceMode,
         toggleScheduleTimeInput: toggleScheduleTimeInput,

@@ -8,6 +8,7 @@ $eqCopyright = function_exists('renderCopyrightText')
     : '&copy; ' . date('Y') . ' ' . e($eqBrand) . '. All rights reserved.';
 $emailQueueJsCfg = [
     'templates' => $templates ?? [],
+    'csrfName' => defined('CSRF_TOKEN_NAME') ? CSRF_TOKEN_NAME : '_csrf_token',
     'csrfToken' => csrf_token(),
     'cspNonce' => cspNonce(),
     'previewSiteName' => getSetting('site_name', defined('APP_NAME') ? APP_NAME : 'Job Portal'),

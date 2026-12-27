@@ -198,123 +198,156 @@
 </div>
 
 <script nonce="<?= cspNonce() ?>">
-document.addEventListener('DOMContentLoaded', function() {
+(function initAdminProfileAvatar() {
     const photoInput = document.getElementById('photoInput');
     const photoUploadForm = document.getElementById('photoUploadForm');
     const removePhotoForm = document.getElementById('removePhotoForm');
     const removePhotoBtn = document.getElementById('removePhotoBtn');
     const adminAvatarWrapper = document.getElementById('adminAvatarWrapper');
 
-    if (photoInput && photoUploadForm) {
+    function getLiveCsrf() {
+        const meta = document.querySelector('meta[name="csrf-token"]');
+        if (meta && meta.content) return meta.content;
+        const inp = document.querySelector('input[name="_csrf_token"]');
+        return inp ? inp.value : '';
+    }
+
+    function notifyUser(message, type) {
+        if (typeof window.showToast === 'function') {
+            window.showToast(message, type || 'info');
+        }
+    }
+
+    function buildAvatarImg(src, sizePx) {
+        const img = document.createElement('img');
+        img.src = src;
+        img.alt = 'Admin Profile Photo';
+        img.width = sizePx;
+        img.height = sizePx;
+        img.loading = 'lazy';
+        if (sizePx >= 100) {
+            img.style.width = '100%';
+            img.style.height = '100%';
+            img.style.objectFit = 'cover';
+        }
+        return img;
+    }
+
+    if (photoInput && photoUploadForm && photoInput.dataset.profileBound !== '1') {
+        photoInput.dataset.profileBound = '1';
         photoInput.addEventListener('change', function() {
             if (!photoInput.files.length) return;
-            
+
             const formData = new FormData(photoUploadForm);
-            
-            // Show uploading status
-            const originalWrapperHTML = adminAvatarWrapper.innerHTML;
-            adminAvatarWrapper.innerHTML = '<span style="font-size:14px; color:var(--text-muted)"><i class="fas fa-spinner fa-spin"></i></span>';
-            
+            const liveCsrf = getLiveCsrf();
+            if (liveCsrf) {
+                formData.set('_csrf_token', liveCsrf);
+            }
+
+            const originalWrapperHTML = adminAvatarWrapper ? adminAvatarWrapper.innerHTML : '';
+            if (adminAvatarWrapper) {
+                adminAvatarWrapper.innerHTML = '<span style="font-size:14px; color:var(--text-muted)"><i class="fas fa-spinner fa-spin"></i></span>';
+            }
+
             fetch(photoUploadForm.action, {
                 method: 'POST',
                 body: formData,
                 headers: {
-                    'X-Requested-With': 'XMLHttpRequest'
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRF-TOKEN': liveCsrf
                 }
             })
             .then(res => res.json())
             .then(data => {
                 if (data.success) {
-                    // Update main avatar display
-                    adminAvatarWrapper.innerHTML = `<img src="${data.path}" alt="Admin Profile Photo" style="width:100%; height:100%; object-fit:cover" width="128" height="128" loading="lazy">`;
-                    
-                    // Show remove button
+                    if (adminAvatarWrapper) {
+                        adminAvatarWrapper.innerHTML = '';
+                        adminAvatarWrapper.appendChild(buildAvatarImg(data.path || '', 128));
+                    }
                     if (removePhotoBtn) {
                         removePhotoBtn.style.display = 'inline-flex';
                     }
-                    
-                    // Update navbar and sidebar avatars
                     document.querySelectorAll('.nav-user-avatar, .sidebar-avatar').forEach(el => {
-                        el.innerHTML = `<img src="${data.path}" alt="Admin Profile Photo" width="48" height="48" loading="lazy">`;
+                        el.innerHTML = '';
+                        el.appendChild(buildAvatarImg(data.path || '', 48));
                     });
-                    
-                    if (typeof showToast === 'function') {
-                        showToast(data.message || 'Profile photo updated.', 'success');
-                    } else {
-                        alert(data.message || 'Profile photo updated.');
-                    }
+                    notifyUser(data.message || 'Profile photo updated.', 'success');
                 } else {
-                    adminAvatarWrapper.innerHTML = originalWrapperHTML;
-                    if (typeof showToast === 'function') {
-                        showToast(data.error || 'Failed to update photo.', 'error');
-                    } else {
-                        alert(data.error || 'Failed to update photo.');
+                    if (adminAvatarWrapper) {
+                        adminAvatarWrapper.innerHTML = originalWrapperHTML;
                     }
+                    notifyUser(data.error || 'Failed to update photo.', 'error');
                 }
             })
             .catch(err => {
                 console.error(err);
-                adminAvatarWrapper.innerHTML = originalWrapperHTML;
-                alert('An error occurred during upload.');
+                if (adminAvatarWrapper) {
+                    adminAvatarWrapper.innerHTML = originalWrapperHTML;
+                }
+                notifyUser('An error occurred during upload.', 'error');
             });
         });
     }
 
-    if (removePhotoForm) {
+    if (removePhotoForm && removePhotoForm.dataset.profileBound !== '1') {
+        removePhotoForm.dataset.profileBound = '1';
         removePhotoForm.addEventListener('submit', function(e) {
             e.preventDefault();
-            if (!confirm('Are you sure you want to remove your profile photo?')) return;
-            
-            const formData = new FormData(removePhotoForm);
-            
-            fetch(removePhotoForm.action, {
-                method: 'POST',
-                body: formData,
-                headers: {
-                    'X-Requested-With': 'XMLHttpRequest'
+            const doRemove = function() {
+                const formData = new FormData(removePhotoForm);
+                const liveCsrf = getLiveCsrf();
+                if (liveCsrf) {
+                    formData.set('_csrf_token', liveCsrf);
                 }
-            })
-            .then(res => res.json())
-            .then(data => {
-                if (data.success) {
-                    // Reset main avatar display to initials
-                    const initSpan = document.createElement('span');
-                    initSpan.className = 'avatar-initials';
-                    initSpan.style.cssText = 'font-size:48px; font-weight:700; color:var(--primary); font-family:var(--font-display)';
-                    initSpan.textContent = data.initials || '';
-                    adminAvatarWrapper.innerHTML = '';
-                    adminAvatarWrapper.appendChild(initSpan);
-                    
-                    // Hide remove button
-                    if (removePhotoBtn) {
-                        removePhotoBtn.style.display = 'none';
+
+                fetch(removePhotoForm.action, {
+                    method: 'POST',
+                    body: formData,
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-TOKEN': liveCsrf
                     }
-                    
-                    // Reset navbar and sidebar avatars to initials
-                    document.querySelectorAll('.nav-user-avatar, .sidebar-avatar').forEach(el => {
-                        el.innerHTML = data.initials;
-                    });
-                    
-                    if (typeof showToast === 'function') {
-                        showToast(data.message || 'Profile photo removed.', 'success');
+                })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.success) {
+                        if (adminAvatarWrapper) {
+                            const initSpan = document.createElement('span');
+                            initSpan.className = 'avatar-initials';
+                            initSpan.style.cssText = 'font-size:48px; font-weight:700; color:var(--primary); font-family:var(--font-display)';
+                            initSpan.textContent = data.initials || '';
+                            adminAvatarWrapper.innerHTML = '';
+                            adminAvatarWrapper.appendChild(initSpan);
+                        }
+                        if (removePhotoBtn) {
+                            removePhotoBtn.style.display = 'none';
+                        }
+                        document.querySelectorAll('.nav-user-avatar, .sidebar-avatar').forEach(el => {
+                            el.textContent = data.initials || '';
+                        });
+                        notifyUser(data.message || 'Profile photo removed.', 'success');
                     } else {
-                        alert(data.message || 'Profile photo removed.');
+                        notifyUser(data.error || 'Failed to remove photo.', 'error');
                     }
-                } else {
-                    if (typeof showToast === 'function') {
-                        showToast(data.error || 'Failed to remove photo.', 'error');
-                    } else {
-                        alert(data.error || 'Failed to remove photo.');
-                    }
-                }
-            })
-            .catch(err => {
-                console.error(err);
-                alert('An error occurred.');
-            });
+                })
+                .catch(err => {
+                    console.error(err);
+                    notifyUser('An error occurred.', 'error');
+                });
+            };
+            if (typeof window.confirmModal === 'function') {
+                window.confirmModal({
+                    title: 'Remove Profile Photo',
+                    message: 'Are you sure you want to remove your profile photo?',
+                    confirmText: 'Remove Photo',
+                    type: 'danger'
+                }).then(function(ok) {
+                    if (ok) doRemove();
+                });
+            }
         });
     }
-});
+})();
 </script>
 
 

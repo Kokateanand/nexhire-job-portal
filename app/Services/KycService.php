@@ -559,6 +559,7 @@ class KycService {
             u.email as recruiter_email,
             u.status as recruiter_account_status,
             c.id as company_id,
+            c.status as company_status,
             c.name as company_name,
             c.industry as company_industry,
             c.employee_count as company_employee_count,
@@ -604,7 +605,7 @@ class KycService {
                 SELECT l.*, u.full_name as admin_name 
                 FROM activity_log l
                 LEFT JOIN users u ON l.user_id = u.id
-                WHERE l.action IN ('recruiter_approved', 'recruiter_rejected', 'company_verified', 'company_verification_rejected', 'recruiter_changes_requested', 'company_changes_requested')
+                WHERE l.action IN ('recruiter_approved', 'recruiter_rejected', 'company_verified', 'company_rejected', 'company_verification_rejected', 'recruiter_changes_requested', 'company_changes_requested')
                 ORDER BY l.created_at DESC
                 LIMIT 50
             ");

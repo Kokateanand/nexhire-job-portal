@@ -346,7 +346,7 @@ $hasFilters = ($searchQuery ?? '') !== ''
     <div class="users-modal-box">
         <div class="nh-d-flex nh-jc-between nh-ai-center nh-mb-12">
             <h3 id="createUserModalTitle" class="nh-m-0 nh-ff-heading"><i class="fas fa-user-plus nh-c-primary nh-mr-8"></i>Create New User Account</h3>
-            <button type="button" class="modal-close-btn" id="btnCloseCreateUserModal" aria-label="Close dialog" title="Close (Esc)">
+            <button type="button" class="modal-close-btn nh-modal-close-44" id="btnCloseCreateUserModal" aria-label="Close dialog" title="Close (Esc)">
                 <i class="fas fa-times"></i>
             </button>
         </div>
@@ -467,7 +467,7 @@ $hasFilters = ($searchQuery ?? '') !== ''
     <div class="users-modal-box is-compact">
         <div class="nh-d-flex nh-jc-between nh-ai-center nh-mb-12">
             <h3 id="statusModalTitle" class="nh-m-0 nh-ff-heading">Update User Status</h3>
-            <button type="button" class="modal-close-btn" id="btnCloseStatusModal" aria-label="Close dialog" title="Close (Esc)">
+            <button type="button" class="modal-close-btn nh-modal-close-44" id="btnCloseStatusModal" aria-label="Close dialog" title="Close (Esc)">
                 <i class="fas fa-times"></i>
             </button>
         </div>
@@ -515,7 +515,7 @@ $hasFilters = ($searchQuery ?? '') !== ''
     <div class="users-modal-box is-compact">
         <div class="nh-d-flex nh-jc-between nh-ai-center nh-mb-12">
             <h3 id="archiveModalTitle" class="nh-m-0 nh-ff-heading nh-c-red"><i class="fas fa-archive nh-mr-8"></i>Archive User Account</h3>
-            <button type="button" class="modal-close-btn" id="btnCloseArchiveModal" aria-label="Close dialog" title="Close (Esc)">
+            <button type="button" class="modal-close-btn nh-modal-close-44" id="btnCloseArchiveModal" aria-label="Close dialog" title="Close (Esc)">
                 <i class="fas fa-times"></i>
             </button>
         </div>
@@ -540,7 +540,7 @@ $hasFilters = ($searchQuery ?? '') !== ''
     <div class="users-modal-box is-compact">
         <div class="nh-d-flex nh-jc-between nh-ai-center nh-mb-12">
             <h3 id="bulkConfirmTitle" class="nh-m-0 nh-ff-heading">Confirm Bulk Action</h3>
-            <button type="button" class="modal-close-btn" id="btnCloseBulkConfirm" aria-label="Close dialog">
+            <button type="button" class="modal-close-btn nh-modal-close-44" id="btnCloseBulkConfirm" aria-label="Close dialog">
                 <i class="fas fa-times"></i>
             </button>
         </div>
@@ -554,7 +554,11 @@ $hasFilters = ($searchQuery ?? '') !== ''
 </div>
 
 <script nonce="<?= cspNonce() ?>">
-document.addEventListener('DOMContentLoaded', function() {
+function initAdminUsersPage() {
+    const kpiRoot = document.getElementById('adminUsersKpiGrid') || document.getElementById('createUserModal');
+    if (!kpiRoot || kpiRoot.dataset.usersPageBound === '1') return;
+    kpiRoot.dataset.usersPageBound = '1';
+
     const baseUrlUsers = <?= json_encode(rtrim(url('/admin/users'), '/')) ?>;
     const isSuperAdmin = <?= !empty($isSuperAdmin) ? 'true' : 'false' ?>;
 
@@ -687,10 +691,10 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // 4. Bulk Selection & Confirmation
     const selectAllCb = document.getElementById('selectAllUsers');
-    const bulkBar = document.getElementById('bulkUsersBar');
+    const bulkForm = document.getElementById('bulkUsersForm');
+    const bulkBar = bulkForm;
     const bulkCountEl = document.getElementById('bulkSelectedCount');
     const bulkIdsContainer = document.getElementById('bulkUserIdsContainer');
-    const bulkForm = document.getElementById('bulkUsersForm');
     const bulkActionSelect = document.getElementById('bulkActionSelect');
     const bulkConfirmModal = document.getElementById('bulkConfirmModal');
     const bulkConfirmMsg = document.getElementById('bulkConfirmMessage');
@@ -844,8 +848,31 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 
+    document.querySelectorAll('.users-modal-backdrop').forEach(function(backdropEl) {
+        if (backdropEl.dataset.backdropBound === '1') return;
+        backdropEl.dataset.backdropBound = '1';
+        backdropEl.addEventListener('click', function(e) {
+            if (e.target === backdropEl) backdropEl.style.display = 'none';
+        });
+    });
+
+    bindTab(document, 'keydown', function(e) {
+        if (e.key !== 'Escape') return;
+        document.querySelectorAll('.users-modal-backdrop').forEach(function(modalEl) {
+            if (window.getComputedStyle(modalEl).display !== 'none') {
+                modalEl.style.display = 'none';
+            }
+        });
+    });
+
     bindTab(document, 'tab:unload', function() {
         clearTimeout(usersRefreshTimer);
     });
-});
+}
+if (document.readyState !== 'loading') {
+    initAdminUsersPage();
+} else {
+    document.addEventListener('DOMContentLoaded', initAdminUsersPage);
+}
+document.addEventListener('tab:loaded', initAdminUsersPage);
 </script>

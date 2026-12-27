@@ -27,7 +27,7 @@ $roleLockedForSubAdmin = ($user['role'] === ROLE_ADMIN && empty($isSuperAdmin));
     <div id="oneTimeCredentialsCard" class="dashboard-card mb-3" style="border:1px solid rgba(16,185,129,0.5); background:rgba(16,185,129,0.08);">
         <div class="nh-d-flex nh-jc-between nh-ai-start nh-gap-12 nh-flex-wrap">
             <div>
-                <h3 style="margin:0 0 6px 0; color:#10b981; font-size:16px;"><i class="fas fa-key"></i> One-Time Temporary Credentials Ready</h3>
+                <h3 style="margin:0 0 6px 0; color:#047857; font-size:16px;"><i class="fas fa-key"></i> One-Time Temporary Credentials Ready</h3>
                 <p style="margin:0 0 8px 0; font-size:13.5px; color:var(--text-primary);">
                     Copy this generated password now — it is shown once and is never logged or displayed again.
                 </p>
@@ -45,7 +45,7 @@ $roleLockedForSubAdmin = ($user['role'] === ROLE_ADMIN && empty($isSuperAdmin));
 
 <?php if ($roleLockedForSubAdmin): ?>
     <div class="dashboard-card mb-3" style="border:1px solid rgba(245,158,11,0.45); background:rgba(245,158,11,0.08);">
-        <div style="display:flex; align-items:center; gap:10px; font-size:13.5px; color:#d97706;">
+        <div style="display:flex; align-items:center; gap:10px; font-size:13.5px; color:#92400e;">
             <i class="fas fa-user-lock nh-fs-18"></i>
             <span><strong>Protected Administrator Account:</strong> Only a Super Administrator can edit, reset credentials, or archive/delete another administrator account.</span>
         </div>
@@ -635,7 +635,11 @@ $roleLockedForSubAdmin = ($user['role'] === ROLE_ADMIN && empty($isSuperAdmin));
 </div>
 
 <script nonce="<?= cspNonce() ?>">
-document.addEventListener('DOMContentLoaded', function() {
+function initAdminUserDetailPage() {
+    const formRoot = document.getElementById('editUserDetailsForm') || document.getElementById('userGovernanceForm');
+    if (!formRoot || formRoot.dataset.detailBound === '1') return;
+    formRoot.dataset.detailBound = '1';
+
     const roleSelect = document.getElementById('roleSelect');
     const companyGroup = document.getElementById('editCompanyNameGroup');
     roleSelect?.addEventListener('change', function() {
@@ -691,5 +695,11 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('btnDismissOneTimeCard')?.addEventListener('click', function() {
         document.getElementById('oneTimeCredentialsCard')?.remove();
     });
-});
+}
+if (document.readyState !== 'loading') {
+    initAdminUserDetailPage();
+} else {
+    document.addEventListener('DOMContentLoaded', initAdminUserDetailPage);
+}
+document.addEventListener('tab:loaded', initAdminUserDetailPage);
 </script>

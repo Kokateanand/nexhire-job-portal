@@ -105,6 +105,40 @@ class JobApiController extends BaseApiController {
     }
 
     /**
+     * Enforce recruiter subscription job posting quota on publish/activation transitions.
+     *
+     * @param array<string, mixed>|null $existingJob
+     */
+    private function assertRecruiterSubscriptionQuotaForJob(int $userId, ?array $existingJob = null): bool {
+        if (!class_exists('RecruiterSubscriptionService') && defined('APP_PATH') && file_exists(APP_PATH . '/Services/RecruiterSubscriptionService.php')) {
+            require_once APP_PATH . '/Services/RecruiterSubscriptionService.php';
+        }
+        if (!class_exists('RecruiterSubscriptionService')) {
+            return true;
+        }
+        $quota = \RecruiterSubscriptionService::getSubscriptionQuota($userId);
+        if (($quota['limit_jobs'] ?? null) === null) {
+            return true;
+        }
+        if (
+            $existingJob !== null
+            && !empty($quota['has_active_sub'])
+            && !empty($quota['sub']['starts_at'])
+            && !empty($existingJob['created_at'])
+            && strtotime((string)$existingJob['created_at']) >= strtotime((string)$quota['sub']['starts_at'])
+        ) {
+            return true;
+        }
+        if ((int)($quota['used_jobs'] ?? 0) >= (int)$quota['limit_jobs']) {
+            $planName = (string)($quota['plan_name'] ?? 'Free Starter');
+            $limitJobs = (int)$quota['limit_jobs'];
+            $this->respondForbidden("Your current plan ({$planName}) limit is {$limitJobs} job postings. Please upgrade your plan to publish or renew more jobs.");
+            return false;
+        }
+        return true;
+    }
+
+    /**
      * Get a single job by ID
      * GET /api/v1/jobs/{id}
      */
@@ -222,6 +256,10 @@ class JobApiController extends BaseApiController {
                     $initialStatus = 'pending_review';
                 } elseif (!empty($body['action']) && $body['action'] === 'draft') {
                     $initialStatus = 'draft';
+                }
+
+                if ($initialStatus !== 'draft' && !$this->assertRecruiterSubscriptionQuotaForJob((int)$user['id'])) {
+                    return;
                 }
             }
 
@@ -350,17 +388,8 @@ class JobApiController extends BaseApiController {
                         $this->respondForbidden("Forbidden: Cannot activate a job with status '{$currentStatus}'. It must be reviewed and approved by an administrator first.");
                         return;
                     }
-                    if ($currentStatus !== 'active') {
-                        if (!class_exists('RecruiterSubscriptionService') && defined('APP_PATH') && file_exists(APP_PATH . '/Services/RecruiterSubscriptionService.php')) {
-                            require_once APP_PATH . '/Services/RecruiterSubscriptionService.php';
-                        }
-                        if (class_exists('RecruiterSubscriptionService')) {
-                            $quota = \RecruiterSubscriptionService::getSubscriptionQuota((int)$user['id']);
-                            if ($quota['remaining_jobs'] !== null && (int)$quota['remaining_jobs'] <= 0) {
-                                $this->respondForbidden('Active job posting quota reached for your current subscription plan.');
-                                return;
-                            }
-                        }
+                    if ($currentStatus !== 'active' && !$this->assertRecruiterSubscriptionQuotaForJob((int)$user['id'], $job)) {
+                        return;
                     }
                 }
             }

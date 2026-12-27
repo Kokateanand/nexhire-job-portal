@@ -299,8 +299,9 @@ $report['package_audit'] = [
 // -------------------------------------------------------------------------
 echo "\n--- F5-3: Rehearsing Full Backup -> Restore on Extracted Empty 2nd Site ---\n";
 $uid = bin2hex(random_bytes(4));
-$site1Root = sys_get_temp_dir() . '/nh_f5_site1_' . $uid;
-$site2Root = sys_get_temp_dir() . '/nh_f5_site2_' . $uid;
+$tempBase = str_replace('\\', '/', (realpath(sys_get_temp_dir()) ?: sys_get_temp_dir()));
+$site1Root = $tempBase . '/nh_f5_site1_' . $uid;
+$site2Root = $tempBase . '/nh_f5_site2_' . $uid;
 $site1Db = 'nexhire_f5_site1_' . $uid;
 $site2Db = 'nexhire_f5_site2_' . $uid;
 $testAppKey = bin2hex(random_bytes(32));
@@ -331,10 +332,12 @@ try {
     putenv('APP_ENV=testing');
     putenv("DB_TEST_NAME={$site1Db}");
     putenv("DB_NAME={$site1Db}");
+    putenv('NEXHIRE_SKIP_AUTO_SCHEMA=1');
     putenv("F5_TEST_APP_KEY={$testAppKey}");
     $_ENV['APP_ENV'] = 'testing';
     $_ENV['DB_TEST_NAME'] = $site1Db;
     $_ENV['DB_NAME'] = $site1Db;
+    $_ENV['NEXHIRE_SKIP_AUTO_SCHEMA'] = '1';
     $_ENV['APP_KEY'] = $testAppKey;
 
     require_once $site1Root . '/app/Services/InstallerService.php';
@@ -360,7 +363,7 @@ try {
         'write_env' => true,
         'app_key' => $testAppKey,
     ], null, $site1Root, $site1Pdo);
-    f5Assert('Site 1 empty DB installed cleanly from nexhire_deploy.zip', !empty($installSite1['success']) && ((int)($installSite1['tables_created'] ?? 0)) >= 120, 'tables=' . ($installSite1['tables_created'] ?? 0));
+    f5Assert('Site 1 empty DB installed cleanly from nexhire_deploy.zip', !empty($installSite1['success']) && ((int)($installSite1['tables_created'] ?? 0)) >= 120, 'tables=' . ($installSite1['tables_created'] ?? 0) . ' err=' . ($installSite1['error'] ?? ''));
 
     // Create marker files in Site 1 public & private uploads and encrypted backup in Site 1 via inline child execution or BackupManager
     if (!is_dir($site1Root . '/writable/uploads/resumes')) mkdir($site1Root . '/writable/uploads/resumes', 0755, true);

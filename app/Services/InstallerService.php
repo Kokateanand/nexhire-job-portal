@@ -409,7 +409,9 @@ class InstallerService {
 
             // 2. Database Initialization OR Uploaded Site Package / Backup Restore (idempotent on half-finished retries)
             if ($uploadedBackup !== null && !empty($uploadedBackup['tmp_name'])) {
-                require_once $root . '/app/Core/BackupManager.php';
+                if (!class_exists('BackupManager', false)) {
+                    require_once $root . '/app/Core/BackupManager.php';
+                }
                 $backupPassphrase = trim((string)($input['backup_passphrase'] ?? ''));
                 $uploadRes = \BackupManager::uploadBackup($uploadedBackup, $backupPassphrase);
                 if (empty($uploadRes['success']) || empty($uploadRes['file'])) {
@@ -435,7 +437,9 @@ class InstallerService {
             } else {
                 $tablesCreated = self::installSchemaFromPhp($pdo, $root);
                 if (is_file($root . '/app/Core/BackupManager.php')) {
-                    require_once $root . '/app/Core/BackupManager.php';
+                    if (!class_exists('BackupManager', false)) {
+                        require_once $root . '/app/Core/BackupManager.php';
+                    }
                     try {
                         \BackupManager::runPendingMigrations(false);
                     } catch (\Throwable $_migErr) {
@@ -452,7 +456,9 @@ class InstallerService {
 
             // 3. Synchronize configured Site Name, Timezone, Mail Settings & Base URL
             if (is_file($root . '/app/Core/BackupManager.php')) {
-                require_once $root . '/app/Core/BackupManager.php';
+                if (!class_exists('BackupManager', false)) {
+                    require_once $root . '/app/Core/BackupManager.php';
+                }
                 $urlSync = \BackupManager::replaceUrlsInDatabase($pdo, 'https://yourdomain.com', $appUrl, false);
                 $urlsReplaced += (int)$urlSync['fields_updated'];
             }

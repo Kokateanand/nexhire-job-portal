@@ -909,7 +909,7 @@ trait BackupRestoreEngineTrait {
                     $colsNoId = array_values(array_filter($cols, fn($c) => $c !== 'id'));
                     $colNames = '`' . implode('`, `', $colsNoId) . '`';
                     $placeholders = implode(', ', array_fill(0, count($colsNoId), '?'));
-                    $vals = array_values(array_map(fn($c) => $bUser[$c], $colsNoId));
+                    $vals = array_map(fn($c) => $bUser[$c], $colsNoId);
 
                     $insertStmt = $db->prepare("INSERT INTO users ({$colNames}) VALUES ({$placeholders})");
                     $insertStmt->execute($vals);

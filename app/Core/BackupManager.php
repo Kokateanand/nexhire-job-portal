@@ -20,11 +20,21 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/Backup/BackupCreationTrait.php';
-require_once __DIR__ . '/Backup/BackupRestoreEngineTrait.php';
-require_once __DIR__ . '/Backup/BackupMigrationStorageTrait.php';
-require_once __DIR__ . '/Backup/BackupUrlMigrationTrait.php';
-require_once __DIR__ . '/Backup/BackupChunkedJobTrait.php';
+if (!trait_exists('BackupCreationTrait', false)) {
+    require_once __DIR__ . '/Backup/BackupCreationTrait.php';
+}
+if (!trait_exists('BackupRestoreEngineTrait', false)) {
+    require_once __DIR__ . '/Backup/BackupRestoreEngineTrait.php';
+}
+if (!trait_exists('BackupMigrationStorageTrait', false)) {
+    require_once __DIR__ . '/Backup/BackupMigrationStorageTrait.php';
+}
+if (!trait_exists('BackupUrlMigrationTrait', false)) {
+    require_once __DIR__ . '/Backup/BackupUrlMigrationTrait.php';
+}
+if (!trait_exists('BackupChunkedJobTrait', false)) {
+    require_once __DIR__ . '/Backup/BackupChunkedJobTrait.php';
+}
 
 class BackupManager {
     use BackupCreationTrait, BackupRestoreEngineTrait, BackupMigrationStorageTrait, BackupUrlMigrationTrait, BackupChunkedJobTrait;

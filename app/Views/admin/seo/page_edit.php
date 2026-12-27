@@ -231,48 +231,60 @@
 </form>
 
 <script nonce="<?= cspNonce() ?>">
-function updateSerpPreview() {
-    const titleInput = document.getElementById('inputSeoTitle');
-    const descInput = document.getElementById('inputMetaDesc');
-    const titleLenEl = document.getElementById('titleLen');
-    const descLenEl = document.getElementById('descLen');
-    const previewTitle = document.getElementById('previewTitle');
-    const previewDesc = document.getElementById('previewDesc');
+(function() {
+    var fallbackTitle = <?= json_encode($page['page_title'] ?: $page['page_url']) ?>;
 
-    const titleVal = titleInput.value.trim();
-    const descVal = descInput.value.trim();
+    function updateSerpPreview() {
+        var titleInput = document.getElementById('inputSeoTitle');
+        var descInput = document.getElementById('inputMetaDesc');
+        var titleLenEl = document.getElementById('titleLen');
+        var descLenEl = document.getElementById('descLen');
+        var previewTitle = document.getElementById('previewTitle');
+        var previewDesc = document.getElementById('previewDesc');
+        if (!titleInput || !descInput) return;
 
-    titleLenEl.textContent = titleVal.length;
-    descLenEl.textContent = descVal.length;
+        var titleVal = titleInput.value.trim();
+        var descVal = descInput.value.trim();
 
-    titleLenEl.style.color = (titleVal.length >= 40 && titleVal.length <= 60) ? '#047857' : (titleVal.length > 60 ? '#b91c1c' : '#92400e');
-    descLenEl.style.color = (descVal.length >= 130 && descVal.length <= 160) ? '#047857' : (descVal.length > 160 ? '#b91c1c' : '#92400e');
-
-    previewTitle.textContent = titleVal || <?= json_encode($page['page_title'] ?: $page['page_url']) ?>;
-    previewDesc.textContent = descVal || 'No meta description configured for this page yet. Search engines will attempt to generate an automatic excerpt.';
-}
-
-function setPreviewMode(mode) {
-    const box = document.getElementById('serpPreviewBox');
-    const btnD = document.getElementById('btnPreviewDesktop');
-    const btnM = document.getElementById('btnPreviewMobile');
-
-    if (mode === 'mobile') {
-        box.style.maxWidth = '375px';
-        btnM.classList.add('active');
-        btnD.classList.remove('active');
-    } else {
-        box.style.maxWidth = '600px';
-        btnD.classList.add('active');
-        btnM.classList.remove('active');
+        if (titleLenEl) {
+            titleLenEl.textContent = String(titleVal.length);
+            titleLenEl.style.color = (titleVal.length >= 40 && titleVal.length <= 60) ? '#047857' : (titleVal.length > 60 ? '#b91c1c' : '#92400e');
+        }
+        if (descLenEl) {
+            descLenEl.textContent = String(descVal.length);
+            descLenEl.style.color = (descVal.length >= 130 && descVal.length <= 160) ? '#047857' : (descVal.length > 160 ? '#b91c1c' : '#92400e');
+        }
+        if (previewTitle) {
+            previewTitle.textContent = titleVal || fallbackTitle;
+        }
+        if (previewDesc) {
+            previewDesc.textContent = descVal || 'No meta description configured for this page yet. Search engines will attempt to generate an automatic excerpt.';
+        }
     }
-}
 
-document.addEventListener('DOMContentLoaded', updateSerpPreview);
-if (window.NexHireActions) {
-    window.NexHireActions.register({
-        setPreviewMode: setPreviewMode,
-        updateSerpPreview: updateSerpPreview
-    });
-}
+    function setPreviewMode(mode) {
+        var box = document.getElementById('serpPreviewBox');
+        var btnD = document.getElementById('btnPreviewDesktop');
+        var btnM = document.getElementById('btnPreviewMobile');
+        if (!box || !btnD || !btnM) return;
+
+        if (mode === 'mobile') {
+            box.style.maxWidth = '375px';
+            btnM.classList.add('active');
+            btnD.classList.remove('active');
+        } else {
+            box.style.maxWidth = '600px';
+            btnD.classList.add('active');
+            btnM.classList.remove('active');
+        }
+    }
+
+    updateSerpPreview();
+    if (window.NexHireActions && typeof window.NexHireActions.register === 'function') {
+        window.NexHireActions.register({
+            setPreviewMode: setPreviewMode,
+            updateSerpPreview: updateSerpPreview
+        });
+    }
+})();
 </script>

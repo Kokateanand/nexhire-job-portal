@@ -26,7 +26,7 @@
         <form action="<?= url('/admin/seo/pages/scan') ?>" method="POST" class="nh-m-0">
             <?= csrf_field() ?>
             <button type="submit" class="btn btn-outline" style="border-radius:10px; font-weight:600; padding:9px 16px;">
-                <i class="fas fa-radar"></i> Sync URLs
+                <i class="fas fa-sync"></i> Sync URLs
             </button>
         </form>
 

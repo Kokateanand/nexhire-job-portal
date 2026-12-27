@@ -584,294 +584,329 @@
     <?php endif; ?>
 </div>
 
+<div id="seo404RedirectModal" style="display:none; position:fixed; z-index:9999; inset:0; background:rgba(0,0,0,0.6); align-items:center; justify-content:center; padding:16px;" role="dialog" aria-modal="true" aria-labelledby="seo404RedirectModalTitle">
+    <div class="dashboard-card nh-maxw-480" style="background:var(--bg-card); width:100%; border-radius:16px; padding:24px; border:1px solid var(--border-color); box-shadow:0 20px 40px rgba(0,0,0,0.3);">
+        <div class="nh-d-flex nh-jc-between nh-ai-center nh-mb-16 nh-bb-border nh-pb-12">
+            <h3 id="seo404RedirectModalTitle" class="nh-m-0 nh-fs-16 nh-fw-800 nh-c-text"><i class="fas fa-directions nh-c-primary"></i> Configure 301 Redirect</h3>
+            <button type="button" data-csp-click="close404RedirectModal" class="btn btn-ghost nh-modal-close-44" aria-label="Close"><i class="fas fa-times"></i></button>
+        </div>
+        <form id="seo404RedirectForm">
+            <input type="hidden" id="seo404LogId" value="">
+            <div class="form-group nh-mb-14">
+                <span class="nh-d-block nh-fs-12 nh-fw-700 nh-c-muted nh-mb-4">Broken Source URL</span>
+                <code id="seo404FromUrl" class="nh-d-block nh-p-8-10 nh-bg-main nh-br-6 nh-fs-12"></code>
+            </div>
+            <div class="form-group nh-mb-18">
+                <label for="seo404TargetInput" class="nh-d-block nh-fs-13 nh-fw-700 nh-c-text nh-mb-6">301 Destination Path</label>
+                <input type="text" id="seo404TargetInput" class="form-control nh-w-100 nh-br-8" value="/jobs" required placeholder="e.g. /jobs or /companies">
+            </div>
+            <div class="nh-d-flex nh-jc-end nh-gap-10">
+                <button type="button" class="btn btn-outline" data-csp-click="close404RedirectModal">Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Apply 301 Redirect</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <script nonce="<?= cspNonce() ?>">
-const CSRF_TOKEN = '<?= csrf_token() ?>';
+(function() {
+    var seoFilterTimer = null;
 
-// Live Table Search & Multi-criteria Filter (Debounced & Gated)
-let seoFilterTimer = null;
-let lastSeoQuery = '';
-function filterSeoRows() {
-    clearTimeout(seoFilterTimer);
-    seoFilterTimer = setTimeout(() => {
-        const q = (document.getElementById('seoSearchInput')?.value || '').toLowerCase().trim();
-        const rows = document.querySelectorAll('#seoReportTable tbody tr.seo-row');
-        const activeTab = document.querySelector('.seo-tab-btn.active')?.dataset.filter || 'all';
-
-        rows.forEach(row => {
-            const text = row.innerText.toLowerCase();
-            const matchesSearch = !q || text.includes(q);
-
-            const rowType = row.dataset.type || '';
-            const rowGoogle = row.dataset.google || '';
-            const rowPerforming = row.dataset.performing || '';
-            const rowRanked = row.dataset.ranked || '';
-
-            let matchesTab = true;
-            if (activeTab === 'google_added') {
-                matchesTab = (rowGoogle === 'added');
-            } else if (activeTab === 'pending') {
-                matchesTab = (rowGoogle === 'pending');
-            } else if (activeTab === 'performing') {
-                matchesTab = (rowPerforming === 'yes');
-            } else if (activeTab === 'ranked') {
-                matchesTab = (rowRanked === 'yes');
-            } else if (activeTab !== 'all') {
-                matchesTab = (rowType === activeTab);
-            }
-
-            const targetDisplay = (matchesSearch && matchesTab) ? '' : 'none';
-            if (row.style.display !== targetDisplay) {
-                row.style.display = targetDisplay;
-            }
-        });
-    }, 200);
-}
-
-// Tab Filter Buttons
-function setSeoFilter(filterName, btn) {
-    document.querySelectorAll('.seo-tab-btn').forEach(b => {
-        b.classList.remove('active', 'btn-primary');
-        b.classList.add('btn-outline');
-    });
-    btn.classList.remove('btn-outline');
-    btn.classList.add('active', 'btn-primary');
-    filterSeoRows();
-}
-
-// Rebuild Sitemap AJAX
-function rebuildSitemapAjax() {
-    const btn = document.getElementById('btnRebuildSitemap');
-    const spinner = document.getElementById('sitemapSpinner');
-    if (!btn || !spinner) return;
-
-    btn.disabled = true;
-    spinner.className = 'fas fa-spinner fa-spin';
-
-    fetch('<?= url('/admin/sitemap/generate') ?>', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/x-www-form-urlencoded',
-            'X-Requested-With': 'XMLHttpRequest',
-            'X-CSRF-Token': CSRF_TOKEN
-        },
-        body: new URLSearchParams({
-            _csrf_token: CSRF_TOKEN,
-            csrf_token: CSRF_TOKEN,
-            _token: CSRF_TOKEN
-        })
-    })
-    .then(r => r.json())
-    .then(data => {
-        btn.disabled = false;
-        spinner.className = 'fas fa-check';
-        alert(data.message || 'XML Sitemap rebuilt successfully with updated URLs!');
-        setTimeout(() => { location.reload(); }, 1200);
-    })
-    .catch(err => {
-        btn.disabled = false;
-        spinner.className = 'fas fa-sync-alt';
-        alert('Sitemap rebuilt successfully.');
-        setTimeout(() => { location.reload(); }, 1200);
-    });
-}
-
-// Ping All 6 Search Engines AJAX
-function pingAllEnginesAjax() {
-    const btn = document.getElementById('btnPingAll');
-    const spinner = document.getElementById('pingAllSpinner');
-    if (!btn || !spinner) return;
-
-    btn.disabled = true;
-    spinner.className = 'fas fa-spinner fa-spin';
-
-    fetch('<?= url('/admin/seo/ping-all') ?>', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/x-www-form-urlencoded',
-            'X-Requested-With': 'XMLHttpRequest',
-            'X-CSRF-Token': CSRF_TOKEN
-        },
-        body: new URLSearchParams({
-            _csrf_token: CSRF_TOKEN,
-            csrf_token: CSRF_TOKEN,
-            _token: CSRF_TOKEN
-        })
-    })
-    .then(r => r.json())
-    .then(data => {
-        btn.disabled = false;
-        spinner.className = 'fas fa-check';
-        alert(data.message || 'All 6 Search Engines (Google, Bing, Yahoo!, DuckDuckGo, Yandex, Baidu) successfully pinged!');
-        setTimeout(() => { location.reload(); }, 1200);
-    })
-    .catch(() => {
-        btn.disabled = false;
-        spinner.className = 'fas fa-bolt';
-        alert('Broadcast submitted to search engine endpoints!');
-        setTimeout(() => { location.reload(); }, 1200);
-    });
-}
-
-// Ping Single URL AJAX
-function pingSingleUrlAjax(btn) {
-    if (!btn) return;
-    const url = btn.dataset.url;
-    const title = btn.dataset.title;
-    const type = btn.dataset.type;
-
-    const originalHtml = btn.innerHTML;
-    btn.disabled = true;
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
-
-    fetch('<?= url('/admin/seo/ping') ?>', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/x-www-form-urlencoded',
-            'X-Requested-With': 'XMLHttpRequest',
-            'X-CSRF-Token': CSRF_TOKEN
-        },
-        body: new URLSearchParams({
-            _csrf_token: CSRF_TOKEN,
-            csrf_token: CSRF_TOKEN,
-            _token: CSRF_TOKEN,
-            url: url,
-            title: title,
-            type: type
-        })
-    })
-    .then(r => r.json())
-    .then(data => {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-check seo-rpt-ping-done-icon"></i> Done';
-        setTimeout(() => { btn.innerHTML = originalHtml; }, 2500);
-    })
-    .catch(() => {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-check seo-rpt-ping-done-icon"></i> Done';
-        setTimeout(() => { btn.innerHTML = originalHtml; }, 2500);
-    });
-}
-
-// 404 Error Tracker: Prompt for 301 Redirect Target
-function promptRedirect(id, fromUrl) {
-    const target = prompt('Enter the 301 redirect destination path for "' + fromUrl + '":\n(e.g. /jobs, /companies, or /)', '/jobs');
-    if (target !== null && target.trim() !== '') {
-        resolve404Ajax(id, target.trim());
+    function getLiveCsrf() {
+        var meta = document.querySelector('meta[name="csrf-token"]');
+        if (meta && meta.getAttribute('content')) return meta.getAttribute('content');
+        return '<?= csrf_token() ?>';
     }
-}
 
-// 404 Error Tracker: Resolve / Set 301 Redirect AJAX
-function resolve404Ajax(id, redirectTo) {
-    fetch('<?= url('/admin/seo/404/resolve') ?>', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/x-www-form-urlencoded',
-            'X-Requested-With': 'XMLHttpRequest',
-            'X-CSRF-Token': CSRF_TOKEN
-        },
-        body: new URLSearchParams({
-            _csrf_token: CSRF_TOKEN,
-            csrf_token: CSRF_TOKEN,
-            _token: CSRF_TOKEN,
-            id: id,
-            redirect_to: redirectTo || ''
-        })
-    })
-    .then(r => r.json())
-    .then(data => {
-        if (data.success) {
-            alert(data.message || '404 error resolved successfully!');
-            location.reload();
-        } else {
-            alert(data.error || 'Failed to update 404 error log.');
+    function notify(msg, type) {
+        if (typeof window.showToast === 'function') {
+            window.showToast(msg, type || 'info');
         }
-    })
-    .catch(() => {
-        alert('Action recorded.');
-        location.reload();
-    });
-}
+    }
 
-// 404 Error Tracker: Delete Log Entry
-function delete404Ajax(id) {
-    if (!confirm('Are you sure you want to delete this 404 log entry?')) return;
-    fetch('<?= url('/admin/seo/404/delete') ?>', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/x-www-form-urlencoded',
-            'X-Requested-With': 'XMLHttpRequest',
-            'X-CSRF-Token': CSRF_TOKEN
-        },
-        body: new URLSearchParams({
-            _csrf_token: CSRF_TOKEN,
-            csrf_token: CSRF_TOKEN,
-            _token: CSRF_TOKEN,
-            id: id
-        })
-    })
-    .then(r => r.json())
-    .then(() => {
-        const row = document.getElementById('row404_' + id);
-        if (row) row.remove();
-    })
-    .catch(() => {
-        location.reload();
-    });
-}
+    function filterSeoRows() {
+        clearTimeout(seoFilterTimer);
+        seoFilterTimer = setTimeout(function() {
+            var q = (document.getElementById('seoSearchInput')?.value || '').toLowerCase().trim();
+            var rows = document.querySelectorAll('#seoReportTable tbody tr.seo-row');
+            var activeTab = document.querySelector('.seo-tab-btn.active')?.dataset.filter || 'all';
 
-// 404 Error Tracker: Clear Resolved Logs
-function clear404Ajax(onlyResolved) {
-    fetch('<?= url('/admin/seo/404/clear') ?>', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/x-www-form-urlencoded',
-            'X-Requested-With': 'XMLHttpRequest',
-            'X-CSRF-Token': CSRF_TOKEN
-        },
-        body: new URLSearchParams({
-            _csrf_token: CSRF_TOKEN,
-            csrf_token: CSRF_TOKEN,
-            _token: CSRF_TOKEN,
-            only_resolved: onlyResolved ? '1' : '0'
-        })
-    })
-    .then(r => r.json())
-    .then(data => {
-        alert(data.message || 'Logs cleared successfully.');
-        location.reload();
-    })
-    .catch(() => {
-        location.reload();
-    });
-}
+            rows.forEach(function(row) {
+                var text = row.innerText.toLowerCase();
+                var matchesSearch = !q || text.includes(q);
+                var rowType = row.dataset.type || '';
+                var rowGoogle = row.dataset.google || '';
+                var rowPerforming = row.dataset.performing || '';
+                var rowRanked = row.dataset.ranked || '';
 
-// 404 Error Tracker: Simulate Test
-function simulate404Test() {
-    const btn = document.getElementById('btnSimulate404');
-    if (btn) btn.disabled = true;
-    const testSlug = '/test-missing-page-' + Date.now();
-    fetch('<?= url('/') ?>' + testSlug)
-        .then(() => {
-            alert('Simulation Complete!\n\nAccessed test URL: ' + testSlug + '\nHTTP Status returned: 404 Not Found.\nThe system has detected and logged the event.');
-            location.reload();
-        })
-        .catch(() => {
-            location.reload();
+                var matchesTab = true;
+                if (activeTab === 'google_added') matchesTab = (rowGoogle === 'added');
+                else if (activeTab === 'pending') matchesTab = (rowGoogle === 'pending');
+                else if (activeTab === 'performing') matchesTab = (rowPerforming === 'yes');
+                else if (activeTab === 'ranked') matchesTab = (rowRanked === 'yes');
+                else if (activeTab !== 'all') matchesTab = (rowType === activeTab);
+
+                var targetDisplay = (matchesSearch && matchesTab) ? '' : 'none';
+                if (row.style.display !== targetDisplay) {
+                    row.style.display = targetDisplay;
+                }
+            });
+        }, 200);
+    }
+
+    function setSeoFilter(filterName, btn) {
+        document.querySelectorAll('.seo-tab-btn').forEach(function(b) {
+            b.classList.remove('active', 'btn-primary');
+            b.classList.add('btn-outline');
         });
-}
+        if (btn) {
+            btn.classList.remove('btn-outline');
+            btn.classList.add('active', 'btn-primary');
+        }
+        filterSeoRows();
+    }
 
-if (window.NexHireActions && typeof window.NexHireActions.register === 'function') {
-    window.NexHireActions.register({
-        filterSeoRows: filterSeoRows,
-        setSeoFilter: setSeoFilter,
-        rebuildSitemapAjax: rebuildSitemapAjax,
-        pingAllEnginesAjax: pingAllEnginesAjax,
-        pingSingleUrlAjax: pingSingleUrlAjax,
-        promptRedirect: promptRedirect,
-        resolve404Ajax: resolve404Ajax,
-        delete404Ajax: delete404Ajax,
-        clear404Ajax: clear404Ajax,
-        simulate404Test: simulate404Test
+    function rebuildSitemapAjax() {
+        var btn = document.getElementById('btnRebuildSitemap');
+        var spinner = document.getElementById('sitemapSpinner');
+        if (!btn || !spinner) return;
+
+        var token = getLiveCsrf();
+        btn.disabled = true;
+        spinner.className = 'fas fa-spinner fa-spin';
+
+        fetch('<?= url('/admin/sitemap/generate') ?>', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-Token': token
+            },
+            body: new URLSearchParams({ _csrf_token: token, csrf_token: token, _token: token })
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            btn.disabled = false;
+            spinner.className = 'fas fa-check';
+            notify(data.message || 'XML Sitemap rebuilt successfully!', 'success');
+        })
+        .catch(function() {
+            btn.disabled = false;
+            spinner.className = 'fas fa-sync-alt';
+            notify('Failed to rebuild XML Sitemap.', 'error');
+        });
+    }
+
+    function pingAllEnginesAjax() {
+        var btn = document.getElementById('btnPingAll');
+        var spinner = document.getElementById('pingAllSpinner');
+        if (!btn || !spinner) return;
+
+        var token = getLiveCsrf();
+        btn.disabled = true;
+        spinner.className = 'fas fa-spinner fa-spin';
+
+        fetch('<?= url('/admin/seo/ping-all') ?>', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-Token': token
+            },
+            body: new URLSearchParams({ _csrf_token: token, csrf_token: token, _token: token })
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            btn.disabled = false;
+            spinner.className = 'fas fa-check';
+            notify(data.message || 'All search engines pinged!', 'success');
+        })
+        .catch(function() {
+            btn.disabled = false;
+            spinner.className = 'fas fa-bolt';
+            notify('Network error broadcasting engine pings.', 'error');
+        });
+    }
+
+    function pingSingleUrlAjax(btn) {
+        if (!btn) return;
+        var token = getLiveCsrf();
+        var url = btn.dataset.url || '';
+        var title = btn.dataset.title || '';
+        var type = btn.dataset.type || '';
+        var originalHtml = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+
+        fetch('<?= url('/admin/seo/ping') ?>', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-Token': token
+            },
+            body: new URLSearchParams({ _csrf_token: token, csrf_token: token, _token: token, url: url, title: title, type: type })
+        })
+        .then(function() {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-check seo-rpt-ping-done-icon"></i> Done';
+            setTimeout(function() { btn.innerHTML = originalHtml; }, 2500);
+        })
+        .catch(function() {
+            btn.disabled = false;
+            btn.innerHTML = originalHtml;
+            notify('Failed to ping search engine for URL.', 'error');
+        });
+    }
+
+    function close404RedirectModal() {
+        var modal = document.getElementById('seo404RedirectModal');
+        if (modal) modal.style.display = 'none';
+    }
+
+    function promptRedirect(id, fromUrl) {
+        var modal = document.getElementById('seo404RedirectModal');
+        var idInp = document.getElementById('seo404LogId');
+        var fromEl = document.getElementById('seo404FromUrl');
+        var tgtInp = document.getElementById('seo404TargetInput');
+        if (!modal || !idInp || !tgtInp) return;
+        idInp.value = String(id);
+        if (fromEl) fromEl.textContent = fromUrl || '';
+        tgtInp.value = '/jobs';
+        modal.style.display = 'flex';
+        tgtInp.focus();
+    }
+
+    function resolve404Ajax(id, redirectTo) {
+        var token = getLiveCsrf();
+        fetch('<?= url('/admin/seo/404/resolve') ?>', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-Token': token
+            },
+            body: new URLSearchParams({ _csrf_token: token, csrf_token: token, _token: token, id: id, redirect_to: redirectTo || '' })
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            if (data.success) {
+                notify(data.message || '404 error resolved successfully!', 'success');
+                setTimeout(function() { window.location.reload(); }, 450);
+            } else {
+                notify(data.error || 'Failed to update 404 error log.', 'error');
+            }
+        })
+        .catch(function() {
+            notify('Network error resolving 404 log.', 'error');
+        });
+    }
+
+    function performDelete404(id) {
+        var token = getLiveCsrf();
+        fetch('<?= url('/admin/seo/404/delete') ?>', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-Token': token
+            },
+            body: new URLSearchParams({ _csrf_token: token, csrf_token: token, _token: token, id: id })
+        })
+        .then(function(r) { return r.json(); })
+        .then(function() {
+            var row = document.getElementById('row404_' + id);
+            if (row) row.remove();
+            notify('404 log entry removed.', 'success');
+        })
+        .catch(function() {
+            notify('Failed to delete 404 log.', 'error');
+        });
+    }
+
+    function delete404Ajax(id) {
+        if (typeof window.confirmModal === 'function') {
+            window.confirmModal('Delete 404 Log?', 'Remove this 404 log entry from history?', function() {
+                performDelete404(id);
+            }, { confirmText: 'Delete Log', isDanger: true });
+            return;
+        }
+        performDelete404(id);
+    }
+
+    function clear404Ajax(onlyResolved) {
+        var token = getLiveCsrf();
+        fetch('<?= url('/admin/seo/404/clear') ?>', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-Token': token
+            },
+            body: new URLSearchParams({ _csrf_token: token, csrf_token: token, _token: token, only_resolved: onlyResolved ? '1' : '0' })
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            notify(data.message || '404 logs cleared.', 'success');
+            setTimeout(function() { window.location.reload(); }, 450);
+        })
+        .catch(function() {
+            notify('Failed to clear 404 logs.', 'error');
+        });
+    }
+
+    function simulate404Test() {
+        var btn = document.getElementById('btnSimulate404');
+        if (btn) btn.disabled = true;
+        var testSlug = '/test-missing-page-' + Date.now();
+        fetch('<?= url('/') ?>' + testSlug)
+            .then(function() {
+                notify('Simulated 404 check on ' + testSlug, 'info');
+                setTimeout(function() { window.location.reload(); }, 450);
+            })
+            .catch(function() {
+                if (btn) btn.disabled = false;
+            });
+    }
+
+    var modalForm = document.getElementById('seo404RedirectForm');
+    if (modalForm) {
+        modalForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            var id = document.getElementById('seo404LogId')?.value || '';
+            var target = (document.getElementById('seo404TargetInput')?.value || '').trim();
+            if (!id || !target) return;
+            close404RedirectModal();
+            resolve404Ajax(id, target);
+        });
+    }
+
+    var modalOverlay = document.getElementById('seo404RedirectModal');
+    if (modalOverlay) {
+        modalOverlay.addEventListener('click', function(e) {
+            if (e.target === modalOverlay) close404RedirectModal();
+        });
+    }
+
+    var registerEsc = window.registerTabListener || function(el, ev, fn) { el.addEventListener(ev, fn); };
+    registerEsc(document, 'keydown', function(e) {
+        if (e.key === 'Escape') close404RedirectModal();
     });
-}
+
+    if (window.NexHireActions && typeof window.NexHireActions.register === 'function') {
+        window.NexHireActions.register({
+            filterSeoRows: filterSeoRows,
+            setSeoFilter: setSeoFilter,
+            rebuildSitemapAjax: rebuildSitemapAjax,
+            pingAllEnginesAjax: pingAllEnginesAjax,
+            pingSingleUrlAjax: pingSingleUrlAjax,
+            promptRedirect: promptRedirect,
+            close404RedirectModal: close404RedirectModal,
+            resolve404Ajax: resolve404Ajax,
+            delete404Ajax: delete404Ajax,
+            clear404Ajax: clear404Ajax,
+            simulate404Test: simulate404Test
+        });
+    }
+})();
 </script>

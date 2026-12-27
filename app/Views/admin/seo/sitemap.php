@@ -245,46 +245,51 @@ $enabledModuleCount = count(array_filter($modules, fn($m) => !empty($m['enabled'
 </div>
 
 <script nonce="<?= cspNonce() ?>">
-document.querySelectorAll('input[name="sitemap_mode"]').forEach(function(radio) {
-    radio.addEventListener('change', function() {
-        document.querySelectorAll('.sitemap-mode-card').forEach(function(card) {
-            card.classList.remove('is-selected');
-        });
-        this.closest('.sitemap-mode-card')?.classList.add('is-selected');
-    });
-});
-document.querySelectorAll('#copyMasterSitemapBtn, .copy-submap-btn').forEach(function(btn) {
-    btn.addEventListener('click', function() {
-        var urlToCopy = this.getAttribute('data-copy-url');
-        if (!urlToCopy) return;
-        var origHtml = this.innerHTML;
-        var self = this;
-        var showCopied = function() {
-            self.innerHTML = '<i class="fas fa-check" style="color:#10b981;"></i> Copied';
-            setTimeout(function() { self.innerHTML = origHtml; }, 1800);
-        };
-        var fallbackCopy = function(text) {
-            try {
-                var ta = document.createElement('textarea');
-                ta.value = text;
-                ta.setAttribute('readonly', '');
-                ta.style.position = 'fixed';
-                ta.style.left = '-9999px';
-                ta.style.opacity = '0';
-                document.body.appendChild(ta);
-                ta.select();
-                document.execCommand('copy');
-                document.body.removeChild(ta);
-                showCopied();
-            } catch (err) {}
-        };
-        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-            navigator.clipboard.writeText(urlToCopy).then(showCopied).catch(function() {
-                fallbackCopy(urlToCopy);
+(function() {
+    document.querySelectorAll('input[name="sitemap_mode"]').forEach(function(radio) {
+        radio.addEventListener('change', function() {
+            document.querySelectorAll('.sitemap-mode-card').forEach(function(card) {
+                card.classList.remove('is-selected');
             });
-        } else {
-            fallbackCopy(urlToCopy);
-        }
+            this.closest('.sitemap-mode-card')?.classList.add('is-selected');
+        });
     });
-});
+    document.querySelectorAll('#copyMasterSitemapBtn, .copy-submap-btn').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            var urlToCopy = this.getAttribute('data-copy-url');
+            if (!urlToCopy) return;
+            var origHtml = this.innerHTML;
+            var self = this;
+            var showCopied = function() {
+                self.innerHTML = '<i class="fas fa-check" style="color:#047857;"></i> Copied';
+                if (typeof window.showToast === 'function') {
+                    window.showToast('Sitemap URL copied to clipboard.', 'success');
+                }
+                setTimeout(function() { self.innerHTML = origHtml; }, 1800);
+            };
+            var fallbackCopy = function(text) {
+                try {
+                    var ta = document.createElement('textarea');
+                    ta.value = text;
+                    ta.setAttribute('readonly', '');
+                    ta.style.position = 'fixed';
+                    ta.style.left = '-9999px';
+                    ta.style.opacity = '0';
+                    document.body.appendChild(ta);
+                    ta.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(ta);
+                    showCopied();
+                } catch (err) {}
+            };
+            if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                navigator.clipboard.writeText(urlToCopy).then(showCopied).catch(function() {
+                    fallbackCopy(urlToCopy);
+                });
+            } else {
+                fallbackCopy(urlToCopy);
+            }
+        });
+    });
+})();
 </script>

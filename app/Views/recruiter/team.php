@@ -97,7 +97,7 @@
                 </thead>
                 <tbody>
                     <tr class="nh-bb-border">
-                        <td style="padding:8px 6px;">Kanban Notes (`@teammate` mentions) &amp; Interviews</td>
+                        <td style="padding:8px 6px;">Kanban Notes (<code>@teammate</code> mentions) &amp; Interviews</td>
                         <td class="nh-ta-center nh-c-green"><i class="fas fa-check"></i></td>
                         <td class="nh-ta-center nh-c-green"><i class="fas fa-check"></i></td>
                         <td class="nh-ta-center nh-c-green"><i class="fas fa-check"></i></td>

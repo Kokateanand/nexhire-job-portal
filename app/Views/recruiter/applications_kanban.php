@@ -908,7 +908,7 @@ function switchDrawerTab(tabId) {
     
     // Deactivate all buttons
     document.querySelectorAll('.drawer-tab-btn').forEach(btn => {
-        btn.classList.remove('active');
+        btn.classList.remove('active', 'kanban-tab-btn--active');
         btn.style.color = 'var(--text-muted)';
         btn.style.borderColor = 'transparent';
     });
@@ -923,7 +923,7 @@ function switchDrawerTab(tabId) {
         return arg0 === tabId;
     });
     if (activeBtn) {
-        activeBtn.classList.add('active');
+        activeBtn.classList.add('active', 'kanban-tab-btn--active');
         activeBtn.style.color = 'var(--primary)';
         activeBtn.style.borderColor = 'var(--primary)';
     }

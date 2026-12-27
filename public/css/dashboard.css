@@ -2083,6 +2083,9 @@ img[loading="lazy"] {
 
 /* === Recruiter Applicants Management Styles === */
 .nh-appl-crumb-sep { font-size: 10px; opacity: 0.6; }
+.breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.breadcrumb li:not(:last-child) { flex-shrink: 0; white-space: nowrap; }
+.breadcrumb li:last-child { min-width: 0; overflow-wrap: anywhere; }
 .nh-appl-btn-csv { border-color: #047857; color: #047857; font-weight: 700; }
 .nh-appl-btn-xlsx { border-color: #4338ca; color: #4338ca; font-weight: 700; }
 .nh-appl-btn-pdf { border-color: #b91c1c; color: #b91c1c; font-weight: 700; }

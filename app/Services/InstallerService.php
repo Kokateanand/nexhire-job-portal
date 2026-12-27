@@ -75,6 +75,9 @@ class InstallerService {
         $uploadsDir = $root . '/public/uploads';
         $autoloadPath = $root . '/vendor/autoload.php';
         if (is_file($autoloadPath)) {
+            if (!defined('NEXHIRE_INSTALLER_ACTIVE') && !self::isInstalled($root)) {
+                define('NEXHIRE_INSTALLER_ACTIVE', true);
+            }
             require_once $autoloadPath;
         }
 
@@ -658,6 +661,9 @@ class InstallerService {
 
         $autoloadPath = $root . '/vendor/autoload.php';
         if (is_file($autoloadPath)) {
+            if (!defined('NEXHIRE_INSTALLER_ACTIVE') && !self::isInstalled($root)) {
+                define('NEXHIRE_INSTALLER_ACTIVE', true);
+            }
             require_once $autoloadPath;
         }
         if (!class_exists(\PHPMailer\PHPMailer\PHPMailer::class)) {
@@ -894,11 +900,15 @@ class InstallerService {
     private static function defineInstallerRuntime(string $root, array $parsed, string $appUrl, string $envMode, string $host, string $port, string $dbName, string $user, string $pass, string $migUser, string $migPass): void {
         $disabledFns = array_map('trim', explode(',', (string)ini_get('disable_functions')));
         $canPutenv = function_exists('putenv') && !in_array('putenv', $disabledFns, true);
+        $hasEnvClass = class_exists('\\App\\Core\\Env', false);
         foreach ($parsed as $k => $v) {
             $_ENV[$k] = $v;
             $_SERVER[$k] = $v;
             if ($canPutenv) {
                 putenv("{$k}={$v}");
+            }
+            if ($hasEnvClass) {
+                \App\Core\Env::set($k, $v);
             }
         }
         if (!defined('ROOT_PATH')) define('ROOT_PATH', $root);

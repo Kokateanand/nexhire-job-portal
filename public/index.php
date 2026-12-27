@@ -174,6 +174,9 @@ if ($isInstallRoute || ($envMissing && $lockMissing)) {
     require_once $instRootDir . '/app/Controllers/InstallController.php';
     $instCtrl = new InstallController($instRootDir);
     if (!\App\Services\InstallerService::isInstalled($instRootDir)) {
+        if (!defined('NEXHIRE_INSTALLER_ACTIVE')) {
+            define('NEXHIRE_INSTALLER_ACTIVE', true);
+        }
         if (!$isInstallRoute) {
             if (!headers_sent()) {
                 header('Location: /install', true, 302);

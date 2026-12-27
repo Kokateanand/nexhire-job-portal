@@ -238,19 +238,20 @@ try {
     assertTest('Capped campaign is active', $capBookingActive['status'] === 'active');
     assertTest('Campaign has included_impressions = 3', (int)$capBookingActive['included_impressions'] === 3);
 
+    $impNet = random_int(10, 250);
     // Record 1st impression
-    $imp1 = AdMarketplaceService::recordImpression($capBookingId, '198.51.100.1', 'Mozilla/5.0 (Windows NT 10.0)');
+    $imp1 = AdMarketplaceService::recordImpression($capBookingId, "198.51.{$impNet}.1", 'Mozilla/5.0 (Windows NT 10.0)');
     assertTest('1st impression recorded', $imp1);
 
     // Record 2nd impression (new IP)
-    $imp2 = AdMarketplaceService::recordImpression($capBookingId, '198.51.100.2', 'Mozilla/5.0 (Windows NT 10.0)');
+    $imp2 = AdMarketplaceService::recordImpression($capBookingId, "198.51.{$impNet}.2", 'Mozilla/5.0 (Windows NT 10.0)');
     assertTest('2nd impression recorded', $imp2);
 
     $checkMid = AdMarketplaceService::getBookingById($capBookingId);
     assertTest('Campaign remains active at 2/3 impressions', $checkMid['status'] === 'active');
 
     // Record 3rd impression (reaches cap of 3)
-    $imp3 = AdMarketplaceService::recordImpression($capBookingId, '198.51.100.3', 'Mozilla/5.0 (Windows NT 10.0)');
+    $imp3 = AdMarketplaceService::recordImpression($capBookingId, "198.51.{$impNet}.3", 'Mozilla/5.0 (Windows NT 10.0)');
     assertTest('3rd impression recorded (reaches target cap)', $imp3);
 
     $checkComplete = AdMarketplaceService::getBookingById($capBookingId);

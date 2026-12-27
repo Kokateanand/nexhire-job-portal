@@ -49,13 +49,13 @@
             
             <div style="display:flex; gap:6px; background:var(--glass-bg); padding:4px; border-radius:10px; border:1px solid var(--border-color)">
                 <button type="button" class="community-filter-btn active nh-bg-primary nh-c-white nh-b-none nh-fs-12 nh-fw-700 nh-p-6-14 nh-br-8 nh-cur-pointer nh-tr-all-200 nh-d-flex nh-ai-center nh-gap-6 nh-ff-heading" data-filter="all" data-csp-click="filterCommunities" data-csp-arg0="all" data-csp-arg1-type="this">
-                    All <span style="background:rgba(255,255,255,0.2); color:#fff; padding:1px 6px; border-radius:12px; font-size:10px"><?= (int)$totalCount ?></span>
+                    All <span style="background:rgba(15,23,42,0.42); color:#fff; padding:1px 6px; border-radius:12px; font-size:10px"><?= (int)$totalCount ?></span>
                 </button>
                 <button type="button" class="community-filter-btn nh-bg-none nh-c-sec nh-b-none nh-fs-12 nh-fw-700 nh-p-6-14 nh-br-8 nh-cur-pointer nh-tr-all-200 nh-d-flex nh-ai-center nh-gap-6 nh-ff-heading" data-filter="active" data-csp-click="filterCommunities" data-csp-arg0="active" data-csp-arg1-type="this">
-                    Active <span style="background:var(--border-color); color:var(--text-muted); padding:1px 6px; border-radius:12px; font-size:10px"><?= (int)$activeCount ?></span>
+                    Active <span style="background:rgba(100,116,139,0.16); color:var(--text-primary); padding:1px 6px; border-radius:12px; font-size:10px"><?= (int)$activeCount ?></span>
                 </button>
                 <button type="button" class="community-filter-btn nh-bg-none nh-c-sec nh-b-none nh-fs-12 nh-fw-700 nh-p-6-14 nh-br-8 nh-cur-pointer nh-tr-all-200 nh-d-flex nh-ai-center nh-gap-6 nh-ff-heading" data-filter="inactive" data-csp-click="filterCommunities" data-csp-arg0="inactive" data-csp-arg1-type="this">
-                    Inactive <span style="background:var(--border-color); color:var(--text-muted); padding:1px 6px; border-radius:12px; font-size:10px"><?= (int)$inactiveCount ?></span>
+                    Inactive <span style="background:rgba(100,116,139,0.16); color:var(--text-primary); padding:1px 6px; border-radius:12px; font-size:10px"><?= (int)$inactiveCount ?></span>
                 </button>
             </div>
         </div>
@@ -238,8 +238,8 @@
             b.classList.remove('active');
             var badge = b.querySelector('span');
             if (badge) {
-                badge.style.background = 'var(--border-color)';
-                badge.style.color = 'var(--text-muted)';
+                badge.style.background = 'rgba(100,116,139,0.16)';
+                badge.style.color = 'var(--text-primary)';
             }
         });
 
@@ -248,7 +248,7 @@
         btn.classList.add('active');
         var activeBadge = btn.querySelector('span');
         if (activeBadge) {
-            activeBadge.style.background = 'rgba(255,255,255,0.2)';
+            activeBadge.style.background = 'rgba(15,23,42,0.42)';
             activeBadge.style.color = '#fff';
         }
 

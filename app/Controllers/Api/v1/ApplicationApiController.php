@@ -99,28 +99,52 @@ class ApplicationApiController extends BaseApiController {
         $jobId = (int)$id;
 
         try {
-            $jobModel = new Job();
-            $job = $jobModel->find($jobId);
+            if (!class_exists('ApplicationService') && defined('APP_PATH') && file_exists(APP_PATH . '/Services/ApplicationService.php')) {
+                require_once APP_PATH . '/Services/ApplicationService.php';
+            }
 
-            if (!$job || ($job['status'] ?? '') !== 'active') {
-                $this->respondNotFound("Job #{$jobId} is not available for applications");
+            $body = $this->getJsonBody();
+            $coverLetter = htmlspecialchars(trim((string)($body['cover_letter'] ?? '')), ENT_QUOTES, 'UTF-8');
+            $resumePath = isset($body['resume_path']) ? (string)$body['resume_path'] : null;
+            $screeningAnswers = is_array($body['screening_answers'] ?? null) ? $body['screening_answers'] : [];
+
+            $appService = new ApplicationService();
+            $res = $appService->apply($jobId, (int)$user['id'], $resumePath, $coverLetter, $screeningAnswers);
+
+            if (empty($res['success'])) {
+                $errMsg = (string)($res['error'] ?? 'Failed to submit application.');
+                $lowerErr = strtolower($errMsg);
+                if (str_contains($lowerErr, 'already applied') || str_contains($lowerErr, 'previously withdrawn')) {
+                    $this->respondError($errMsg, 409, [], 'ALREADY_APPLIED');
+                    return;
+                }
+                if (
+                    str_contains($lowerErr, 'blocked this employer')
+                    || str_contains($lowerErr, 'cannot apply to their own')
+                    || str_contains($lowerErr, 'not eligible')
+                    || str_contains($lowerErr, 'unauthorized')
+                ) {
+                    $this->respondForbidden($errMsg);
+                    return;
+                }
+                if (
+                    str_contains($lowerErr, 'not found')
+                    || str_contains($lowerErr, 'no longer active')
+                    || str_contains($lowerErr, 'removed or deactivated')
+                    || str_contains($lowerErr, 'employer account is inactive')
+                ) {
+                    $this->respondNotFound($errMsg);
+                    return;
+                }
+                $this->respondError($errMsg, 422, [], 'APPLICATION_VALIDATION_ERROR');
                 return;
             }
 
             $appModel = new Application();
-            if ($appModel->hasApplied($jobId, $user['id'])) {
-                $this->respondError('You have already applied for this position.', 409, [], 'ALREADY_APPLIED');
-                return;
+            $newApplication = $appModel->findById((int)($res['application_id'] ?? 0));
+            if ($newApplication) {
+                unset($newApplication['recruiter_notes'], $newApplication['internal_notes'], $newApplication['rating']);
             }
-
-            $body = $this->getJsonBody();
-            $coverLetter = htmlspecialchars(trim($body['cover_letter'] ?? ''), ENT_QUOTES, 'UTF-8');
-            $resumePath = $body['resume_path'] ?? null;
-            $screeningAnswers = $body['screening_answers'] ?? [];
-
-            $applicationId = $appModel->apply($jobId, $user['id'], $resumePath, $coverLetter, $screeningAnswers);
-
-            $newApplication = $appModel->findById($applicationId);
             $this->respondCreated($newApplication, 'Application submitted successfully');
 
         } catch (Throwable $e) {

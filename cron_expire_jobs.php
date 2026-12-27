@@ -35,25 +35,30 @@ require_once __DIR__ . '/app/Config/database.php';
 
 $db = getDB();
 
-// Expire jobs past deadline
-$stmt = $db->prepare("UPDATE jobs SET status = 'expired' WHERE status = 'active' AND deadline IS NOT NULL AND deadline < CURDATE()");
-$stmt->execute();
-$expiredCount = $stmt->rowCount();
+foreach ([
+    __DIR__ . '/app/Core/Model.php',
+    __DIR__ . '/app/Core/Cache.php',
+    __DIR__ . '/app/Core/PageCache.php',
+    __DIR__ . '/app/Core/CacheInvalidator.php',
+    __DIR__ . '/app/Models/Notification.php',
+    __DIR__ . '/app/Services/JobExpirationService.php',
+] as $depFile) {
+    if (file_exists($depFile)) {
+        require_once $depFile;
+    }
+}
+
+$expRes = class_exists('JobExpirationService')
+    ? JobExpirationService::expirePastDeadlineJobs()
+    : ['expired_count' => 0];
+$expiredCount = (int)($expRes['expired_count'] ?? 0);
 
 echo date('Y-m-d H:i:s') . " - Expired {$expiredCount} jobs past deadline.\n";
 
-// Log activity & invalidate job/page caches
+// Log activity when jobs expired (ads/SEO/notifications/cache handled in JobExpirationService)
 if ($expiredCount > 0) {
     $db->prepare("INSERT INTO activity_log (user_id, action, description, created_at) VALUES (NULL, 'jobs_auto_expired', :desc, NOW())")
        ->execute(['desc' => "Auto-expired {$expiredCount} jobs past deadline"]);
-    foreach ([__DIR__ . '/app/Core/Cache.php', __DIR__ . '/app/Core/PageCache.php', __DIR__ . '/app/Core/CacheInvalidator.php'] as $cacheCoreFile) {
-        if (file_exists($cacheCoreFile)) {
-            require_once $cacheCoreFile;
-        }
-    }
-    if (class_exists('CacheInvalidator')) {
-        CacheInvalidator::onJobMutated();
-    }
 }
 
 // Auto-expire recruiter subscriptions past ends_at

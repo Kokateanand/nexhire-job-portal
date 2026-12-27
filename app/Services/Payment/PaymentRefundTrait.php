@@ -348,7 +348,7 @@ trait PaymentRefundTrait {
         }
 
         $db = $this->getDb();
-        $chk = $db->prepare("SELECT id, status FROM payments WHERE transaction_id = :tx LIMIT 1");
+        $chk = $db->prepare("SELECT id, status, user_id FROM payments WHERE transaction_id = :tx LIMIT 1");
         $chk->execute(['tx' => $transactionId]);
         $existing = $chk->fetch();
 
@@ -382,6 +382,36 @@ trait PaymentRefundTrait {
             }
             $ins = $db->prepare('INSERT INTO payments (' . implode(', ', $cols) . ') VALUES (' . implode(', ', $vals) . ')');
             $ins->execute($params);
+        }
+
+        $notifyUserId = (int)($existing['user_id'] ?? 0) ?: $userId;
+        if ($notifyUserId > 0) {
+            try {
+                $dupStmt = $db->prepare(
+                    "SELECT id FROM notifications WHERE user_id = :uid AND type = 'payment_failed' AND message LIKE :txLike LIMIT 1"
+                );
+                $dupStmt->execute([
+                    'uid'    => $notifyUserId,
+                    'txLike' => '%' . $transactionId . '%',
+                ]);
+                if (!$dupStmt->fetch()) {
+                    $nowTs = date('Y-m-d H:i:s');
+                    $notifIns = $db->prepare(
+                        'INSERT INTO notifications (user_id, title, message, type, icon, link, is_read, created_at) VALUES (:uid, :title, :msg, :type, :icon, :link, 0, :created_at)'
+                    );
+                    $notifIns->execute([
+                        'uid'        => $notifyUserId,
+                        'title'      => 'Payment Failed - Action Required',
+                        'msg'        => "Payment {$transactionId} via {$gatewayMethod} could not be completed. Review your billing and renew your plan to avoid interruption.",
+                        'type'       => 'payment_failed',
+                        'icon'       => 'exclamation-triangle',
+                        'link'       => '/recruiter/billing',
+                        'created_at' => $nowTs,
+                    ]);
+                }
+            } catch (\Throwable $_notifErr) {
+                error_log('[PaymentWebhook] Failed payment notification insert skipped: ' . $_notifErr->getMessage());
+            }
         }
 
         logActivity('webhook_payment_failed', "Recorded payment failure for txn {$transactionId}. Reason: {$reason}");

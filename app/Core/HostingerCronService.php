@@ -383,7 +383,7 @@ class HostingerCronService {
             $taskHeartbeatMap = [
                 'emails'                 => 'send_emails',
                 'job_expiration'         => 'expire_jobs',
-                'database_backup'        => 'backup_db',
+                'scheduled_backup'       => 'backup_db',
                 'job_scrapers'           => 'run_scrapers',
                 'payment_reconciliation' => 'reconcile_payments',
                 'scheduled_imports'      => 'scheduled_imports',

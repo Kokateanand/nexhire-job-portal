@@ -34,9 +34,21 @@ class JobApiController extends BaseApiController {
         $filters = array_filter($filters, fn($v) => $v !== null && $v !== '');
         $filters['sort'] = $filters['sort'] ?? 'latest';
 
+        $authUser = $this->getAuthenticatedUser();
+        $viewerSeekerId = ($authUser && ($authUser['role'] ?? '') === 'jobseeker') ? (int)($authUser['id'] ?? 0) : 0;
+        if ($viewerSeekerId > 0) {
+            $filters['viewer_seeker_id'] = $viewerSeekerId;
+        }
+
         try {
-            $cacheKey = 'api:v1:jobs:index:' . md5(serialize($filters) . "_p{$page}_l{$perPage}");
             $buildPayload = fn(): array => $this->buildJobIndexPayload($page, $perPage, $filters);
+            if ($viewerSeekerId > 0) {
+                $payload = $buildPayload();
+                $this->respondSuccess($payload['jobs'], 'Jobs retrieved successfully', $payload['meta']);
+                return;
+            }
+
+            $cacheKey = 'api:v1:jobs:index:' . md5(serialize($filters) . "_p{$page}_l{$perPage}");
             $payload = class_exists('Cache')
                 ? \Cache::remember($cacheKey, 60, $buildPayload, ['jobs', 'api'])
                 : null;
@@ -120,14 +132,33 @@ class JobApiController extends BaseApiController {
                 return;
             }
 
-            // If job is not active, check if requester is the employer or admin
-            if (($job['status'] ?? '') !== 'active') {
-                $user = $this->getAuthenticatedUser();
-                $isOwner = $user && (($user['role'] === 'admin') || ((int)($job['recruiter_id'] ?? 0) === $user['id']));
-                if (!$isOwner) {
+            // Enforce live company, recruiter, deadline, and seeker block visibility dynamically
+            $user = $this->getAuthenticatedUser();
+            $isOwner = $user && (($user['role'] === 'admin') || ((int)($job['recruiter_id'] ?? 0) === (int)$user['id']));
+            $deadlinePassed = !empty($job['deadline']) && strtotime((string)$job['deadline'] . ' 23:59:59') < time();
+            $isPubliclyVisible = (($job['status'] ?? '') === 'active')
+                && ((int)($job['company_is_active'] ?? 1) === 1)
+                && !in_array($job['company_status'] ?? '', ['rejected', 'suspended', 'inactive'], true)
+                && (($job['recruiter_status'] ?? 'active') === 'active')
+                && !$deadlinePassed;
+
+            if (!$isPubliclyVisible && !$isOwner) {
+                $this->respondNotFound("Job #{$jobId} is no longer available");
+                return;
+            }
+
+            if (!$isOwner && $user && ($user['role'] ?? '') === 'jobseeker' && !empty($job['company_id'])) {
+                $blkStmt = getDB()->prepare('SELECT 1 FROM blocked_companies WHERE user_id = ? AND company_id = ? LIMIT 1');
+                $blkStmt->execute([(int)$user['id'], (int)$job['company_id']]);
+                if ($blkStmt->fetchColumn()) {
                     $this->respondNotFound("Job #{$jobId} is no longer available");
                     return;
                 }
+            }
+
+            if ($user) {
+                $this->respondSuccess($job, 'Job details retrieved');
+                return;
             }
 
             $this->respondCached($job, 120, 'Job details retrieved', [], 240);
@@ -313,11 +344,23 @@ class JobApiController extends BaseApiController {
                     return;
                 }
 
-                // If recruiter attempts to activate, verify the job was not in an unapproved state
+                // If recruiter attempts to activate, verify the job was not in an unapproved state and enforce plan quota
                 if ($requestedStatus === 'active') {
                     if (in_array($currentStatus, ['draft', 'pending_review', 'rejected', 'removed', 'expired'], true)) {
                         $this->respondForbidden("Forbidden: Cannot activate a job with status '{$currentStatus}'. It must be reviewed and approved by an administrator first.");
                         return;
+                    }
+                    if ($currentStatus !== 'active') {
+                        if (!class_exists('RecruiterSubscriptionService') && defined('APP_PATH') && file_exists(APP_PATH . '/Services/RecruiterSubscriptionService.php')) {
+                            require_once APP_PATH . '/Services/RecruiterSubscriptionService.php';
+                        }
+                        if (class_exists('RecruiterSubscriptionService')) {
+                            $quota = \RecruiterSubscriptionService::getSubscriptionQuota((int)$user['id']);
+                            if ($quota['remaining_jobs'] !== null && (int)$quota['remaining_jobs'] <= 0) {
+                                $this->respondForbidden('Active job posting quota reached for your current subscription plan.');
+                                return;
+                            }
+                        }
                     }
                 }
             }

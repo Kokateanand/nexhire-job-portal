@@ -62,13 +62,13 @@ $groups = [
                             <table class="table nh-w-100">
                                 <thead>
                                     <tr>
-                                        <th scope="col" style="width:70px">Seq</th>
+                                        <th scope="col" style="width:68px">Seq</th>
                                         <th scope="col">Label / Name</th>
                                         <th scope="col">Target Path</th>
-                                        <th scope="col" style="width:90px">Icon</th>
-                                        <th scope="col" class="nh-col-140">Visibility</th>
-                                        <th scope="col" style="width:90px">Status</th>
-                                        <th scope="col" class="nh-col-140 nh-ta-right">Actions</th>
+                                        <th scope="col" style="width:64px">Icon</th>
+                                        <th scope="col" style="width:110px">Visibility</th>
+                                        <th scope="col" style="width:82px">Status</th>
+                                        <th scope="col" class="nh-ta-right" style="min-width:130px">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -152,19 +152,19 @@ $groups = [
 <link rel="stylesheet" href="<?= asset('css/admin/menus.css') ?>">
 
 <!-- ADD MODAL -->
-<div id="addMenuModal" class="admin-modal" style="display:none">
+<div id="addMenuModal" class="admin-modal" style="display:none" role="dialog" aria-modal="true" aria-labelledby="addMenuModalTitle">
     <div class="admin-modal-overlay" data-csp-click="closeAddModal" aria-hidden="true"></div>
     <div class="admin-modal-container nh-maxw-450" >
         <div class="admin-modal-header">
-            <h3>Add Menu Link</h3>
-            <button type="button" class="admin-modal-close" data-csp-click="closeAddModal" aria-label="Close">&times;</button>
+            <h3 id="addMenuModalTitle">Add Menu Link</h3>
+            <button type="button" class="admin-modal-close nh-modal-close-44" data-csp-click="closeAddModal" aria-label="Close">&times;</button>
         </div>
         
         <form action="<?= url('/admin/menus/store') ?>" method="POST">
             <?= csrf_field() ?>
             
             <div class="form-group nh-mb-16">
-                <label class="nh-fw-600 nh-d-block nh-mb-6 nh-c-text">Menu Category / Group</label>
+                <label for="add_menu_group" class="nh-fw-600 nh-d-block nh-mb-6 nh-c-text">Menu Category / Group</label>
                 <select name="menu_group" id="add_menu_group" style="width:100%; padding:10px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-primary); color:var(--text-primary)">
                     <?php foreach ($groups as $grpKey => $grpName): ?>
                         <option value="<?= e($grpKey) ?>" <?= $activeGroup === $grpKey ? 'selected' : '' ?>><?= e($grpName) ?></option>
@@ -173,29 +173,29 @@ $groups = [
             </div>
             
             <div class="form-group nh-mb-16">
-                <label class="nh-fw-600 nh-d-block nh-mb-6 nh-c-text">Link Label</label>
-                <input type="text" name="label" required placeholder="e.g. Home, Dashboard" style="width:100%; padding:10px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-primary); color:var(--text-primary)">
+                <label for="add_label" class="nh-fw-600 nh-d-block nh-mb-6 nh-c-text">Link Label</label>
+                <input type="text" id="add_label" name="label" required placeholder="e.g. Home, Dashboard" style="width:100%; padding:10px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-primary); color:var(--text-primary)">
             </div>
             
             <div class="form-group nh-mb-16">
-                <label class="nh-fw-600 nh-d-block nh-mb-6 nh-c-text">Target Link Path</label>
-                <input type="text" name="link_path" required placeholder="e.g. /jobs, or #section:AI Career Suite" style="width:100%; padding:10px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-primary); color:var(--text-primary)">
+                <label for="add_link_path" class="nh-fw-600 nh-d-block nh-mb-6 nh-c-text">Target Link Path</label>
+                <input type="text" id="add_link_path" name="link_path" required placeholder="e.g. /jobs, or #section:AI Career Suite" style="width:100%; padding:10px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-primary); color:var(--text-primary)">
                 <small class="nh-c-muted nh-d-block nh-mt-4">For section separators in sidebars, use prefix <code>#section:Section Name</code></small>
             </div>
             
             <div class="form-group nh-mb-16">
-                <label class="nh-fw-600 nh-d-block nh-mb-6 nh-c-text">FontAwesome Icon Class</label>
-                <input type="text" name="icon_class" placeholder="e.g. fas fa-th-large (optional)" style="width:100%; padding:10px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-primary); color:var(--text-primary)">
+                <label for="add_icon_class" class="nh-fw-600 nh-d-block nh-mb-6 nh-c-text">FontAwesome Icon Class</label>
+                <input type="text" id="add_icon_class" name="icon_class" placeholder="e.g. fas fa-th-large (optional)" style="width:100%; padding:10px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-primary); color:var(--text-primary)">
             </div>
             
             <div class="form-group nh-mb-16 nh-d-flex nh-gap-16">
                 <div class="nh-flex-1">
-                    <label class="nh-fw-600 nh-d-block nh-mb-6 nh-c-text">Sort Order</label>
-                    <input type="number" name="sort_order" value="0" style="width:100%; padding:10px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-primary); color:var(--text-primary)">
+                    <label for="add_sort_order" class="nh-fw-600 nh-d-block nh-mb-6 nh-c-text">Sort Order</label>
+                    <input type="number" id="add_sort_order" name="sort_order" value="0" style="width:100%; padding:10px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-primary); color:var(--text-primary)">
                 </div>
                 <div class="nh-flex-1">
-                    <label class="nh-fw-600 nh-d-block nh-mb-6 nh-c-text">Status</label>
-                    <select name="is_active" style="width:100%; padding:10px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-primary); color:var(--text-primary)">
+                    <label for="add_is_active" class="nh-fw-600 nh-d-block nh-mb-6 nh-c-text">Status</label>
+                    <select id="add_is_active" name="is_active" style="width:100%; padding:10px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-primary); color:var(--text-primary)">
                         <option value="1">Active</option>
                         <option value="0">Disabled</option>
                     </select>
@@ -203,7 +203,7 @@ $groups = [
             </div>
 
             <div class="form-group nh-mb-16">
-                <label class="nh-fw-600 nh-d-block nh-mb-6 nh-c-text">Role / Audience Visibility</label>
+                <label for="add_visibility_scope" class="nh-fw-600 nh-d-block nh-mb-6 nh-c-text">Role / Audience Visibility</label>
                 <select name="visibility_scope" id="add_visibility_scope" style="width:100%; padding:10px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-primary); color:var(--text-primary)">
                     <?php $visOpts = function_exists('getMenuVisibilityOptions') ? getMenuVisibilityOptions() : ['all' => 'Everyone (Guests & All Users)']; ?>
                     <?php foreach ($visOpts as $vKey => $vText): ?>
@@ -221,39 +221,39 @@ $groups = [
 </div>
 
 <!-- EDIT MODAL -->
-<div id="editMenuModal" class="admin-modal" style="display:none">
+<div id="editMenuModal" class="admin-modal" style="display:none" role="dialog" aria-modal="true" aria-labelledby="editMenuModalTitle">
     <div class="admin-modal-overlay" data-csp-click="closeEditModal" aria-hidden="true"></div>
     <div class="admin-modal-container nh-maxw-450" >
         <div class="admin-modal-header">
-            <h3>Edit Menu Link</h3>
-            <button type="button" class="admin-modal-close" data-csp-click="closeEditModal" aria-label="Close">&times;</button>
+            <h3 id="editMenuModalTitle">Edit Menu Link</h3>
+            <button type="button" class="admin-modal-close nh-modal-close-44" data-csp-click="closeEditModal" aria-label="Close">&times;</button>
         </div>
         
         <form id="editForm" action="" method="POST">
             <?= csrf_field() ?>
             
             <div class="form-group nh-mb-16">
-                <label class="nh-fw-600 nh-d-block nh-mb-6 nh-c-text">Link Label</label>
+                <label for="edit_label" class="nh-fw-600 nh-d-block nh-mb-6 nh-c-text">Link Label</label>
                 <input type="text" name="label" id="edit_label" required style="width:100%; padding:10px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-primary); color:var(--text-primary)">
             </div>
             
             <div class="form-group nh-mb-16">
-                <label class="nh-fw-600 nh-d-block nh-mb-6 nh-c-text">Target Link Path</label>
+                <label for="edit_link_path" class="nh-fw-600 nh-d-block nh-mb-6 nh-c-text">Target Link Path</label>
                 <input type="text" name="link_path" id="edit_link_path" required style="width:100%; padding:10px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-primary); color:var(--text-primary)">
             </div>
             
             <div class="form-group nh-mb-16">
-                <label class="nh-fw-600 nh-d-block nh-mb-6 nh-c-text">FontAwesome Icon Class</label>
+                <label for="edit_icon_class" class="nh-fw-600 nh-d-block nh-mb-6 nh-c-text">FontAwesome Icon Class</label>
                 <input type="text" name="icon_class" id="edit_icon_class" style="width:100%; padding:10px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-primary); color:var(--text-primary)">
             </div>
             
             <div class="form-group nh-mb-16 nh-d-flex nh-gap-16">
                 <div class="nh-flex-1">
-                    <label class="nh-fw-600 nh-d-block nh-mb-6 nh-c-text">Sort Order</label>
+                    <label for="edit_sort_order" class="nh-fw-600 nh-d-block nh-mb-6 nh-c-text">Sort Order</label>
                     <input type="number" name="sort_order" id="edit_sort_order" style="width:100%; padding:10px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-primary); color:var(--text-primary)">
                 </div>
                 <div class="nh-flex-1">
-                    <label class="nh-fw-600 nh-d-block nh-mb-6 nh-c-text">Status</label>
+                    <label for="edit_is_active" class="nh-fw-600 nh-d-block nh-mb-6 nh-c-text">Status</label>
                     <select name="is_active" id="edit_is_active" style="width:100%; padding:10px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-primary); color:var(--text-primary)">
                         <option value="1">Active</option>
                         <option value="0">Disabled</option>
@@ -262,7 +262,7 @@ $groups = [
             </div>
 
             <div class="form-group nh-mb-16">
-                <label class="nh-fw-600 nh-d-block nh-mb-6 nh-c-text">Role / Audience Visibility</label>
+                <label for="edit_visibility_scope" class="nh-fw-600 nh-d-block nh-mb-6 nh-c-text">Role / Audience Visibility</label>
                 <select name="visibility_scope" id="edit_visibility_scope" style="width:100%; padding:10px; border-radius:8px; border:1px solid var(--border-color); background:var(--bg-primary); color:var(--text-primary)">
                     <?php $visOptsEdit = function_exists('getMenuVisibilityOptions') ? getMenuVisibilityOptions() : ['all' => 'Everyone (Guests & All Users)']; ?>
                     <?php foreach ($visOptsEdit as $vKey => $vText): ?>
@@ -285,122 +285,157 @@ $groups = [
 </form>
 
 <script nonce="<?= cspNonce() ?>">
-document.addEventListener('DOMContentLoaded', function() {
-    const tabs = document.querySelectorAll('.profile-tab');
-    const panels = document.querySelectorAll('.tab-content-panel');
-    
-    function activateTab(tabEl) {
-        if (!tabEl) return;
-        tabs.forEach(t => {
-            t.classList.remove('active');
-            t.setAttribute('aria-selected', 'false');
+(function() {
+    var bindTab = typeof window.registerTabListener === 'function'
+        ? window.registerTabListener
+        : function(target, evt, fn, opts) { target.addEventListener(evt, fn, opts); };
+
+    function initMenuTabs() {
+        var tabs = document.querySelectorAll('.profile-tab');
+        var panels = document.querySelectorAll('.tab-content-panel');
+
+        function activateTab(tabEl) {
+            if (!tabEl) return;
+            tabs.forEach(function(t) {
+                t.classList.remove('active');
+                t.setAttribute('aria-selected', 'false');
+            });
+            panels.forEach(function(p) { p.style.display = 'none'; });
+
+            tabEl.classList.add('active');
+            tabEl.setAttribute('aria-selected', 'true');
+            var grp = tabEl.dataset.tab;
+            var targetPanel = document.getElementById('tab-' + grp);
+            if (targetPanel) targetPanel.style.display = 'block';
+
+            var selectEl = document.getElementById('add_menu_group');
+            if (selectEl) selectEl.value = grp;
+
+            var nextUrl = new URL(window.location.href);
+            nextUrl.searchParams.set('group', grp);
+            window.history.replaceState({}, '', nextUrl);
+        }
+
+        tabs.forEach(function(tab) {
+            if (tab.dataset.nhTabBound === '1') return;
+            tab.dataset.nhTabBound = '1';
+            tab.setAttribute('tabindex', '0');
+            tab.setAttribute('role', 'tab');
+            tab.setAttribute('aria-selected', tab.classList.contains('active') ? 'true' : 'false');
+            tab.addEventListener('click', function() { activateTab(this); });
+            tab.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    activateTab(this);
+                }
+            });
         });
-        panels.forEach(p => p.style.display = 'none');
-        
-        tabEl.classList.add('active');
-        tabEl.setAttribute('aria-selected', 'true');
-        const grp = tabEl.dataset.tab;
-        const targetPanel = document.getElementById(`tab-${grp}`);
-        if (targetPanel) targetPanel.style.display = 'block';
-        
-        // Update selected value in add modal dropdown to match current tab
-        const selectEl = document.getElementById('add_menu_group');
-        if (selectEl) selectEl.value = grp;
-        
-        // Push active group to URL parameters so it retains on reload/submit
-        const url = new URL(window.location);
-        url.searchParams.set('group', grp);
-        window.history.replaceState({}, '', url);
     }
 
-    tabs.forEach(tab => {
-        tab.setAttribute('tabindex', '0');
-        tab.setAttribute('role', 'tab');
-        tab.addEventListener('click', function() {
-            activateTab(this);
-        });
-        tab.addEventListener('keydown', function(e) {
-            if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                activateTab(this);
-            }
-        });
-    });
-});
+    function openAddModal() {
+        var modal = document.getElementById('addMenuModal');
+        if (!modal) return;
+        modal.style.display = 'flex';
+        setTimeout(function() { modal.classList.add('show'); }, 10);
+    }
 
-function openAddModal() {
-    const modal = document.getElementById('addMenuModal');
-    modal.style.display = 'flex';
-    setTimeout(() => modal.classList.add('show'), 10);
-}
+    function closeAddModal() {
+        var modal = document.getElementById('addMenuModal');
+        if (!modal) return;
+        modal.classList.remove('show');
+        setTimeout(function() { modal.style.display = 'none'; }, 300);
+    }
 
-function closeAddModal() {
-    const modal = document.getElementById('addMenuModal');
-    modal.classList.remove('show');
-    setTimeout(() => modal.style.display = 'none', 300);
-}
+    function openEditModal(item) {
+        document.getElementById('edit_label').value = item.label;
+        document.getElementById('edit_link_path').value = item.link_path;
+        document.getElementById('edit_icon_class').value = item.icon_class || '';
+        document.getElementById('edit_sort_order').value = item.sort_order;
+        document.getElementById('edit_is_active').value = item.is_active;
+        var visSelect = document.getElementById('edit_visibility_scope');
+        if (visSelect) visSelect.value = item.visibility_scope || 'all';
 
-function openEditModal(item) {
-    document.getElementById('edit_label').value = item.label;
-    document.getElementById('edit_link_path').value = item.link_path;
-    document.getElementById('edit_icon_class').value = item.icon_class || '';
-    document.getElementById('edit_sort_order').value = item.sort_order;
-    document.getElementById('edit_is_active').value = item.is_active;
-    const visSelect = document.getElementById('edit_visibility_scope');
-    if (visSelect) visSelect.value = item.visibility_scope || 'all';
-    
-    const form = document.getElementById('editForm');
-    form.action = "<?= url('/admin/menus/update') ?>/" + item.id;
-    
-    const modal = document.getElementById('editMenuModal');
-    modal.style.display = 'flex';
-    setTimeout(() => modal.classList.add('show'), 10);
-}
+        var form = document.getElementById('editForm');
+        form.action = "<?= url('/admin/menus/update') ?>/" + item.id;
 
-function closeEditModal() {
-    const modal = document.getElementById('editMenuModal');
-    modal.classList.remove('show');
-    setTimeout(() => modal.style.display = 'none', 300);
-}
+        var modal = document.getElementById('editMenuModal');
+        if (!modal) return;
+        modal.style.display = 'flex';
+        setTimeout(function() { modal.classList.add('show'); }, 10);
+    }
 
-function confirmDelete(id) {
-    if (confirm('Are you sure you want to delete this menu link? This action cannot be undone.')) {
-        const form = document.getElementById('deleteForm');
+    function closeEditModal() {
+        var modal = document.getElementById('editMenuModal');
+        if (!modal) return;
+        modal.classList.remove('show');
+        setTimeout(function() { modal.style.display = 'none'; }, 300);
+    }
+
+    function submitDeleteMenu(id) {
+        var form = document.getElementById('deleteForm');
+        if (!form) return;
+        var metaCsrf = document.querySelector('meta[name="csrf-token"]');
+        var csrfInput = form.querySelector('input[name="_csrf_token"]');
+        if (metaCsrf && metaCsrf.getAttribute('content') && csrfInput) {
+            csrfInput.value = metaCsrf.getAttribute('content');
+        }
         form.action = "<?= url('/admin/menus/delete') ?>/" + id;
         form.submit();
     }
-}
 
-function moveMenuRow(btn, direction) {
-    const row = btn.closest('tr');
-    const tbody = row.parentNode;
-    if (direction === 'up') {
-        const prev = row.previousElementSibling;
-        if (prev) {
-            tbody.insertBefore(row, prev);
+    function confirmDelete(id) {
+        var msg = 'Are you sure you want to delete this menu link? This action cannot be undone.';
+        if (typeof window.confirmModal === 'function') {
+            window.confirmModal({
+                title: 'Delete Menu Link',
+                message: msg,
+                confirmText: 'Delete Link',
+                cancelText: 'Cancel',
+                type: 'danger'
+            }).then(function(confirmed) {
+                if (confirmed) submitDeleteMenu(id);
+            });
+            return;
         }
-    } else {
-        const next = row.nextElementSibling;
-        if (next) {
-            tbody.insertBefore(next, row);
-        }
+        submitDeleteMenu(id);
     }
-    // Re-index all sort order input values in this tbody starting from 10, 20, 30...
-    let seq = 10;
-    tbody.querySelectorAll('.sort-order-input').forEach(input => {
-        input.value = seq;
-        seq += 10;
-    });
-}
 
-if (window.NexHireActions && typeof window.NexHireActions.register === 'function') {
-    window.NexHireActions.register({
-        openAddModal: openAddModal,
-        closeAddModal: closeAddModal,
-        openEditModal: openEditModal,
-        closeEditModal: closeEditModal,
-        confirmDelete: confirmDelete,
-        moveMenuRow: moveMenuRow
+    function moveMenuRow(btn, direction) {
+        var row = btn.closest('tr');
+        if (!row) return;
+        var tbody = row.parentNode;
+        if (direction === 'up') {
+            var prev = row.previousElementSibling;
+            if (prev) tbody.insertBefore(row, prev);
+        } else {
+            var next = row.nextElementSibling;
+            if (next) tbody.insertBefore(next, row);
+        }
+        var seq = 10;
+        tbody.querySelectorAll('.sort-order-input').forEach(function(input) {
+            input.value = seq;
+            seq += 10;
+        });
+    }
+
+    initMenuTabs();
+
+    bindTab(document, 'keydown', function(ev) {
+        if (ev.key === 'Escape') {
+            closeAddModal();
+            closeEditModal();
+        }
     });
-}
+
+    if (window.NexHireActions && typeof window.NexHireActions.register === 'function') {
+        window.NexHireActions.register({
+            openAddModal: openAddModal,
+            closeAddModal: closeAddModal,
+            openEditModal: openEditModal,
+            closeEditModal: closeEditModal,
+            confirmDelete: confirmDelete,
+            moveMenuRow: moveMenuRow
+        });
+    }
+})();
 </script>

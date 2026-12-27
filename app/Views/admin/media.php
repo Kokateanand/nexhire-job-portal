@@ -563,14 +563,14 @@ if (!isset($totalSizeBytes)) {
 </div>
 
 <!-- Details Modal -->
-<div id="mediaDetailsModal" class="media-modal-overlay">
+<div id="mediaDetailsModal" class="media-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="mediaDetailsModalTitle" data-backdrop-hide="mediaDetailsModal">
     <div class="glass-card media-modal-card">
         <!-- Close Button -->
-        <button type="button" data-csp-click="closeDetailsModal" class="hover-link media-modal-close" aria-label="Close">
+        <button type="button" data-csp-click="closeDetailsModal" class="hover-link media-modal-close nh-modal-close-44" aria-label="Close">
             <i class="fas fa-times"></i>
         </button>
         
-        <h2 class="media-modal-title"><i class="fas fa-info-circle nh-c-primary nh-mr-8"></i>Media Details &amp; Moderation</h2>
+        <h2 id="mediaDetailsModalTitle" class="media-modal-title"><i class="fas fa-info-circle nh-c-primary nh-mr-8"></i>Media Details &amp; Moderation</h2>
         
         <div class="media-modal-grid">
             <!-- Left Side: Preview & Path -->
@@ -652,7 +652,7 @@ if (!isset($totalSizeBytes)) {
                 <?= csrf_field() ?>
                 <input type="hidden" name="file_path" id="modalDeleteFilePath">
                 <div class="nh-mb-16">
-                    <label class="nh-d-block nh-fs-12 nh-c-sec nh-mb-6 nh-fw-600">Select or enter policy violation reason:</label>
+                    <label for="deleteReasonSelect" class="nh-d-block nh-fs-12 nh-c-sec nh-mb-6 nh-fw-600">Select or enter policy violation reason:</label>
                     <select id="deleteReasonSelect" data-csp-change="adjustCustomReason" class="nh-w-100 nh-p-10 nh-br-6 nh-bg-input nh-b-border nh-c-text nh-mb-8">
                         <option value="Policy Violation: Inappropriate, offensive, or graphic profile imagery.">Policy Violation: Inappropriate profile imagery</option>
                         <option value="Policy Violation: Trademark infringement, copyright violation, or fake company brand logo.">Policy Violation: Copyright or trademark violation</option>
@@ -672,6 +672,18 @@ if (!isset($totalSizeBytes)) {
 </div>
 
 <script nonce="<?= cspNonce() ?>">
+(function() {
+var bindTab = typeof window.registerTabListener === 'function'
+    ? window.registerTabListener
+    : function(target, evt, fn, opts) { target.addEventListener(evt, fn, opts); };
+
+function getLiveCsrfToken() {
+    var meta = document.querySelector('meta[name="csrf-token"]');
+    if (meta && meta.getAttribute('content')) return meta.getAttribute('content');
+    var inp = document.querySelector('input[name="_csrf_token"]');
+    return (inp && inp.value) ? inp.value : '<?= csrf_token() ?>';
+}
+
 function formatBytes(bytes, decimals = 1) {
     if (bytes === 0) return '0 B';
     const k = 1024;
@@ -726,11 +738,11 @@ function showToastNotification(msg, type = 'success') {
     setTimeout(()=>t.remove(), 2500);
 }
 
-let currentStudioRawFile = null;
-let currentStudioImg = null;
-let currentStudioCompressedBlob = null;
-let currentStudioFileName = '';
-let currentStudioOriginalSize = 0;
+var currentStudioRawFile = null;
+var currentStudioImg = null;
+var currentStudioCompressedBlob = null;
+var currentStudioFileName = '';
+var currentStudioOriginalSize = 0;
 
 function switchMediaTab(tabId) {
     const btnFiles = document.getElementById('tabBtnFiles');
@@ -875,7 +887,7 @@ function recompressStudioImage() {
 
 function downloadStudioImage() {
     if (!currentStudioCompressedBlob) {
-        alert('Please load an image first.');
+        showToastNotification('Please load an image first.', 'error');
         return;
     }
     const format = document.getElementById('studioFormat').value;
@@ -893,7 +905,7 @@ function downloadStudioImage() {
 
 function saveStudioToLibrary() {
     if (!currentStudioCompressedBlob) {
-        alert('Please load an image first.');
+        showToastNotification('Please load an image first.', 'error');
         return;
     }
 
@@ -908,7 +920,7 @@ function saveStudioToLibrary() {
     const folder = document.getElementById('studioSaveDestination').value;
 
     const formData = new FormData();
-    formData.append('csrf_token', '<?= csrf_token() ?>');
+    formData.append('_csrf_token', getLiveCsrfToken());
     formData.append('upload_folder', folder);
     formData.append('media_file', currentStudioCompressedBlob, uploadName);
 
@@ -925,14 +937,14 @@ function saveStudioToLibrary() {
             showToastNotification('Compressed image saved to /uploads/' + folder + ' successfully!');
             setTimeout(() => { window.location.reload(); }, 1200);
         } else {
-            alert('Failed to save to media library: ' + (data.error || 'Unknown error'));
+            showToastNotification('Failed to save to media library: ' + (data.error || 'Unknown error'), 'error');
         }
     })
     .catch(err => {
         btn.disabled = false;
         btn.innerHTML = '<i class="fas fa-save"></i> Save to Media';
         console.error('Error saving compressed image:', err);
-        alert('Error saving compressed image. Please try again.');
+        showToastNotification('Error saving compressed image. Please try again.', 'error');
     });
 }
 
@@ -1185,7 +1197,7 @@ function optimizeSingleImage(filePath, btn) {
     btn.disabled = true;
     btn.textContent = 'Processing...';
     
-    const csrfToken = '<?= csrf_token() ?>';
+    const csrfToken = getLiveCsrfToken();
     
     fetch('<?= url('/admin/media/optimize') ?>', {
         method: 'POST',
@@ -1193,7 +1205,7 @@ function optimizeSingleImage(filePath, btn) {
             'Content-Type': 'application/x-www-form-urlencoded',
             'X-Requested-With': 'XMLHttpRequest'
         },
-        body: 'csrf_token=' + encodeURIComponent(csrfToken) + '&file_path=' + encodeURIComponent(filePath)
+        body: '_csrf_token=' + encodeURIComponent(csrfToken) + '&file_path=' + encodeURIComponent(filePath)
     })
     .then(response => {
         if (!response.ok) throw new Error('Network response was not ok');
@@ -1206,14 +1218,14 @@ function optimizeSingleImage(filePath, btn) {
                 window.location.reload();
             }, 1000);
         } else {
-            alert('Optimization failed: ' + (data.error || 'Unknown error'));
+            showToastNotification('Optimization failed: ' + (data.error || 'Unknown error'), 'error');
             btn.disabled = false;
             btn.textContent = 'Optimize Now';
         }
     })
     .catch(error => {
         console.error('Error in single image optimization:', error);
-        alert('An error occurred during single image optimization. Please try again.');
+        showToastNotification('An error occurred during single image optimization. Please try again.', 'error');
         btn.disabled = false;
         btn.textContent = 'Optimize Now';
     });
@@ -1246,15 +1258,10 @@ function adjustCustomReason() {
 }
 
 // Bulk Image Optimization Logic
-let totalToOptimize = 0;
-let processedSoFar = 0;
+var totalToOptimize = 0;
+var processedSoFar = 0;
 
-function startBulkOptimization(totalPending) {
-    if (totalPending <= 0) return;
-    if (!confirm(`Are you sure you want to optimize ${totalPending} image files in-place? This will compress existing images to save storage space while maintaining visual quality.`)) {
-        return;
-    }
-    
+function executeStartBulkOptimization(totalPending) {
     totalToOptimize = totalPending;
     processedSoFar = 0;
     
@@ -1270,8 +1277,26 @@ function startBulkOptimization(totalPending) {
     runOptimizationBatch();
 }
 
+function startBulkOptimization(totalPending) {
+    if (totalPending <= 0) return;
+    const msg = `Are you sure you want to optimize ${totalPending} image files in-place? This will compress existing images to save storage space while maintaining visual quality.`;
+    if (typeof window.confirmModal === 'function') {
+        window.confirmModal({
+            title: 'Optimize All Media Images',
+            message: msg,
+            confirmText: 'Start Optimization',
+            cancelText: 'Cancel',
+            type: 'warning'
+        }).then(function(ok) {
+            if (ok) executeStartBulkOptimization(totalPending);
+        });
+        return;
+    }
+    executeStartBulkOptimization(totalPending);
+}
+
 function runOptimizationBatch() {
-    const csrfToken = '<?= csrf_token() ?>';
+    const csrfToken = getLiveCsrfToken();
     
     fetch('<?= url('/admin/media/optimize') ?>', {
         method: 'POST',
@@ -1279,7 +1304,7 @@ function runOptimizationBatch() {
             'Content-Type': 'application/x-www-form-urlencoded',
             'X-Requested-With': 'XMLHttpRequest'
         },
-        body: 'csrf_token=' + encodeURIComponent(csrfToken)
+        body: '_csrf_token=' + encodeURIComponent(csrfToken)
     })
     .then(response => {
         if (!response.ok) {
@@ -1313,13 +1338,13 @@ function runOptimizationBatch() {
                 }, 1500);
             }
         } else {
-            alert('Optimization failed: ' + (data.error || 'Unknown error'));
+            showToastNotification('Optimization failed: ' + (data.error || 'Unknown error'), 'error');
             document.getElementById('optimizationProgressModal').style.display = 'none';
         }
     })
     .catch(error => {
         console.error('Error in batch optimization:', error);
-        alert('An error occurred during batch optimization. Please check logs and try again.');
+        showToastNotification('An error occurred during batch optimization. Please check logs and try again.', 'error');
         document.getElementById('optimizationProgressModal').style.display = 'none';
     });
 }
@@ -1380,17 +1405,9 @@ function clearMediaSelection() {
     onMediaSelectChange();
 }
 
-function bulkDeleteSelected() {
-    const checkboxes = document.querySelectorAll('.media-select-check:checked');
-    const totalSelected = checkboxes.length;
-    if (totalSelected === 0) return;
-    
-    if (!confirm(`Are you sure you want to permanently delete the ${totalSelected} selected files? This action cannot be undone, and NO notifications will be sent to the uploaders.`)) {
-        return;
-    }
-    
+function performBulkDelete(checkboxes) {
     const filePaths = Array.from(checkboxes).map(cb => cb.value);
-    const csrfToken = '<?= csrf_token() ?>';
+    const csrfToken = getLiveCsrfToken();
     
     fetch('<?= url('/admin/media/delete-bulk') ?>', {
         method: 'POST',
@@ -1398,7 +1415,7 @@ function bulkDeleteSelected() {
             'Content-Type': 'application/x-www-form-urlencoded',
             'X-Requested-With': 'XMLHttpRequest'
         },
-        body: 'csrf_token=' + encodeURIComponent(csrfToken) + '&file_paths=' + encodeURIComponent(JSON.stringify(filePaths))
+        body: '_csrf_token=' + encodeURIComponent(csrfToken) + '&file_paths=' + encodeURIComponent(JSON.stringify(filePaths))
     })
     .then(response => {
         if (!response.ok) throw new Error('Network response was not ok');
@@ -1411,13 +1428,34 @@ function bulkDeleteSelected() {
                 window.location.reload();
             }, 1000);
         } else {
-            alert('Bulk deletion failed: ' + (data.error || 'Unknown error'));
+            showToastNotification('Bulk deletion failed: ' + (data.error || 'Unknown error'), 'error');
         }
     })
     .catch(error => {
         console.error('Error during bulk deletion:', error);
-        alert('An error occurred during bulk deletion. Please try again.');
+        showToastNotification('An error occurred during bulk deletion. Please try again.', 'error');
     });
+}
+
+function bulkDeleteSelected() {
+    const checkboxes = document.querySelectorAll('.media-select-check:checked');
+    const totalSelected = checkboxes.length;
+    if (totalSelected === 0) return;
+
+    const msg = `Are you sure you want to permanently delete the ${totalSelected} selected files? This action cannot be undone, and NO notifications will be sent to the uploaders.`;
+    if (typeof window.confirmModal === 'function') {
+        window.confirmModal({
+            title: 'Bulk Delete Selected Media',
+            message: msg,
+            confirmText: 'Delete Selected',
+            cancelText: 'Cancel',
+            type: 'danger'
+        }).then(function(ok) {
+            if (ok) performBulkDelete(checkboxes);
+        });
+        return;
+    }
+    performBulkDelete(checkboxes);
 }
 
 function openDetailsModalFromRow(evt, fileData) {
@@ -1438,7 +1476,15 @@ function onStudioQualityInput(val) {
     recompressStudioImage();
 }
 
-if (window.NexHireActions && typeof window.NexHireActions.register === 'function') {
+    bindTab(document, 'keydown', function(ev) {
+        if (ev.key === 'Escape') {
+            closeDetailsModal();
+            var prog = document.getElementById('optimizationProgressModal');
+            if (prog) prog.style.display = 'none';
+        }
+    });
+
+    if (window.NexHireActions && typeof window.NexHireActions.register === 'function') {
     window.NexHireActions.register({
         switchMediaTab: switchMediaTab,
         filterMedia: filterMedia,
@@ -1464,6 +1510,7 @@ if (window.NexHireActions && typeof window.NexHireActions.register === 'function
         clearMediaSelection: clearMediaSelection
     });
 }
+})();
 </script>
 
 <!-- Floating Bulk Actions Bar -->
@@ -1483,15 +1530,15 @@ if (window.NexHireActions && typeof window.NexHireActions.register === 'function
 </div>
 
 <!-- Optimization Progress Modal -->
-<div id="optimizationProgressModal" class="media-prog-overlay" data-backdrop-hide="optimizationProgressModal">
+<div id="optimizationProgressModal" class="media-prog-overlay" role="dialog" aria-modal="true" aria-labelledby="optProgressModalTitle" data-backdrop-hide="optimizationProgressModal">
     <div class="glass-card media-prog-card">
-        <button type="button" class="modal-close-btn media-prog-close" data-hide-target="optimizationProgressModal" aria-label="Dismiss dialog" title="Dismiss">
+        <button type="button" class="modal-close-btn nh-modal-close-44 media-prog-close" data-hide-target="optimizationProgressModal" aria-label="Dismiss dialog" title="Dismiss">
             <i class="fas fa-times"></i>
         </button>
         <div class="media-prog-ico">
             <i class="fas fa-magic"></i>
         </div>
-        <h3 class="media-prog-title">Optimizing Image Files</h3>
+        <h3 id="optProgressModalTitle" class="media-prog-title">Optimizing Image Files</h3>
         <p id="optProgressText" class="nh-c-sec nh-fs-14 nh-mb-24">Preparing bulk compression engine...</p>
         
         <!-- Progress Bar Container -->

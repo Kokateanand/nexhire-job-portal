@@ -129,9 +129,16 @@ trait AdminFaqCommunityTrait {
         $faqInput = $this->extractValidatedFaqInput('/admin/cms/faqs');
         if ($faqInput === null) return;
 
-        $isActive = (int) $this->input('is_active', 1);
+        $isActive = ((int)$this->input('is_active', 1)) === 1 ? 1 : 0;
 
         $db = getDB();
+        $existStmt = $db->prepare("SELECT id FROM faqs WHERE id = :id LIMIT 1");
+        $existStmt->execute(['id' => (int)$id]);
+        if (!$existStmt->fetch()) {
+            $this->flash('error', 'FAQ not found.');
+            $this->redirect(url('/admin/cms/faqs'));
+            return;
+        }
         $dupStmt = $db->prepare("SELECT id FROM faqs WHERE question = :q AND id != :id LIMIT 1");
         $dupStmt->execute(['q' => $faqInput['question'], 'id' => (int)$id]);
         if ($dupStmt->fetch()) {
@@ -278,6 +285,17 @@ trait AdminFaqCommunityTrait {
         return $currentImagePath;
     }
 
+    private function invalidateCommunityCaches(): void {
+        if (class_exists('Cache')) {
+            Cache::forget('public_sitemap_xml_data');
+            Cache::forgetByPrefix('public_sitemap_');
+        }
+        if (class_exists('PageCache', false) || file_exists(APP_PATH . '/Core/PageCache.php')) {
+            require_once APP_PATH . '/Core/PageCache.php';
+            PageCache::purgeAll();
+        }
+    }
+
     public function addCommunity(): void {
         $this->requireRole(ROLE_ADMIN);
         if (!AdminScopeService::assertAnyModuleAccess(['cms'])) return;
@@ -285,13 +303,30 @@ trait AdminFaqCommunityTrait {
         $commInput = $this->extractValidatedCommunityInput();
         if ($commInput === null) return;
 
+        $db = getDB();
+        $slug = slugify($commInput['name']) ?: ('community-' . time());
+        $dupStmt = $db->prepare("SELECT id FROM communities WHERE slug = :slug LIMIT 1");
+        $dupStmt->execute(['slug' => $slug]);
+        if ($dupStmt->fetch()) {
+            $this->flash('error', 'A community with this name or slug already exists.');
+            $this->redirect(url('/admin/communities'));
+            return;
+        }
+
         $imagePath = $this->handleCommunityImageUpload(null);
         $params = $this->buildCommunityPayload($commInput, $imagePath);
+        $params['slug'] = $slug;
         $params['uid'] = Session::userId();
 
-        getDB()->prepare("INSERT INTO communities (name, slug, description, icon, cover_color, category, image_path, created_by) VALUES (:name, :slug, :desc, :icon, :color, :cat, :image, :uid)")
-           ->execute($params);
-        $this->flash('success', 'Community created successfully!'); $this->redirect(url('/admin/communities'));
+        try {
+            $db->prepare("INSERT INTO communities (name, slug, description, icon, cover_color, category, image_path, created_by) VALUES (:name, :slug, :desc, :icon, :color, :cat, :image, :uid)")
+               ->execute($params);
+            $this->invalidateCommunityCaches();
+            $this->flash('success', 'Community created successfully!');
+        } catch (PDOException $e) {
+            $this->flash('error', 'A community with this name or slug already exists.');
+        }
+        $this->redirect(url('/admin/communities'));
     }
 
     private function buildCommunityPayload(array $commInput, ?string $imagePath): array {
@@ -312,7 +347,10 @@ trait AdminFaqCommunityTrait {
         if (!$this->validateCsrf()) return;
         $db = getDB();
         $c = $db->prepare("SELECT is_active FROM communities WHERE id = :id LIMIT 1"); $c->execute(['id' => (int)$id]); $row = $c->fetch();
-        if ($row) { $db->prepare("UPDATE communities SET is_active = :val WHERE id = :id")->execute(['val' => $row['is_active'] ? 0 : 1, 'id' => (int)$id]); }
+        if ($row) {
+            $db->prepare("UPDATE communities SET is_active = :val WHERE id = :id")->execute(['val' => $row['is_active'] ? 0 : 1, 'id' => (int)$id]);
+            $this->invalidateCommunityCaches();
+        }
         $this->flash('success', 'Community status toggled.'); $this->redirect(url('/admin/communities'));
     }
 
@@ -330,6 +368,18 @@ trait AdminFaqCommunityTrait {
             return;
         }
 
+        $commInput = $this->extractValidatedCommunityInput();
+        if ($commInput === null) return;
+
+        $slug = slugify($commInput['name']) ?: ('community-' . (int)$id);
+        $dupStmt = $db->prepare("SELECT id FROM communities WHERE slug = :slug AND id != :id LIMIT 1");
+        $dupStmt->execute(['slug' => $slug, 'id' => (int)$id]);
+        if ($dupStmt->fetch()) {
+            $this->flash('error', 'Another community already uses this name or slug.');
+            $this->redirect(url('/admin/communities'));
+            return;
+        }
+
         $imagePath = $row['image_path'];
 
         // Handle explicit image removal
@@ -343,14 +393,17 @@ trait AdminFaqCommunityTrait {
         // Handle new image upload
         $imagePath = $this->handleCommunityImageUpload($imagePath, $row['image_path'] ?? null);
 
-        $commInput = $this->extractValidatedCommunityInput();
-        if ($commInput === null) return;
-
         $params = $this->buildCommunityPayload($commInput, $imagePath);
+        $params['slug'] = $slug;
         $params['id'] = (int)$id;
-        $db->prepare("UPDATE communities SET name = :name, slug = :slug, description = :desc, icon = :icon, cover_color = :color, category = :cat, image_path = :image WHERE id = :id")
-           ->execute($params);
-        $this->flash('success', 'Community updated successfully!');
+        try {
+            $db->prepare("UPDATE communities SET name = :name, slug = :slug, description = :desc, icon = :icon, cover_color = :color, category = :cat, image_path = :image WHERE id = :id")
+               ->execute($params);
+            $this->invalidateCommunityCaches();
+            $this->flash('success', 'Community updated successfully!');
+        } catch (PDOException $e) {
+            $this->flash('error', 'Failed to update community: duplicate name or slug.');
+        }
         $this->redirect(url('/admin/communities'));
     }
 
@@ -366,6 +419,7 @@ trait AdminFaqCommunityTrait {
             deleteFile($row['image_path']);
         }
         $db->prepare("DELETE FROM communities WHERE id = :id")->execute(['id' => (int)$id]);
+        $this->invalidateCommunityCaches();
         $this->flash('success', 'Community deleted.'); $this->redirect(url('/admin/communities'));
     }
 

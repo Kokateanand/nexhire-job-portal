@@ -17,8 +17,8 @@
             <div class="form-group"><label for="commImgAdd">Community Logo Image (Optional)</label><input type="file" id="commImgAdd" name="community_image" class="form-control" accept="image/*"></div>
             <div class="form-group"><label for="commColorAdd">Cover Color</label><input type="color" id="commColorAdd" name="cover_color" class="form-control" value="#6c63ff" style="height:40px"></div>
             <div class="form-group">
-                <label>Category</label>
-                <select name="category" aria-label="Community category" class="form-control">
+                <label for="addCommCategory">Category</label>
+                <select id="addCommCategory" name="category" aria-label="Community category" class="form-control">
                     <option value="industry">Industry</option>
                     <option value="skill">Skill</option>
                     <option value="career">Career</option>
@@ -49,13 +49,13 @@
             
             <div style="display:flex; gap:6px; background:var(--glass-bg); padding:4px; border-radius:10px; border:1px solid var(--border-color)">
                 <button type="button" class="community-filter-btn active nh-bg-primary nh-c-white nh-b-none nh-fs-12 nh-fw-700 nh-p-6-14 nh-br-8 nh-cur-pointer nh-tr-all-200 nh-d-flex nh-ai-center nh-gap-6 nh-ff-heading" data-filter="all" data-csp-click="filterCommunities" data-csp-arg0="all" data-csp-arg1-type="this">
-                    All <span style="background:rgba(255,255,255,0.2); color:#fff; padding:1px 6px; border-radius:12px; font-size:10px"><?= (int)$totalCount ?></span>
+                    All <span style="background:rgba(15,23,42,0.42); color:#fff; padding:1px 6px; border-radius:12px; font-size:10px"><?= (int)$totalCount ?></span>
                 </button>
                 <button type="button" class="community-filter-btn nh-bg-none nh-c-sec nh-b-none nh-fs-12 nh-fw-700 nh-p-6-14 nh-br-8 nh-cur-pointer nh-tr-all-200 nh-d-flex nh-ai-center nh-gap-6 nh-ff-heading" data-filter="active" data-csp-click="filterCommunities" data-csp-arg0="active" data-csp-arg1-type="this">
-                    Active <span style="background:var(--border-color); color:var(--text-muted); padding:1px 6px; border-radius:12px; font-size:10px"><?= (int)$activeCount ?></span>
+                    Active <span style="background:rgba(100,116,139,0.16); color:var(--text-primary); padding:1px 6px; border-radius:12px; font-size:10px"><?= (int)$activeCount ?></span>
                 </button>
                 <button type="button" class="community-filter-btn nh-bg-none nh-c-sec nh-b-none nh-fs-12 nh-fw-700 nh-p-6-14 nh-br-8 nh-cur-pointer nh-tr-all-200 nh-d-flex nh-ai-center nh-gap-6 nh-ff-heading" data-filter="inactive" data-csp-click="filterCommunities" data-csp-arg0="inactive" data-csp-arg1-type="this">
-                    Inactive <span style="background:var(--border-color); color:var(--text-muted); padding:1px 6px; border-radius:12px; font-size:10px"><?= (int)$inactiveCount ?></span>
+                    Inactive <span style="background:rgba(100,116,139,0.16); color:var(--text-primary); padding:1px 6px; border-radius:12px; font-size:10px"><?= (int)$inactiveCount ?></span>
                 </button>
             </div>
         </div>
@@ -119,12 +119,12 @@
 </div>
 
 <!-- EDIT COMMUNITY MODAL -->
-<div id="editCommunityModal" class="admin-modal" style="display:none">
+<div id="editCommunityModal" class="admin-modal" style="display:none" role="dialog" aria-modal="true" aria-labelledby="editCommunityModalTitle">
     <div class="admin-modal-overlay" data-csp-click="closeEditCommunityModal" aria-hidden="true"></div>
     <div class="admin-modal-container glass-card nh-maxw-480" >
         <div class="nh-d-flex nh-jc-between nh-ai-center nh-mb-20 nh-bb-border nh-pb-12">
-            <h3 class="nh-m-0 nh-ff-heading nh-c-text"><i class="fas fa-edit"></i> Edit Community</h3>
-            <button type="button" data-csp-click="closeEditCommunityModal" class="admin-modal-close" aria-label="Close">&times;</button>
+            <h3 id="editCommunityModalTitle" class="nh-m-0 nh-ff-heading nh-c-text"><i class="fas fa-edit"></i> Edit Community</h3>
+            <button type="button" data-csp-click="closeEditCommunityModal" class="admin-modal-close nh-modal-close-44" aria-label="Close">&times;</button>
         </div>
         
         <form id="editCommunityForm" method="POST" enctype="multipart/form-data">
@@ -143,7 +143,7 @@
             </div>
             
             <div class="form-group">
-                <label>Community Logo Image (Optional)</label>
+                <label for="edit_community_image">Community Logo Image (Optional)</label>
                 <div class="nh-d-flex nh-ai-center nh-gap-12 nh-mb-8">
                     <div id="edit_image_preview_container" style="width:40px; height:40px; border-radius:8px; display:flex; align-items:center; justify-content:center; overflow:hidden; background:var(--border-color)">
                         <img id="edit_image_preview" src="" width="40" height="40" style="width:100%; height:100%; object-fit:cover; display:none" loading="lazy" decoding="async" alt="Image preview">
@@ -151,9 +151,9 @@
                     </div>
                     <span class="nh-fs-12 nh-c-muted">Current logo</span>
                 </div>
-                <input type="file" name="community_image" class="form-control" accept="image/*">
+                <input type="file" id="edit_community_image" name="community_image" class="form-control" accept="image/*">
                 <div id="remove_image_wrapper" style="margin-top:8px; display:none">
-                    <label class="nh-d-iflex nh-ai-center nh-gap-6 nh-fw-400 nh-cur-pointer">
+                    <label for="edit_remove_image" class="nh-d-iflex nh-ai-center nh-gap-6 nh-fw-400 nh-cur-pointer">
                         <input type="checkbox" name="remove_image" id="edit_remove_image" value="1">
                         <span class="nh-fs-13 nh-c-danger">Remove existing logo image</span>
                     </label>
@@ -161,11 +161,11 @@
             </div>
             
             <div class="form-group">
-                <label>Cover Color</label>
+                <label for="edit_cover_color">Cover Color</label>
                 <input type="color" name="cover_color" id="edit_cover_color" class="form-control" style="height:40px">
             </div>
             <div class="form-group">
-                <label>Category</label>
+                <label for="edit_category">Category</label>
                 <select name="category" id="edit_category" aria-label="Edit community category" class="form-control">
                     <option value="industry">Industry</option>
                     <option value="skill">Skill</option>
@@ -185,120 +185,124 @@
 <link rel="stylesheet" href="<?= asset('css/admin/communities.css') ?>">
 
 <script nonce="<?= cspNonce() ?>">
-function openEditCommunityModal(c) {
-    document.getElementById('edit_name').value = c.name;
-    document.getElementById('edit_description').value = c.description || '';
-    document.getElementById('edit_icon').value = c.icon || 'fa-users';
-    document.getElementById('edit_cover_color').value = c.cover_color || '#6c63ff';
-    document.getElementById('edit_category').value = c.category || 'general';
-    
-    const imgPreview = document.getElementById('edit_image_preview');
-    const iconPreview = document.getElementById('edit_icon_preview');
-    const removeWrapper = document.getElementById('remove_image_wrapper');
-    const removeCheckbox = document.getElementById('edit_remove_image');
-    
-    removeCheckbox.checked = false;
-    
-    if (c.image_path) {
-        imgPreview.src = '<?= asset("uploads") ?>/' + c.image_path;
-        imgPreview.style.display = 'block';
-        iconPreview.style.display = 'none';
-        removeWrapper.style.display = 'block';
-    } else {
-        imgPreview.style.display = 'none';
-        iconPreview.className = 'fas ' + (c.icon || 'fa-users');
-        iconPreview.style.display = 'block';
-        removeWrapper.style.display = 'none';
-    }
-    
-    document.getElementById('editCommunityForm').action = '<?= url("/admin/communities/update") ?>/' + c.id;
-    const modal = document.getElementById('editCommunityModal');
-    modal.style.display = 'flex';
-    setTimeout(() => modal.classList.add('show'), 10);
-}
+(function() {
+    var bindTab = typeof window.registerTabListener === 'function'
+        ? window.registerTabListener
+        : function(target, evt, fn, opts) { target.addEventListener(evt, fn, opts); };
 
-function closeEditCommunityModal() {
-    const modal = document.getElementById('editCommunityModal');
-    modal.classList.remove('show');
-    setTimeout(() => modal.style.display = 'none', 300);
-}
+    function openEditCommunityModal(c) {
+        document.getElementById('edit_name').value = c.name;
+        document.getElementById('edit_description').value = c.description || '';
+        document.getElementById('edit_icon').value = c.icon || 'fa-users';
+        document.getElementById('edit_cover_color').value = c.cover_color || '#6c63ff';
+        document.getElementById('edit_category').value = c.category || 'general';
 
-function filterCommunities(filter, btn) {
-    const buttons = document.querySelectorAll('.community-filter-btn');
-    buttons.forEach(b => {
-        b.style.background = 'none';
-        b.style.color = 'var(--text-secondary)';
-        b.classList.remove('active');
-        const badge = b.querySelector('span');
-        if (badge) {
-            badge.style.background = 'var(--border-color)';
-            badge.style.color = 'var(--text-muted)';
-        }
-    });
-    
-    btn.style.background = 'var(--primary)';
-    btn.style.color = '#fff';
-    btn.classList.add('active');
-    const activeBadge = btn.querySelector('span');
-    if (activeBadge) {
-        activeBadge.style.background = 'rgba(255,255,255,0.2)';
-        activeBadge.style.color = '#fff';
-    }
-    
-    const items = document.querySelectorAll('.community-item-card');
-    let visibleCount = 0;
-    items.forEach(item => {
-        const isActive = item.getAttribute('data-active') === '1';
-        if (filter === 'all') {
-            item.style.display = 'flex';
-            visibleCount++;
-        } else if (filter === 'active' && isActive) {
-            item.style.display = 'flex';
-            visibleCount++;
-        } else if (filter === 'inactive' && !isActive) {
-            item.style.display = 'flex';
-            visibleCount++;
+        var imgPreview = document.getElementById('edit_image_preview');
+        var iconPreview = document.getElementById('edit_icon_preview');
+        var removeWrapper = document.getElementById('remove_image_wrapper');
+        var removeCheckbox = document.getElementById('edit_remove_image');
+
+        removeCheckbox.checked = false;
+
+        if (c.image_path) {
+            imgPreview.src = '<?= asset("uploads") ?>/' + c.image_path;
+            imgPreview.style.display = 'block';
+            iconPreview.style.display = 'none';
+            removeWrapper.style.display = 'block';
         } else {
-            item.style.display = 'none';
+            imgPreview.style.display = 'none';
+            iconPreview.className = 'fas ' + (c.icon || 'fa-users');
+            iconPreview.style.display = 'block';
+            removeWrapper.style.display = 'none';
+        }
+
+        document.getElementById('editCommunityForm').action = '<?= url("/admin/communities/update") ?>/' + c.id;
+        var modal = document.getElementById('editCommunityModal');
+        if (!modal) return;
+        modal.style.display = 'flex';
+        setTimeout(function() { modal.classList.add('show'); }, 10);
+    }
+
+    function closeEditCommunityModal() {
+        var modal = document.getElementById('editCommunityModal');
+        if (!modal) return;
+        modal.classList.remove('show');
+        setTimeout(function() { modal.style.display = 'none'; }, 300);
+    }
+
+    function filterCommunities(filter, btn) {
+        var buttons = document.querySelectorAll('.community-filter-btn');
+        buttons.forEach(function(b) {
+            b.style.background = 'none';
+            b.style.color = 'var(--text-secondary)';
+            b.classList.remove('active');
+            var badge = b.querySelector('span');
+            if (badge) {
+                badge.style.background = 'rgba(100,116,139,0.16)';
+                badge.style.color = 'var(--text-primary)';
+            }
+        });
+
+        btn.style.background = 'var(--primary)';
+        btn.style.color = '#fff';
+        btn.classList.add('active');
+        var activeBadge = btn.querySelector('span');
+        if (activeBadge) {
+            activeBadge.style.background = 'rgba(15,23,42,0.42)';
+            activeBadge.style.color = '#fff';
+        }
+
+        var items = document.querySelectorAll('.community-item-card');
+        var visibleCount = 0;
+        items.forEach(function(item) {
+            var isActive = item.getAttribute('data-active') === '1';
+            if (filter === 'all' || (filter === 'active' && isActive) || (filter === 'inactive' && !isActive)) {
+                item.style.display = 'flex';
+                visibleCount++;
+            } else {
+                item.style.display = 'none';
+            }
+        });
+
+        var emptyState = document.getElementById('community-empty-state');
+        if (visibleCount === 0) {
+            if (!emptyState) {
+                var container = document.getElementById('communities-list-container');
+                emptyState = document.createElement('div');
+                emptyState.id = 'community-empty-state';
+                emptyState.style.textAlign = 'center';
+                emptyState.style.padding = '40px';
+                emptyState.style.color = 'var(--text-muted)';
+                emptyState.innerHTML = '<i class="fas fa-users" style="font-size:32px;margin-bottom:12px;opacity:0.3;display:block"></i><p style="margin:0;font-size:14px">No ' + filter + ' communities found.</p>';
+                container.appendChild(emptyState);
+            } else {
+                emptyState.style.display = 'block';
+                emptyState.querySelector('p').textContent = 'No ' + filter + ' communities found.';
+            }
+        } else if (emptyState) {
+            emptyState.style.display = 'none';
+        }
+    }
+
+    bindTab(window, 'click', function(event) {
+        var modal = document.getElementById('editCommunityModal');
+        if (event.target === modal) {
+            closeEditCommunityModal();
         }
     });
 
-    let emptyState = document.getElementById('community-empty-state');
-    if (visibleCount === 0) {
-        if (!emptyState) {
-            const container = document.getElementById('communities-list-container');
-            emptyState = document.createElement('div');
-            emptyState.id = 'community-empty-state';
-            emptyState.style.textAlign = 'center';
-            emptyState.style.padding = '40px';
-            emptyState.style.color = 'var(--text-muted)';
-            emptyState.innerHTML = `
-                <i class="fas fa-users" style="font-size:32px;margin-bottom:12px;opacity:0.3;display:block"></i>
-                <p style="margin:0;font-size:14px">No ${filter} communities found.</p>
-            `;
-            container.appendChild(emptyState);
-        } else {
-            emptyState.style.display = 'block';
-            emptyState.querySelector('p').textContent = `No ${filter} communities found.`;
+    bindTab(document, 'keydown', function(ev) {
+        if (ev.key === 'Escape') {
+            closeEditCommunityModal();
         }
-    } else if (emptyState) {
-        emptyState.style.display = 'none';
-    }
-}
-
-// Close modal if clicked outside
-window.addEventListener('click', function(event) {
-    const modal = document.getElementById('editCommunityModal');
-    if (event.target === modal) {
-        closeEditCommunityModal();
-    }
-});
-
-if (window.NexHireActions && typeof window.NexHireActions.register === 'function') {
-    window.NexHireActions.register({
-        filterCommunities: filterCommunities,
-        openEditCommunityModal: openEditCommunityModal,
-        closeEditCommunityModal: closeEditCommunityModal
     });
-}
+
+    if (window.NexHireActions && typeof window.NexHireActions.register === 'function') {
+        window.NexHireActions.register({
+            filterCommunities: filterCommunities,
+            openEditCommunityModal: openEditCommunityModal,
+            closeEditCommunityModal: closeEditCommunityModal
+        });
+    }
+})();
 </script>

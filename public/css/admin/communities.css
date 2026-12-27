@@ -54,3 +54,18 @@
 .admin-modal-close:hover {
     color: var(--danger);
 }
+@media (max-width: 900px) {
+    .grid.grid-3 {
+        grid-template-columns: 1fr !important;
+    }
+    .grid.grid-3 > .glass-card[style*="span 2"] {
+        grid-column: span 1 !important;
+    }
+}
+@media (max-width: 1024px) {
+    .community-item-card .btn-sm,
+    .community-filter-btn {
+        min-height: 44px;
+        min-width: 44px;
+    }
+}

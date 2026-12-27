@@ -116,7 +116,7 @@
                 </div>
                 <div class="sidebar-card-body">
                     <div class="form-group nh-mb-16">
-                        <label class="editor-label">Publishing Status</label>
+                        <label for="statusSelect" class="editor-label">Publishing Status</label>
                         <select name="status" aria-label="Blog post status" class="editor-select" id="statusSelect">
                             <option value="published" <?= ($blog['status'] ?? '') === 'published' ? 'selected' : '' ?>>Published</option>
                             <option value="draft" <?= ($blog['status'] ?? '') === 'draft' ? 'selected' : '' ?>>Draft</option>
@@ -213,7 +213,31 @@
 
 <script nonce="<?= cspNonce() ?>">
 (function() {
+    function ensureQuillReady(cb, tries) {
+        if (typeof window.Quill !== 'undefined') {
+            cb();
+            return;
+        }
+        var attempt = tries || 0;
+        if (attempt === 0 && !document.querySelector('script[src*="quill"]')) {
+            var s = document.createElement('script');
+            s.src = '<?= asset("js/libs/quill@2.0.2/quill.js") ?>';
+            var nonceEl = document.querySelector('script[nonce]');
+            var nv = nonceEl ? (nonceEl.nonce || nonceEl.getAttribute('nonce') || '') : '';
+            if (nv) s.setAttribute('nonce', nv);
+            document.head.appendChild(s);
+        }
+        if (attempt < 100) {
+            setTimeout(function() { ensureQuillReady(cb, attempt + 1); }, 50);
+        }
+    }
+
     function initBlogEditor() {
+        var editorEl = document.getElementById('blogEditor');
+        if (!editorEl || editorEl.dataset.nhQuillInit === '1' || typeof window.Quill === 'undefined') {
+            return;
+        }
+        editorEl.dataset.nhQuillInit = '1';
         // -------------------------------------------------------------
         // 1. Quill Editor Init
         // -------------------------------------------------------------
@@ -575,11 +599,11 @@
         }
     }
 
-    // Initialize editor safely considering DOMContentLoaded state
+    // Initialize editor safely across full load and PJAX transitions
     if (document.readyState === 'loading') {
-        document.addEventListener("DOMContentLoaded", initBlogEditor);
+        document.addEventListener("DOMContentLoaded", function() { ensureQuillReady(initBlogEditor); });
     } else {
-        initBlogEditor();
+        ensureQuillReady(initBlogEditor);
     }
 })();
 </script>

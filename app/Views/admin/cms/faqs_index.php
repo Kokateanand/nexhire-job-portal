@@ -23,7 +23,7 @@
         <div style="display:flex; justify-content:space-between; align-items:start; gap:16px">
             <div class="nh-flex-1">
                 <div class="nh-d-flex nh-ai-center nh-gap-8 nh-mb-6">
-                    <span style="background:rgba(108, 99, 255, 0.08); color:var(--primary-light); padding:2px 8px; border-radius:8px; font-size:11px; font-weight:700">
+                    <span style="background:rgba(108, 99, 255, 0.1); color:var(--primary, #4338CA); padding:2px 8px; border-radius:8px; font-size:11px; font-weight:700">
                         <?= e($f['category_name'] ?? 'Uncategorized') ?>
                     </span>
                     <span class="nh-fs-11 nh-c-muted">Order: <?= (int)$f['sort_order'] ?></span>
@@ -116,49 +116,73 @@
 <script nonce="<?= cspNonce() ?>" src="<?= asset('js/libs/quill@2.0.2/quill.js') ?>" defer></script>
 
 <script nonce="<?= cspNonce() ?>">
-const activeQuills = {};
+(function() {
+    var activeQuills = {};
 
-function toggleFaqEdit(id) {
-    const el = document.getElementById('faqEdit' + id);
-    const isShowing = el.style.display === 'none' ? 'block' : 'none';
-    el.style.display = isShowing;
-    
-    if (isShowing === 'block' && !activeQuills[id]) {
-        // Initialize Quill for this edit row
-        const toolbarOptions = [
-            ['bold', 'italic', 'underline', 'strike'],
-            [{ 'color': [] }, { 'background': [] }],
-            [{ 'list': 'ordered'}, { 'list': 'bullet' }],
-            ['link', 'clean']
-        ];
-        
-        const quill = new Quill('#faqEditor' + id, {
-            modules: { toolbar: toolbarOptions },
-            theme: 'snow',
-            placeholder: 'Provide answer instructions...'
-        });
-        
-        const answerInput = document.getElementById('faqAnswerInput' + id);
-        if (answerInput && answerInput.value) {
-            quill.root.innerHTML = answerInput.value;
+    function ensureQuillReady(cb, tries) {
+        if (typeof window.Quill !== 'undefined') {
+            cb();
+            return;
         }
-        
-        // Sync editor HTML back to hidden input on form submit
-        const form = document.getElementById('faqEdit' + id);
-        if (form) {
-            form.addEventListener('submit', function() {
-                let html = quill.root.innerHTML;
-                if (html === '<p><br></p>') {
-                    html = '';
+        var attempt = tries || 0;
+        if (attempt === 0 && !document.querySelector('script[src*="quill"]')) {
+            var s = document.createElement('script');
+            s.src = '<?= asset("js/libs/quill@2.0.2/quill.js") ?>';
+            var nonceEl = document.querySelector('script[nonce]');
+            var nv = nonceEl ? (nonceEl.nonce || nonceEl.getAttribute('nonce') || '') : '';
+            if (nv) s.setAttribute('nonce', nv);
+            document.head.appendChild(s);
+        }
+        if (attempt < 100) {
+            setTimeout(function() { ensureQuillReady(cb, attempt + 1); }, 50);
+        }
+    }
+
+    function toggleFaqEdit(id) {
+        var el = document.getElementById('faqEdit' + id);
+        if (!el) return;
+        var isShowing = el.style.display === 'none' ? 'block' : 'none';
+        el.style.display = isShowing;
+
+        if (isShowing === 'block' && !activeQuills[id]) {
+            ensureQuillReady(function() {
+                if (activeQuills[id] || typeof window.Quill === 'undefined') return;
+                var toolbarOptions = [
+                    ['bold', 'italic', 'underline', 'strike'],
+                    [{ 'color': [] }, { 'background': [] }],
+                    [{ 'list': 'ordered'}, { 'list': 'bullet' }],
+                    ['link', 'clean']
+                ];
+
+                var quill = new Quill('#faqEditor' + id, {
+                    modules: { toolbar: toolbarOptions },
+                    theme: 'snow',
+                    placeholder: 'Provide answer instructions...'
+                });
+
+                var answerInput = document.getElementById('faqAnswerInput' + id);
+                if (answerInput && answerInput.value) {
+                    quill.root.innerHTML = answerInput.value;
                 }
-                answerInput.value = html;
+
+                var form = document.getElementById('faqEdit' + id);
+                if (form) {
+                    form.addEventListener('submit', function() {
+                        var html = quill.root.innerHTML;
+                        if (html === '<p><br></p>') {
+                            html = '';
+                        }
+                        if (answerInput) answerInput.value = html;
+                    });
+                }
+
+                activeQuills[id] = quill;
             });
         }
-        
-        activeQuills[id] = quill;
     }
-}
-if (window.NexHireActions) {
-    window.NexHireActions.register({ toggleFaqEdit: toggleFaqEdit });
-}
+
+    if (window.NexHireActions && typeof window.NexHireActions.register === 'function') {
+        window.NexHireActions.register({ toggleFaqEdit: toggleFaqEdit });
+    }
+})();
 </script>

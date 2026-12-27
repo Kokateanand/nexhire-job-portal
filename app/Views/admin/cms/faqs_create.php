@@ -60,7 +60,31 @@
 
 <script nonce="<?= cspNonce() ?>">
 (function() {
+    function ensureQuillReady(cb, tries) {
+        if (typeof window.Quill !== 'undefined') {
+            cb();
+            return;
+        }
+        var attempt = tries || 0;
+        if (attempt === 0 && !document.querySelector('script[src*="quill"]')) {
+            var s = document.createElement('script');
+            s.src = '<?= asset("js/libs/quill@2.0.2/quill.js") ?>';
+            var nonceEl = document.querySelector('script[nonce]');
+            var nv = nonceEl ? (nonceEl.nonce || nonceEl.getAttribute('nonce') || '') : '';
+            if (nv) s.setAttribute('nonce', nv);
+            document.head.appendChild(s);
+        }
+        if (attempt < 100) {
+            setTimeout(function() { ensureQuillReady(cb, attempt + 1); }, 50);
+        }
+    }
+
     function initFaqEditor() {
+        var editorEl = document.getElementById('faqEditor');
+        if (!editorEl || editorEl.dataset.nhQuillInit === '1' || typeof window.Quill === 'undefined') {
+            return;
+        }
+        editorEl.dataset.nhQuillInit = '1';
         var toolbarOptions = [
             ['bold', 'italic', 'underline', 'strike'],
             [{ 'color': [] }, { 'background': [] }],
@@ -92,23 +116,19 @@
         var answerInput = document.getElementById('faqAnswerInput');
         if (form && answerInput) {
             form.addEventListener('submit', function(e) {
-                // Fetch editor HTML content
                 var html = quill.root.innerHTML;
-                
-                // If it is just an empty editor paragraph, set it to blank
                 if (html === '<p><br></p>') {
                     html = '';
                 }
-                
                 answerInput.value = html;
             });
         }
     }
 
     if (document.readyState === 'loading') {
-        document.addEventListener("DOMContentLoaded", initFaqEditor);
+        document.addEventListener("DOMContentLoaded", function() { ensureQuillReady(initFaqEditor); });
     } else {
-        initFaqEditor();
+        ensureQuillReady(initFaqEditor);
     }
 })();
 </script>

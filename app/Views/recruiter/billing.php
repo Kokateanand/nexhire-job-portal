@@ -301,7 +301,7 @@ foreach ($payments as $pRow) {
 <div id="invoiceModal" role="dialog" aria-modal="true" aria-labelledby="inv-modal-title" data-csp-click="closeInvoiceBackdrop" data-csp-args='["__EVENT__"]' style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.65); backdrop-filter:blur(8px); z-index:10000; align-items:center; justify-content:center; padding:20px">
     <div class="nh-modal-panel nh-mw-650" style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:20px; box-shadow:0 24px 60px rgba(0,0,0,0.4); padding:32px; position:relative">
         
-        <button type="button" data-csp-click="closeInvoiceModal" aria-label="Close invoice dialog" style="position:absolute; top:14px; right:14px; background:transparent; border:none; color:var(--text-muted); font-size:22px; cursor:pointer; min-width:44px; min-height:44px; display:inline-flex; align-items:center; justify-content:center; border-radius:50%;">&times;</button>
+        <button type="button" data-csp-click="closeInvoiceModal" class="nh-modal-close-44" aria-label="Close invoice dialog" style="position:absolute; top:14px; right:14px; background:transparent; border:none; color:var(--text-muted); font-size:22px; cursor:pointer;">&times;</button>
 
         <div id="printableInvoiceArea">
             <!-- Invoice Header -->

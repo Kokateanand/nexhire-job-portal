@@ -233,7 +233,7 @@
         
         <div class="nh-d-flex nh-jc-between nh-ai-center nh-mb-20">
             <h3 id="checkoutModalHeading" class="nh-ff-heading nh-fs-18 nh-m-0"><i class="fas fa-shopping-bag nh-c-primary nh-mr-8"></i> Plan Checkout</h3>
-            <button type="button" data-csp-click="closeCheckoutModal" style="background:none; border:none; color:var(--text-muted); font-size:24px; cursor:pointer; outline:none; min-width:44px; min-height:44px; display:inline-flex; align-items:center; justify-content:center; border-radius:50%;" aria-label="Close">&times;</button>
+            <button type="button" data-csp-click="closeCheckoutModal" class="nh-modal-close-44" style="background:none; border:none; color:var(--text-muted); font-size:24px; cursor:pointer; outline:none;" aria-label="Close">&times;</button>
         </div>
         
         <div class="nh-mb-20 nh-p-16 nh-br-12 nh-bg-sec nh-b-border">
@@ -292,16 +292,22 @@
 
 <script nonce="<?= cspNonce() ?>">
 var PLAN_CURRENCY_SYMBOL = <?= json_encode(function_exists('currencySymbol') ? currencySymbol() : '₹') ?>;
+var PLAN_CURRENCY_LOCALE = <?= json_encode(function_exists('currencyLocale') ? currencyLocale() : 'en-IN') ?>;
 var PLAN_CURRENCY_POS    = <?= json_encode(function_exists('getSetting') ? trim((string)getSetting('currency_position', 'before')) : 'before') ?>;
 var PLAN_CURRENCY_DEC    = <?= ((function_exists('getSetting') ? trim((string)getSetting('currency_decimals', '2')) : '2') === '0') ? 0 : 2 ?>;
 var currentPlanPrice = 0;
 
 function formatPlanCurrency(val) {
-    const numStr = Number(val || 0).toFixed(PLAN_CURRENCY_DEC);
-    if (PLAN_CURRENCY_POS === 'before_space') return PLAN_CURRENCY_SYMBOL + ' ' + numStr;
-    if (PLAN_CURRENCY_POS === 'after') return numStr + PLAN_CURRENCY_SYMBOL;
-    if (PLAN_CURRENCY_POS === 'after_space') return numStr + ' ' + PLAN_CURRENCY_SYMBOL;
-    return PLAN_CURRENCY_SYMBOL + numStr;
+    const num = Number(val || 0);
+    const numStr = Math.abs(num).toLocaleString(PLAN_CURRENCY_LOCALE || 'en-IN', {
+        minimumFractionDigits: PLAN_CURRENCY_DEC,
+        maximumFractionDigits: PLAN_CURRENCY_DEC
+    });
+    let out = PLAN_CURRENCY_SYMBOL + numStr;
+    if (PLAN_CURRENCY_POS === 'before_space') out = PLAN_CURRENCY_SYMBOL + ' ' + numStr;
+    else if (PLAN_CURRENCY_POS === 'after') out = numStr + PLAN_CURRENCY_SYMBOL;
+    else if (PLAN_CURRENCY_POS === 'after_space') out = numStr + ' ' + PLAN_CURRENCY_SYMBOL;
+    return (num < 0 ? '-' : '') + out;
 }
 
 function openCheckoutModal(planId, planName, planPrice) {
@@ -446,7 +452,7 @@ if (window.NexHireActions) {
         
         <div class="nh-d-flex nh-jc-between nh-ai-center nh-mb-20">
             <h3 id="cancelModalHeading" class="nh-ff-heading nh-fs-18 nh-m-0 nh-c-red"><i class="fas fa-times-circle nh-c-red nh-mr-8"></i> Cancel Subscription</h3>
-            <button type="button" data-csp-click="closeCancelModal" style="background:none; border:none; color:var(--text-muted); font-size:24px; cursor:pointer; outline:none; min-width:44px; min-height:44px; display:inline-flex; align-items:center; justify-content:center; border-radius:50%;" aria-label="Close">&times;</button>
+            <button type="button" data-csp-click="closeCancelModal" class="nh-modal-close-44" style="background:none; border:none; color:var(--text-muted); font-size:24px; cursor:pointer; outline:none;" aria-label="Close">&times;</button>
         </div>
         
         <form action="<?= url('/recruiter/plans/cancel') ?>" method="POST" id="cancel-form">

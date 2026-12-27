@@ -176,6 +176,10 @@
                             <button type="button" class="btn btn-secondary btn-sm" data-csp-click="openFeedbackModal" data-csp-arg0="<?= (int)$iv['id'] ?>" data-csp-arg0-type="number" data-csp-arg1="<?= e($iv['candidate_name']) ?>" data-csp-arg2="<?= e($iv['status']) ?>" data-csp-arg3="<?= e($iv['feedback'] ?? '') ?>" style="padding:9px 12px; font-size:12.5px; border-radius:10px;">
                                 <i class="fas fa-comment-dots"></i> Feedback
                             </button>
+
+                            <button type="button" class="btn btn-outline btn-sm" data-csp-click="openCancelInterviewModal" data-csp-arg0="<?= (int)$iv['id'] ?>" data-csp-arg0-type="number" data-csp-arg1="<?= e($iv['candidate_name']) ?>" style="padding:9px 12px; font-size:12.5px; border-radius:10px; color:#b91c1c; border-color:rgba(185,28,28,0.35);" title="Cancel Interview">
+                                <i class="fas fa-times-circle"></i> Cancel
+                            </button>
                         </div>
                     </div>
 
@@ -235,7 +239,7 @@
 <!-- Feedback Modal -->
 <div id="recFeedbackModal" class="modal-overlay" role="dialog" aria-modal="true" aria-label="Interview Feedback and Evaluation" style="display:none; position:fixed; z-index:var(--z-modal, 9999); left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); backdrop-filter:blur(4px); align-items:center; justify-content:center;" data-csp-click="closeFeedbackBackdrop" data-csp-args='["__EVENT__"]'>
     <div class="nh-modal-panel nh-mw-520" style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:16px; padding:28px; position:relative; box-shadow:0 20px 40px rgba(0,0,0,0.2);">
-        <button type="button" data-csp-click="closeFeedbackModal" style="position:absolute; top:18px; right:18px; background:none; border:none; color:var(--text-muted); font-size:20px; cursor:pointer;" aria-label="Close">&times;</button>
+        <button type="button" data-csp-click="closeFeedbackModal" style="position:absolute; top:14px; right:14px; background:none; border:none; color:var(--text-muted); font-size:20px; cursor:pointer; min-width:44px; min-height:44px; display:inline-flex; align-items:center; justify-content:center; border-radius:50%;" aria-label="Close">&times;</button>
         <h3 style="font-size:1.2rem; font-weight:700; margin-bottom:4px; font-family:var(--font-heading);">
             Interview Feedback &amp; Evaluation
         </h3>
@@ -284,7 +288,7 @@
 <!-- Reschedule Interview Modal -->
 <div id="recRescheduleModal" class="modal-overlay" role="dialog" aria-modal="true" aria-label="Reschedule Interview" style="display:none; position:fixed; z-index:var(--z-modal, 9999); left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.6); backdrop-filter:blur(4px); align-items:center; justify-content:center;" data-csp-click="closeRescheduleBackdrop" data-csp-args='["__EVENT__"]'>
     <div class="nh-modal-panel nh-mw-520" style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:16px; padding:28px; position:relative; box-shadow:0 20px 40px rgba(0,0,0,0.2);">
-        <button type="button" data-csp-click="closeRescheduleModal" style="position:absolute; top:18px; right:18px; background:none; border:none; color:var(--text-muted); font-size:20px; cursor:pointer;" aria-label="Close">&times;</button>
+        <button type="button" data-csp-click="closeRescheduleModal" style="position:absolute; top:14px; right:14px; background:none; border:none; color:var(--text-muted); font-size:20px; cursor:pointer; min-width:44px; min-height:44px; display:inline-flex; align-items:center; justify-content:center; border-radius:50%;" aria-label="Close">&times;</button>
         <h3 style="font-size:1.2rem; font-weight:700; margin-bottom:4px; font-family:var(--font-heading);">
             <i class="fas fa-calendar-alt nh-c-primary nh-mr-6"></i> Reschedule Interview
         </h3>
@@ -419,6 +423,31 @@ function closeFeedbackBackdrop(e) {
     const m = document.getElementById('recFeedbackModal');
     if (e && m && e.target === m) window.closeFeedbackModal();
 }
+window.openCancelInterviewModal = async function(scheduleId, candidateName) {
+    const label = candidateName ? ('the interview with ' + candidateName) : 'this interview';
+    const ok = typeof window.confirmModal === 'function'
+        ? await window.confirmModal({
+            title: 'Cancel Interview',
+            message: 'Are you sure you want to cancel ' + label + '? The candidate will be notified and the room link will be deactivated.',
+            confirmText: 'Cancel Interview',
+            cancelText: 'Keep Schedule',
+            type: 'danger'
+        })
+        : true;
+    if (!ok) return;
+
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = '<?= url('/recruiter/interview/cancel') ?>/' + encodeURIComponent(String(scheduleId));
+    const csrfVal = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '<?= csrf_token() ?>';
+    const csrfIn = document.createElement('input');
+    csrfIn.type = 'hidden';
+    csrfIn.name = '<?= CSRF_TOKEN_NAME ?>';
+    csrfIn.value = csrfVal;
+    form.appendChild(csrfIn);
+    document.body.appendChild(form);
+    form.submit();
+};
 if (window.NexHireActions) {
     window.NexHireActions.register({
         switchRecInterviewTab: window.switchRecInterviewTab,
@@ -427,7 +456,8 @@ if (window.NexHireActions) {
         closeFeedbackBackdrop: closeFeedbackBackdrop,
         openRescheduleModal: window.openRescheduleModal,
         closeRescheduleModal: window.closeRescheduleModal,
-        closeRescheduleBackdrop: closeRescheduleBackdrop
+        closeRescheduleBackdrop: closeRescheduleBackdrop,
+        openCancelInterviewModal: window.openCancelInterviewModal
     });
 }
 </script>

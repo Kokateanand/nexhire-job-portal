@@ -723,4 +723,27 @@ class InterviewController extends Controller {
         $this->flash(!empty($res['success']) ? 'success' : 'error', (string)($res['message'] ?? $res['error'] ?? 'Reschedule update processed.'));
         $this->back();
     }
+
+    public function cancel(string $id): void {
+        $this->requireRole(ROLE_RECRUITER, ROLE_ADMIN);
+        if (!$this->validateCsrf()) return;
+
+        $interviewId = (int)$id;
+        $reason = trim((string)$this->input('reason', ''));
+        $isAdmin = Session::isRole(ROLE_ADMIN);
+
+        $res = (new InterviewService())->cancel(
+            $interviewId,
+            (int)Session::userId(),
+            $reason,
+            $isAdmin
+        );
+
+        if ($this->isAjax()) {
+            $this->json($res, !empty($res['success']) ? 200 : ($res['code'] ?? 400));
+            return;
+        }
+        $this->flash(!empty($res['success']) ? 'success' : 'error', (string)($res['message'] ?? $res['error'] ?? 'Interview cancellation processed.'));
+        $this->back();
+    }
 }

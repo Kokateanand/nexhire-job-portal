@@ -2083,6 +2083,12 @@ img[loading="lazy"] {
 
 /* === Recruiter Applicants Management Styles === */
 .nh-appl-crumb-sep { font-size: 10px; opacity: 0.6; }
+nav[aria-label="breadcrumb"] ol,
+.breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+nav[aria-label="breadcrumb"] li:not(:last-child),
+.breadcrumb li:not(:last-child) { flex-shrink: 0; white-space: nowrap; }
+nav[aria-label="breadcrumb"] li:last-child,
+.breadcrumb li:last-child { min-width: 0; overflow-wrap: anywhere; }
 .nh-appl-btn-csv { border-color: #047857; color: #047857; font-weight: 700; }
 .nh-appl-btn-xlsx { border-color: #4338ca; color: #4338ca; font-weight: 700; }
 .nh-appl-btn-pdf { border-color: #b91c1c; color: #b91c1c; font-weight: 700; }
@@ -2136,6 +2142,7 @@ img[loading="lazy"] {
     height: 48px;
     border-radius: 50%;
     background: var(--bg-secondary);
+    color: var(--primary, #4338ca);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -2162,7 +2169,9 @@ img[loading="lazy"] {
 .nh-appl-iv-note { margin-top: 8px; font-size: 11.5px; color: var(--text-muted); border-top: 1px dashed rgba(255, 255, 255, 0.08); padding-top: 6px; }
 .nh-appl-card-foot { display: flex; justify-content: space-between; align-items: center; margin-top: auto; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.05); }
 .nh-appl-card-foot--live { display: flex; gap: 8px; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--border-color); flex-wrap: wrap; }
-.nh-appl-rejected-pill { font-size: 11.5px; color: var(--danger); font-weight: 700; background: rgba(231, 76, 60, 0.08); padding: 5px 10px; border-radius: 8px; border: 1px solid rgba(231, 76, 60, 0.2); }
+.nh-appl-rejected-pill { font-size: 11.5px; color: #b91c1c; font-weight: 700; background: rgba(231, 76, 60, 0.08); padding: 5px 10px; border-radius: 8px; border: 1px solid rgba(185, 28, 28, 0.25); }
+[data-theme="dark"] .nh-appl-rejected-pill { color: #fca5a5; border-color: rgba(252, 165, 165, 0.3); }
+[data-theme="dark"] .applicant-avatar.nh-appl-avatar { color: var(--primary-light, #a5b4fc); }
 .nh-appl-modal-overlay {
     display: none;
     position: fixed;
@@ -2187,9 +2196,11 @@ img[loading="lazy"] {
 }
 .nh-appl-modal-close {
     position: absolute;
-    top: 20px; right: 20px;
-    width: 36px;
-    height: 36px;
+    top: 16px; right: 16px;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
     border-radius: 50%;
     background: #f1f5f9;
     border: 1px solid rgba(15, 23, 42, 0.08);

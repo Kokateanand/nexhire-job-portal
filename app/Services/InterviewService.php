@@ -1107,6 +1107,111 @@ class InterviewService {
     }
 
     /**
+     * Cancel an upcoming interview, invalidate its video room token, and notify the candidate.
+     */
+    public function cancel(
+        int $interviewId,
+        int $actorUserId,
+        string $reason = '',
+        bool $isAdmin = false
+    ): array {
+        if ($interviewId <= 0) {
+            return ['success' => false, 'error' => 'Invalid interview schedule ID.', 'code' => 400];
+        }
+
+        $startedTx = false;
+        try {
+            if (!$this->db->inTransaction()) {
+                $this->db->beginTransaction();
+                $startedTx = true;
+            }
+
+            $lockStmt = $this->db->prepare("
+                SELECT i.*, a.jobseeker_id, a.job_id, j.recruiter_id, j.company_id, j.title AS job_title
+                FROM interview_schedules i
+                JOIN job_applications a ON i.application_id = a.id
+                JOIN jobs j ON a.job_id = j.id
+                WHERE i.id = :id
+                LIMIT 1 FOR UPDATE
+            ");
+            $lockStmt->execute(['id' => $interviewId]);
+            $iv = $lockStmt->fetch(\PDO::FETCH_ASSOC);
+            if (!$iv) {
+                if ($startedTx && nhInTransaction($this->db)) $this->db->rollBack();
+                return ['success' => false, 'error' => 'Interview schedule not found.', 'code' => 404];
+            }
+
+            $hasAccess = $isAdmin
+                || ((int)$iv['scheduled_by'] === $actorUserId)
+                || ((int)$iv['recruiter_id'] === $actorUserId)
+                || (class_exists('TeamAccessService') && TeamAccessService::canAccessCompanyResource($actorUserId, (int)$iv['recruiter_id'], (int)($iv['company_id'] ?? 0), 'conduct_interviews'));
+            if (!$hasAccess) {
+                if ($startedTx && nhInTransaction($this->db)) $this->db->rollBack();
+                return ['success' => false, 'error' => 'Unauthorized to cancel this interview.', 'code' => 403];
+            }
+
+            if (in_array($iv['status'], ['completed', 'cancelled'], true)) {
+                if ($startedTx && nhInTransaction($this->db)) $this->db->rollBack();
+                return ['success' => false, 'error' => "Cannot cancel an interview that is already '{$iv['status']}'."];
+            }
+
+            $cleanReason = trim($reason);
+            $upd = $this->db->prepare("
+                UPDATE interview_schedules
+                SET status = 'cancelled',
+                    room_token = NULL,
+                    feedback = COALESCE(NULLIF(:fb, ''), feedback),
+                    updated_at = NOW()
+                WHERE id = :id
+            ");
+            $upd->execute([
+                'fb' => $cleanReason,
+                'id' => $interviewId,
+            ]);
+
+            $this->db->prepare("UPDATE video_interviews SET status = 'cancelled', updated_at = NOW() WHERE interview_schedule_id = ?")
+                ->execute([$interviewId]);
+
+            if ($startedTx && nhInTransaction($this->db)) {
+                $this->db->commit();
+            }
+
+            if (!empty($iv['room_token']) && class_exists('Cache')) {
+                Cache::forget('room_sched_status_' . $iv['room_token']);
+            }
+        } catch (\Throwable $e) {
+            if ($startedTx && nhInTransaction($this->db)) $this->db->rollBack();
+            return ['success' => false, 'error' => 'Failed to cancel interview: ' . $e->getMessage()];
+        }
+
+        try {
+            if (class_exists('NotificationService')) {
+                $msg = "Your interview for \"{$iv['job_title']}\" has been cancelled by the recruiter.";
+                if ($cleanReason !== '') {
+                    $msg .= " Reason: {$cleanReason}";
+                }
+                (new NotificationService())->send(
+                    (int)$iv['jobseeker_id'],
+                    'Interview Cancelled',
+                    $msg,
+                    'interview',
+                    url('/seeker/interviews'),
+                    'fa-calendar-times'
+                );
+            }
+        } catch (\Throwable $ne) {
+            error_log('InterviewService::cancel notification error: ' . $ne->getMessage());
+        }
+
+        return [
+            'success'      => true,
+            'interview_id' => $interviewId,
+            'status'       => 'cancelled',
+            'message'      => 'Interview cancelled and candidate notified.',
+        ];
+    }
+
+    /**
      * Fetch randomized mock interview questions filtered by optional company and type.
      *
      * @return array<int, array{question: string, hint: string, type: string}>

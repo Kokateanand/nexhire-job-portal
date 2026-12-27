@@ -105,7 +105,7 @@
                         $skillName = $parts[0] ?? '';
                         $isVerified = isset($parts[1]) && $parts[1] == '1';
                     ?>
-                    <span style="background:<?= $isVerified ? 'linear-gradient(135deg, rgba(0, 217, 165, 0.15), rgba(0, 217, 165, 0.05))' : 'rgba(108,99,255,0.1)' ?>;color:<?= $isVerified ? '#00b386' : 'var(--primary)' ?>;border:1px solid <?= $isVerified ? 'rgba(0, 217, 165, 0.3)' : 'rgba(108,99,255,0.2)' ?>;border-radius:12px;padding:2px 8px;font-size:11px;font-weight:600;display:inline-flex;align-items:center;gap:4px">
+                    <span style="background:<?= $isVerified ? 'linear-gradient(135deg, rgba(0, 217, 165, 0.15), rgba(0, 217, 165, 0.05))' : 'rgba(108,99,255,0.1)' ?>;color:<?= $isVerified ? '#047857' : 'var(--primary)' ?>;border:1px solid <?= $isVerified ? 'rgba(4, 120, 87, 0.35)' : 'rgba(108,99,255,0.2)' ?>;border-radius:12px;padding:2px 8px;font-size:11px;font-weight:600;display:inline-flex;align-items:center;gap:4px">
                         <?= e($skillName) ?>
                         <?php if ($isVerified): ?><i class="fas fa-check-circle nh-fs-9" title="Verified Skill Badge"></i><?php endif; ?>
                     </span>

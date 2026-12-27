@@ -169,7 +169,20 @@ $viewedAfter2 = (int)$db->query("SELECT resumes_viewed FROM user_subscriptions W
 assertTest("Visible candidate download succeeds & increments resumes_viewed atomically to 1 (got {$viewedAfter1})", $firstDl['code'] === 200 && str_starts_with($firstDl['body'], '%PDF-1.4') && $viewedAfter1 === 1);
 assertTest("Repeat download deduplicated via profile_views (quota remained {$viewedAfter2})", $secondDl['code'] === 200 && $viewedAfter2 === 1);
 
+// 3b. Viewing /recruiter/candidate/{id} logs analytics view ONLY and MUST NOT bypass exhausted resume quota
+$db->prepare("DELETE FROM profile_views WHERE viewer_id = ? AND profile_user_id = ?")->execute([$recId, $talentUid]);
+$db->prepare("DELETE FROM activity_log WHERE user_id = ? AND action = 'resume_unlocked'")->execute([$recId]);
+$db->prepare("UPDATE user_subscriptions SET resumes_viewed = 1, resume_view_limit = 1 WHERE id = ?")->execute([$recSubId]);
+\Tests\Support\SelfContainedTestBootstrap::httpRequest($baseUrl, '/recruiter/candidate/' . $talentUid, 'GET', null, [], $recJar);
+$pvAfterProfile = (int)$db->query("SELECT COUNT(*) FROM profile_views WHERE viewer_id = {$recId} AND profile_user_id = {$talentUid}")->fetchColumn();
+$exhaustedDl = \Tests\Support\SelfContainedTestBootstrap::httpRequest($baseUrl, '/resume/download/' . $candResFile, 'GET', null, [], $recJar);
+assertTest(
+    "Profile view logs profile_views ({$pvAfterProfile}) WITHOUT unlocking resume download when quota is exhausted",
+    $pvAfterProfile >= 1 && !str_starts_with($exhaustedDl['body'], '%PDF-1.4') && ($exhaustedDl['code'] === 302 || $exhaustedDl['code'] === 403)
+);
+
 // Cleanup Test 3 talent fixture cleanly
+$db->prepare("DELETE FROM activity_log WHERE user_id = ? AND action = 'resume_unlocked'")->execute([$recId]);
 $db->prepare("DELETE FROM profile_views WHERE viewer_id = ? AND profile_user_id = ?")->execute([$recId, $talentUid]);
 $db->prepare("DELETE FROM jobseeker_profiles WHERE user_id = ?")->execute([$talentUid]);
 $db->prepare("DELETE FROM users WHERE id = ?")->execute([$talentUid]);

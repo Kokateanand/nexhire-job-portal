@@ -588,6 +588,15 @@ p {
     grid-column: span 2;
 }
 
+@media (max-width: 900px) {
+    .grid-3 {
+        grid-template-columns: 1fr;
+    }
+    .grid-col-2 {
+        grid-column: span 1;
+    }
+}
+
 .text-center {
     text-align: center;
 }

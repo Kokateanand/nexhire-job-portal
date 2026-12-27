@@ -44,6 +44,7 @@ $router->get('/api/recruiter/analytics', 'RecruiterController', 'apiAnalytics', 
 $router->get('/recruiter/interviews', 'RecruiterController', 'interviews', 'recruiter.interviews');
 $router->post('/recruiter/interview/schedule', 'RecruiterController', 'scheduleInterview', 'recruiter.interview.schedule');
 $router->post('/recruiter/interview/reschedule/{id}', 'InterviewController', 'reschedule', 'recruiter.interview.reschedule');
+$router->post('/recruiter/interview/cancel/{id}', 'InterviewController', 'cancel', 'recruiter.interview.cancel');
 $router->post('/recruiter/interview/feedback', 'RecruiterController', 'interviewFeedback', 'recruiter.interview.feedback');
 $router->get('/recruiter/settings', 'RecruiterController', 'settings', 'recruiter.settings');
 $router->post('/recruiter/settings/password/send-otp', 'RecruiterController', 'sendPasswordOtp', 'recruiter.settings.password.send-otp')->middleware(['throttle:10,1']);

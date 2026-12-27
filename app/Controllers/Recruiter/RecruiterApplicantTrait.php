@@ -158,7 +158,8 @@ trait RecruiterApplicantTrait {
         $updRes = $appService->updateStatus($appId, $status, (int)Session::userId(), (string)($notes ?? ''), null, null, false, $expectedStatus);
         if (!$updRes['success']) {
             if ($this->isAjax()) {
-                $this->json(['success' => false, 'error' => $updRes['error']], 400);
+                $httpCode = str_contains((string)($updRes['error'] ?? ''), 'Status conflict:') ? 409 : 400;
+                $this->json(['success' => false, 'error' => $updRes['error']], $httpCode);
                 return;
             }
             $this->flash('error', $updRes['error']);
@@ -605,7 +606,7 @@ trait RecruiterApplicantTrait {
         
         // Verify interview belongs to this recruiter or an authorized company teammate
         $stmt = $db->prepare("
-            SELECT isch.*, ja.job_id, j.recruiter_id as job_recruiter_id, j.company_id as job_company_id
+            SELECT isch.*, ja.job_id, ja.jobseeker_id, j.title as job_title, j.recruiter_id as job_recruiter_id, j.company_id as job_company_id
             FROM interview_schedules isch 
             INNER JOIN job_applications ja ON isch.application_id = ja.id 
             INNER JOIN jobs j ON ja.job_id = j.id 
@@ -631,6 +632,27 @@ trait RecruiterApplicantTrait {
         $stmt->execute([$feedback, $status, $scheduleId]);
         if ($status === 'cancelled') {
             $db->prepare("UPDATE video_interviews SET status = 'cancelled', updated_at = NOW() WHERE interview_schedule_id = ?")->execute([$scheduleId]);
+            if (!empty($interview['room_token']) && class_exists('Cache')) {
+                Cache::forget('room_sched_status_' . $interview['room_token']);
+            }
+            try {
+                if (class_exists('NotificationService') && !empty($interview['jobseeker_id'])) {
+                    $cancelMsg = 'Your interview for "' . ($interview['job_title'] ?? 'this role') . '" has been cancelled.';
+                    if ($feedback !== '') {
+                        $cancelMsg .= ' Reason: ' . $feedback;
+                    }
+                    (new NotificationService())->send(
+                        (int)$interview['jobseeker_id'],
+                        'Interview Cancelled',
+                        $cancelMsg,
+                        'interview',
+                        url('/seeker/interviews'),
+                        'fa-calendar-times'
+                    );
+                }
+            } catch (\Throwable $ne) {
+                error_log('RecruiterApplicantTrait::interviewFeedback cancel notification error: ' . $ne->getMessage());
+            }
         }
 
         // Synchronize with detailed feedback table when rating or evaluation notes were provided

@@ -851,6 +851,42 @@ assertTest(
     "4.12 Closed interview feedback: Evaluators can submit and finalize debrief feedback on completed interview"
 );
 
+// 4.13 Cancel Interview Action: Unauthorized IDOR 403 & Authorized Cancel Clears Token + Notifies Candidate
+$outsideRecId = seedIvUser($db, 'iv_outside_recruiter@test.com', ROLE_RECRUITER, 'Outside Recruiter');
+$db->prepare("INSERT INTO recruiter_profiles (user_id, company_id) VALUES (?, NULL) ON DUPLICATE KEY UPDATE company_id = NULL")->execute([$outsideRecId]);
+
+$cancelSlotDate = date('Y-m-d', strtotime('+6 days'));
+$db->prepare("INSERT INTO job_applications (job_id, jobseeker_id, status, applied_at) VALUES (?, ?, 'shortlisted', NOW()) ON DUPLICATE KEY UPDATE status = 'shortlisted'")->execute([$job1Id, $candidate2Id]);
+$cancelAppStmt = $db->prepare("SELECT id FROM job_applications WHERE job_id = ? AND jobseeker_id = ? LIMIT 1");
+$cancelAppStmt->execute([$job1Id, $candidate2Id]);
+$cancelAppId = (int)$cancelAppStmt->fetchColumn();
+$db->prepare("DELETE FROM interview_schedules WHERE application_id = ?")->execute([$cancelAppId]);
+$resCancelSeed = $ivService->schedule($cancelAppId, $leadRecruiterId, $cancelSlotDate, '11:30:00', 'in_app', '', '', 'To be cancelled');
+$cancelSchedId = (int)($resCancelSeed['schedule_id'] ?? 0);
+
+$resCancelUnauth = $ivService->cancel($cancelSchedId, $outsideRecId, 'IDOR attempt');
+assertTest(
+    $cancelSchedId > 0 && $resCancelUnauth['success'] === false && ($resCancelUnauth['code'] ?? 0) === 403,
+    "4.13a Unauthorized interview cancel by outside-company recruiter blocked with 403"
+);
+
+$resCancelAuth = $ivService->cancel($cancelSchedId, $leadRecruiterId, 'Position put on hold');
+$cancelledRow = $db->query("SELECT status, room_token FROM interview_schedules WHERE id = {$cancelSchedId}")->fetch(PDO::FETCH_ASSOC);
+$cancelNotifTitle = (string)$db->query("SELECT title FROM notifications WHERE user_id = {$candidate2Id} AND title LIKE '%Cancel%' ORDER BY id DESC LIMIT 1")->fetchColumn();
+assertTest(
+    $resCancelAuth['success'] === true &&
+    ($cancelledRow['status'] ?? '') === 'cancelled' &&
+    $cancelledRow['room_token'] === null &&
+    stripos($cancelNotifTitle, 'Cancel') !== false,
+    "4.13b Authorized cancel sets status=cancelled, clears room_token, and notifies candidate"
+);
+
+$resDoubleCancel = $ivService->cancel($cancelSchedId, $leadRecruiterId, 'Duplicate cancel');
+assertTest(
+    $resDoubleCancel['success'] === false,
+    "4.13c Re-cancelling already cancelled interview rejected cleanly"
+);
+
 
 // ========================================================================
 // FINAL SUMMARY

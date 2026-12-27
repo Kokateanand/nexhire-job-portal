@@ -159,85 +159,106 @@
 <link rel="stylesheet" href="<?= asset('css/admin/seo-robots.css') ?>">
 
 <script nonce="<?= cspNonce() ?>">
-function generateFromToggles() {
-    const sitemapUrl = <?= json_encode($sitemapUrl) ?>;
-    const llmsUrl = <?= json_encode(url('/llms.txt')) ?>;
-    
-    const robotsSiteBrand = <?= json_encode(function_exists('siteBrandName') ? siteBrandName() : 'Job Portal') ?>;
-    let rules = "# =============================================================================\n";
-    rules += "# " + robotsSiteBrand + " Job Portal - Production Robots.txt\n";
-    rules += "# Generated dynamically with per-bot crawler access management\n";
-    rules += "# =============================================================================\n\n";
+(function() {
+    function generateFromToggles() {
+        var sitemapUrl = <?= json_encode($sitemapUrl) ?>;
+        var llmsUrl = <?= json_encode(url('/llms.txt')) ?>;
+        var robotsSiteBrand = <?= json_encode(function_exists('siteBrandName') ? siteBrandName() : 'Job Portal') ?>;
 
-    rules += "User-agent: *\n";
-    rules += "Allow: /\n";
-    rules += "Allow: /jobs\n";
-    rules += "Allow: /companies\n";
-    rules += "Allow: /blogs\n";
-    rules += "Allow: /how-it-works\n";
-    rules += "Allow: /faqs\n";
-    rules += "Allow: /pricing\n";
-    rules += "Allow: /about\n";
-    rules += "Allow: /contact\n";
-    rules += "Disallow: /admin/\n";
-    rules += "Disallow: /seeker/\n";
-    rules += "Disallow: /recruiter/\n";
-    rules += "Disallow: /user/\n";
-    rules += "Disallow: /api/\n";
-    rules += "Disallow: /login\n";
-    rules += "Disallow: /register\n";
-    rules += "Disallow: /verify-otp\n";
-    rules += "Disallow: /reset-password\n";
-    rules += "Disallow: /forgot-password\n";
-    rules += "Disallow: /checkout/\n";
-    rules += "Disallow: /payment/\n";
-    rules += "Disallow: /uploads/resumes/\n";
-    rules += "Disallow: /uploads/documents/\n";
-    rules += "Disallow: /uploads/kyc/\n";
-    rules += "Disallow: /uploads/reports/\n";
-    rules += "Disallow: /writable/\n";
-    rules += "Disallow: /storage/\n";
-    rules += "Disallow: /*?*sort=\n";
-    rules += "Disallow: /*?*q=\n";
-    rules += "Disallow: /*?*filter=\n\n";
+        var rules = "# =============================================================================\n";
+        rules += "# " + robotsSiteBrand + " Job Portal - Production Robots.txt\n";
+        rules += "# Generated dynamically with per-bot crawler access management\n";
+        rules += "# =============================================================================\n\n";
 
-    document.querySelectorAll('.crawler-checkbox').forEach(cb => {
-        const bot = cb.getAttribute('data-bot');
-        const allowed = cb.checked;
-        rules += "# " + bot + "\n";
-        rules += "User-agent: " + bot + "\n";
-        if (allowed) {
-            rules += "Allow: /\n";
-            rules += "Allow: /jobs\n";
-            rules += "Allow: /companies\n";
-            rules += "Allow: /blogs\n";
-            rules += "Allow: /how-it-works\n";
-            rules += "Disallow: /admin/\n";
-            rules += "Disallow: /seeker/\n";
-            rules += "Disallow: /recruiter/\n";
-            rules += "Disallow: /user/\n";
-            rules += "Disallow: /api/\n";
-            rules += "Disallow: /uploads/resumes/\n\n";
-        } else {
-            rules += "Disallow: /\n\n";
+        rules += "User-agent: *\n";
+        rules += "Allow: /\n";
+        rules += "Allow: /jobs\n";
+        rules += "Allow: /companies\n";
+        rules += "Allow: /blogs\n";
+        rules += "Allow: /how-it-works\n";
+        rules += "Allow: /faqs\n";
+        rules += "Allow: /pricing\n";
+        rules += "Allow: /about\n";
+        rules += "Allow: /contact\n";
+        rules += "Disallow: /admin/\n";
+        rules += "Disallow: /seeker/\n";
+        rules += "Disallow: /recruiter/\n";
+        rules += "Disallow: /user/\n";
+        rules += "Disallow: /api/\n";
+        rules += "Disallow: /login\n";
+        rules += "Disallow: /register\n";
+        rules += "Disallow: /verify-otp\n";
+        rules += "Disallow: /reset-password\n";
+        rules += "Disallow: /forgot-password\n";
+        rules += "Disallow: /checkout/\n";
+        rules += "Disallow: /payment/\n";
+        rules += "Disallow: /uploads/resumes/\n";
+        rules += "Disallow: /uploads/documents/\n";
+        rules += "Disallow: /uploads/kyc/\n";
+        rules += "Disallow: /uploads/reports/\n";
+        rules += "Disallow: /writable/\n";
+        rules += "Disallow: /storage/\n";
+        rules += "Disallow: /*?*sort=\n";
+        rules += "Disallow: /*?*q=\n";
+        rules += "Disallow: /*?*filter=\n\n";
+
+        document.querySelectorAll('.crawler-checkbox').forEach(function(cb) {
+            var bot = cb.getAttribute('data-bot');
+            var allowed = cb.checked;
+            rules += "# " + bot + "\n";
+            rules += "User-agent: " + bot + "\n";
+            if (allowed) {
+                rules += "Allow: /\n";
+                rules += "Allow: /jobs\n";
+                rules += "Allow: /companies\n";
+                rules += "Allow: /blogs\n";
+                rules += "Allow: /how-it-works\n";
+                rules += "Disallow: /admin/\n";
+                rules += "Disallow: /seeker/\n";
+                rules += "Disallow: /recruiter/\n";
+                rules += "Disallow: /user/\n";
+                rules += "Disallow: /api/\n";
+                rules += "Disallow: /uploads/resumes/\n\n";
+            } else {
+                rules += "Disallow: /\n\n";
+            }
+        });
+
+        rules += "Sitemap: " + sitemapUrl + "\n";
+        rules += "# LLM Knowledge Index: " + llmsUrl + "\n";
+
+        var ta = document.getElementById('robotsContent');
+        if (ta) ta.value = rules;
+    }
+
+    function applyRecommendedRules() {
+        document.querySelectorAll('.crawler-checkbox').forEach(function(cb) { cb.checked = true; });
+        generateFromToggles();
+        if (typeof window.showToast === 'function') {
+            window.showToast('Recommended robots.txt rules compiled.', 'info');
         }
-    });
+    }
 
-    rules += "Sitemap: " + sitemapUrl + "\n";
-    rules += "# LLM Knowledge Index: " + llmsUrl + "\n";
+    function loadRecommendedRules() {
+        if (typeof window.confirmModal === 'function') {
+            window.confirmModal({
+                title: 'Reset robots.txt rules?',
+                message: 'Reset crawler toggles and directives to recommended production defaults?',
+                confirmText: 'Reset Rules',
+                type: 'warning'
+            }).then(function(confirmed) {
+                if (confirmed) applyRecommendedRules();
+            });
+            return;
+        }
+        applyRecommendedRules();
+    }
 
-    document.getElementById('robotsContent').value = rules;
-}
-
-function loadRecommendedRules() {
-    if (!confirm('Reset robots.txt rules to default recommended production configuration?')) return;
-    document.querySelectorAll('.crawler-checkbox').forEach(cb => cb.checked = true);
-    generateFromToggles();
-}
-if (window.NexHireActions) {
-    window.NexHireActions.register({
-        generateFromToggles: generateFromToggles,
-        loadRecommendedRules: loadRecommendedRules
-    });
-}
+    if (window.NexHireActions && typeof window.NexHireActions.register === 'function') {
+        window.NexHireActions.register({
+            generateFromToggles: generateFromToggles,
+            loadRecommendedRules: loadRecommendedRules
+        });
+    }
+})();
 </script>

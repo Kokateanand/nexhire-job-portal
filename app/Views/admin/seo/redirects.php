@@ -102,14 +102,28 @@
         </a>
     </div>
 
-    <?php if ($currentTab === '404s' && !empty($stats404['logs'])): ?>
-        <form action="<?= url('/admin/seo/404/clear') ?>" method="POST" data-confirm="Clear all resolved 404 log entries?" class="nh-m-0">
-            <?= csrf_field() ?>
-            <input type="hidden" name="only_resolved" value="1">
-            <button type="submit" class="btn btn-sm btn-outline nh-br-8 nh-fs-12">
-                <i class="fas fa-broom"></i> Clean Resolved 404s
-            </button>
-        </form>
+    <?php if ($currentTab === '404s'): ?>
+        <?php $activeStatus = $statusFilter ?? 'all'; ?>
+        <div class="nh-d-flex nh-gap-8 nh-flex-wrap nh-ai-center">
+            <a href="<?= url('/admin/seo/redirects?tab=404s&status=all') ?>" class="btn btn-sm <?= $activeStatus === 'all' ? 'btn-primary' : 'btn-outline' ?> nh-br-8 nh-fs-12">
+                All
+            </a>
+            <a href="<?= url('/admin/seo/redirects?tab=404s&status=unresolved') ?>" class="btn btn-sm <?= $activeStatus === 'unresolved' ? 'btn-primary' : 'btn-outline' ?> nh-br-8 nh-fs-12">
+                Unresolved (<?= (int)($stats404['unresolved_count'] ?? 0) ?>)
+            </a>
+            <a href="<?= url('/admin/seo/redirects?tab=404s&status=resolved') ?>" class="btn btn-sm <?= $activeStatus === 'resolved' ? 'btn-primary' : 'btn-outline' ?> nh-br-8 nh-fs-12">
+                Resolved (<?= (int)($stats404['resolved_count'] ?? 0) ?>)
+            </a>
+            <?php if (!empty($stats404['logs'])): ?>
+                <form action="<?= url('/admin/seo/404/clear') ?>" method="POST" data-confirm="Clear all resolved 404 log entries?" class="nh-m-0">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="only_resolved" value="1">
+                    <button type="submit" class="btn btn-sm btn-outline nh-br-8 nh-fs-12">
+                        <i class="fas fa-broom"></i> Clean Resolved 404s
+                    </button>
+                </form>
+            <?php endif; ?>
+        </div>
     <?php endif; ?>
 </div>
 
@@ -264,13 +278,13 @@
 <?php endif; ?>
 
 <!-- MODAL: ADD / EDIT REDIRECT -->
-<div id="redirectModal" style="display:none; position:fixed; z-index:9999; inset:0; background:rgba(0,0,0,0.6); align-items:center; justify-content:center; padding:16px;">
+<div id="redirectModal" style="display:none; position:fixed; z-index:9999; inset:0; background:rgba(0,0,0,0.6); align-items:center; justify-content:center; padding:16px;" role="dialog" aria-modal="true" aria-labelledby="redirectModalTitle">
     <div class="dashboard-card nh-maxw-520" style="background:var(--bg-card); width:100%; border-radius:16px; padding:24px; box-shadow:0 20px 40px rgba(0,0,0,0.3); border:1px solid var(--border-color); max-height:90dvh; overflow-y:auto">
         <div class="nh-d-flex nh-jc-between nh-ai-center nh-mb-18 nh-bb-border nh-pb-12">
-            <h3 class="nh-m-0 nh-fs-16 nh-fw-800 nh-c-text nh-d-flex nh-ai-center nh-gap-8">
+            <h3 id="redirectModalTitle" class="nh-m-0 nh-fs-16 nh-fw-800 nh-c-text nh-d-flex nh-ai-center nh-gap-8">
                 <i class="fas fa-random nh-c-primary"></i> Configure URL Redirect
             </h3>
-            <button type="button" data-csp-click="closeRedirectModal" aria-label="Close" class="nh-bg-none nh-b-none nh-c-muted nh-fs-18 nh-cur-pointer nh-w-36 nh-h-36 nh-br-8 nh-d-flex nh-ai-center nh-jc-center">
+            <button type="button" data-csp-click="closeRedirectModal" aria-label="Close" class="nh-bg-none nh-b-none nh-c-muted nh-fs-18 nh-cur-pointer nh-modal-close-44 nh-br-8 nh-d-flex nh-ai-center nh-jc-center">
                 <i class="fas fa-times"></i>
             </button>
         </div>
@@ -279,7 +293,7 @@
             <?= csrf_field() ?>
 
             <div class="form-group mb-3 nh-mb-16">
-                <label class="nh-fw-700 nh-fs-13 nh-c-text nh-d-block nh-mb-6">
+                <label for="modalSourceUrl" class="nh-fw-700 nh-fs-13 nh-c-text nh-d-block nh-mb-6">
                     Source URL (Old Path) <span class="nh-c-danger">*</span>
                 </label>
                 <input type="text" name="source_url" id="modalSourceUrl" required placeholder="e.g. /old-jobs or /jobs/angular-dev" class="form-control nh-w-100 nh-br-8 nh-p-10-14 nh-b-border nh-bg-main nh-c-text nh-ff-mono">
@@ -287,7 +301,7 @@
             </div>
 
             <div class="form-group mb-3 nh-mb-16">
-                <label class="nh-fw-700 nh-fs-13 nh-c-text nh-d-block nh-mb-6">
+                <label for="modalTargetUrl" class="nh-fw-700 nh-fs-13 nh-c-text nh-d-block nh-mb-6">
                     Target Destination (New URL) <span class="nh-c-danger">*</span>
                 </label>
                 <input type="text" name="target_url" id="modalTargetUrl" required placeholder="e.g. /jobs or https://example.com/new-path" class="form-control nh-w-100 nh-br-8 nh-p-10-14 nh-b-border nh-bg-main nh-c-text nh-ff-mono">
@@ -295,7 +309,7 @@
             </div>
 
             <div class="form-group mb-4 nh-mb-20">
-                <label class="nh-fw-700 nh-fs-13 nh-c-text nh-d-block nh-mb-6">
+                <label for="modalStatusCode" class="nh-fw-700 nh-fs-13 nh-c-text nh-d-block nh-mb-6">
                     HTTP Redirect Status Code
                 </label>
                 <select name="status_code" id="modalStatusCode" class="form-control" style="width:100%; height:42px; border-radius:8px; padding:0 14px; border:1px solid var(--border-color); background:var(--bg-main); color:var(--text-primary);">
@@ -320,45 +334,52 @@
 </div>
 
 <script nonce="<?= cspNonce() ?>">
-function openAddRedirectModal(source = '', target = '') {
-    const modal = document.getElementById('redirectModal');
-    document.getElementById('modalSourceUrl').value = source;
-    document.getElementById('modalTargetUrl').value = target;
-    modal.style.display = 'flex';
-    if (!source) {
-        document.getElementById('modalSourceUrl').focus();
-    } else {
-        document.getElementById('modalTargetUrl').focus();
+(function() {
+    var modal = document.getElementById('redirectModal');
+
+    function openAddRedirectModal(source, target) {
+        if (!modal) return;
+        var src = document.getElementById('modalSourceUrl');
+        var tgt = document.getElementById('modalTargetUrl');
+        if (src) src.value = source || '';
+        if (tgt) tgt.value = target || '';
+        modal.style.display = 'flex';
+        if (!(source || '') && src) {
+            src.focus();
+        } else if (tgt) {
+            tgt.focus();
+        }
     }
-}
 
-function closeRedirectModal() {
-    document.getElementById('redirectModal').style.display = 'none';
-}
-
-function oneClickRedirect(brokenUrl) {
-    // Open modal with pre-filled source
-    openAddRedirectModal(brokenUrl, '/jobs');
-}
-
-// Close modal on Escape
-document.addEventListener('keydown', function(e) {
-    if (e.key === 'Escape') {
-        closeRedirectModal();
+    function closeRedirectModal() {
+        if (modal) modal.style.display = 'none';
     }
-});
 
-// Close modal on backdrop click
-document.getElementById('redirectModal').addEventListener('click', function(e) {
-    if (e.target === this) {
-        closeRedirectModal();
+    function oneClickRedirect(brokenUrl) {
+        openAddRedirectModal(brokenUrl, '/jobs');
     }
-});
-if (window.NexHireActions) {
-    window.NexHireActions.register({
-        openAddRedirectModal: openAddRedirectModal,
-        closeRedirectModal: closeRedirectModal,
-        oneClickRedirect: oneClickRedirect
+
+    var bind = window.registerTabListener || function(el, ev, fn) { el.addEventListener(ev, fn); };
+    bind(document, 'keydown', function(e) {
+        if (e.key === 'Escape' && modal && modal.style.display === 'flex') {
+            closeRedirectModal();
+        }
     });
-}
+
+    if (modal) {
+        modal.addEventListener('click', function(e) {
+            if (e.target === modal) {
+                closeRedirectModal();
+            }
+        });
+    }
+
+    if (window.NexHireActions && typeof window.NexHireActions.register === 'function') {
+        window.NexHireActions.register({
+            openAddRedirectModal: openAddRedirectModal,
+            closeRedirectModal: closeRedirectModal,
+            oneClickRedirect: oneClickRedirect
+        });
+    }
+})();
 </script>

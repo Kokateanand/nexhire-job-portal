@@ -39,20 +39,20 @@
                     </div>
                     
                     <div class="form-group nh-mb-20">
-                        <label class="nh-fw-600 nh-mb-4 nh-d-block">Default Page Title Template</label>
-                        <input type="text" name="seo_meta_title" value="<?= e($seo['seo_meta_title'] ?? '') ?>" required class="nh-w-100">
+                        <label for="legacySeoTitle" class="nh-fw-600 nh-mb-4 nh-d-block">Default Page Title Template</label>
+                        <input id="legacySeoTitle" type="text" name="seo_meta_title" value="<?= e($seo['seo_meta_title'] ?? '') ?>" required class="nh-w-100">
                         <span class="nh-fs-12 nh-c-muted nh-d-block nh-mt-4">Title fallback pattern used across search engine ranking tabs.</span>
                     </div>
 
                     <div class="form-group nh-mb-20">
-                        <label class="nh-fw-600 nh-mb-4 nh-d-block">Default Search Index Description</label>
-                        <textarea name="seo_meta_description" rows="4" class="nh-w-100" required><?= e($seo['seo_meta_description'] ?? '') ?></textarea>
+                        <label for="legacySeoDesc" class="nh-fw-600 nh-mb-4 nh-d-block">Default Search Index Description</label>
+                        <textarea id="legacySeoDesc" name="seo_meta_description" rows="4" class="nh-w-100" required><?= e($seo['seo_meta_description'] ?? '') ?></textarea>
                         <span class="nh-fs-12 nh-c-muted nh-d-block nh-mt-4">Brief overview snippet index fallback for indexing crawler search results.</span>
                     </div>
 
                     <div class="form-group nh-mb-20">
-                        <label class="nh-fw-600 nh-mb-4 nh-d-block">Default Search Keywords</label>
-                        <input type="text" name="seo_meta_keywords" value="<?= e($seo['seo_meta_keywords'] ?? '') ?>" class="nh-w-100">
+                        <label for="legacySeoKw" class="nh-fw-600 nh-mb-4 nh-d-block">Default Search Keywords</label>
+                        <input id="legacySeoKw" type="text" name="seo_meta_keywords" value="<?= e($seo['seo_meta_keywords'] ?? '') ?>" class="nh-w-100">
                         <span class="nh-fs-12 nh-c-muted nh-d-block nh-mt-4">Comma-separated key phrases matching index rankings.</span>
                     </div>
                     
@@ -68,8 +68,8 @@
                     </div>
                     
                     <div class="form-group nh-mb-20">
-                        <label class="nh-fw-600 nh-mb-4 nh-d-block">Live robots.txt Configuration</label>
-                        <textarea name="robots_txt_content" rows="10" class="nh-w-100 nh-ff-mono nh-lh-15" required><?= e($seo['robots_txt_content'] ?? '') ?></textarea>
+                        <label for="legacyRobotsContent" class="nh-fw-600 nh-mb-4 nh-d-block">Live robots.txt Configuration</label>
+                        <textarea id="legacyRobotsContent" name="robots_txt_content" rows="10" class="nh-w-100 nh-ff-mono nh-lh-15" required><?= e($seo['robots_txt_content'] ?? '') ?></textarea>
                         <span class="nh-fs-12 nh-c-muted nh-d-block nh-mt-4">Configure direct crawler routing. Changes apply instantly to public <code>/robots.txt</code>.</span>
                     </div>
                     
@@ -85,14 +85,14 @@
                     </div>
                     
                     <div class="form-group nh-mb-20">
-                        <label class="nh-fw-600 nh-mb-4 nh-d-block">Google Analytics Measurement ID (GA4)</label>
-                        <input type="text" name="google_analytics_id" value="<?= e($seo['google_analytics_id'] ?? '') ?>" placeholder="e.g. G-XXXXXXXXXX" class="nh-w-100">
+                        <label for="legacyGaId" class="nh-fw-600 nh-mb-4 nh-d-block">Google Analytics Measurement ID (GA4)</label>
+                        <input id="legacyGaId" type="text" name="google_analytics_id" value="<?= e($seo['google_analytics_id'] ?? '') ?>" placeholder="e.g. G-XXXXXXXXXX" class="nh-w-100">
                         <span class="nh-fs-12 nh-c-muted nh-d-block nh-mt-4">Used to track visits, user sessions, and sources dynamically.</span>
                     </div>
 
                     <div class="form-group nh-mb-20">
-                        <label class="nh-fw-600 nh-mb-4 nh-d-block">Microsoft Clarity Project ID</label>
-                        <input type="text" name="clarity_project_id" value="<?= e(getSetting('clarity_project_id', getSetting('seo_clarity_project_id', $seo['clarity_project_id'] ?? ''))) ?>" placeholder="e.g. j65z1r81h5" class="nh-w-100">
+                        <label for="legacyClarityId" class="nh-fw-600 nh-mb-4 nh-d-block">Microsoft Clarity Project ID</label>
+                        <input id="legacyClarityId" type="text" name="clarity_project_id" value="<?= e(getSetting('clarity_project_id', getSetting('seo_clarity_project_id', $seo['clarity_project_id'] ?? ''))) ?>" placeholder="e.g. j65z1r81h5" class="nh-w-100">
                         <span class="nh-fs-12 nh-c-muted nh-d-block nh-mt-4">Free behavioral analytics: heatmaps, scroll depth, session recordings, and click frustration metrics from Microsoft Clarity.</span>
                     </div>
                     
@@ -127,32 +127,31 @@
 </div>
 
 <script nonce="<?= cspNonce() ?>">
-document.addEventListener('DOMContentLoaded', function() {
-    const tabs = document.querySelectorAll('.profile-tab');
-    const panels = document.querySelectorAll('.tab-content-panel');
-    const sitemapsExtra = document.getElementById('tab-sitemaps-extra');
-    
+(function() {
+    var tabs = document.querySelectorAll('.profile-tab');
+    var panels = document.querySelectorAll('.tab-content-panel');
+    var sitemapsExtra = document.getElementById('tab-sitemaps-extra');
+
     function activateTab(tabEl) {
         if (!tabEl) return;
-        tabs.forEach(t => {
+        tabs.forEach(function(t) {
             t.classList.remove('active');
             t.setAttribute('aria-selected', 'false');
         });
-        panels.forEach(p => p.style.display = 'none');
-        
+        panels.forEach(function(p) { p.style.display = 'none'; });
+
         tabEl.classList.add('active');
         tabEl.setAttribute('aria-selected', 'true');
-        const target = tabEl.dataset.tab;
-        const targetPanel = document.getElementById(`tab-${target}`);
+        var target = tabEl.dataset.tab;
+        var targetPanel = document.getElementById('tab-' + target);
         if (targetPanel) targetPanel.style.display = 'block';
-        
-        // Show sitemaps extra panel if we select sitemaps tab
+
         if (sitemapsExtra) {
             sitemapsExtra.style.display = (target === 'sitemaps') ? 'block' : 'none';
         }
     }
 
-    tabs.forEach(tab => {
+    tabs.forEach(function(tab) {
         tab.setAttribute('tabindex', '0');
         tab.setAttribute('role', 'tab');
         tab.addEventListener('click', function() {
@@ -165,5 +164,5 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
     });
-});
+})();
 </script>

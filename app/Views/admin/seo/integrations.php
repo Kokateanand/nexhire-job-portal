@@ -294,27 +294,39 @@
 </div>
 
 <script nonce="<?= cspNonce() ?>">
-function testConnectionAjax(provider) {
-    fetch('<?= url('/admin/seo/integrations/test') ?>', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/x-www-form-urlencoded',
-            'X-Requested-With': 'XMLHttpRequest'
-        },
-        body: '<?= CSRF_TOKEN_NAME ?>=' + encodeURIComponent('<?= csrf_token() ?>') + '&provider=' + encodeURIComponent(provider)
-    })
-    .then(r => r.json())
-    .then(data => {
-        alert(data.message);
-        if (data.success) {
-            window.location.reload();
-        }
-    })
-    .catch(() => {
-        alert('Network error testing provider connection.');
-    });
-}
-if (window.NexHireActions) {
-    window.NexHireActions.register({ testConnectionAjax: testConnectionAjax });
-}
+(function() {
+    function getLiveCsrf() {
+        var meta = document.querySelector('meta[name="csrf-token"]');
+        if (meta && meta.getAttribute('content')) return meta.getAttribute('content');
+        return '<?= csrf_token() ?>';
+    }
+
+    function testConnectionAjax(provider) {
+        var token = getLiveCsrf();
+        fetch('<?= url('/admin/seo/integrations/test') ?>', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-Token': token
+            },
+            body: '<?= CSRF_TOKEN_NAME ?>=' + encodeURIComponent(token) + '&provider=' + encodeURIComponent(provider)
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            if (typeof window.showToast === 'function') {
+                window.showToast(data.message || 'Integration test completed.', data.success ? 'success' : 'warning');
+            }
+        })
+        .catch(function() {
+            if (typeof window.showToast === 'function') {
+                window.showToast('Network error testing provider connection.', 'error');
+            }
+        });
+    }
+
+    if (window.NexHireActions && typeof window.NexHireActions.register === 'function') {
+        window.NexHireActions.register({ testConnectionAjax: testConnectionAjax });
+    }
+})();
 </script>

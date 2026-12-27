@@ -18,12 +18,18 @@ trait AdminCmsPagesSeoTrait {
         if (!$this->validateCsrf()) return;
         \App\Services\CmsPublicService::updateSeoSettingsFromPost($_POST, CSRF_TOKEN_NAME);
         
-        if (class_exists(\App\Core\SettingsRegistry::class)) {
-            \App\Core\SettingsRegistry::invalidateCache();
-        } elseif (class_exists('CacheInvalidator')) {
-            CacheInvalidator::onSettingsMutated();
-        } elseif (class_exists('Cache')) {
-            Cache::forget('site_settings_all');
+        if (class_exists('CacheInvalidator')) {
+            CacheInvalidator::clearAllPublicCache();
+        } else {
+            if (class_exists(\App\Core\SettingsRegistry::class)) {
+                \App\Core\SettingsRegistry::invalidateCache();
+            } elseif (class_exists('Cache')) {
+                Cache::forget('site_settings_all');
+            }
+            if (class_exists('PageCache', false) || file_exists(APP_PATH . '/Core/PageCache.php')) {
+                require_once APP_PATH . '/Core/PageCache.php';
+                PageCache::purgeAll();
+            }
         }
         logActivity('seo_settings_updated', 'SEO & Sitemap configurations updated');
         $this->flash('success', 'SEO configurations saved successfully!');
@@ -67,6 +73,15 @@ trait AdminCmsPagesSeoTrait {
         $this->json($res);
     }
 
+    private function respond404Result(bool $ok, string $successMsg, string $errorMsg, int $errorCode = 500): void {
+        if ($this->isAjax()) {
+            $this->json($ok ? ['success' => true, 'message' => $successMsg] : ['success' => false, 'error' => $errorMsg], $ok ? 200 : $errorCode);
+            return;
+        }
+        $this->flash($ok ? 'success' : 'error', $ok ? $successMsg : $errorMsg);
+        $this->redirect(url('/admin/seo/redirects?tab=404s'));
+    }
+
     public function resolve404Error(): void {
         $this->requireRole(ROLE_ADMIN);
         if (!AdminScopeService::assertAnyModuleAccess(['seo', 'cms'])) return;
@@ -74,21 +89,19 @@ trait AdminCmsPagesSeoTrait {
 
         $id = (int)$this->input('id', 0);
         $redirectTo = trim((string)$this->input('redirect_to', ''));
-
         if ($id <= 0) {
-            $this->json(['success' => false, 'error' => 'Invalid 404 error log ID.'], 400);
+            $this->respond404Result(false, '', 'Invalid 404 error log ID.', 400);
             return;
         }
 
         $res = SeoService::resolve404($id, $redirectTo ?: null);
-        if ($res) {
-            $msg = !empty($redirectTo) 
-                ? "404 error marked as resolved with 301 redirect to " . htmlspecialchars($redirectTo)
-                : "404 error marked as resolved.";
-            $this->json(['success' => true, 'message' => $msg]);
-        } else {
-            $this->json(['success' => false, 'error' => 'Failed to resolve 404 error log.'], 500);
+        if ($res && class_exists('CacheInvalidator')) {
+            CacheInvalidator::clearAllPublicCache();
         }
+        $msg = !empty($redirectTo)
+            ? '404 error marked as resolved with 301 redirect to ' . htmlspecialchars($redirectTo)
+            : '404 error marked as resolved.';
+        $this->respond404Result((bool)$res, $msg, 'Failed to resolve 404 error log.');
     }
 
     public function delete404Error(): void {
@@ -98,16 +111,12 @@ trait AdminCmsPagesSeoTrait {
 
         $id = (int)$this->input('id', 0);
         if ($id <= 0) {
-            $this->json(['success' => false, 'error' => 'Invalid 404 error log ID.'], 400);
+            $this->respond404Result(false, '', 'Invalid 404 error log ID.', 400);
             return;
         }
 
         $res = SeoService::delete404($id);
-        if ($res) {
-            $this->json(['success' => true, 'message' => '404 error log entry deleted.']);
-        } else {
-            $this->json(['success' => false, 'error' => 'Failed to delete 404 error log.'], 500);
-        }
+        $this->respond404Result((bool)$res, '404 error log entry deleted.', 'Failed to delete 404 error log.');
     }
 
     public function clearAll404Errors(): void {
@@ -117,11 +126,8 @@ trait AdminCmsPagesSeoTrait {
 
         $onlyResolved = (bool)$this->input('only_resolved', false);
         $res = SeoService::clear404Logs($onlyResolved);
-        if ($res) {
-            $this->json(['success' => true, 'message' => $onlyResolved ? 'Resolved 404 logs cleared.' : 'All 404 logs cleared successfully.']);
-        } else {
-            $this->json(['success' => false, 'error' => 'Failed to clear 404 error logs.'], 500);
-        }
+        $msg = $onlyResolved ? 'Resolved 404 logs cleared.' : 'All 404 logs cleared successfully.';
+        $this->respond404Result((bool)$res, $msg, 'Failed to clear 404 error logs.');
     }
 
     // =========================================================================

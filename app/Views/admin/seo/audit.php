@@ -244,30 +244,49 @@
 <?php endif; ?>
 
 <script nonce="<?= cspNonce() ?>">
-function resolveIssueAjax(id) {
-    fetch('<?= url('/admin/seo/audit/resolve') ?>', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/x-www-form-urlencoded',
-            'X-Requested-With': 'XMLHttpRequest'
-        },
-        body: '<?= CSRF_TOKEN_NAME ?>=' + encodeURIComponent('<?= csrf_token() ?>') + '&id=' + encodeURIComponent(id)
-    })
-    .then(r => r.json())
-    .then(data => {
-        if (data.success) {
-            const row = document.getElementById('issue-row-' + id);
-            if (row) {
-                row.style.opacity = '0.4';
-                row.querySelector('button').outerHTML = '<span class="badge badge-success"><i class="fas fa-check"></i> Resolved</span>';
+(function() {
+    function getLiveCsrf() {
+        var meta = document.querySelector('meta[name="csrf-token"]');
+        if (meta && meta.getAttribute('content')) return meta.getAttribute('content');
+        return '<?= csrf_token() ?>';
+    }
+
+    function resolveIssueAjax(id) {
+        var token = getLiveCsrf();
+        fetch('<?= url('/admin/seo/audit/resolve') ?>', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-Token': token
+            },
+            body: '<?= CSRF_TOKEN_NAME ?>=' + encodeURIComponent(token) + '&id=' + encodeURIComponent(id)
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            if (data.success) {
+                var row = document.getElementById('issue-row-' + id);
+                if (row) {
+                    row.style.opacity = '0.4';
+                    var btn = row.querySelector('button');
+                    if (btn) btn.outerHTML = '<span class="badge badge-success"><i class="fas fa-check"></i> Resolved</span>';
+                }
+                if (typeof window.showToast === 'function') {
+                    window.showToast('Audit issue marked resolved.', 'success');
+                }
+            } else if (typeof window.showToast === 'function') {
+                window.showToast(data.error || 'Failed to resolve issue.', 'error');
             }
-        } else {
-            alert(data.error || 'Failed to resolve issue.');
-        }
-    })
-    .catch(() => alert('Network error resolving issue.'));
-}
-if (window.NexHireActions) {
-    window.NexHireActions.register({ resolveIssueAjax: resolveIssueAjax });
-}
+        })
+        .catch(function() {
+            if (typeof window.showToast === 'function') {
+                window.showToast('Network error resolving issue.', 'error');
+            }
+        });
+    }
+
+    if (window.NexHireActions && typeof window.NexHireActions.register === 'function') {
+        window.NexHireActions.register({ resolveIssueAjax: resolveIssueAjax });
+    }
+})();
 </script>

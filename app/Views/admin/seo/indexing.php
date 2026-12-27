@@ -332,62 +332,82 @@
 </div>
 
 <script nonce="<?= cspNonce() ?>">
-function runUrlInspection() {
-    const input = document.getElementById('inspectUrlInput');
-    const url = input.value.trim();
-    if (!url) {
-        alert('Please enter a valid page URL to inspect.');
-        return;
+(function() {
+    function notify(msg, type) {
+        if (typeof window.showToast === 'function') {
+            window.showToast(msg, type || 'info');
+        }
     }
 
-    const btn = document.getElementById('btnInspect');
-    const spinner = document.getElementById('inspectSpinner');
-    const box = document.getElementById('inspectionResultBox');
+    function getLiveCsrf() {
+        var meta = document.querySelector('meta[name="csrf-token"]');
+        if (meta && meta.getAttribute('content')) return meta.getAttribute('content');
+        return '<?= csrf_token() ?>';
+    }
 
-    btn.disabled = true;
-    spinner.className = 'fas fa-spinner fa-spin';
-
-    fetch('<?= url('/admin/seo/indexing/inspect') ?>', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/x-www-form-urlencoded',
-            'X-Requested-With': 'XMLHttpRequest'
-        },
-        body: '<?= CSRF_TOKEN_NAME ?>=' + encodeURIComponent('<?= csrf_token() ?>') + '&url=' + encodeURIComponent(url)
-    })
-    .then(r => r.json())
-    .then(data => {
-        btn.disabled = false;
-        spinner.className = 'fas fa-microscope';
-
-        if (data.success && data.report) {
-            const r = data.report;
-            box.style.display = 'block';
-            document.getElementById('inspectTargetDisplay').textContent = r.url;
-            
-            const badge = document.getElementById('inspectVerdictBadge');
-            badge.textContent = r.is_indexable ? 'Indexable' : 'Warnings';
-            badge.className = 'badge ' + (r.is_indexable ? 'badge-success' : 'badge-warning');
-
-            document.getElementById('inspectRobotsStatus').textContent = r.robots_blocked ? 'Blocked by robots.txt' : 'Allowed';
-            document.getElementById('inspectRobotsStatus').style.color = r.robots_blocked ? 'var(--danger)' : '#10b981';
-
-            document.getElementById('inspectSitemapStatus').textContent = r.in_sitemap ? 'Included in sitemap.xml' : 'Not in sitemap.xml';
-            document.getElementById('inspectSitemapStatus').style.color = r.in_sitemap ? '#10b981' : '#f59e0b';
-
-            document.getElementById('inspectRobotsDirective').textContent = r.robots_directive;
-            document.getElementById('inspectQueueStatus').textContent = r.queue_status;
-        } else {
-            alert(data.error || 'Inspection failed.');
+    function runUrlInspection() {
+        var input = document.getElementById('inspectUrlInput');
+        var url = input ? input.value.trim() : '';
+        if (!url) {
+            notify('Please enter a valid page URL to inspect.', 'warning');
+            if (input) input.focus();
+            return;
         }
-    })
-    .catch(() => {
-        btn.disabled = false;
-        spinner.className = 'fas fa-microscope';
-        alert('Network error while running URL inspection.');
-    });
-}
-if (window.NexHireActions) {
-    window.NexHireActions.register({ runUrlInspection: runUrlInspection });
-}
+
+        var btn = document.getElementById('btnInspect');
+        var spinner = document.getElementById('inspectSpinner');
+        var box = document.getElementById('inspectionResultBox');
+        var token = getLiveCsrf();
+
+        if (btn) btn.disabled = true;
+        if (spinner) spinner.className = 'fas fa-spinner fa-spin';
+
+        fetch('<?= url('/admin/seo/indexing/inspect') ?>', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-Token': token
+            },
+            body: '<?= CSRF_TOKEN_NAME ?>=' + encodeURIComponent(token) + '&url=' + encodeURIComponent(url)
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            if (btn) btn.disabled = false;
+            if (spinner) spinner.className = 'fas fa-microscope';
+
+            if (data.success && data.report && box) {
+                var r = data.report;
+                box.style.display = 'block';
+                document.getElementById('inspectTargetDisplay').textContent = r.url;
+
+                var badge = document.getElementById('inspectVerdictBadge');
+                badge.textContent = r.is_indexable ? 'Indexable' : 'Warnings';
+                badge.className = 'badge ' + (r.is_indexable ? 'badge-success' : 'badge-warning');
+
+                var robEl = document.getElementById('inspectRobotsStatus');
+                robEl.textContent = r.robots_blocked ? 'Blocked by robots.txt' : 'Allowed';
+                robEl.style.color = r.robots_blocked ? 'var(--danger)' : '#047857';
+
+                var smEl = document.getElementById('inspectSitemapStatus');
+                smEl.textContent = r.in_sitemap ? 'Included in sitemap.xml' : 'Not in sitemap.xml';
+                smEl.style.color = r.in_sitemap ? '#047857' : '#92400e';
+
+                document.getElementById('inspectRobotsDirective').textContent = r.robots_directive;
+                document.getElementById('inspectQueueStatus').textContent = r.queue_status;
+            } else {
+                notify(data.error || 'Inspection failed.', 'error');
+            }
+        })
+        .catch(function() {
+            if (btn) btn.disabled = false;
+            if (spinner) spinner.className = 'fas fa-microscope';
+            notify('Network error while running URL inspection.', 'error');
+        });
+    }
+
+    if (window.NexHireActions && typeof window.NexHireActions.register === 'function') {
+        window.NexHireActions.register({ runUrlInspection: runUrlInspection });
+    }
+})();
 </script>

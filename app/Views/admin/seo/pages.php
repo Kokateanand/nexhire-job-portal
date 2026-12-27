@@ -18,7 +18,7 @@
         <form action="<?= url('/admin/seo/pages/scan') ?>" method="POST" class="nh-m-0">
             <?= csrf_field() ?>
             <button type="submit" class="btn btn-primary" style="border-radius:10px; font-weight:700; padding:10px 18px;">
-                <i class="fas fa-radar"></i> Auto-Sync All Portal URLs
+                <i class="fas fa-sync"></i> Auto-Sync All Portal URLs
             </button>
         </form>
     </div>

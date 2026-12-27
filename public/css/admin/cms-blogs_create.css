@@ -59,6 +59,12 @@
     margin-bottom: 26px;
     backdrop-filter: var(--glass-blur);
     box-shadow: var(--shadow-sm);
+    position: relative;
+}
+
+.editor-card:focus-within,
+.editor-card:has(.custom-dropdown-wrap.open) {
+    z-index: 40;
 }
 
 .card-header-simple {

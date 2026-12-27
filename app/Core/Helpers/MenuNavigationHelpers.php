@@ -460,8 +460,14 @@ function disabledGlobalModuleForPath(string $path): ?array {
         return ['setting' => 'module_ai_enabled', 'label' => 'AI Career Tools'];
     }
 
-    // Online Career Tools hub
-    if ($norm === '/tools' || str_starts_with($norm, '/tools/') || str_starts_with($norm, '/api/v1/tools/')) {
+    // Online Career Tools hub (both public /tools and seeker /seeker/ai-tools workspace)
+    if (
+        $norm === '/tools'
+        || str_starts_with($norm, '/tools/')
+        || str_starts_with($norm, '/api/v1/tools/')
+        || $norm === '/seeker/ai-tools'
+        || str_starts_with($norm, '/seeker/ai-tools/')
+    ) {
         if (!isModuleEnabled('module_tools_enabled')) {
             return ['setting' => 'module_tools_enabled', 'label' => 'Career Tools'];
         }

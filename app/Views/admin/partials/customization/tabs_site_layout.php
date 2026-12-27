@@ -262,29 +262,6 @@
             </div>
         </div>
 
-        <div class="cust-card">
-            <div class="cust-card-title">
-                <i class="fas fa-user-plus nh-c-indigo"></i> Registration Showcase Content (Candidate &amp; Recruiter Pages)
-            </div>
-            <div class="cust-grid-2">
-                <div class="form-group">
-                    <label class="cust-input-label">Candidate Register Headline</label>
-                    <input aria-label="Reg Seeker Title" type="text" name="reg_seeker_title" value="<?= htmlspecialchars(getSetting('reg_seeker_title', 'Empower your career with verified opportunities.')) ?>" class="form-control">
-                </div>
-                <div class="form-group">
-                    <label class="cust-input-label">Candidate Register Subtitle</label>
-                    <input aria-label="Reg Seeker Subtitle" type="text" name="reg_seeker_subtitle" value="<?= htmlspecialchars(getSetting('reg_seeker_subtitle', 'Discover matched roles, track your applications in real time, and prepare for interviews seamlessly.')) ?>" class="form-control">
-                </div>
-                <div class="form-group">
-                    <label class="cust-input-label">Employer Register Headline</label>
-                    <input aria-label="Reg Recruiter Title" type="text" name="reg_recruiter_title" value="<?= htmlspecialchars(getSetting('reg_recruiter_title', 'Hire verified talent faster with AI.')) ?>" class="form-control">
-                </div>
-                <div class="form-group">
-                    <label class="cust-input-label">Employer Register Subtitle</label>
-                    <input aria-label="Reg Recruiter Subtitle" type="text" name="reg_recruiter_subtitle" value="<?= htmlspecialchars(getSetting('reg_recruiter_subtitle', 'Streamline your hiring pipeline from 2-minute job publishing to AI resume screening and browser video interviews.')) ?>" class="form-control">
-                </div>
-            </div>
-        </div>
     </div>
 
     <!-- ========================================== -->
@@ -400,10 +377,6 @@
                 <div class="form-group">
                     <label class="cust-input-label">Latest Jobs Section Title</label>
                     <input aria-label="Latest Jobs Title" type="text" name="latest_jobs_title" value="<?= htmlspecialchars(getSetting('latest_jobs_title', 'Latest Job Openings')) ?>" class="form-control nh-br-8">
-                </div>
-                <div class="form-group">
-                    <label class="cust-input-label">Top Companies Section Title</label>
-                    <input aria-label="Top Companies Title" type="text" name="top_companies_title" value="<?= htmlspecialchars(getSetting('top_companies_title', 'Top Hiring Companies')) ?>" class="form-control nh-br-8">
                 </div>
                 <div class="form-group">
                     <label class="cust-input-label">FAQ Section Title</label>

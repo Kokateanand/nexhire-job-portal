@@ -691,10 +691,10 @@ function initAdminUsersPage() {
 
     // 4. Bulk Selection & Confirmation
     const selectAllCb = document.getElementById('selectAllUsers');
-    const bulkBar = document.getElementById('bulkUsersBar');
+    const bulkForm = document.getElementById('bulkUsersForm');
+    const bulkBar = bulkForm;
     const bulkCountEl = document.getElementById('bulkSelectedCount');
     const bulkIdsContainer = document.getElementById('bulkUserIdsContainer');
-    const bulkForm = document.getElementById('bulkUsersForm');
     const bulkActionSelect = document.getElementById('bulkActionSelect');
     const bulkConfirmModal = document.getElementById('bulkConfirmModal');
     const bulkConfirmMsg = document.getElementById('bulkConfirmMessage');

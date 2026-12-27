@@ -89,17 +89,17 @@
 .adm-comp-type-tab--company.is-active .adm-comp-type-icon { color: #2ec571; }
 .adm-comp-empty-logs { padding: 40px 20px; text-align: center; color: var(--text-muted); }
 .adm-comp-empty-logs-icon { font-size: 24px; margin-bottom: 12px; opacity: 0.5; }
-.adm-comp-log-badge { background: #f8fafc; font-size: 11px; padding: 3px 9px; font-weight: 600; }
+.adm-comp-log-badge { background: #f8fafc; font-size: 11px; padding: 3px 9px; font-weight: 600; display: inline-block; white-space: nowrap; }
 .adm-comp-log-badge--approved { color: #047857; border: 1px solid #059669; background: rgba(16, 185, 129, 0.09); }
 .adm-comp-log-badge--rejected { color: #b91c1c; border: 1px solid #dc2626; background: rgba(239, 68, 68, 0.09); }
 .adm-comp-log-badge--info { color: #1d4ed8; border: 1px solid #2563eb; background: rgba(59, 130, 246, 0.09); }
 .adm-comp-empty { padding: 60px 20px; text-align: center; }
 .adm-comp-empty-icon { font-size: 48px; color: var(--text-muted); margin-bottom: 16px; }
 .adm-comp-empty-title { font-size: 18px; font-weight: 600; color: var(--text-color); }
-.adm-comp-table th { padding: 12px 10px; font-size: 12px; white-space: nowrap; }
+.adm-comp-table th { padding: 11px 8px; font-size: 11.5px; white-space: nowrap; }
 .adm-comp-row { border-bottom: 1px solid var(--border-color); }
 .adm-comp-row:hover { background-color: rgba(255, 255, 255, 0.01); }
-.adm-comp-cell { padding: 14px 10px; vertical-align: top; }
+.adm-comp-cell { padding: 12px 8px; vertical-align: top; overflow-wrap: anywhere; }
 @media (max-width: 767px) {
     .adm-comp-action-btn {
         min-width: 44px;

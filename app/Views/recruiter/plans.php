@@ -397,13 +397,19 @@ function openCancelModal(isRefundEligible) {
     
     const refundBlock = document.getElementById('refund_options_block');
     const noRefundNotice = document.getElementById('no_refund_notice');
+    const eligibleRadios = refundBlock ? refundBlock.querySelectorAll('input[name="request_refund"]') : [];
+    const noRefundHidden = noRefundNotice ? noRefundNotice.querySelectorAll('input[name="request_refund"]') : [];
     
     if (isRefundEligible) {
         refundBlock.style.display = 'block';
         noRefundNotice.style.display = 'none';
+        eligibleRadios.forEach(function (el) { el.disabled = false; });
+        noRefundHidden.forEach(function (el) { el.disabled = true; });
     } else {
         refundBlock.style.display = 'none';
         noRefundNotice.style.display = 'block';
+        eligibleRadios.forEach(function (el) { el.disabled = true; });
+        noRefundHidden.forEach(function (el) { el.disabled = false; });
     }
 }
 

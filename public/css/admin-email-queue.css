@@ -1488,11 +1488,13 @@ input:checked + .slider:before {
     display: none;
     position: fixed;
     top: 0; left: 0; right: 0; bottom: 0;
+    padding: 16px;
     background: rgba(15, 23, 42, 0.6);
     backdrop-filter: blur(6px);
     z-index: 10000;
     align-items: center;
     justify-content: center;
+    overflow-y: auto;
 }
 
 .admin-modal-box {
@@ -1501,8 +1503,20 @@ input:checked + .slider:before {
     border-radius: 18px;
     width: 560px;
     max-width: 92%;
+    max-height: calc(100dvh - 32px);
+    display: flex;
+    flex-direction: column;
     box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
     animation: modalSlideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+    overflow: hidden;
+}
+
+.admin-modal-box > form {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: 100%;
     overflow: hidden;
 }
 
@@ -1512,6 +1526,7 @@ input:checked + .slider:before {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    flex-shrink: 0;
 }
 
 .admin-modal-header h3 {
@@ -1535,6 +1550,9 @@ input:checked + .slider:before {
 
 .admin-modal-body {
     padding: 24px;
+    overflow-y: auto;
+    flex: 1 1 auto;
+    min-height: 0;
 }
 
 .admin-modal-footer {
@@ -1544,6 +1562,7 @@ input:checked + .slider:before {
     justify-content: flex-end;
     gap: 10px;
     background: #FAFAFC;
+    flex-shrink: 0;
 }
 
 @keyframes modalSlideUp {

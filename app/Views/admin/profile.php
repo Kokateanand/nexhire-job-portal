@@ -28,7 +28,7 @@
                     <input type="file" name="photo" id="photoInput" accept="image/*" style="display:none">
                 </form>
                 
-                <button type="submit" form="removePhotoForm" id="removePhotoBtn" class="btn btn-ghost btn-sm" data-confirm="Remove your profile photo? This action cannot be undone." data-confirm-title="Remove Profile Photo" data-confirm-type="danger" data-confirm-text="Remove Photo" style="display: <?= !empty($user['profile_photo']) ? 'inline-flex' : 'none' ?>; align-items:center; gap:6px; font-size:12px; padding:6px 12px; border-radius:6px; background:rgba(220,53,69,0.1); border:1px solid rgba(220,53,69,0.2); color:#ff4d4d">
+                <button type="submit" form="removePhotoForm" id="removePhotoBtn" class="btn btn-ghost btn-sm" style="display: <?= !empty($user['profile_photo']) ? 'inline-flex' : 'none' ?>; align-items:center; gap:6px; font-size:12px; padding:6px 12px; border-radius:6px; background:rgba(220,38,38,0.08); border:1px solid rgba(185,28,28,0.28); color:#991b1b; font-weight:600">
                     <i class="far fa-trash-alt"></i> Remove
                 </button>
             </div>

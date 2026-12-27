@@ -162,10 +162,19 @@
             <?php endforeach; ?>
             
             <!-- Pagination -->
-            <?php if ($totalPages > 1): ?>
+            <?php if ($totalPages > 1):
+                $fraudQueryBase = array_filter([
+                    'status' => $statusFilter ?: null,
+                    'category' => $categoryFilter ?: null,
+                    'date_from' => ($filters['date_from'] ?? '') !== '' ? $filters['date_from'] : null,
+                    'date_to' => ($filters['date_to'] ?? '') !== '' ? $filters['date_to'] : null,
+                ], static fn($v) => $v !== null && $v !== '');
+            ?>
             <div class="pagination-wrap mt-3">
-                <?php for ($p = 1; $p <= $totalPages; $p++): ?>
-                    <a href="<?= url('/admin/fraud-reports') ?>?page=<?= (int)$p ?><?= $statusFilter ? '&status=' . urlencode((string)$statusFilter) : '' ?>" 
+                <?php for ($p = 1; $p <= $totalPages; $p++):
+                    $pageQs = http_build_query(array_merge($fraudQueryBase, ['page' => (int)$p]));
+                ?>
+                    <a href="<?= url('/admin/fraud-reports') ?>?<?= e($pageQs) ?>" 
                        class="btn btn-sm <?= $p == $page ? 'btn-primary' : 'btn-secondary' ?>"><?= (int)$p ?></a>
                 <?php endfor; ?>
             </div>

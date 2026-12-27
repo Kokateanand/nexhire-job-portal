@@ -2701,6 +2701,20 @@ nav[aria-label="breadcrumb"] li:last-child,
     position: relative;
     z-index: 60;
 }
+@media (min-width: 1100px) {
+    .nh-ads-tabs-bar { flex-wrap: wrap; }
+}
+@media (max-width: 767px) {
+    .nh-ads-tabs-bar .tab-btn.nh-ads-tab-btn,
+    .btn.btn-xs {
+        min-height: 44px;
+        min-width: 44px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .btn.btn-xs { padding: 8px 12px !important; }
+}
 
 
 

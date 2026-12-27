@@ -153,7 +153,9 @@ class InstallController {
             if (!empty($res['success'])) {
                 unset($_SESSION['_installer_csrf'], $_SESSION['_installer_2fa_secret']);
                 $appUrlBase = rtrim(trim((string)($payload['app_url'] ?? '')), '/');
-                $res['login_url'] = ($appUrlBase !== '' ? $appUrlBase : $this->detectCurrentBaseUrl()) . '/admin-login';
+                $rawAdminSlug = trim((string)($res['admin_login_path'] ?? ''), '/');
+                $adminSlug = $rawAdminSlug !== '' ? $rawAdminSlug : 'admin-login';
+                $res['login_url'] = ($appUrlBase !== '' ? $appUrlBase : $this->detectCurrentBaseUrl()) . '/' . $adminSlug;
             }
             $this->jsonResponse($res, !empty($res['success']) ? 200 : 422);
         } catch (\Throwable $e) {

@@ -191,7 +191,7 @@ class InstallerService {
      *
      * @param array<string, mixed> $input
      * @param array<string, mixed>|null $uploadedBackup
-     * @return array{success: bool, message: string, admin_email?: string, tables_created?: int, restored_from?: string, urls_replaced?: int, error?: string}
+     * @return array{success: bool, message: string, admin_email?: string, admin_login_path?: string, two_factor_enabled?: bool, tables_created?: int, restored_from?: string, urls_replaced?: int, env_written?: bool, env_manual_required?: bool, env_manual_content?: string, app_key?: string, jwt_secret?: string, error?: string}
      */
     public static function runSetup(array $input, ?array $uploadedBackup = null, ?string $rootPath = null, ?\PDO $overridePdo = null): array {
         $root = self::resolveRootPath($rootPath);
@@ -569,10 +569,22 @@ class InstallerService {
                 restore_error_handler();
             }
 
+            $adminLoginPath = 'admin-login';
+            try {
+                $apStmt = $pdo->query("SELECT setting_value FROM site_settings WHERE setting_key = 'admin_login_path' LIMIT 1");
+                $rawPath = $apStmt ? trim((string)$apStmt->fetchColumn(), " \t\n\r\0\x0B/") : '';
+                if ($rawPath !== '' && preg_match('/^[a-zA-Z0-9_-]{3,50}$/', $rawPath) === 1) {
+                    $adminLoginPath = $rawPath;
+                }
+            } catch (\Throwable $_apIgnored) {
+                $adminLoginPath = 'admin-login';
+            }
+
             $out = [
                 'success'             => true,
                 'message'             => 'Installation complete! Setup wizard is now permanently locked (HTTP 404).' . $testEmailNote,
                 'admin_email'         => $adminEmail,
+                'admin_login_path'    => $adminLoginPath,
                 'two_factor_enabled'  => ($twoFactorEnabledDb === 1),
                 'tables_created'      => $tablesCreated,
                 'restored_from'       => $restoredFrom,

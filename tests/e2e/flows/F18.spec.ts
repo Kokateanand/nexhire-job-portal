@@ -2,6 +2,7 @@ import { test, expect, Page } from '@playwright/test';
 import { execFileSync, spawn, ChildProcess } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { createRoleContext } from '../helpers/auth';
@@ -72,11 +73,43 @@ function attachRuntimeMonitors(page: Page) {
   return { consoleErrors, pageErrors, serverErrors, nativeDialogs };
 }
 
+function httpProbe(url: string, timeoutMs = 3000): Promise<{ status: number; location: string }> {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const req = http.get(url, { agent: false, timeout: timeoutMs }, (res) => {
+      const status = res.statusCode ?? 0;
+      const locHeader = res.headers.location;
+      const location = Array.isArray(locHeader) ? (locHeader[0] || '') : (locHeader || '');
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        resolve({ status, location });
+      };
+      // Drain the response completely to avoid Node 24 undici paused-parser socket close crashes.
+      res.resume();
+      res.once('end', done);
+      res.once('close', done);
+      res.once('error', () => done());
+    });
+    req.on('error', (err) => {
+      if (settled) return;
+      settled = true;
+      reject(err);
+    });
+    req.on('timeout', () => {
+      if (settled) return;
+      settled = true;
+      req.destroy(new Error(`HTTP probe timeout after ${timeoutMs}ms for ${url}`));
+      reject(new Error(`HTTP probe timeout after ${timeoutMs}ms for ${url}`));
+    });
+  });
+}
+
 async function waitForServerReady(url: string, timeoutMs = 15000): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     try {
-      const res = await fetch(url, { redirect: 'manual' });
+      const res = await httpProbe(url, 2000);
       if (res.status > 0) return;
     } catch {
       // Wait for php -S socket bind
@@ -194,9 +227,9 @@ echo "STAGED_OK";
 
       const base1 = `http://127.0.0.1:${port1}`;
       // Root redirects 302 -> /install
-      const bootRes = await fetch(`${base1}/`, { redirect: 'manual' });
+      const bootRes = await httpProbe(`${base1}/`, 5000);
       expect(bootRes.status).toBe(302);
-      expect(bootRes.headers.get('location') || '').toContain('/install');
+      expect(bootRes.location).toContain('/install');
 
       const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 } });
       const page = await ctx.newPage();

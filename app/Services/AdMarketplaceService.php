@@ -864,8 +864,6 @@ class AdMarketplaceService {
             $txId = $paymentData['transaction_id'] ?? ('TXN_AD_' . strtoupper(bin2hex(random_bytes(6))));
             $method = $paymentData['payment_method'] ?? 'online';
             $totalAmount = (float)$booking['total_amount'];
-            $creditsRequested = 0.0;
-            $actualCreditsUsed = 0.0;
             $netPaid = round($totalAmount, 2);
 
             $currencyCode = class_exists('PaymentService') ? PaymentService::getConfiguredCurrencyCode() : 'INR';
@@ -877,9 +875,9 @@ class AdMarketplaceService {
             $paymentId = (new PaymentService($db))->promoteOrRecordBookingPayment([
                 'user_id'         => $userId,
                 'amount'          => $netPaid,
-                'discount_amount' => $actualCreditsUsed,
+                'discount_amount' => 0.0,
                 'currency'        => $currencyCode,
-                'payment_method'  => $actualCreditsUsed > 0 ? ($method . '+wallet') : $method,
+                'payment_method'  => $method,
                 'gateway'         => $gwSlug,
                 'transaction_id'  => $txId,
                 'entity_type'     => $booking['promoted_type'] === 'candidate_profile' ? 'candidate_boost' : 'ad_booking',

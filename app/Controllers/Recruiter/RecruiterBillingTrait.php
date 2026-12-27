@@ -815,7 +815,6 @@ trait RecruiterBillingTrait {
         
         require_once ROOT_PATH . '/app/Services/PaymentService.php';
 
-        $applyWallet = false;
         $walletCredits = 0.0;
         $gatewayPayable = round($amount, 2);
 
@@ -825,11 +824,7 @@ trait RecruiterBillingTrait {
         $success = false;
         $transactionId = null;
 
-        if ($gatewayPayable <= 0.0 && $walletCredits > 0 && $paymentMethod === 'wallet') {
-            // 100% wallet-covered checkout runs strictly via server-side ReferralService redemption (no external gateway required)
-            $success = true;
-            $transactionId = 'TXN_WALLET_' . strtoupper(bin2hex(random_bytes(6)));
-        } elseif ($paymentMethod === 'simulated' || $gateway === 'simulated') {
+        if ($paymentMethod === 'simulated' || $gateway === 'simulated') {
             if (!empty($idempotencyKey)) {
                 $db->prepare("UPDATE idempotency_keys SET status = 'failed' WHERE idempotency_key = :key")
                    ->execute(['key' => $idempotencyKey]);
@@ -1085,7 +1080,7 @@ trait RecruiterBillingTrait {
                 $gwSlug = strtolower(strtok($paymentMethod, ' +') ?: 'razorpay');
                 $gatewayOrderId = trim((string)(Session::get('checkout_gateway_order_id', '') ?: ($this->input('razorpay_order_id', '') ?: $transactionId)));
                 $invoiceNo = PaymentService::generateUniqueInvoiceNumber($db);
-                $paymentMethodLabel = ucfirst($paymentMethod) . ($actualCreditsUsed > 0 ? ' + Wallet' : ' Gateway');
+                $paymentMethodLabel = ucfirst($paymentMethod) . ' Gateway';
 
                 // Promote pre-created 'created'/'pending' row if present, else insert new 'paid' payment
                 $pendingPayId = 0;

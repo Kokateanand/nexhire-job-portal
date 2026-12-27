@@ -124,8 +124,8 @@ trait RecruiterProfileTrait {
 
         // Priority: rejected > changes_requested > pending > not_submitted
         $priority = ['rejected' => 4, 'changes_requested' => 3, 'pending' => 2, 'not_submitted' => 1, 'approved' => 0];
-        $ownerPri = $priority[$ownerStatus] ?? 1;
-        $compPri  = $priority[$compStatus] ?? 1;
+        $ownerPri = $priority[$ownerStatus];
+        $compPri  = $priority[$compStatus];
 
         return $ownerPri >= $compPri ? $ownerStatus : $compStatus;
     }

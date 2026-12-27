@@ -435,16 +435,13 @@ trait RecruiterAdsTrait {
         }
 
         $totalAmt = (float)$booking['total_amount'];
-        $applyWallet = false;
         $walletCredits = 0.0;
-        $payableAmount = max(0.0, round($totalAmt - $walletCredits, 2));
+        $payableAmount = max(0.0, round($totalAmt, 2));
 
         $method = strtolower(trim((string)$this->input('payment_method', '')));
         $txId = '';
 
-        if ($payableAmount <= 0.0 && $walletCredits > 0 && $method === 'wallet') {
-            $txId = 'TXN_AD_WALLET_' . strtoupper(bin2hex(random_bytes(6)));
-        } elseif (in_array($method, ['razorpay', 'stripe', 'phonepe'], true) && PaymentService::hasGatewayCredentials($method) && PaymentService::isGatewayEnabled($method)) {
+        if (in_array($method, ['razorpay', 'stripe', 'phonepe'], true) && PaymentService::hasGatewayCredentials($method) && PaymentService::isGatewayEnabled($method)) {
             $verifyRes = PaymentService::verifyGatewayCheckoutSubmission(
                 $method,
                 $payableAmount,

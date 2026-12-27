@@ -412,7 +412,7 @@ class BaseApiController extends Controller {
             if (!class_exists('User') && defined('APP_PATH') && file_exists(APP_PATH . '/Models/User.php')) {
                 require_once APP_PATH . '/Models/User.php';
             }
-            $sessionUser = class_exists('User') ? (new User())->find($sessionUid) : null;
+            $sessionUser = class_exists('User') ? (new \User())->find($sessionUid) : null;
             if ($sessionUser !== null && (($sessionUser['status'] ?? '') !== 'active' || !empty($sessionUser['deleted_at']))) {
                 return null;
             }

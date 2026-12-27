@@ -403,7 +403,7 @@ trait RecruiterOnboardingTrait {
         } catch (\Throwable $e) {
             error_log('Recruiter registration admin notify failed: ' . $e->getMessage());
         }
-        $this->flashSmtpDeliveryWarningIfFailed((bool)($regRes['email_sent'] ?? true));
+        $this->flashSmtpDeliveryWarningIfFailed((bool)$regRes['email_sent']);
         $this->flash('success', 'Registration submitted! Please verify your official email to activate your account.');
         $this->redirect(url('/verify-otp'));
     }

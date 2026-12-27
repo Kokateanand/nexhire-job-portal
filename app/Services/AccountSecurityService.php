@@ -604,7 +604,7 @@ class AccountSecurityService {
      * @param array<string, mixed> $companyUpdateFields
      * @param array<string, mixed> $companyInsertFields
      * @param array<string, mixed> $onboardingMeta
-     * @return array{user_id: int, company_id: int, email_otp: string, mobile_otp: string}
+     * @return array{user_id: int, company_id: int, email_otp: string, mobile_otp: string, email_sent: bool}
      */
     public static function registerRecruiterAccount(
         array $userData,

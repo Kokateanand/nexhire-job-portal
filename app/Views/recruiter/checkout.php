@@ -1,6 +1,6 @@
 <div class="dashboard-header" style="margin-bottom:30px">
     <div>
-        <h1 style="font-family:var(--font-heading); font-size:2.2rem; margin-bottom:6px; background:linear-gradient(to right, var(--text-primary), var(--primary)); -webkit-background-clip:text; -webkit-text-fill-color:transparent;">Secure Checkout</h1>
+        <h1 style="font-family:var(--font-heading); font-size:2.2rem; margin-bottom:6px; color:var(--text-primary);">Secure Checkout</h1>
         <p class="nh-c-sec">Complete your payment securely using your preferred gateway.</p>
     </div>
 </div>
@@ -35,7 +35,7 @@
                     <span class="nh-fw-600 nh-c-text"><?= e(formatCurrency((float)$plan['price'])) ?></span>
                 </div>
                 <?php if ($discount > 0): ?>
-                <div class="nh-d-flex nh-jc-between nh-c-accent">
+                <div class="nh-d-flex nh-jc-between" style="color:#047857; font-weight:600">
                     <span>Discount Applied (<?= e($coupon) ?>):</span>
                     <span>-<?= e(formatCurrency((float)$discount)) ?></span>
                 </div>
@@ -43,7 +43,7 @@
                 <hr style="border:none; border-top:1px solid var(--border-color); margin:8px 0">
                 <div class="nh-d-flex nh-jc-between nh-fs-18 nh-fw-800">
                     <span class="nh-c-text">Total Due:</span>
-                    <span class="nh-c-accent"><?= e(formatCurrency((float)($payableAmount ?? $amount))) ?></span>
+                    <span style="color:#047857"><?= e(formatCurrency((float)($payableAmount ?? $amount))) ?></span>
                 </div>
             </div>
         </div>
@@ -51,10 +51,10 @@
         <div class="nh-fs-13 nh-c-sec nh-lh-16">
             <h4 class="nh-c-text nh-fs-14 nh-mb-8">Plan Privileges:</h4>
             <ul class="nh-list-none nh-p-0 nh-m-0 nh-d-flex nh-flex-col nh-gap-6">
-                <li><i class="fas fa-check nh-c-accent nh-mr-8"></i> <?= $plan['job_post_limit'] === null ? 'Unlimited' : (int)$plan['job_post_limit'] ?> Job Postings</li>
-                <li><i class="fas fa-check nh-c-accent nh-mr-8"></i> <?= $plan['resume_view_limit'] === null ? 'Unlimited' : (int)$plan['resume_view_limit'] ?> Resume Database Access</li>
-                <li><i class="fas fa-check nh-c-accent nh-mr-8"></i> Featured Job Credits: <?= (int)$plan['featured_jobs'] ?></li>
-                <li><i class="fas fa-check nh-c-accent nh-mr-8"></i> Team Seats Included: <?= (int)($plan['max_team_seats'] ?? 3) ?></li>
+                <li><i class="fas fa-check nh-mr-8" style="color:#047857"></i> <?= $plan['job_post_limit'] === null ? 'Unlimited' : (int)$plan['job_post_limit'] ?> Job Postings</li>
+                <li><i class="fas fa-check nh-mr-8" style="color:#047857"></i> <?= $plan['resume_view_limit'] === null ? 'Unlimited' : (int)$plan['resume_view_limit'] ?> Resume Database Access</li>
+                <li><i class="fas fa-check nh-mr-8" style="color:#047857"></i> Featured Job Credits: <?= (int)$plan['featured_jobs'] ?></li>
+                <li><i class="fas fa-check nh-mr-8" style="color:#047857"></i> Team Seats Included: <?= (int)($plan['max_team_seats'] ?? 3) ?></li>
             </ul>
         </div>
     </div>

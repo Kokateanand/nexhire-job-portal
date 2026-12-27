@@ -83,4 +83,17 @@
         align-items: center !important;
         justify-content: center !important;
     }
+    .tab-content-panel .btn-sm,
+    .tab-content-panel .btn-ghost {
+        min-height: 44px;
+        min-width: 44px;
+    }
+}
+@media (max-width: 900px) {
+    .grid.grid-3 {
+        grid-template-columns: 1fr !important;
+    }
+    .grid-col-2 {
+        grid-column: auto !important;
+    }
 }

@@ -535,7 +535,7 @@ input, textarea, select {
     }
 
     /* --- Generic Grids --- */
-    .grid-6, .grid-5, .grid-4, .grid-3, .grid-2, .grid-3-1, .grid-1-3, .grid-2-1, .grid-1-2 { grid-template-columns: 1fr !important; }
+    .grid-7, .grid-6, .grid-5, .grid-4, .grid-3, .grid-2, .grid-3-1, .grid-1-3, .grid-2-1, .grid-1-2 { grid-template-columns: 1fr !important; }
     .grid-col-2 { grid-column: span 1; }
 
     /* Dashboard sidebar, job-post-container, pipeline & applicant responsive rules moved to dashboard.css */
@@ -784,6 +784,7 @@ input, textarea, select {
     /* Tablet dashboard responsive rules moved to dashboard.css */
 
     /* Grid Layouts on iPad Portrait */
+    .grid-7 { grid-template-columns: repeat(2, 1fr) !important; gap: 14px !important; }
     .grid-6 { grid-template-columns: repeat(3, 1fr) !important; gap: 14px !important; }
     .grid-5 { grid-template-columns: repeat(2, 1fr) !important; gap: 14px !important; }
     .grid-4 { grid-template-columns: repeat(2, 1fr) !important; gap: 16px !important; }

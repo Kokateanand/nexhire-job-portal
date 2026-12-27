@@ -564,6 +564,10 @@ p {
     grid-template-columns: repeat(6, 1fr);
 }
 
+.grid-7 {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
 .grid-3-1 {
     grid-template-columns: 3fr 1fr;
 }

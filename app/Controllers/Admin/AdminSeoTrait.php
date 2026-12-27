@@ -352,6 +352,7 @@ trait AdminSeoTrait {
         ]);
 
         if ($success) {
+            $this->invalidatePublicSeoCache(true);
             logActivity('seo_page_updated', "Updated SEO metadata for page ID #{$id} (Score: {$analysis['score']}/100)");
             $this->flash('success', "SEO metadata saved successfully! Page SEO Score: {$analysis['score']}/100 ({$analysis['grade']})");
         } else {
@@ -359,6 +360,21 @@ trait AdminSeoTrait {
         }
 
         $this->redirect(url('/admin/seo/pages/edit?id=' . $id));
+    }
+
+    /**
+     * Purge public HTML PageCache (and optionally sitemap caches) after SEO mutations.
+     */
+    private function invalidatePublicSeoCache(bool $includeSitemaps = false): void {
+        if (class_exists('CacheInvalidator')) {
+            CacheInvalidator::clearAllPublicCache();
+        } elseif (class_exists('PageCache', false) || file_exists(APP_PATH . '/Core/PageCache.php')) {
+            require_once APP_PATH . '/Core/PageCache.php';
+            PageCache::purgeAll();
+        }
+        if ($includeSitemaps && class_exists('Cache')) {
+            Cache::forgetByPrefix('public_sitemap_');
+        }
     }
 
     /**
@@ -481,6 +497,7 @@ trait AdminSeoTrait {
                ->execute($flat);
         }
 
+        $this->invalidatePublicSeoCache(true);
         logActivity('seo_pages_scanned', "Synchronized {$syncedCount} platform URLs into SEO metadata table ({$addedCount} new)");
         $this->flash('success', "Scan complete! Synchronized {$syncedCount} URLs ({$addedCount} newly discovered).");
         $this->redirect(url('/admin/seo/pages'));
@@ -763,6 +780,7 @@ trait AdminSeoTrait {
             'cfg2' => $configJson ?: null
         ]);
 
+        $this->invalidatePublicSeoCache(true);
         logActivity('schema_settings_updated', "Updated schema settings for {$schemaType}");
         $this->flash('success', "Schema configuration for '{$schemaType}' updated successfully!");
         $this->redirect(url('/admin/seo/schema'));
@@ -979,6 +997,7 @@ trait AdminSeoTrait {
         ];
 
         IndexingService::saveIntegration($provider, $creds, !empty($apiKey) || !empty($verificationTag), null);
+        $this->invalidatePublicSeoCache();
         logActivity('seo_integration_saved', "Saved credentials for {$provider}");
         $this->flash('success', "Integration settings for {$provider} updated successfully!");
         $this->redirect(url('/admin/seo/integrations'));
@@ -1210,6 +1229,7 @@ trait AdminSeoTrait {
 
         $res = SeoService::createRedirect($sourceUrl, $targetUrl, $statusCode);
         if ($res['success']) {
+            $this->invalidatePublicSeoCache();
             logActivity('seo_redirect_saved', "Configured redirect: {$sourceUrl} -> {$targetUrl} ({$statusCode})");
             $this->flash('success', $res['message']);
         } else {
@@ -1235,6 +1255,7 @@ trait AdminSeoTrait {
         }
 
         if (SeoService::deleteRedirect($id)) {
+            $this->invalidatePublicSeoCache();
             logActivity('seo_redirect_deleted', "Deleted redirect ID {$id}");
             $this->flash('success', 'Redirect deleted successfully.');
         } else {
@@ -1431,6 +1452,7 @@ trait AdminSeoTrait {
             'opening_hours' => $this->input('opening_hours')
         ]);
 
+        $this->invalidatePublicSeoCache();
         logActivity('seo_local_updated', "Updated Local SEO NAP profile for {$businessName}");
         $this->flash('success', 'Local Business profile and schema markup updated successfully!');
         $this->redirect(url('/admin/seo/local'));
@@ -1642,6 +1664,7 @@ trait AdminSeoTrait {
             'site_url' => $siteUrl
         ]);
 
+        $this->invalidatePublicSeoCache();
         logActivity('seo_engine_saved', "Saved settings for search engine: {$engine}");
         $this->flash('success', "Settings for {$engine} updated successfully!");
         $this->redirect(url('/admin/seo/search-engines?tab=' . $this->input('tab', 'all')));
@@ -1755,6 +1778,7 @@ trait AdminSeoTrait {
         require_once APP_PATH . '/Core/MultiSearchEngineService.php';
 
         MultiSearchEngineService::writeLlmsTxt();
+        $this->invalidatePublicSeoCache();
         logActivity('seo_llms_txt_generated', "Generated public/llms.txt for AI search crawlers");
 
         $this->flash('success', 'Public /llms.txt and .well-known/llms.txt generated successfully for Perplexity, ChatGPT, and Gemini AI discovery!');

@@ -992,9 +992,10 @@ class Router {
     private function notFound(): void {
         $uri = $this->getUri();
 
-        // 1. Check for active 301 SEO redirects in SeoService
+        // 1. Check for active SEO redirects (preserving configured 301/302/307/308 status codes)
         if (class_exists('SeoService') || file_exists(__DIR__ . '/SeoService.php')) {
             require_once __DIR__ . '/SeoService.php';
+            SeoService::handleRedirects();
             $redirectTarget = SeoService::checkRedirect($uri);
             if (!empty($redirectTarget)) {
                 header("Location: " . $redirectTarget, true, 301);

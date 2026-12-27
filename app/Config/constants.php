@@ -53,20 +53,24 @@ if ($isProdEnv) {
     }
 }
 
-// In production, strictly enforce strong, non-default APP_KEY & JWT_SECRET
+// In production, strictly enforce strong, non-default APP_KEY & JWT_SECRET (exempt pre-install setup wizard boot)
 $rawKey = (string) env('APP_KEY', defined('APP_KEY') ? APP_KEY : '');
-if (!defined('APP_KEY') && !empty($rawKey)) {
+$isPlaceholderKey = ($rawKey === 'change_this_to_cryptographically_secure_random_64_char_hex_string');
+$isInstallerBoot = defined('NEXHIRE_INSTALLER_ACTIVE') && NEXHIRE_INSTALLER_ACTIVE === true;
+
+if (!defined('APP_KEY') && !empty($rawKey) && !($isInstallerBoot && $isPlaceholderKey)) {
     if (!defined('APP_KEY')) define('APP_KEY', $rawKey);
 }
 $rawJwtSecret = (string) env('JWT_SECRET', defined('JWT_SECRET') ? JWT_SECRET : '');
-if (!defined('JWT_SECRET') && !empty($rawJwtSecret)) {
+$isPlaceholderJwt = ($rawJwtSecret === 'change_this_to_cryptographically_secure_random_64_char_hex_string');
+if (!defined('JWT_SECRET') && !empty($rawJwtSecret) && !($isInstallerBoot && $isPlaceholderJwt)) {
     if (!defined('JWT_SECRET')) define('JWT_SECRET', $rawJwtSecret);
 }
-if ($appEnv === 'production') {
-    if (empty($rawKey) || strlen($rawKey) < 32 || $rawKey === 'change_this_to_cryptographically_secure_random_64_char_hex_string') {
+if ($appEnv === 'production' && !$isInstallerBoot) {
+    if (empty($rawKey) || strlen($rawKey) < 32 || $isPlaceholderKey) {
         throw new RuntimeException("Security Configuration Error: In production environment, APP_KEY must be configured with at least 32 characters of high-entropy key material.");
     }
-    if (!empty($rawJwtSecret) && (strlen($rawJwtSecret) < 32 || $rawJwtSecret === 'change_this_to_cryptographically_secure_random_64_char_hex_string')) {
+    if (!empty($rawJwtSecret) && (strlen($rawJwtSecret) < 32 || $isPlaceholderJwt)) {
         throw new RuntimeException("Security Configuration Error: In production environment, JWT_SECRET must be configured with at least 32 characters of high-entropy key material.");
     }
 }

@@ -26,7 +26,9 @@ if (php_sapi_name() !== 'cli') {
 // Bootstrap application environment
 define('ROOT_PATH', dirname(__DIR__));
 define('APP_PATH', ROOT_PATH . '/app');
-define('TESTING', true); // Bypass web restrictions
+if (!defined('CRON_RUNNING')) {
+    define('CRON_RUNNING', true);
+}
 
 require_once ROOT_PATH . '/app/Config/constants.php';
 require_once ROOT_PATH . '/app/Core/helpers.php';

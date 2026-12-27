@@ -39,7 +39,7 @@ $otpAuthUri = $totpKey !== '' ? ('otpauth://totp/' . rawurlencode($issuerLabel .
         }
         .inst-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
         .inst-title { margin: 0; font-size: 1.65rem; font-weight: 800; color: #0f172a; }
-        .inst-badge { font-size: 12px; font-weight: 700; background: rgba(79, 70, 229, 0.1); color: #4f46e5; padding: 5px 10px; border-radius: 999px; }
+        .inst-badge { font-size: 12px; font-weight: 700; background: rgba(67, 56, 202, 0.1); color: #4338ca; padding: 5px 10px; border-radius: 999px; }
         .inst-sec { margin-top: 22px; padding-top: 20px; border-top: 1px solid #e2e8f0; }
         .inst-sec-title { margin: 0 0 12px 0; font-size: 1.05rem; font-weight: 700; color: #1e293b; }
         .inst-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 14px; }
@@ -56,21 +56,21 @@ $otpAuthUri = $totpKey !== '' ? ('otpauth://totp/' . rawurlencode($issuerLabel .
             border: 1px solid #e2e8f0; background: #f8fafc;
         }
         .inst-ok { color: #047857; font-weight: 700; text-align: right; }
-        .inst-warn { color: #b45309; font-weight: 700; text-align: right; }
+        .inst-warn { color: #92400e; font-weight: 700; text-align: right; }
         .inst-fail { color: #b91c1c; font-weight: 700; text-align: right; }
         .inst-btn {
             display: inline-flex; align-items: center; gap: 8px; border-radius: 9px;
-            padding: 11px 20px; font-size: 14px; font-weight: 700; cursor: pointer; border: 1px solid transparent;
+            min-height: 44px; padding: 11px 20px; font-size: 14px; font-weight: 700; cursor: pointer; border: 1px solid transparent;
             text-decoration: none;
         }
-        .inst-btn-primary { background: #4f46e5; color: #fff; }
-        .inst-btn-primary:hover { background: #4338ca; }
+        .inst-btn-primary { background: #4338ca; color: #fff; }
+        .inst-btn-primary:hover { background: #3730a3; }
         .inst-btn-outline { background: #fff; color: #1e293b; border-color: #cbd5e1; }
         .inst-btn:disabled { opacity: 0.55; cursor: not-allowed; }
         .inst-msg { padding: 12px 14px; border-radius: 8px; font-size: 13.5px; margin-top: 12px; display: none; }
         .inst-msg.ok { display: block; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.35); color: #065f46; }
         .inst-msg.err { display: block; background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.35); color: #991b1b; }
-        .inst-note { font-size: 12px; color: #64748b; margin-top: 4px; }
+        .inst-note { font-size: 12px; color: #475569; margin-top: 4px; }
         .inst-row-actions { margin-top: 12px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
         .inst-mt-10 { margin-top: 10px; }
         .inst-mt-14 { margin-top: 14px; }
@@ -85,7 +85,7 @@ $otpAuthUri = $totpKey !== '' ? ('otpauth://totp/' . rawurlencode($issuerLabel .
     </style>
 </head>
 <body>
-<div class="inst-wrap">
+<main class="inst-wrap">
     <div class="inst-card">
         <div class="inst-head">
             <div>
@@ -318,7 +318,7 @@ $otpAuthUri = $totpKey !== '' ? ('otpauth://totp/' . rawurlencode($issuerLabel .
             </div>
         </form>
     </div>
-</div>
+</main>
 
 <script nonce="<?= $h($nonce) ?>">
 (function() {

@@ -280,6 +280,23 @@ class Router {
             return false;
         }
 
+        // Explicit body refresh_token carries proof-of-possession secret; only cookie-only refresh requires CSRF
+        if (preg_match('#^/(api/)?(v1/)?auth/refresh/?$#i', $cleanUri)) {
+            $explicitRefresh = trim((string)($_POST['refresh_token'] ?? ''));
+            if ($explicitRefresh === '') {
+                $rawBody = file_get_contents('php://input');
+                if (is_string($rawBody) && $rawBody !== '') {
+                    $parsedBody = json_decode($rawBody, true);
+                    if (is_array($parsedBody)) {
+                        $explicitRefresh = trim((string)($parsedBody['refresh_token'] ?? ''));
+                    }
+                }
+            }
+            if ($explicitRefresh !== '') {
+                return false;
+            }
+        }
+
         // 2. Check if request has an explicit, non-cookie Bearer Authorization header
         $authHeader = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
         if (empty($authHeader) && function_exists('apache_request_headers')) {

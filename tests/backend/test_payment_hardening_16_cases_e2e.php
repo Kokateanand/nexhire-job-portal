@@ -47,7 +47,9 @@ require_once dirname(__DIR__, 2) . '/app/Services/PaymentService.php';
 require_once dirname(__DIR__, 2) . '/app/Services/PaymentReconciliationService.php';
 require_once dirname(__DIR__, 2) . '/app/Services/WebhookSignatureValidator.php';
 require_once dirname(__DIR__, 2) . '/app/Services/RecruiterSubscriptionService.php';
-require_once dirname(__DIR__, 2) . '/app/Services/ReferralService.php';
+if (file_exists(dirname(__DIR__, 2) . '/app/Services/ReferralService.php')) {
+    require_once dirname(__DIR__, 2) . '/app/Services/ReferralService.php';
+}
 require_once dirname(__DIR__, 2) . '/app/Services/AdMarketplaceService.php';
 require_once dirname(__DIR__, 2) . '/app/Services/Adapters/MockPaymentGateway.php';
 require_once dirname(__DIR__, 2) . '/app/Controllers/RecruiterController.php';
@@ -921,28 +923,38 @@ try {
     Session::set('user_id', $recId);
 
     // =========================================================================
-    // SCENARIO 15: Wallet credits used twice (FOR UPDATE blocks double spend)
+    // SCENARIO 15: Wallet credits disabled (OQ-01) / double-spend guard
     // =========================================================================
-    echo "\n--- Scenario 15: Wallet Credits Double-Spend Defense ---\n";
+    echo "\n--- Scenario 15: Wallet Credits Double-Spend / OQ-01 Removal Defense ---\n";
     $walletUser = $mkUser('recruiter', 'wallet');
-    ReferralService::adminAdjustWallet($walletUser, 500.00, 'PH16 Wallet Seed', $adminId);
-    $balStart = ReferralService::getWalletBalance($walletUser);
+    if (class_exists('ReferralService', false)) {
+        ReferralService::adminAdjustWallet($walletUser, 500.00, 'PH16 Wallet Seed', $adminId);
+        $balStart = ReferralService::getWalletBalance($walletUser);
 
-    // First deduction (₹500 wallet + ₹1499 gateway = ₹1999)
-    $wTx1 = 'pay_w1_' . uniqid();
-    $wTx2 = 'pay_w2_' . uniqid();
-    $wRes1 = $whCtrl->activateSubscriptionFromPayment($walletUser, $planId, 149900, $wTx1, 'Razorpay Gateway', '', 500.00);
-    $balMid = ReferralService::getWalletBalance($walletUser);
+        // First deduction (₹500 wallet + ₹1499 gateway = ₹1999)
+        $wTx1 = 'pay_w1_' . uniqid();
+        $wTx2 = 'pay_w2_' . uniqid();
+        $wRes1 = $whCtrl->activateSubscriptionFromPayment($walletUser, $planId, 149900, $wTx1, 'Razorpay Gateway', '', 500.00);
+        $balMid = ReferralService::getWalletBalance($walletUser);
 
-    // Second attempt trying to use same ₹500 wallet credits again!
-    $wRes2 = $whCtrl->activateSubscriptionFromPayment($walletUser, $planId, 149900, $wTx2, 'Razorpay Gateway', '', 500.00);
-    $balEnd = ReferralService::getWalletBalance($walletUser);
-    $w2RowCount = (int)$db->query("SELECT COUNT(*) FROM payments WHERE transaction_id = " . $db->quote($wTx2) . " AND status = 'paid'")->fetchColumn();
-    assertPh(
-        $balStart === 500.00 && ($wRes1['status_code'] ?? 500) === 200 && $balMid === 0.00
-        && ($wRes2['status_code'] ?? 200) === 400 && $balEnd === 0.00 && $w2RowCount === 0,
-        "15. Concurrent/repeated ₹500 wallet credit use strictly rejected on 2nd attempt; balance locked at ₹0.00"
-    );
+        // Second attempt trying to use same ₹500 wallet credits again!
+        $wRes2 = $whCtrl->activateSubscriptionFromPayment($walletUser, $planId, 149900, $wTx2, 'Razorpay Gateway', '', 500.00);
+        $balEnd = ReferralService::getWalletBalance($walletUser);
+        $w2RowCount = (int)$db->query("SELECT COUNT(*) FROM payments WHERE transaction_id = " . $db->quote($wTx2) . " AND status = 'paid'")->fetchColumn();
+        assertPh(
+            $balStart === 500.00 && ($wRes1['status_code'] ?? 500) === 200 && $balMid === 0.00
+            && ($wRes2['status_code'] ?? 200) === 400 && $balEnd === 0.00 && $w2RowCount === 0,
+            "15. Concurrent/repeated ₹500 wallet credit use strictly rejected on 2nd attempt; balance locked at ₹0.00"
+        );
+    } else {
+        $wTx1 = 'pay_w1_oq01_' . uniqid();
+        $wRes1 = $whCtrl->activateSubscriptionFromPayment($walletUser, $planId, 149900, $wTx1, 'Razorpay Gateway', '', 500.00);
+        $w1SubCount = (int)$db->query("SELECT COUNT(*) FROM user_subscriptions WHERE user_id = " . (int)$walletUser . " AND status = 'active'")->fetchColumn();
+        assertPh(
+            ($wRes1['status_code'] ?? 200) !== 200 && $w1SubCount === 0,
+            "15. Wallet credit redemption removed (OQ-01); ₹500 wallet offset request cannot activate ₹1999 plan"
+        );
+    }
 
     // =========================================================================
     // SCENARIO 16: Gateway Timeout Resilience

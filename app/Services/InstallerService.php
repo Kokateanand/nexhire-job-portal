@@ -75,6 +75,9 @@ class InstallerService {
         $uploadsDir = $root . '/public/uploads';
         $autoloadPath = $root . '/vendor/autoload.php';
         if (is_file($autoloadPath)) {
+            if (!defined('NEXHIRE_INSTALLER_ACTIVE') && !self::isInstalled($root)) {
+                define('NEXHIRE_INSTALLER_ACTIVE', true);
+            }
             require_once $autoloadPath;
         }
 
@@ -191,7 +194,7 @@ class InstallerService {
      *
      * @param array<string, mixed> $input
      * @param array<string, mixed>|null $uploadedBackup
-     * @return array{success: bool, message: string, admin_email?: string, tables_created?: int, restored_from?: string, urls_replaced?: int, error?: string}
+     * @return array{success: bool, message: string, admin_email?: string, admin_login_path?: string, two_factor_enabled?: bool, tables_created?: int, restored_from?: string, urls_replaced?: int, env_written?: bool, env_manual_required?: bool, env_manual_content?: string, app_key?: string, jwt_secret?: string, error?: string}
      */
     public static function runSetup(array $input, ?array $uploadedBackup = null, ?string $rootPath = null, ?\PDO $overridePdo = null): array {
         $root = self::resolveRootPath($rootPath);
@@ -569,10 +572,22 @@ class InstallerService {
                 restore_error_handler();
             }
 
+            $adminLoginPath = 'admin-login';
+            try {
+                $apStmt = $pdo->query("SELECT setting_value FROM site_settings WHERE setting_key = 'admin_login_path' LIMIT 1");
+                $rawPath = $apStmt ? trim((string)$apStmt->fetchColumn(), " \t\n\r\0\x0B/") : '';
+                if ($rawPath !== '' && preg_match('/^[a-zA-Z0-9_-]{3,50}$/', $rawPath) === 1) {
+                    $adminLoginPath = $rawPath;
+                }
+            } catch (\Throwable $_apIgnored) {
+                $adminLoginPath = 'admin-login';
+            }
+
             $out = [
                 'success'             => true,
                 'message'             => 'Installation complete! Setup wizard is now permanently locked (HTTP 404).' . $testEmailNote,
                 'admin_email'         => $adminEmail,
+                'admin_login_path'    => $adminLoginPath,
                 'two_factor_enabled'  => ($twoFactorEnabledDb === 1),
                 'tables_created'      => $tablesCreated,
                 'restored_from'       => $restoredFrom,
@@ -646,6 +661,9 @@ class InstallerService {
 
         $autoloadPath = $root . '/vendor/autoload.php';
         if (is_file($autoloadPath)) {
+            if (!defined('NEXHIRE_INSTALLER_ACTIVE') && !self::isInstalled($root)) {
+                define('NEXHIRE_INSTALLER_ACTIVE', true);
+            }
             require_once $autoloadPath;
         }
         if (!class_exists(\PHPMailer\PHPMailer\PHPMailer::class)) {
@@ -882,11 +900,15 @@ class InstallerService {
     private static function defineInstallerRuntime(string $root, array $parsed, string $appUrl, string $envMode, string $host, string $port, string $dbName, string $user, string $pass, string $migUser, string $migPass): void {
         $disabledFns = array_map('trim', explode(',', (string)ini_get('disable_functions')));
         $canPutenv = function_exists('putenv') && !in_array('putenv', $disabledFns, true);
+        $hasEnvClass = class_exists('\\App\\Core\\Env', false);
         foreach ($parsed as $k => $v) {
             $_ENV[$k] = $v;
             $_SERVER[$k] = $v;
             if ($canPutenv) {
                 putenv("{$k}={$v}");
+            }
+            if ($hasEnvClass) {
+                \App\Core\Env::set($k, $v);
             }
         }
         if (!defined('ROOT_PATH')) define('ROOT_PATH', $root);

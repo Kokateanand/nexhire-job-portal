@@ -30,16 +30,19 @@ class InstallController {
             $this->denyInstalledAccess(false);
             return;
         }
+        if (!defined('NEXHIRE_INSTALLER_ACTIVE')) {
+            define('NEXHIRE_INSTALLER_ACTIVE', true);
+        }
         if (!$this->enforceInstallerRateLimit('index', 60, 60, false)) {
             return;
         }
         try {
             $this->startInstallerSession();
-            $this->sendSecurityHeaders();
 
             $reqs = InstallerService::getSystemRequirements($this->rootPath);
             $csrfToken = $this->getCsrfToken();
             $nonce = $this->getNonce();
+            $this->sendSecurityHeaders();
             $detectedUrl = $this->detectCurrentBaseUrl();
             $existingEnv = InstallerService::parseEnvFile($this->rootPath . '/.env');
             $totpSetupSecret = $this->getOrCreate2FASetupSecret();
@@ -153,7 +156,9 @@ class InstallController {
             if (!empty($res['success'])) {
                 unset($_SESSION['_installer_csrf'], $_SESSION['_installer_2fa_secret']);
                 $appUrlBase = rtrim(trim((string)($payload['app_url'] ?? '')), '/');
-                $res['login_url'] = ($appUrlBase !== '' ? $appUrlBase : $this->detectCurrentBaseUrl()) . '/admin-login';
+                $rawAdminSlug = trim((string)($res['admin_login_path'] ?? ''), '/');
+                $adminSlug = $rawAdminSlug !== '' ? $rawAdminSlug : 'admin-login';
+                $res['login_url'] = ($appUrlBase !== '' ? $appUrlBase : $this->detectCurrentBaseUrl()) . '/' . $adminSlug;
             }
             $this->jsonResponse($res, !empty($res['success']) ? 200 : 422);
         } catch (\Throwable $e) {
@@ -320,12 +325,9 @@ class InstallController {
     }
 
     private function getNonce(): string {
-        if (defined('CSP_NONCE')) {
-            return (string)CSP_NONCE;
-        }
         static $nonce = null;
         if ($nonce === null) {
-            $nonce = base64_encode(random_bytes(16));
+            $nonce = defined('CSP_NONCE') ? (string)CSP_NONCE : base64_encode(random_bytes(16));
         }
         return $nonce;
     }

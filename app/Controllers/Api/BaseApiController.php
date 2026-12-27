@@ -405,11 +405,22 @@ class BaseApiController extends Controller {
 
         // 2. Fall back to active session (for first-party SPA / in-browser AJAX)
         if (class_exists('Session') && Session::isLoggedIn()) {
+            $sessionUid = (int)Session::userId();
+            if ($sessionUid <= 0) {
+                return null;
+            }
+            if (!class_exists('User') && defined('APP_PATH') && file_exists(APP_PATH . '/Models/User.php')) {
+                require_once APP_PATH . '/Models/User.php';
+            }
+            $sessionUser = class_exists('User') ? (new User())->find($sessionUid) : null;
+            if ($sessionUser !== null && (($sessionUser['status'] ?? '') !== 'active' || !empty($sessionUser['deleted_at']))) {
+                return null;
+            }
             $this->authenticatedUser = [
-                'id'        => (int)Session::userId(),
-                'full_name' => Session::get('user_name', ''),
-                'email'     => Session::get('user_email', ''),
-                'role'      => Session::userRole(),
+                'id'        => $sessionUid,
+                'full_name' => $sessionUser['full_name'] ?? Session::get('user_name', ''),
+                'email'     => $sessionUser['email'] ?? Session::get('user_email', ''),
+                'role'      => $sessionUser['role'] ?? Session::userRole(),
                 'status'    => 'active',
             ];
             return $this->authenticatedUser;

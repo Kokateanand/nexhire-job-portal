@@ -42,7 +42,9 @@ require_once $rootDir . '/app/Services/PaymentService.php';
 require_once $rootDir . '/app/Services/PaymentReconciliationService.php';
 require_once $rootDir . '/app/Services/WebhookSignatureValidator.php';
 require_once $rootDir . '/app/Services/RecruiterSubscriptionService.php';
-require_once $rootDir . '/app/Services/ReferralService.php';
+if (file_exists($rootDir . '/app/Services/ReferralService.php')) {
+    require_once $rootDir . '/app/Services/ReferralService.php';
+}
 require_once $rootDir . '/app/Services/AdMarketplaceService.php';
 require_once $rootDir . '/app/Services/ApplicationService.php';
 require_once $rootDir . '/app/Services/Adapters/MockPaymentGateway.php';
@@ -364,12 +366,17 @@ $coupCheck = \Tests\Support\SelfContainedTestBootstrap::httpRequest($baseUrl, '/
 $coupJson = json_decode($coupCheck['body'], true) ?: [];
 $record('F2-3 Payments', '13. Expired coupon rejected by /api/coupons/validate', empty($coupJson['valid']) && empty($coupJson['success']), $coupCheck['body']);
 
-// 14. Wallet credits used twice (balance never negative)
-$db->prepare("INSERT INTO credit_wallets (user_id, balance, lifetime_earned, lifetime_spent) VALUES (?, 100.00, 100.00, 0.00) ON DUPLICATE KEY UPDATE balance = 100.00")->execute([$recId]);
-$w1 = ReferralService::redeemForCheckout($recId, 100.00, 'checkout_redemption', 'subscription', 9001, 'F2 wallet checkout 1');
-$w2 = ReferralService::redeemForCheckout($recId, 100.00, 'checkout_redemption', 'subscription', 9002, 'F2 wallet double-spend attempt');
-$balAfter = (float)$db->query("SELECT balance FROM credit_wallets WHERE user_id = {$recId}")->fetchColumn();
-$record('F2-3 Payments', '14. Wallet credits cannot be double-spent; balance stays >= 0', abs((float)($w1['credits_used'] ?? 0) - 100.0) < 0.01 && (float)($w2['credits_used'] ?? 1) === 0.0 && $balAfter >= 0.0, "w1=" . ($w1['credits_used'] ?? 0) . " w2=" . ($w2['credits_used'] ?? 0) . " bal_after={$balAfter}");
+// 14. Wallet credits removed per OQ-01 (or atomic double-spend guard when enabled)
+if (class_exists('ReferralService', false)) {
+    $db->prepare("INSERT INTO credit_wallets (user_id, balance, lifetime_earned, lifetime_spent) VALUES (?, 100.00, 100.00, 0.00) ON DUPLICATE KEY UPDATE balance = 100.00")->execute([$recId]);
+    $w1 = ReferralService::redeemForCheckout($recId, 100.00, 'checkout_redemption', 'subscription', 9001, 'F2 wallet checkout 1');
+    $w2 = ReferralService::redeemForCheckout($recId, 100.00, 'checkout_redemption', 'subscription', 9002, 'F2 wallet double-spend attempt');
+    $balAfter = (float)$db->query("SELECT balance FROM credit_wallets WHERE user_id = {$recId}")->fetchColumn();
+    $record('F2-3 Payments', '14. Wallet credits cannot be double-spent; balance stays >= 0', abs((float)($w1['credits_used'] ?? 0) - 100.0) < 0.01 && (float)($w2['credits_used'] ?? 1) === 0.0 && $balAfter >= 0.0, "w1=" . ($w1['credits_used'] ?? 0) . " w2=" . ($w2['credits_used'] ?? 0) . " bal_after={$balAfter}");
+} else {
+    $oqChk = (new \PaymentWebhookController())->activateSubscriptionFromPayment($recId, $planId, 149900, 'pay_oq01_' . uniqid(), 'Razorpay Gateway', '', 500.00);
+    $record('F2-3 Payments', '14. Wallet/referral checkout permanently disabled (OQ-01)', ($oqChk['status_code'] ?? 200) !== 200, 'status=' . ($oqChk['status_code'] ?? 'none'));
+}
 
 // 15. Ad paid after its hold expired (free slot recovers vs taken slot auto-refunds)
 $db->exec("INSERT INTO ad_placements (slug, name, page_module, position, max_concurrent, allowed_ad_types, is_active) VALUES ('f2-ad-slot-" . bin2hex(random_bytes(2)) . "', 'F2 Slot', 'jobs', 'sidebar', 1, 'sponsored_job', 1)");

@@ -157,11 +157,6 @@
                             </td>
                             <td style="padding:12px 18px; text-align:right;">
                                 <form action="<?= url('/admin/seo/keywords/delete') ?>" method="POST" class="nh-m-0 nh-d-inline" data-confirm="Remove this keyword from tracking?">
-<script nonce="<?= cspNonce() ?>">
-document.getElementById('btnTrackNewKeyword')?.addEventListener('click', function () {
-    document.getElementById('addKeywordCard')?.scrollIntoView({ behavior: 'smooth' });
-});
-</script>
                                     <?= csrf_field() ?>
                                     <input type="hidden" name="id" value="<?= (int)$kw['id'] ?>">
                                     <button type="submit" class="btn btn-sm btn-outline nh-c-danger nh-p-4-8 nh-br-6" title="Delete Keyword">
@@ -230,3 +225,14 @@ document.getElementById('btnTrackNewKeyword')?.addEventListener('click', functio
         </button>
     </form>
 </div>
+
+<script nonce="<?= cspNonce() ?>">
+(function() {
+    var btn = document.getElementById('btnTrackNewKeyword');
+    if (btn) {
+        btn.addEventListener('click', function() {
+            document.getElementById('addKeywordCard')?.scrollIntoView({ behavior: 'smooth' });
+        });
+    }
+})();
+</script>

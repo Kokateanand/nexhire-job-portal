@@ -148,28 +148,44 @@
 </div>
 
 <script nonce="<?= cspNonce() ?>">
-function markAlertReadAjax(id) {
-    fetch('<?= url('/admin/seo/alerts/read') ?>', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/x-www-form-urlencoded',
-            'X-Requested-With': 'XMLHttpRequest'
-        },
-        body: '<?= CSRF_TOKEN_NAME ?>=' + encodeURIComponent('<?= csrf_token() ?>') + '&id=' + encodeURIComponent(id)
-    })
-    .then(r => r.json())
-    .then(data => {
-        if (data.success) {
-            const item = document.getElementById('alert-item-' + id);
-            if (item) {
-                item.style.background = 'transparent';
-                item.querySelector('button').outerHTML = '<span style="font-size:11px; color:var(--text-muted);"><i class="fas fa-check"></i> Read</span>';
+(function() {
+    function getLiveCsrf() {
+        var meta = document.querySelector('meta[name="csrf-token"]');
+        if (meta && meta.getAttribute('content')) return meta.getAttribute('content');
+        return '<?= csrf_token() ?>';
+    }
+
+    function markAlertReadAjax(id) {
+        var token = getLiveCsrf();
+        fetch('<?= url('/admin/seo/alerts/read') ?>', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-Token': token
+            },
+            body: '<?= CSRF_TOKEN_NAME ?>=' + encodeURIComponent(token) + '&id=' + encodeURIComponent(id)
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            if (data.success) {
+                var item = document.getElementById('alert-item-' + id);
+                if (item) {
+                    item.style.background = 'transparent';
+                    var btn = item.querySelector('button');
+                    if (btn) btn.outerHTML = '<span style="font-size:11px; color:var(--text-muted);"><i class="fas fa-check"></i> Read</span>';
+                }
             }
-        }
-    })
-    .catch(() => alert('Network error updating alert.'));
-}
-if (window.NexHireActions) {
-    window.NexHireActions.register({ markAlertReadAjax: markAlertReadAjax });
-}
+        })
+        .catch(function() {
+            if (typeof window.showToast === 'function') {
+                window.showToast('Network error updating alert.', 'error');
+            }
+        });
+    }
+
+    if (window.NexHireActions && typeof window.NexHireActions.register === 'function') {
+        window.NexHireActions.register({ markAlertReadAjax: markAlertReadAjax });
+    }
+})();
 </script>

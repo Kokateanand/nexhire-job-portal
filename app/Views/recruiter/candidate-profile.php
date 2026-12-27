@@ -109,7 +109,7 @@
     <!-- Main Profile Details Grid -->
     <div class="grid grid-3 gap-3">
         <!-- Left 2 Cols: Main Dossier Sections -->
-        <div class="grid-col-2" style="grid-column: span 2;">
+        <div class="grid-col-2">
 
             <!-- 1. Work Experience -->
             <div class="glass-card mb-4 nh-p-24">

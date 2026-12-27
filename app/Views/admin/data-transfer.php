@@ -1153,11 +1153,10 @@ foreach ($entities as $def) {
             window.confirmModal({
                 title: 'Delete Scheduled Feed?',
                 message: 'Are you sure you want to remove scheduled feed #' + id + '? Past imported batches remain unaffected.',
-                confirmLabel: 'Delete Feed',
-                danger: true,
-                onConfirm: function() {
-                    executeDeleteScheduledFeed(id);
-                }
+                confirmText: 'Delete Feed',
+                type: 'danger'
+            }).then(function(ok) {
+                if (ok) executeDeleteScheduledFeed(id);
             });
             return;
         }
@@ -1177,7 +1176,7 @@ foreach ($entities as $def) {
         if (e.key === 'Escape') closeUndoModal();
     };
     if (typeof window.registerTabListener === 'function') {
-        window.registerTabListener('keydown', onUndoKeydown, document);
+        window.registerTabListener(document, 'keydown', onUndoKeydown);
     } else if (!window.__nhDeEscBound) {
         window.__nhDeEscBound = true;
         document.addEventListener('keydown', onUndoKeydown);

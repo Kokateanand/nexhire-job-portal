@@ -929,7 +929,7 @@
         if (e.key === 'Escape') closeSingleMigrationModal();
     };
     if (typeof window.registerTabListener === 'function') {
-        window.registerTabListener('keydown', onEscapeMaint, document);
+        window.registerTabListener(document, 'keydown', onEscapeMaint);
     } else if (!window.__nhMaintEscBound) {
         window.__nhMaintEscBound = true;
         document.addEventListener('keydown', onEscapeMaint);

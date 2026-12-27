@@ -1247,7 +1247,7 @@ const onUpdKeydown = function(e) {
     }
 };
 if (typeof window.registerTabListener === 'function') {
-    window.registerTabListener('keydown', onUpdKeydown, document);
+    window.registerTabListener(document, 'keydown', onUpdKeydown);
 } else if (!window.__nhUpdEscBound) {
     window.__nhUpdEscBound = true;
     document.addEventListener('keydown', onUpdKeydown);

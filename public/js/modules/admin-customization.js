@@ -2,6 +2,21 @@
 (function () {
     'use strict';
     const CFG = window.__NEXHIRE_CUSTOMIZATION_CFG__ || {};
+    function getLiveCsrf() {
+        const meta = document.querySelector('meta[name="csrf-token"]');
+        if (meta && meta.content) return meta.content;
+        const inp = document.querySelector('input[name="_csrf_token"], input[name="' + (CFG.csrfName || '_csrf_token') + '"]');
+        if (inp && inp.value) return inp.value;
+        return CFG.csrfToken || '';
+    }
+    function escHtml(v) {
+        return String(v == null ? '' : v)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
     (function () {
 function scrollCustTabs(delta) {
     const el = document.getElementById('custTabsNav');
@@ -49,7 +64,7 @@ async function sendTestEmail() {
     try {
         const panel = document.getElementById('panel_gateways');
         const payload = {
-            [CFG.csrfName || 'csrf_token']: CFG.csrfToken || '',
+            [CFG.csrfName || 'csrf_token']: getLiveCsrf(),
             'test_email': targetEmail
         };
         if (panel) {
@@ -71,12 +86,12 @@ async function sendTestEmail() {
         });
         const data = await res.json();
         if (data.success) {
-            status.innerHTML = '<span style="color:#10b981;"><i class="fas fa-check-circle"></i> ' + (data.message || 'Email dispatched successfully!') + '</span>';
+            status.innerHTML = '<span style="color:#10b981;"><i class="fas fa-check-circle"></i> ' + escHtml(data.message || 'Email dispatched successfully!') + '</span>';
         } else {
-            status.innerHTML = '<span style="color:#ef4444;"><i class="fas fa-times-circle"></i> ' + (data.error || 'Failed to dispatch email') + '</span>';
+            status.innerHTML = '<span style="color:#ef4444;"><i class="fas fa-times-circle"></i> ' + escHtml(data.error || 'Failed to dispatch email') + '</span>';
         }
     } catch (e) {
-        status.innerHTML = '<span style="color:#ef4444;"><i class="fas fa-times-circle"></i> Connection error: ' + e.message + '</span>';
+        status.innerHTML = '<span style="color:#ef4444;"><i class="fas fa-times-circle"></i> Connection error: ' + escHtml(e.message) + '</span>';
     } finally {
         btn.disabled = false;
     }
@@ -93,7 +108,7 @@ async function sendTestSms() {
 
     try {
         const bodyParams = new URLSearchParams({
-            [CFG.csrfName || 'csrf_token']: CFG.csrfToken || '',
+            [CFG.csrfName || 'csrf_token']: getLiveCsrf(),
             'test_phone': targetPhone
         });
         const res = await fetch((CFG.urls && CFG.urls.testSms) || '/admin/customization/test-sms', {
@@ -106,12 +121,12 @@ async function sendTestSms() {
         });
         const data = await res.json();
         if (data.success) {
-            status.innerHTML = '<span style="color:#10b981;"><i class="fas fa-check-circle"></i> ' + (data.message || 'SMS dispatched successfully!') + '</span>';
+            status.innerHTML = '<span style="color:#10b981;"><i class="fas fa-check-circle"></i> ' + escHtml(data.message || 'SMS dispatched successfully!') + '</span>';
         } else {
-            status.innerHTML = '<span style="color:#ef4444;"><i class="fas fa-times-circle"></i> ' + (data.error || 'Failed to dispatch SMS') + '</span>';
+            status.innerHTML = '<span style="color:#ef4444;"><i class="fas fa-times-circle"></i> ' + escHtml(data.error || 'Failed to dispatch SMS') + '</span>';
         }
     } catch (e) {
-        status.innerHTML = '<span style="color:#ef4444;"><i class="fas fa-times-circle"></i> Connection error: ' + e.message + '</span>';
+        status.innerHTML = '<span style="color:#ef4444;"><i class="fas fa-times-circle"></i> Connection error: ' + escHtml(e.message) + '</span>';
     } finally {
         btn.disabled = false;
     }
@@ -138,14 +153,14 @@ async function sendAdminPasswordOtp() {
                 'Content-Type': 'application/x-www-form-urlencoded',
                 'X-Requested-With': 'XMLHttpRequest'
             },
-            body: encodeURIComponent(CFG.csrfName || 'csrf_token') + '=' + encodeURIComponent(CFG.csrfToken || '') + '&channel=' + encodeURIComponent(channel)
+            body: encodeURIComponent(CFG.csrfName || 'csrf_token') + '=' + encodeURIComponent(getLiveCsrf()) + '&channel=' + encodeURIComponent(channel)
         });
         const data = await res.json();
         if (data.success) {
             msg.style.background = 'rgba(16, 185, 129, 0.1)';
             msg.style.color = '#059669';
-            let devInfo = data.dev_otp ? ' [DEV SIMULATION CODE: <strong>' + data.dev_otp + '</strong>]' : '';
-            msg.innerHTML = '<i class="fas fa-check-circle"></i> ' + (data.message || 'OTP sent successfully!') + devInfo;
+            let devInfo = data.dev_otp ? ' [DEV SIMULATION CODE: <strong>' + escHtml(data.dev_otp) + '</strong>]' : '';
+            msg.innerHTML = '<i class="fas fa-check-circle"></i> ' + escHtml(data.message || 'OTP sent successfully!') + devInfo;
 
             // Start 60-second cooldown
             let left = 60;
@@ -163,32 +178,44 @@ async function sendAdminPasswordOtp() {
         } else {
             msg.style.background = 'rgba(239, 68, 68, 0.1)';
             msg.style.color = '#dc2626';
-            msg.innerHTML = '<i class="fas fa-exclamation-triangle"></i> ' + (data.error || 'Failed to dispatch OTP.');
+            msg.innerHTML = '<i class="fas fa-exclamation-triangle"></i> ' + escHtml(data.error || 'Failed to dispatch OTP.');
             btn.disabled = false;
         }
     } catch (e) {
         msg.style.background = 'rgba(239, 68, 68, 0.1)';
         msg.style.color = '#dc2626';
-        msg.innerHTML = '<i class="fas fa-times-circle"></i> Network error: ' + e.message;
+        msg.innerHTML = '<i class="fas fa-times-circle"></i> Network error: ' + escHtml(e.message);
         btn.disabled = false;
     }
 }
 
 // Submit Admin Password Change with Mandatory OTP
+function showAdminPwdStatus(text, isSuccess) {
+    const msg = document.getElementById('adminOtpMessage');
+    if (msg) {
+        msg.style.display = 'block';
+        msg.style.background = isSuccess ? 'rgba(16, 185, 129, 0.1)' : 'rgba(239, 68, 68, 0.1)';
+        msg.style.color = isSuccess ? '#059669' : '#dc2626';
+        msg.textContent = text;
+    }
+    if (typeof window.showToast === 'function') {
+        window.showToast(text, isSuccess ? 'success' : 'error');
+    }
+}
+
 async function submitAdminPasswordChange(e) {
     e.preventDefault();
     const btn = document.getElementById('btnUpdatePassword');
-    const currPwd = document.getElementById('admin_curr_pwd').value;
     const newPwd = document.getElementById('admin_new_pwd').value;
     const confPwd = document.getElementById('admin_conf_pwd').value;
     const otp = document.getElementById('admin_otp_code').value.trim();
 
     if (newPwd !== confPwd) {
-        alert('New password and confirmation password do not match.');
+        showAdminPwdStatus('New password and confirmation password do not match.', false);
         return;
     }
     if (!otp || otp.length !== 6) {
-        alert('Please enter the mandatory 6-digit OTP verification code.');
+        showAdminPwdStatus('Please enter the mandatory 6-digit OTP verification code.', false);
         document.getElementById('admin_otp_code').focus();
         return;
     }
@@ -197,26 +224,31 @@ async function submitAdminPasswordChange(e) {
     btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Verifying OTP & Updating Password...';
 
     const formData = new FormData(document.getElementById('adminPasswordChangeForm'));
+    const liveCsrf = getLiveCsrf();
+    if (liveCsrf) {
+        formData.set(CFG.csrfName || '_csrf_token', liveCsrf);
+    }
 
     try {
         const res = await fetch((CFG.urls && CFG.urls.changePwd) || '/admin/password/change', {
             method: 'POST',
             headers: {
-                'X-Requested-With': 'XMLHttpRequest'
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-TOKEN': liveCsrf
             },
             body: formData
         });
         const data = await res.json();
         if (data.success) {
-            alert(data.message || 'Password changed successfully! You will now be redirected to log in with your new password.');
+            showAdminPwdStatus(data.message || 'Password changed successfully! Redirecting to login...', true);
             window.location.href = data.redirect || (CFG.urls && CFG.urls.adminLogin) || '/admin-login';
         } else {
-            alert('Error: ' + (data.error || 'Failed to update password'));
+            showAdminPwdStatus('Error: ' + (data.error || 'Failed to update password'), false);
             btn.disabled = false;
             btn.innerHTML = '<i class="fas fa-shield-alt"></i> Update Password';
         }
     } catch (err) {
-        alert('Network request error: ' + err.message);
+        showAdminPwdStatus('Network request error: ' + err.message, false);
         btn.disabled = false;
         btn.innerHTML = '<i class="fas fa-shield-alt"></i> Update Password';
     }
@@ -248,17 +280,29 @@ function copySitemapUrl() {
 
 // Rotate VAPID Web Push Keys safely outside nested form
 function rotateVapidKeys() {
-    if (!confirm('Rotate EC P-256 VAPID Web Push keys? Existing browser push subscriptions will need to re-subscribe.')) return;
-    const f = document.createElement('form');
-    f.method = 'POST';
-    f.action = (CFG.urls && CFG.urls.generateVapid) || '/admin/push/generate-vapid';
-    const inp = document.createElement('input');
-    inp.type = 'hidden';
-    inp.name = CFG.csrfName || 'csrf_token';
-    inp.value = CFG.csrfToken || '';
-    f.appendChild(inp);
-    document.body.appendChild(f);
-    f.submit();
+    const msg = 'Rotate EC P-256 VAPID Web Push keys? Existing browser push subscriptions will need to re-subscribe.';
+    const submitRotation = function () {
+        const f = document.createElement('form');
+        f.method = 'POST';
+        f.action = (CFG.urls && CFG.urls.generateVapid) || '/admin/push/generate-vapid';
+        const inp = document.createElement('input');
+        inp.type = 'hidden';
+        inp.name = CFG.csrfName || 'csrf_token';
+        inp.value = getLiveCsrf();
+        f.appendChild(inp);
+        document.body.appendChild(f);
+        f.submit();
+    };
+    if (typeof window.confirmModal === 'function') {
+        window.confirmModal({
+            title: 'Rotate VAPID Keys',
+            message: msg,
+            confirmText: 'Rotate Keys',
+            type: 'warning'
+        }).then(function (ok) {
+            if (ok) submitRotation();
+        });
+    }
 }
 
 // Rebuild & Regenerate XML Sitemap AJAX
@@ -282,19 +326,19 @@ async function rebuildSitemap() {
                 'Content-Type': 'application/x-www-form-urlencoded',
                 'X-Requested-With': 'XMLHttpRequest'
             },
-            body: encodeURIComponent(CFG.csrfName || 'csrf_token') + '=' + encodeURIComponent(CFG.csrfToken || '') + '&sitemap_mode=' + encodeURIComponent(smMode)
+            body: encodeURIComponent(CFG.csrfName || 'csrf_token') + '=' + encodeURIComponent(getLiveCsrf()) + '&sitemap_mode=' + encodeURIComponent(smMode)
         });
         const data = await res.json();
         if (data.success) {
             msg.style.color = '#059669';
-            msg.innerHTML = '<i class="fas fa-check-circle"></i> ' + (data.message || 'XML Sitemap rebuilt successfully!');
+            msg.innerHTML = '<i class="fas fa-check-circle"></i> ' + escHtml(data.message || 'XML Sitemap rebuilt successfully!');
         } else {
             msg.style.color = '#dc2626';
-            msg.innerHTML = '<i class="fas fa-times-circle"></i> ' + (data.error || 'Failed to rebuild sitemap.');
+            msg.innerHTML = '<i class="fas fa-times-circle"></i> ' + escHtml(data.error || 'Failed to rebuild sitemap.');
         }
     } catch (e) {
         msg.style.color = '#dc2626';
-        msg.innerHTML = '<i class="fas fa-times-circle"></i> Network request error: ' + e.message;
+        msg.innerHTML = '<i class="fas fa-times-circle"></i> Network request error: ' + escHtml(e.message);
     } finally {
         btn.disabled = false;
         spinner.className = 'fas fa-sync-alt';
@@ -384,7 +428,7 @@ async function sendTestWelcomePush() {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': CFG.csrfToken || '',
+                'X-CSRF-TOKEN': getLiveCsrf(),
                 'X-Requested-With': 'XMLHttpRequest'
             },
             body: JSON.stringify({
@@ -396,14 +440,14 @@ async function sendTestWelcomePush() {
         if (data && data.success) {
             const noSubs = typeof data.sent === 'number' && data.sent === 0;
             statusEl.style.color = noSubs ? '#b45309' : '#059669';
-            statusEl.innerHTML = (noSubs ? '<i class="fas fa-info-circle"></i> ' : '<i class="fas fa-check-circle"></i> ') + (data.message || 'Test push processed.');
+            statusEl.innerHTML = (noSubs ? '<i class="fas fa-info-circle"></i> ' : '<i class="fas fa-check-circle"></i> ') + escHtml(data.message || 'Test push processed.');
         } else {
             statusEl.style.color = '#dc2626';
-            statusEl.innerHTML = '<i class="fas fa-exclamation-circle"></i> ' + ((data && (data.message || data.error)) || 'No active push subscription found on your account.');
+            statusEl.innerHTML = '<i class="fas fa-exclamation-circle"></i> ' + escHtml((data && (data.message || data.error)) || 'No active push subscription found on your account.');
         }
     } catch (e) {
         statusEl.style.color = '#dc2626';
-        statusEl.innerHTML = '<i class="fas fa-times-circle"></i> Request failed: ' + e.message;
+        statusEl.innerHTML = '<i class="fas fa-times-circle"></i> Request failed: ' + escHtml(e.message);
     } finally {
         btn.disabled = false;
     }
@@ -439,31 +483,12 @@ if (window.NexHireActions && typeof window.NexHireActions.register === 'function
         sendAdminPasswordOtp: sendAdminPasswordOtp
     });
 }
-        if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', function () {
-                if (window.NexHireActions && typeof window.NexHireActions.register === 'function') {
-                    window.NexHireActions.register({
-                        scrollCustTabs: scrollCustTabs,
-                        switchTab: switchTab,
-                        testMailConnection: testMailConnection,
-                        testSmsConnection: testSmsConnection,
-                        sendAdminOtp: sendAdminOtp,
-                        submitAdminPasswordChange: submitAdminPasswordChange,
-                        copySitemapUrl: copySitemapUrl,
-                        rotateVapidKeys: rotateVapidKeys,
-                        rebuildSitemap: rebuildSitemap,
-                        sendTestPushNotification: sendTestPushNotification,
-                        syncThemeColor: syncThemeColor
-                    });
-                }
-            });
-        }
     })();
     (function () {
 (function() {
     function buildSettingsFormData() {
         const fd = new FormData();
-        fd.append(CFG.csrfName || 'csrf_token', CFG.csrfToken || '');
+        fd.append(CFG.csrfName || 'csrf_token', getLiveCsrf());
         const fileEl = document.getElementById('settingsImportFile');
         const txtEl = document.getElementById('settingsImportJson');
         const ruleEl = document.getElementById('settingsImportRule');

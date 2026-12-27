@@ -16,17 +16,17 @@
                 <?= csrf_field() ?>
 
                 <div class="form-group nh-mb-16">
-                    <label class="cust-input-label">Current Password</label>
+                    <label class="cust-input-label" for="admin_curr_pwd">Current Password</label>
                     <input aria-label="Current Password" type="password" name="current_password" id="admin_curr_pwd" required class="form-control nh-br-8" placeholder="••••••••">
                 </div>
 
                 <div class="form-group nh-mb-16">
-                    <label class="cust-input-label">New Password</label>
+                    <label class="cust-input-label" for="admin_new_pwd">New Password</label>
                     <input aria-label="New Password" type="password" name="new_password" id="admin_new_pwd" required minlength="8" class="form-control nh-br-8" placeholder="At least 8 characters">
                 </div>
 
                 <div class="form-group nh-mb-18">
-                    <label class="cust-input-label">Confirm New Password</label>
+                    <label class="cust-input-label" for="admin_conf_pwd">Confirm New Password</label>
                     <input aria-label="Confirm Password" type="password" name="confirm_password" id="admin_conf_pwd" required minlength="8" class="form-control nh-br-8" placeholder="Re-type new password">
                 </div>
 
@@ -55,7 +55,7 @@
 
                 <!-- OTP Input Field -->
                 <div class="form-group nh-mb-20">
-                    <label class="cust-input-label">Enter 6-Digit OTP Code (Mandatory)</label>
+                    <label class="cust-input-label" for="admin_otp_code">Enter 6-Digit OTP Code (Mandatory)</label>
                     <input aria-label="Otp Code" type="text" name="otp_code" id="admin_otp_code" maxlength="6" inputmode="numeric" required class="form-control nh-maxw-220" placeholder="123456" style="border-radius:8px; font-family:monospace; font-size:20px; letter-spacing:6px; font-weight:700">
                     <div class="cust-hint">Enter the 6-digit code received on your chosen delivery channel.</div>
                 </div>

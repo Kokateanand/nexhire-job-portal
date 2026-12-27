@@ -89,14 +89,14 @@ $typeCounts = $typeCounts ?? ['count_all' => 0, 'count_individual' => 0, 'count_
                         <?php foreach ($logs as $l): 
                             $badgeMod = match($l['action']) {
                                 'recruiter_approved', 'company_verified' => 'approved',
-                                'recruiter_rejected', 'company_verification_rejected' => 'rejected',
+                                'recruiter_rejected', 'company_rejected', 'company_verification_rejected' => 'rejected',
                                 default => 'info'
                             };
                             $actionLabel = match($l['action']) {
                                 'recruiter_approved' => 'Approved Recruiter ID',
                                 'recruiter_rejected' => 'Rejected Recruiter ID',
                                 'company_verified' => 'Verified Company Doc',
-                                'company_verification_rejected' => 'Rejected Company Doc',
+                                'company_rejected', 'company_verification_rejected' => 'Rejected Company Doc',
                                 'recruiter_changes_requested' => 'Changes Requested (Recruiter)',
                                 'company_changes_requested' => 'Changes Requested (Company)',
                                 default => $l['action']
@@ -126,15 +126,15 @@ $typeCounts = $typeCounts ?? ['count_all' => 0, 'count_individual' => 0, 'count_
             </div>
         <?php else: ?>
             <div class="nh-ovx-auto">
-                <table class="table nh-w-100 nh-b-collapse nh-ta-left">
+                <table class="table nh-w-100 nh-b-collapse nh-ta-left adm-comp-table">
                     <thead>
                         <tr class="nh-bb-border nh-c-muted">
-                            <th scope="col" class="nh-p-16">Recruiter details</th>
-                            <th scope="col" class="nh-p-16">Company Profile</th>
-                            <th scope="col" class="nh-p-16">Location</th>
-                            <th scope="col" class="nh-p-16">Documents & Status</th>
-                            <th scope="col" class="nh-p-16">Verification Badge</th>
-                            <th scope="col" class="nh-p-16 nh-ta-right">Actions</th>
+                            <th scope="col">Recruiter details</th>
+                            <th scope="col">Company Profile</th>
+                            <th scope="col">Location</th>
+                            <th scope="col">Documents & Status</th>
+                            <th scope="col">Verification Badge</th>
+                            <th scope="col" class="nh-ta-right">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -305,7 +305,7 @@ $typeCounts = $typeCounts ?? ['count_all' => 0, 'count_individual' => 0, 'count_
                                     <div class="nh-d-iflex nh-gap-6 nh-ai-center">
                                         <!-- Edit Company details -->
                                         <?php if (!empty($c['company_id'])): ?>
-                                            <button type="button" class="btn btn-ghost btn-sm nh-c-primary nh-p-6" data-csp-click="openEditCompanyModal" data-csp-arg0="<?= e(json_encode([
+                                            <button type="button" class="btn btn-ghost btn-sm nh-c-primary nh-p-6 adm-comp-action-btn" aria-label="Edit Company Details" data-csp-click="openEditCompanyModal" data-csp-arg0="<?= e(json_encode([
                                                 'id' => $c['company_id'],
                                                 'name' => $c['company_name'],
                                                 'industry' => $c['company_industry'],
@@ -316,10 +316,10 @@ $typeCounts = $typeCounts ?? ['count_all' => 0, 'count_individual' => 0, 'count_
                                                 'district' => $c['company_district'],
                                                 'country' => $c['company_country'],
                                                 'is_verified' => $c['company_is_verified'],
-                                                'status' => $c['recruiter_account_status'],
+                                                'status' => $c['company_status'] ?? 'active',
                                                 'updated_at' => $c['company_updated_at'] ?? ''
                                             ])) ?>" data-csp-arg0-type="json" title="Edit Company Details">
-                                                <i class="fas fa-edit"></i>
+                                                <i class="fas fa-edit" aria-hidden="true"></i>
                                             </button>
                                         <?php endif; ?>
 
@@ -327,8 +327,8 @@ $typeCounts = $typeCounts ?? ['count_all' => 0, 'count_individual' => 0, 'count_
                                         <?php if (!empty($c['company_id'])): ?>
                                             <form action="<?= e(url('/admin/companies/delete/' . $c['company_id'])) ?>" method="POST" class="nh-m-0" data-confirm="Are you sure you want to delete this company profile?">
                                                 <?= csrf_field() ?>
-                                                <button type="submit" class="btn btn-ghost btn-sm nh-c-danger nh-p-6" title="Delete Company" aria-label="Delete Company">
-                                                    <i class="fas fa-trash-alt"></i>
+                                                <button type="submit" class="btn btn-ghost btn-sm nh-c-danger nh-p-6 adm-comp-action-btn" title="Delete Company" aria-label="Delete Company">
+                                                    <i class="fas fa-trash-alt" aria-hidden="true"></i>
                                                 </button>
                                             </form>
                                         <?php endif; ?>
@@ -348,13 +348,13 @@ $typeCounts = $typeCounts ?? ['count_all' => 0, 'count_individual' => 0, 'count_
                     </span>
                     <div class="nh-d-flex nh-gap-8">
                         <?php if ($companies['has_prev']): ?>
-                            <a href="?status=<?= e($currentStatus) ?>&page=<?= (int)$companies['current_page'] - 1 ?>" class="btn btn-secondary btn-sm">Previous</a>
+                            <a href="?status=<?= urlencode($currentStatus) ?>&type=<?= urlencode($currentType) ?>&page=<?= (int)$companies['current_page'] - 1 ?>" class="btn btn-secondary btn-sm">Previous</a>
                         <?php else: ?>
                             <button type="button" class="btn btn-secondary btn-sm" disabled>Previous</button>
                         <?php endif; ?>
                         
                         <?php if ($companies['has_next']): ?>
-                            <a href="?status=<?= e($currentStatus) ?>&page=<?= (int)$companies['current_page'] + 1 ?>" class="btn btn-secondary btn-sm">Next</a>
+                            <a href="?status=<?= urlencode($currentStatus) ?>&type=<?= urlencode($currentType) ?>&page=<?= (int)$companies['current_page'] + 1 ?>" class="btn btn-secondary btn-sm">Next</a>
                         <?php else: ?>
                             <button type="button" class="btn btn-secondary btn-sm" disabled>Next</button>
                         <?php endif; ?>
@@ -366,12 +366,12 @@ $typeCounts = $typeCounts ?? ['count_all' => 0, 'count_individual' => 0, 'count_
 <?php endif; ?>
 
 <!-- Modal: Review Document (Premium Landscape Split-Panel Layout) -->
-<div id="reviewDocModal" class="adm-comp-modal-overlay adm-comp-modal-overlay--review">
+<div id="reviewDocModal" class="adm-comp-modal-overlay adm-comp-modal-overlay--review" role="dialog" aria-modal="true" aria-labelledby="reviewTitle">
     <div class="nh-modal-panel nh-mw-1000 adm-comp-modal-card adm-comp-modal-card--review">
         <!-- Modal Header -->
         <div class="nh-d-flex nh-jc-between nh-ai-center nh-mb-16 nh-shrink-0">
             <h3 class="adm-comp-modal-title" id="reviewTitle">Review Document</h3>
-            <button type="button" data-csp-click="closeReviewModal" class="review-modal-close-btn" aria-label="Close"><i class="fas fa-times"></i></button>
+            <button type="button" data-csp-click="closeReviewModal" class="review-modal-close-btn nh-modal-close-44" aria-label="Close review document dialog"><i class="fas fa-times" aria-hidden="true"></i></button>
         </div>
         
         <!-- Modal Body Content in Split-Panel layout -->
@@ -401,6 +401,7 @@ $typeCounts = $typeCounts ?? ['count_all' => 0, 'count_individual' => 0, 'count_
             
             <!-- Right Column: Form Controls (40%) -->
             <div class="adm-comp-review-actions-col">
+                <div id="reviewModalFeedback" role="alert" style="display:none; padding:10px 12px; border-radius:8px; font-size:13px; background:rgba(239,68,68,0.1); color:#b91c1c; border:1px solid rgba(239,68,68,0.35);"></div>
                 <!-- Approve Section -->
                 <div>
                     <h4 class="nh-fs-135 nh-fw-700 nh-tt-upper nh-ls-05 nh-c-muted nh-mb-8">Actions</h4>
@@ -445,11 +446,11 @@ $typeCounts = $typeCounts ?? ['count_all' => 0, 'count_individual' => 0, 'count_
 </div>
 
 <!-- Modal: Edit Company Details -->
-<div id="editCompanyModal" class="adm-comp-modal-overlay adm-comp-modal-overlay--edit">
+<div id="editCompanyModal" class="adm-comp-modal-overlay adm-comp-modal-overlay--edit" role="dialog" aria-modal="true" aria-labelledby="editCompanyModalTitle">
     <div class="nh-modal-panel nh-mw-550 adm-comp-modal-card adm-comp-modal-card--edit">
         <div class="nh-d-flex nh-jc-between nh-ai-center nh-mb-12">
-            <h3 class="nh-ff-heading">Edit Company Profile</h3>
-            <button type="button" data-csp-click="closeEditCompanyModal" class="nh-bg-none nh-b-none nh-c-muted nh-cur-pointer nh-fs-20" aria-label="Close"><i class="fas fa-times"></i></button>
+            <h3 id="editCompanyModalTitle" class="nh-ff-heading adm-comp-modal-title">Edit Company Profile</h3>
+            <button type="button" data-csp-click="closeEditCompanyModal" class="review-modal-close-btn nh-modal-close-44" aria-label="Close edit company dialog"><i class="fas fa-times" aria-hidden="true"></i></button>
         </div>
         <hr class="adm-comp-hr adm-comp-hr--lg">
         
@@ -532,7 +533,7 @@ $typeCounts = $typeCounts ?? ['count_all' => 0, 'count_individual' => 0, 'count_
                     <select name="status" id="editCompStatus" class="form-control adm-comp-input">
                         <option value="active">Active</option>
                         <option value="pending">Pending Approval</option>
-                        <option value="suspended">Suspended</option>
+                        <option value="inactive">Inactive / Archived</option>
                     </select>
                 </div>
                 <div class="form-group adm-comp-verify-wrap">
@@ -578,6 +579,11 @@ function openReviewModal(type, id, name, docUrl) {
     const missingMsg = document.getElementById('reviewDocMissingMsg');
     document.getElementById('reviewNotes').value = '';
     document.getElementById('presetTemplates').value = '';
+    const feedbackEl = document.getElementById('reviewModalFeedback');
+    if (feedbackEl) {
+        feedbackEl.style.display = 'none';
+        feedbackEl.textContent = '';
+    }
     
     currentRotation = 0;
     rotatePreview(0);
@@ -630,9 +636,25 @@ document.getElementById('rejectOrChangesForm').addEventListener('submit', functi
     submitAjaxVerification(this.action, status, notesVal);
 });
 
+function showReviewError(msg) {
+    const feedbackEl = document.getElementById('reviewModalFeedback');
+    if (feedbackEl) {
+        feedbackEl.textContent = msg;
+        feedbackEl.style.display = 'block';
+    }
+    if (typeof showToast === 'function') {
+        showToast(msg, 'error');
+    }
+}
+
 function submitAjaxVerification(actionUrl, newStatus, notes = '') {
     const csrfMeta = document.querySelector('meta[name="csrf-token"]');
     const csrfToken = csrfMeta ? csrfMeta.getAttribute('content') : '';
+    const feedbackEl = document.getElementById('reviewModalFeedback');
+    if (feedbackEl) {
+        feedbackEl.style.display = 'none';
+        feedbackEl.textContent = '';
+    }
     
     const targetType = document.getElementById('formTargetType').value;
     const targetId = document.getElementById('formTargetId').value;
@@ -658,17 +680,15 @@ function submitAjaxVerification(actionUrl, newStatus, notes = '') {
         },
         body: bodyData.toString()
     })
-    .then(response => {
-        if (response.ok) return response.json();
-        throw new Error('Server returned error status');
+    .then(async (response) => {
+        const data = await response.json().catch(() => ({}));
+        return { ok: response.ok, data };
     })
-    .then(data => {
-        if (data.success) {
+    .then(({ ok, data }) => {
+        if (ok && data.success) {
             closeReviewModal();
             if (typeof showToast === 'function') {
                 showToast(data.message || 'Verification updated successfully.', 'success');
-            } else {
-                alert(data.message || 'Verification updated successfully.');
             }
             
             // Dynamically locate and update row
@@ -685,20 +705,12 @@ function submitAjaxVerification(actionUrl, newStatus, notes = '') {
                 setTimeout(() => window.location.reload(), 1000);
             }
         } else {
-            if (typeof showToast === 'function') {
-                showToast(data.error || 'Failed to update verification.', 'error');
-            } else {
-                alert(data.error || 'Failed to update verification.');
-            }
+            showReviewError(data.error || data.message || 'Failed to update verification.');
         }
     })
     .catch(err => {
         console.error('AJAX verification error:', err);
-        if (typeof showToast === 'function') {
-            showToast('Network error or server error, please try again.', 'error');
-        } else {
-            alert('Network error or server error, please try again.');
-        }
+        showReviewError('Network error or server error, please try again.');
     });
 }
 
@@ -960,6 +972,36 @@ function openEditCompanyModal(c) {
 function closeEditCompanyModal() {
     document.getElementById('editCompanyModal').style.display = 'none';
 }
+
+(function initAdminCompanyModalDismiss() {
+    const revOverlay = document.getElementById('reviewDocModal');
+    const editOverlay = document.getElementById('editCompanyModal');
+    if (revOverlay && !revOverlay.dataset.backdropBound) {
+        revOverlay.dataset.backdropBound = '1';
+        revOverlay.addEventListener('click', (e) => {
+            if (e.target === revOverlay) closeReviewModal();
+        });
+    }
+    if (editOverlay && !editOverlay.dataset.backdropBound) {
+        editOverlay.dataset.backdropBound = '1';
+        editOverlay.addEventListener('click', (e) => {
+            if (e.target === editOverlay) closeEditCompanyModal();
+        });
+    }
+    const onEsc = (e) => {
+        if (e.key !== 'Escape') return;
+        const rModal = document.getElementById('reviewDocModal');
+        const eModal = document.getElementById('editCompanyModal');
+        if (rModal && rModal.style.display === 'flex') closeReviewModal();
+        if (eModal && eModal.style.display === 'flex') closeEditCompanyModal();
+    };
+    if (typeof window.registerTabListener === 'function') {
+        window.registerTabListener(document, 'keydown', onEsc);
+    } else if (!window.__nhCompEscBound) {
+        window.__nhCompEscBound = true;
+        document.addEventListener('keydown', onEsc);
+    }
+})();
 
 (function initAdminKycRealtime() {
     const showLiveQueueNotice = (text) => {

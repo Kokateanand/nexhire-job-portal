@@ -294,7 +294,8 @@ class SelfContainedTestBootstrap {
             require_once $cryptoFile;
         }
 
-        $findUser = $db->prepare('SELECT id, role FROM users WHERE email = ? LIMIT 1');
+        $findUser = $db->prepare('SELECT id, role, status, password_hash FROM users WHERE email = ? LIMIT 1');
+        $updActor = $db->prepare("UPDATE users SET password_hash = ?, status = ?, email_verified = 1 WHERE id = ?");
         $chkMob = $db->prepare('SELECT id FROM users WHERE mobile_hash = ? LIMIT 1');
         $insUser = $db->prepare("
             INSERT INTO users (full_name, email, mobile, mobile_hash, password_hash, role, status, email_verified, email_verified_at, mobile_verified, created_at, updated_at)
@@ -307,6 +308,10 @@ class SelfContainedTestBootstrap {
             $row = $findUser->fetch(PDO::FETCH_ASSOC);
             if ($row) {
                 $actorIds[$a['email']] = (int)$row['id'];
+                $pwOk = is_string($row['password_hash']) && $row['password_hash'] !== '' && password_verify('TestPass#2026!', $row['password_hash']);
+                if (!$pwOk || ($row['status'] ?? '') !== $a['status']) {
+                    $updActor->execute([$passHash, $a['status'], (int)$row['id']]);
+                }
                 continue;
             }
             $mob = $a['mobile'];
@@ -333,8 +338,16 @@ class SelfContainedTestBootstrap {
             $admStmt = $db->prepare('SELECT two_factor_enabled, two_factor_secret, admin_tier FROM users WHERE id = ? LIMIT 1');
             $admStmt->execute([$adminId]);
             $adm = $admStmt->fetch(PDO::FETCH_ASSOC);
-            if ($adm && (empty($adm['two_factor_enabled']) || empty($adm['two_factor_secret']))) {
-                $totpSecret = 'JBSWY3DPEHPK3PXP';
+            $totpSecret = 'JBSWY3DPEHPK3PXP';
+            $curSecretPlain = (string)($adm['two_factor_secret'] ?? '');
+            if ($curSecretPlain !== '' && $appKey !== '' && class_exists(\App\Core\Crypto::class) && str_starts_with($curSecretPlain, 'enc')) {
+                try {
+                    $curSecretPlain = (string)\App\Core\Crypto::decrypt($curSecretPlain, 'users.two_factor_secret');
+                } catch (\Throwable $e) {
+                    $curSecretPlain = '';
+                }
+            }
+            if ($adm && (empty($adm['two_factor_enabled']) || $curSecretPlain !== $totpSecret)) {
                 $storedSecret = $totpSecret;
                 if ($appKey !== '' && class_exists(\App\Core\Crypto::class)) {
                     try {
@@ -343,7 +356,7 @@ class SelfContainedTestBootstrap {
                         $storedSecret = $totpSecret;
                     }
                 }
-                $db->prepare("UPDATE users SET two_factor_enabled = 1, two_factor_secret = ?, admin_tier = COALESCE(admin_tier, 'super_admin') WHERE id = ?")
+                $db->prepare("UPDATE users SET two_factor_enabled = 1, two_factor_secret = ?, last_2fa_slice = NULL, admin_tier = COALESCE(admin_tier, 'super_admin') WHERE id = ?")
                    ->execute([$storedSecret, $adminId]);
             }
         }
@@ -634,6 +647,12 @@ class SelfContainedTestBootstrap {
      * Caller should unlink the returned file when finished (also auto-cleaned on shutdown).
      */
     public static function loginCookieJar(string $baseUrl, string $email, string $password = 'TestPass#2026!', string $loginPath = '/login', string $totpSecret = 'JBSWY3DPEHPK3PXP'): string {
+        $rlDir = dirname(__DIR__, 2) . '/writable/rate_limits';
+        if (is_dir($rlDir)) {
+            foreach (glob($rlDir . '/*.json') ?: [] as $rlFilePath) {
+                @unlink($rlFilePath);
+            }
+        }
         $rlFile = dirname(__DIR__, 2) . '/app/Core/RateLimiter.php';
         if (is_file($rlFile)) {
             require_once $rlFile;
@@ -687,7 +706,7 @@ class SelfContainedTestBootstrap {
                     $pass = (string)(getenv('DB_PASS') !== false ? getenv('DB_PASS') : '');
                     $portSql = ($port !== '' && $port !== '3306' && $host !== 'localhost') ? ";port={$port}" : '';
                     $tpdo = new PDO("mysql:host={$host}{$portSql};dbname={$activeDbName};charset=utf8mb4", $user, $pass, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
-                    $tpdo->prepare("UPDATE users SET last_totp_slice = NULL WHERE email = ?")->execute([$email]);
+                    $tpdo->prepare("UPDATE users SET last_2fa_slice = NULL WHERE email = ?")->execute([$email]);
                 } catch (\Throwable $e) {
                 }
             }

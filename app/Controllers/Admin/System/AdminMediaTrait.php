@@ -1004,14 +1004,24 @@ trait AdminMediaTrait {
         $folder = trim($this->input('upload_folder', ''));
         $allowedFolders = ['avatars', 'logos', 'blogs', 'communities', 'resumes'];
         
-        if (!in_array($folder, $allowedFolders)) {
-            $this->flash('error', 'Invalid upload destination folder.');
+        if (!in_array($folder, $allowedFolders, true)) {
+            $errMsg = 'Invalid upload destination folder.';
+            if ($this->isAjax()) {
+                $this->json(['success' => false, 'error' => $errMsg], 400);
+                return;
+            }
+            $this->flash('error', $errMsg);
             $this->redirect(url('/admin/media'));
             return;
         }
         
         if (!isset($_FILES['media_file']) || $_FILES['media_file']['error'] !== UPLOAD_ERR_OK) {
-            $this->flash('error', 'Please select a valid file to upload.');
+            $errMsg = 'Please select a valid file to upload.';
+            if ($this->isAjax()) {
+                $this->json(['success' => false, 'error' => $errMsg], 400);
+                return;
+            }
+            $this->flash('error', $errMsg);
             $this->redirect(url('/admin/media'));
             return;
         }
@@ -1025,8 +1035,16 @@ trait AdminMediaTrait {
         
         if ($result['success']) {
             logActivity('media_uploaded', "Directly uploaded file: {$result['path']} to folder: {$folder}", 'user', Session::userId());
+            if ($this->isAjax()) {
+                $this->json(['success' => true, 'path' => $result['path'], 'message' => 'File uploaded and optimized successfully.']);
+                return;
+            }
             $this->flash('success', 'File uploaded and optimized successfully.');
         } else {
+            if ($this->isAjax()) {
+                $this->json(['success' => false, 'error' => $result['error']], 400);
+                return;
+            }
             $this->flash('error', 'Upload failed: ' . $result['error']);
         }
         

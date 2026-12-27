@@ -190,6 +190,12 @@ trait AdminProfileModerationTrait {
         }
 
         $db->prepare("UPDATE company_reviews SET status = :status WHERE id = :id")->execute(['status' => $targetStatus, 'id' => $revId]);
+        if (class_exists('CacheInvalidator')) {
+            CacheInvalidator::onCompanyMutated((int)$review['company_id']);
+        } elseif (class_exists('PageCache', false) || file_exists(APP_PATH . '/Core/PageCache.php')) {
+            require_once APP_PATH . '/Core/PageCache.php';
+            PageCache::purgeAll();
+        }
         logActivity($logAction, "Admin {$logVerb} review #{$revId}", 'company_review', $revId);
         $this->flash('success', $successMsg);
         $this->redirect(url('/admin/reviews'));

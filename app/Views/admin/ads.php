@@ -751,12 +751,12 @@ $adminTaxLabel = rtrim(rtrim(number_format($adminTaxPct, 2), '0'), '.');
 <!-- ========================================== -->
 <!-- MODAL: REJECT WITH REFUND                  -->
 <!-- ========================================== -->
-<div id="rejectModal" class="modal-wrapper nh-ads-modal-backdrop" data-backdrop-hide="rejectModal">
+<div id="rejectModal" class="modal-wrapper nh-ads-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="rejectModalTitle" data-backdrop-hide="rejectModal">
     <div class="modal-content glass-card nh-modal-panel nh-mw-500 nh-ads-modal-card">
-        <button type="button" class="modal-close-btn nh-ads-modal-close" data-csp-click="closeRejectModal" aria-label="Close dialog" title="Close (Esc)">
+        <button type="button" class="modal-close-btn nh-ads-modal-close nh-modal-close-44" data-csp-click="closeRejectModal" aria-label="Close dialog" title="Close (Esc)">
             <i class="fas fa-times"></i>
         </button>
-        <h3 class="nh-ads-modal-title-danger">
+        <h3 id="rejectModalTitle" class="nh-ads-modal-title-danger">
             <i class="fas fa-exclamation-triangle"></i> Reject Promotion Booking
         </h3>
         <p class="nh-ads-modal-desc">
@@ -789,9 +789,9 @@ $adminTaxLabel = rtrim(rtrim(number_format($adminTaxPct, 2), '0'), '.');
 <!-- ========================================== -->
 <!-- MODAL: ADD / EDIT PACKAGE                  -->
 <!-- ========================================== -->
-<div id="packageModal" class="modal-wrapper nh-ads-modal-backdrop" data-backdrop-hide="packageModal">
+<div id="packageModal" class="modal-wrapper nh-ads-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="pkgModalTitle" data-backdrop-hide="packageModal">
     <div class="modal-content glass-card nh-modal-panel nh-mw-540 nh-ads-modal-card">
-        <button type="button" class="modal-close-btn nh-ads-modal-close" data-csp-click="closePackageModal" aria-label="Close dialog" title="Close (Esc)">
+        <button type="button" class="modal-close-btn nh-ads-modal-close nh-modal-close-44" data-csp-click="closePackageModal" aria-label="Close dialog" title="Close (Esc)">
             <i class="fas fa-times"></i>
         </button>
         <h3 id="pkgModalTitle" class="nh-ads-modal-title">Add Duration Package</h3>
@@ -870,9 +870,9 @@ $adminTaxLabel = rtrim(rtrim(number_format($adminTaxPct, 2), '0'), '.');
 <!-- ========================================== -->
 <!-- MODAL: ADD / EDIT PLACEMENT SLOT           -->
 <!-- ========================================== -->
-<div id="placementModal" class="modal-wrapper nh-ads-modal-backdrop" data-backdrop-hide="placementModal">
+<div id="placementModal" class="modal-wrapper nh-ads-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="placementModalTitle" data-backdrop-hide="placementModal">
     <div class="modal-content glass-card nh-modal-panel nh-mw-580 nh-ads-modal-card">
-        <button type="button" class="modal-close-btn nh-ads-modal-close" data-csp-click="closePlacementModal" aria-label="Close dialog" title="Close (Esc)">
+        <button type="button" class="modal-close-btn nh-ads-modal-close nh-modal-close-44" data-csp-click="closePlacementModal" aria-label="Close dialog" title="Close (Esc)">
             <i class="fas fa-times"></i>
         </button>
         <h3 id="placementModalTitle" class="nh-ads-modal-title">Add Placement Slot</h3>
@@ -955,11 +955,11 @@ $adminTaxLabel = rtrim(rtrim(number_format($adminTaxPct, 2), '0'), '.');
 <!-- ========================================== -->
 <!-- MODAL: SANDBOXED AD PREVIEW                -->
 <!-- ========================================== -->
-<div id="adminPreviewModal" class="modal-wrapper nh-ads-modal-backdrop nh-ads-modal-backdrop--preview">
+<div id="adminPreviewModal" class="modal-wrapper nh-ads-modal-backdrop nh-ads-modal-backdrop--preview" role="dialog" aria-modal="true" aria-labelledby="adminPreviewModalTitle" data-backdrop-hide="adminPreviewModal">
     <div class="modal-content glass-card nh-modal-panel nh-mw-850 nh-ads-modal-card">
         <div class="nh-ads-modal-head">
             <div>
-                <h3 class="nh-ads-modal-head-h3">
+                <h3 id="adminPreviewModalTitle" class="nh-ads-modal-head-h3">
                     <i class="fas fa-eye nh-c-primary nh-mr-6"></i> Sandboxed Campaign Preview
                 </h3>
                 <span id="previewRefText" class="nh-fs-12 nh-c-muted">
@@ -975,7 +975,7 @@ $adminTaxLabel = rtrim(rtrim(number_format($adminTaxPct, 2), '0'), '.');
                         <i class="fas fa-mobile-alt"></i> Mobile
                     </button>
                 </div>
-                <button type="button" data-csp-click="closeAdminPreviewModal" class="nh-b-none nh-bg-none nh-fs-20 nh-c-muted nh-cur-pointer">&times;</button>
+                <button type="button" data-csp-click="closeAdminPreviewModal" class="nh-b-none nh-bg-none nh-fs-20 nh-c-muted nh-cur-pointer nh-modal-close-44" aria-label="Close dialog">&times;</button>
             </div>
         </div>
 
@@ -997,18 +997,18 @@ $adminTaxLabel = rtrim(rtrim(number_format($adminTaxPct, 2), '0'), '.');
 <!-- ========================================== -->
 <!-- MODAL: CAMPAIGN STATUS AUDIT HISTORY       -->
 <!-- ========================================== -->
-<div id="historyModal" class="modal-wrapper nh-ads-modal-backdrop nh-ads-modal-backdrop--history">
+<div id="historyModal" class="modal-wrapper nh-ads-modal-backdrop nh-ads-modal-backdrop--history" role="dialog" aria-modal="true" aria-labelledby="historyModalTitle" data-backdrop-hide="historyModal">
     <div class="modal-content glass-card nh-modal-panel nh-mw-650 nh-ads-modal-card">
         <div class="nh-ads-modal-head">
             <div>
-                <h3 class="nh-ads-modal-head-h3">
+                <h3 id="historyModalTitle" class="nh-ads-modal-head-h3">
                     <i class="fas fa-history nh-c-primary nh-mr-6"></i> Campaign Audit History
                 </h3>
                 <span id="historyRefText" class="nh-fs-12 nh-c-muted">
                     Loading audit trail...
                 </span>
             </div>
-            <button type="button" data-csp-click="closeHistoryModal" class="nh-b-none nh-bg-none nh-fs-20 nh-c-muted nh-cur-pointer">&times;</button>
+            <button type="button" data-csp-click="closeHistoryModal" class="nh-b-none nh-bg-none nh-fs-20 nh-c-muted nh-cur-pointer nh-modal-close-44" aria-label="Close dialog">&times;</button>
         </div>
 
         <div id="historyContent" class="nh-ads-history-body">
@@ -1027,12 +1027,12 @@ $adminTaxLabel = rtrim(rtrim(number_format($adminTaxPct, 2), '0'), '.');
 <!-- ========================================== -->
 <!-- MODAL: ADD HOUSE AD                        -->
 <!-- ========================================== -->
-<div id="addAdModal" class="modal-wrapper nh-ads-modal-backdrop" data-backdrop-hide="addAdModal">
+<div id="addAdModal" class="modal-wrapper nh-ads-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="addAdModalTitle" data-backdrop-hide="addAdModal">
     <div class="modal-content glass-card nh-modal-panel nh-mw-550 nh-ads-modal-card">
-        <button type="button" class="modal-close-btn nh-ads-modal-close" data-csp-click="closeAddModal" aria-label="Close dialog" title="Close (Esc)">
+        <button type="button" class="modal-close-btn nh-ads-modal-close nh-modal-close-44" data-csp-click="closeAddModal" aria-label="Close dialog" title="Close (Esc)">
             <i class="fas fa-times"></i>
         </button>
-        <h3 class="nh-ads-modal-title--alt">Add New Advertisement</h3>
+        <h3 id="addAdModalTitle" class="nh-ads-modal-title--alt">Add New Advertisement</h3>
         
         <form action="<?= url('/admin/ads/add') ?>" method="POST" enctype="multipart/form-data">
             <?= csrf_field() ?>
@@ -1090,12 +1090,12 @@ $adminTaxLabel = rtrim(rtrim(number_format($adminTaxPct, 2), '0'), '.');
 <!-- ========================================== -->
 <!-- MODAL: EDIT HOUSE AD                       -->
 <!-- ========================================== -->
-<div id="editAdModal" class="modal-wrapper nh-ads-modal-backdrop" data-backdrop-hide="editAdModal">
+<div id="editAdModal" class="modal-wrapper nh-ads-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="editAdModalTitle" data-backdrop-hide="editAdModal">
     <div class="modal-content glass-card nh-modal-panel nh-mw-550 nh-ads-modal-card">
-        <button type="button" class="modal-close-btn nh-ads-modal-close" data-csp-click="closeEditModal" aria-label="Close dialog" title="Close (Esc)">
+        <button type="button" class="modal-close-btn nh-ads-modal-close nh-modal-close-44" data-csp-click="closeEditModal" aria-label="Close dialog" title="Close (Esc)">
             <i class="fas fa-times"></i>
         </button>
-        <h3 class="nh-ads-modal-title--alt">Edit Advertisement</h3>
+        <h3 id="editAdModalTitle" class="nh-ads-modal-title--alt">Edit Advertisement</h3>
         
         <form id="editForm" action="" method="POST" enctype="multipart/form-data">
             <?= csrf_field() ?>
@@ -1159,6 +1159,7 @@ $adminTaxLabel = rtrim(rtrim(number_format($adminTaxPct, 2), '0'), '.');
 </div>
 
 <script nonce="<?= cspNonce() ?>">
+(function() {
 function showTab(tabId, btn) {
     document.querySelectorAll('.tab-pane').forEach(function(pane) {
         pane.classList.add('nh-d-none');
@@ -1431,7 +1432,6 @@ function closeEditModal() {
     if (modal) modal.style.display = 'none';
 }
 
-(function() {
     var bindTab = typeof window.registerTabListener === 'function'
         ? window.registerTabListener
         : function(target, evt, fn, opts) { target.addEventListener(evt, fn, opts); };
@@ -1476,7 +1476,17 @@ function closeEditModal() {
         lastPendingAds = nextPending;
     });
     bindTab(document, 'tab:unload', function() { clearTimeout(adTimer); });
-})();
+    bindTab(document, 'keydown', function(ev) {
+        if (ev.key === 'Escape') {
+            closeRejectModal();
+            closePackageModal();
+            closeHistoryModal();
+            closePlacementModal();
+            closeAdminPreviewModal();
+            closeAddModal();
+            closeEditModal();
+        }
+    });
 
 if (window.NexHireActions && typeof window.NexHireActions.register === 'function') {
     window.NexHireActions.register({
@@ -1501,4 +1511,5 @@ if (window.NexHireActions && typeof window.NexHireActions.register === 'function
         closeEditModal: closeEditModal
     });
 }
+})();
 </script>

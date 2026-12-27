@@ -251,7 +251,7 @@ assertTest(
 );
 
 // 1.2 Reports Lifetime Revenue Calculation
-// Gross Revenue = sum of amount where status IN ('success', 'refunded')
+// Gross Revenue = sum of amount where status IN ('paid', 'success', 'refunded', 'refund_pending', 'refund_failed')
 // Total Refunds = sum of refunded_amount where status = 'refunded'
 // Net Profit = max(0, gross - refunds)
 $adminCtrl->resetTestState();
@@ -259,7 +259,7 @@ $_GET = ['tab' => 'financial'];
 $adminCtrl->reports();
 
 $repData = $adminCtrl->viewData;
-$expectedGross = (float)$db->query("SELECT SUM(amount) FROM payments WHERE status IN ('paid', 'success', 'refunded')")->fetchColumn();
+$expectedGross = (float)$db->query("SELECT SUM(amount) FROM payments WHERE status IN ('paid', 'success', 'refunded', 'refund_pending', 'refund_failed')")->fetchColumn();
 $expectedRefunds = (float)$db->query("SELECT SUM(refunded_amount) FROM payments WHERE status = 'refunded'")->fetchColumn();
 $expectedNet = max(0.00, $expectedGross - $expectedRefunds);
 

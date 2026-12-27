@@ -484,25 +484,60 @@ trait AdminBillingTrait {
 
         $db = getDB();
         $subId = (int)$id;
-        
-        // Find subscription
-        $sub = $db->prepare("SELECT * FROM user_subscriptions WHERE id = :id");
-        $sub->execute(['id' => $subId]);
-        $sub = $sub->fetch();
+        $reason = trim((string)$this->input('reason', ''));
 
-        if (!$sub) {
-            $this->flash('error', 'Subscription record not found.');
-            $this->redirect(url('/admin/subscriptions'));
-            return;
-        }
-
+        $db->beginTransaction();
         try {
+            $stmt = $db->prepare("SELECT * FROM user_subscriptions WHERE id = :id FOR UPDATE");
+            $stmt->execute(['id' => $subId]);
+            $sub = $stmt->fetch(PDO::FETCH_ASSOC);
+
+            if (!$sub) {
+                $db->rollBack();
+                $this->flash('error', 'Subscription record not found.');
+                $this->redirect(url('/admin/subscriptions'));
+                return;
+            }
+
+            if (($sub['refund_status'] ?? 'none') !== 'requested') {
+                $db->rollBack();
+                $this->flash('error', 'Only pending refund requests can be rejected (current state: ' . ($sub['refund_status'] ?? 'none') . ').');
+                $this->redirect(url('/admin/subscriptions'));
+                return;
+            }
+
             $db->prepare("UPDATE user_subscriptions SET refund_status = 'rejected' WHERE id = :id")
                ->execute(['id' => $subId]);
 
-            logActivity('subscription_refund_rejected', "Refund request rejected for subscription #{$subId}");
+            \App\Services\AuditService::logBillingAction(
+                'subscription_refund_rejected',
+                "Refund request rejected for subscription #{$subId}" . ($reason !== '' ? " (Reason: {$reason})" : ''),
+                'user_subscriptions',
+                $subId,
+                ['refund_status' => $sub['refund_status']],
+                ['refund_status' => 'rejected', 'reason' => $reason]
+            );
+            $db->commit();
+
+            if (!empty($sub['user_id']) && class_exists('NotificationService')) {
+                try {
+                    (new NotificationService())->send(
+                        (int)$sub['user_id'],
+                        'Refund Request Declined',
+                        'Your refund request for subscription #' . $subId . ' was declined after policy review.' . ($reason !== '' ? ' Note: ' . $reason : ''),
+                        'warning',
+                        '/recruiter/billing',
+                        'fa-times-circle'
+                    );
+                } catch (\Throwable $ne) {
+                    error_log('[AdminBillingTrait::rejectRefund] Notification failed: ' . $ne->getMessage());
+                }
+            }
             $this->flash('success', 'Refund request rejected.');
         } catch (Exception $e) {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
             $this->flash('error', 'Failed to reject refund: ' . $e->getMessage());
         }
 
@@ -604,6 +639,12 @@ trait AdminBillingTrait {
         ], 'dashboard');
     }
 
+    private function invalidatePlanCache(): void {
+        if (class_exists('Cache')) {
+            Cache::forget('active_subscription_plans');
+        }
+    }
+
     public function addPlan(): void {
         $this->requireRole(ROLE_ADMIN);
         if (!AdminScopeService::assertModuleAccess('billing')) return;
@@ -631,7 +672,7 @@ trait AdminBillingTrait {
         $featuresArr = array_values(array_filter(array_map('trim', explode("\n", $featuresRaw))));
         $featuresJson = json_encode($featuresArr);
 
-        if (empty($name)) {
+        if (empty($name) || $slug === '') {
             $this->flash('error', 'Plan Name is required.');
             $this->redirect(url('/admin/subscriptions'));
             return;
@@ -648,13 +689,28 @@ trait AdminBillingTrait {
         }
 
         $db = getDB();
-        $db->prepare("INSERT INTO subscription_plans (name, slug, description, price, duration_days, job_post_limit, resume_view_limit, featured_jobs, urgent_jobs, max_team_seats, features, is_popular, is_active, sort_order) VALUES (:name, :slug, :desc, :price, :duration, :jl, :rl, :fj, :uj, :mts, :features, :ip, :ia, :so)")
-           ->execute([
-               'name' => $name, 'slug' => $slug, 'desc' => $description, 'price' => $price, 'duration' => $duration,
-               'jl' => $jobLimitVal, 'rl' => $resumeLimitVal, 'fj' => $featuredLimit, 'uj' => $urgentLimit, 'mts' => $maxTeamSeats,
-               'features' => $featuresJson, 'ip' => $isPopular, 'ia' => $isActive, 'so' => $sortOrder
-           ]);
+        $dupChk = $db->prepare("SELECT id FROM subscription_plans WHERE slug = :slug OR LOWER(name) = LOWER(:name) LIMIT 1");
+        $dupChk->execute(['slug' => $slug, 'name' => $name]);
+        if ($dupChk->fetch()) {
+            $this->flash('error', 'A subscription plan with this name or slug already exists.');
+            $this->redirect(url('/admin/subscriptions'));
+            return;
+        }
 
+        try {
+            $db->prepare("INSERT INTO subscription_plans (name, slug, description, price, duration_days, job_post_limit, resume_view_limit, featured_jobs, urgent_jobs, max_team_seats, features, is_popular, is_active, sort_order) VALUES (:name, :slug, :desc, :price, :duration, :jl, :rl, :fj, :uj, :mts, :features, :ip, :ia, :so)")
+               ->execute([
+                   'name' => $name, 'slug' => $slug, 'desc' => $description, 'price' => $price, 'duration' => $duration,
+                   'jl' => $jobLimitVal, 'rl' => $resumeLimitVal, 'fj' => $featuredLimit, 'uj' => $urgentLimit, 'mts' => $maxTeamSeats,
+                   'features' => $featuresJson, 'ip' => $isPopular, 'ia' => $isActive, 'so' => $sortOrder
+               ]);
+        } catch (\PDOException $e) {
+            $this->flash('error', 'Unable to create plan: duplicate or invalid plan data.');
+            $this->redirect(url('/admin/subscriptions'));
+            return;
+        }
+
+        $this->invalidatePlanCache();
         $newPlanId = (int)$db->lastInsertId();
         $curSym = function_exists('currencySymbol') ? currencySymbol() : '₹';
         \App\Services\AuditService::logBillingAction(
@@ -720,17 +776,23 @@ trait AdminBillingTrait {
         if (!$this->assertOptimisticLock($db, 'subscription_plans', (int)$id, '/admin/subscriptions', 'subscription plan', false)) {
             return;
         }
-        $oldPlanStmt = $db->prepare("SELECT name, description, price, duration_days, job_post_limit, resume_view_limit, featured_jobs, urgent_jobs, max_team_seats, is_popular, is_active, sort_order FROM subscription_plans WHERE id = :id");
+        $oldPlanStmt = $db->prepare("SELECT name, description, price, duration_days, job_post_limit, resume_view_limit, featured_jobs, urgent_jobs, max_team_seats, is_popular, is_active, sort_order FROM subscription_plans WHERE id = :id AND deleted_at IS NULL");
         $oldPlanStmt->execute(['id' => (int)$id]);
         $oldPlan = $oldPlanStmt->fetch(PDO::FETCH_ASSOC);
+        if (!$oldPlan) {
+            $this->flash('error', 'Subscription plan not found.');
+            $this->redirect(url('/admin/subscriptions'));
+            return;
+        }
 
-        $db->prepare("UPDATE subscription_plans SET name = :name, description = :desc, price = :price, duration_days = :duration, job_post_limit = :jl, resume_view_limit = :rl, featured_jobs = :fj, urgent_jobs = :uj, max_team_seats = :mts, features = :features, is_popular = :ip, is_active = :ia, sort_order = :so, updated_at = NOW() WHERE id = :id")
+        $db->prepare("UPDATE subscription_plans SET name = :name, description = :desc, price = :price, duration_days = :duration, job_post_limit = :jl, resume_view_limit = :rl, featured_jobs = :fj, urgent_jobs = :uj, max_team_seats = :mts, features = :features, is_popular = :ip, is_active = :ia, sort_order = :so, updated_at = NOW() WHERE id = :id AND deleted_at IS NULL")
            ->execute([
                'name' => $name, 'desc' => $description, 'price' => $price, 'duration' => $duration,
                'jl' => $jobLimitVal, 'rl' => $resumeLimitVal, 'fj' => $featuredLimit, 'uj' => $urgentLimit, 'mts' => $maxTeamSeats,
                'features' => $featuresJson, 'ip' => $isPopular, 'ia' => $isActive, 'so' => $sortOrder, 'id' => (int)$id
            ]);
 
+        $this->invalidatePlanCache();
         $newPlanValues = [
             'name' => $name, 'description' => $description, 'price' => $price, 'duration_days' => $duration,
             'job_post_limit' => $jobLimitVal, 'resume_view_limit' => $resumeLimitVal,
@@ -743,7 +805,7 @@ trait AdminBillingTrait {
             "Subscription plan updated: {$name} ({$curSym}{$price})",
             'subscription_plans',
             (int)$id,
-            $oldPlan ?: null,
+            $oldPlan,
             $newPlanValues
         );
         $this->flash('success', 'Subscription plan updated successfully!');
@@ -767,6 +829,7 @@ trait AdminBillingTrait {
         $newStatus = $plan['is_active'] ? 0 : 1;
         $db->prepare("UPDATE subscription_plans SET is_active = :st, updated_at = NOW() WHERE id = :id")
            ->execute(['st' => $newStatus, 'id' => (int)$id]);
+        $this->invalidatePlanCache();
         $msg = "Plan '{$plan['name']}' " . ($newStatus ? 'activated' : 'deactivated') . " successfully.";
         \App\Services\AuditService::logBillingAction(
             'plan_status_toggled',
@@ -858,6 +921,12 @@ trait AdminBillingTrait {
             $this->redirect(url('/admin/subscriptions'));
             return;
         }
+
+        if ($startsAt !== null && $expires !== null && strtotime($startsAt) > strtotime($expires)) {
+            $this->flash('error', 'Coupon start date cannot be later than expiration date.');
+            $this->redirect(url('/admin/subscriptions'));
+            return;
+        }
         
         $db = getDB();
         // Check duplicate
@@ -934,6 +1003,14 @@ trait AdminBillingTrait {
 
         if ($discount <= 0.0 || $discount > 100.0) {
             $msg = 'Discount percent must be between 0.01 and 100.00.';
+            if ($this->isAjax()) { $this->json(['success' => false, 'message' => $msg], 400); return; }
+            $this->flash('error', $msg);
+            $this->redirect(url('/admin/subscriptions'));
+            return;
+        }
+
+        if ($startsAt !== null && $expires !== null && strtotime($startsAt) > strtotime($expires)) {
+            $msg = 'Coupon start date cannot be later than expiration date.';
             if ($this->isAjax()) { $this->json(['success' => false, 'message' => $msg], 400); return; }
             $this->flash('error', $msg);
             $this->redirect(url('/admin/subscriptions'));
@@ -1033,6 +1110,12 @@ trait AdminBillingTrait {
         $stmt = $db->prepare("SELECT * FROM coupons WHERE id = :id");
         $stmt->execute(['id' => (int)$id]);
         $coupon = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$coupon) {
+            if ($this->isAjax()) { $this->json(['success' => false, 'message' => 'Coupon not found.'], 404); return; }
+            $this->flash('error', 'Coupon not found.');
+            $this->redirect(url('/admin/subscriptions'));
+            return;
+        }
 
         $db->prepare("DELETE FROM coupons WHERE id = :id")->execute(['id' => (int)$id]);
         \App\Services\AuditService::logBillingAction(
@@ -1040,7 +1123,7 @@ trait AdminBillingTrait {
             "Deleted coupon #{$id} (" . ($coupon['code'] ?? '') . ")",
             'coupons',
             (int)$id,
-            $coupon ?: ['id' => (int)$id],
+            $coupon,
             null
         );
         

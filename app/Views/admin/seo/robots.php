@@ -241,12 +241,14 @@
 
     function loadRecommendedRules() {
         if (typeof window.confirmModal === 'function') {
-            window.confirmModal(
-                'Reset robots.txt rules?',
-                'Reset crawler toggles and directives to recommended production defaults?',
-                applyRecommendedRules,
-                { confirmText: 'Reset Rules', isDanger: false }
-            );
+            window.confirmModal({
+                title: 'Reset robots.txt rules?',
+                message: 'Reset crawler toggles and directives to recommended production defaults?',
+                confirmText: 'Reset Rules',
+                type: 'warning'
+            }).then(function(confirmed) {
+                if (confirmed) applyRecommendedRules();
+            });
             return;
         }
         applyRecommendedRules();

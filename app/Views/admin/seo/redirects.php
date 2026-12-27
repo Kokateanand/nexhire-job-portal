@@ -102,14 +102,28 @@
         </a>
     </div>
 
-    <?php if ($currentTab === '404s' && !empty($stats404['logs'])): ?>
-        <form action="<?= url('/admin/seo/404/clear') ?>" method="POST" data-confirm="Clear all resolved 404 log entries?" class="nh-m-0">
-            <?= csrf_field() ?>
-            <input type="hidden" name="only_resolved" value="1">
-            <button type="submit" class="btn btn-sm btn-outline nh-br-8 nh-fs-12">
-                <i class="fas fa-broom"></i> Clean Resolved 404s
-            </button>
-        </form>
+    <?php if ($currentTab === '404s'): ?>
+        <?php $activeStatus = $statusFilter ?? 'all'; ?>
+        <div class="nh-d-flex nh-gap-8 nh-flex-wrap nh-ai-center">
+            <a href="<?= url('/admin/seo/redirects?tab=404s&status=all') ?>" class="btn btn-sm <?= $activeStatus === 'all' ? 'btn-primary' : 'btn-outline' ?> nh-br-8 nh-fs-12">
+                All
+            </a>
+            <a href="<?= url('/admin/seo/redirects?tab=404s&status=unresolved') ?>" class="btn btn-sm <?= $activeStatus === 'unresolved' ? 'btn-primary' : 'btn-outline' ?> nh-br-8 nh-fs-12">
+                Unresolved (<?= (int)($stats404['unresolved_count'] ?? 0) ?>)
+            </a>
+            <a href="<?= url('/admin/seo/redirects?tab=404s&status=resolved') ?>" class="btn btn-sm <?= $activeStatus === 'resolved' ? 'btn-primary' : 'btn-outline' ?> nh-br-8 nh-fs-12">
+                Resolved (<?= (int)($stats404['resolved_count'] ?? 0) ?>)
+            </a>
+            <?php if (!empty($stats404['logs'])): ?>
+                <form action="<?= url('/admin/seo/404/clear') ?>" method="POST" data-confirm="Clear all resolved 404 log entries?" class="nh-m-0">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="only_resolved" value="1">
+                    <button type="submit" class="btn btn-sm btn-outline nh-br-8 nh-fs-12">
+                        <i class="fas fa-broom"></i> Clean Resolved 404s
+                    </button>
+                </form>
+            <?php endif; ?>
+        </div>
     <?php endif; ?>
 </div>
 

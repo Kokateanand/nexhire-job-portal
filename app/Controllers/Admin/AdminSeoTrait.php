@@ -1204,12 +1204,17 @@ trait AdminSeoTrait {
         if (!AdminScopeService::assertAnyModuleAccess(['seo', 'cms'])) return;
 
         $tab = trim((string)$this->input('tab', 'redirects'));
+        $statusFilter = trim((string)$this->input('status', 'all'));
+        if (!in_array($statusFilter, ['all', 'unresolved', 'resolved'], true)) {
+            $statusFilter = 'all';
+        }
         $redirects = SeoService::getRedirects();
-        $stats404 = SeoService::get404Stats();
+        $stats404 = SeoService::get404Stats($statusFilter);
 
         $this->view('admin.seo.redirects', [
             'pageTitle' => '404 Monitor & 301 Redirect Manager',
             'currentTab' => $tab,
+            'statusFilter' => $statusFilter,
             'redirects' => $redirects,
             'stats404' => $stats404
         ], 'dashboard');

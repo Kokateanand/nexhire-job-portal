@@ -826,9 +826,14 @@
 
     function delete404Ajax(id) {
         if (typeof window.confirmModal === 'function') {
-            window.confirmModal('Delete 404 Log?', 'Remove this 404 log entry from history?', function() {
-                performDelete404(id);
-            }, { confirmText: 'Delete Log', isDanger: true });
+            window.confirmModal({
+                title: 'Delete 404 Log?',
+                message: 'Remove this 404 log entry from history?',
+                confirmText: 'Delete Log',
+                type: 'danger'
+            }).then(function(confirmed) {
+                if (confirmed) performDelete404(id);
+            });
             return;
         }
         performDelete404(id);

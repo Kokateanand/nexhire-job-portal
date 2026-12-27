@@ -1176,14 +1176,27 @@ class SeoService {
     /**
      * Retrieve 404 detection statistics and broken URLs list
      */
-    public static function get404Stats(): array {
+    public static function get404Stats(string $statusFilter = 'all'): array {
         try {
             $db = getDB();
             $totalHits = (int)$db->query("SELECT COALESCE(SUM(hits_count), 0) FROM seo_404_logs")->fetchColumn();
             $unresolved = (int)$db->query("SELECT COUNT(*) FROM seo_404_logs WHERE is_resolved = 0")->fetchColumn();
             $resolved = (int)$db->query("SELECT COUNT(*) FROM seo_404_logs WHERE is_resolved = 1")->fetchColumn();
             $redirected = (int)$db->query("SELECT COUNT(*) FROM seo_404_logs WHERE is_resolved = 1 AND redirect_to IS NOT NULL AND redirect_to != ''")->fetchColumn();
-            $logs = $db->query("SELECT id, url, referrer, user_agent, ip_address, hits_count, is_resolved, redirect_to, last_detected_at, created_at FROM seo_404_logs ORDER BY is_resolved ASC, hits_count DESC, last_detected_at DESC LIMIT 50")->fetchAll(PDO::FETCH_ASSOC);
+
+            $where = '';
+            $order = 'ORDER BY is_resolved ASC, last_detected_at DESC, hits_count DESC';
+            if ($statusFilter === 'unresolved') {
+                $where = 'WHERE is_resolved = 0';
+                $order = 'ORDER BY last_detected_at DESC, hits_count DESC';
+            } elseif ($statusFilter === 'resolved') {
+                $where = 'WHERE is_resolved = 1';
+                $order = 'ORDER BY last_detected_at DESC, hits_count DESC';
+            }
+
+            $logs = $db->query(
+                "SELECT id, url, referrer, user_agent, ip_address, hits_count, is_resolved, redirect_to, last_detected_at, created_at FROM seo_404_logs {$where} {$order} LIMIT 100"
+            )->fetchAll(PDO::FETCH_ASSOC);
 
             return [
                 'total_hits'        => $totalHits,

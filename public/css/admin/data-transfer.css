@@ -269,6 +269,15 @@
 .de-hidden {
     display: none !important;
 }
+@media (max-width: 1024px) {
+    .entity-pill,
+    .entity-tab-btn,
+    .de-btn-group .btn,
+    #undoModal .modal-close-btn {
+        min-height: 44px;
+        min-width: 44px;
+    }
+}
 @media (max-width: 640px) {
     .de-panel { padding: 14px; }
     .entity-tab-btn { padding: 10px 12px; font-size: 12.5px; white-space: normal; text-align: left; max-width: 100%; }

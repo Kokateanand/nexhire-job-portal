@@ -151,6 +151,8 @@ foreach ($entities as $def) {
                 </button>
             </div>
 
+            <div id="deTransferNotice" class="de-hidden nh-mb-14 nh-p-12 nh-br-10 nh-b-border nh-fs-13" role="status" aria-live="polite"></div>
+
             <!-- IMPORT PANEL -->
             <div id="deImportPanel">
                 <form id="deImportForm" enctype="multipart/form-data">
@@ -271,11 +273,11 @@ foreach ($entities as $def) {
                         <table class="table nh-fs-125">
                             <thead>
                                 <tr>
-                                    <th>Line</th>
-                                    <th>Record Label / Title</th>
-                                    <th>Identifier</th>
-                                    <th>Status</th>
-                                    <th>Note / Errors</th>
+                                    <th scope="col">Line</th>
+                                    <th scope="col">Record Label / Title</th>
+                                    <th scope="col">Identifier</th>
+                                    <th scope="col">Status</th>
+                                    <th scope="col">Note / Errors</th>
                                 </tr>
                             </thead>
                             <tbody id="dePreviewTableBody"></tbody>
@@ -464,13 +466,13 @@ foreach ($entities as $def) {
             <table class="table nh-fs-13">
                 <thead>
                     <tr>
-                        <th>Name</th>
-                        <th>Entity</th>
-                        <th>Source &amp; Format</th>
-                        <th>Frequency</th>
-                        <th>State</th>
-                        <th>Last Run</th>
-                        <th>Actions</th>
+                        <th scope="col">Name</th>
+                        <th scope="col">Entity</th>
+                        <th scope="col">Source &amp; Format</th>
+                        <th scope="col">Frequency</th>
+                        <th scope="col">State</th>
+                        <th scope="col">Last Run</th>
+                        <th scope="col">Actions</th>
                     </tr>
                 </thead>
                 <tbody id="deScheduleTableBody">
@@ -510,8 +512,8 @@ foreach ($entities as $def) {
                                     <button type="button" class="btn btn-secondary btn-sm" data-csp-click="toggleScheduledFeed" data-csp-arg0="<?= (int)$s['id'] ?>" data-csp-arg0-type="number">
                                         <?= !empty($s['is_active']) ? 'Pause' : 'Resume' ?>
                                     </button>
-                                    <button type="button" class="btn btn-outline btn-sm nh-c-red" data-csp-click="deleteScheduledFeed" data-csp-arg0="<?= (int)$s['id'] ?>" data-csp-arg0-type="number">
-                                        <i class="fas fa-trash"></i>
+                                    <button type="button" class="btn btn-outline btn-sm nh-c-red" data-csp-click="deleteScheduledFeed" data-csp-arg0="<?= (int)$s['id'] ?>" data-csp-arg0-type="number" aria-label="Delete scheduled feed <?= e((string)$s['name']) ?>" title="Delete scheduled feed">
+                                        <i class="fas fa-trash" aria-hidden="true"></i>
                                     </button>
                                 </div>
                             </td>
@@ -534,13 +536,13 @@ foreach ($entities as $def) {
                 <table class="table nh-fs-13">
                     <thead>
                         <tr>
-                            <th>Batch Code</th>
-                            <th>Entity &amp; Format</th>
-                            <th>File / Feed</th>
-                            <th>Rule</th>
-                            <th>Counters</th>
-                            <th>Status</th>
-                            <th>Actions</th>
+                            <th scope="col">Batch Code</th>
+                            <th scope="col">Entity &amp; Format</th>
+                            <th scope="col">File / Feed</th>
+                            <th scope="col">Rule</th>
+                            <th scope="col">Counters</th>
+                            <th scope="col">Status</th>
+                            <th scope="col">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -608,15 +610,15 @@ foreach ($entities as $def) {
 </div>
 
 <!-- MODAL: CONFIRM BATCH UNDO ROLLBACK -->
-<div id="undoModal" class="de-modal-backdrop" data-backdrop-hide="undoModal">
+<div id="undoModal" class="de-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="undoModalTitle" aria-hidden="true" data-backdrop-hide="undoModal">
     <div class="de-modal-card">
-        <button type="button" class="modal-close-btn" data-csp-click="closeUndoModal" aria-label="Close dialog" title="Close (Esc)">
-            <i class="fas fa-times"></i>
+        <button type="button" class="modal-close-btn nh-modal-close-44" data-csp-click="closeUndoModal" aria-label="Close dialog" title="Close (Esc)">
+            <i class="fas fa-times" aria-hidden="true"></i>
         </button>
         <div class="de-stat-icon nh-mb-14 nh-c-red" style="background:rgba(239,68,68,0.12);">
-            <i class="fas fa-undo"></i>
+            <i class="fas fa-undo" aria-hidden="true"></i>
         </div>
-        <h3 class="nh-m-0 nh-mb-8 nh-fs-18 nh-fw-800">
+        <h3 id="undoModalTitle" class="nh-m-0 nh-mb-8 nh-fs-18 nh-fw-800">
             Undo Batch <span id="undoBatchCodeText" class="nh-c-red nh-ff-mono"></span>?
         </h3>
         <p class="nh-fs-135 nh-c-sec nh-lh-15 nh-mb-14">Are you sure you want to revert this import batch?</p>
@@ -679,13 +681,48 @@ foreach ($entities as $def) {
         });
     }
 
+    function getLiveCsrf() {
+        const meta = document.querySelector('meta[name="csrf-token"]');
+        if (meta && meta.getAttribute('content')) return meta.getAttribute('content');
+        const inp = document.querySelector('#undoForm input[name="' + CSRF_NAME + '"]') || document.querySelector('input[name="' + CSRF_NAME + '"]');
+        return (inp && inp.value) ? inp.value : CSRF_TOKEN;
+    }
+
+    function showDeNotice(msg, isError) {
+        const box = document.getElementById('deTransferNotice');
+        if (box) {
+            box.textContent = msg;
+            box.classList.remove('de-hidden', 'nh-c-red', 'nh-c-green');
+            box.classList.add(isError ? 'nh-c-red' : 'nh-c-green');
+            box.style.background = isError ? 'rgba(185, 28, 28, 0.08)' : 'rgba(4, 120, 87, 0.08)';
+            box.style.borderColor = isError ? 'rgba(185, 28, 28, 0.28)' : 'rgba(4, 120, 87, 0.28)';
+        }
+        if (typeof window.showToast === 'function') {
+            window.showToast(msg, isError ? 'error' : 'success');
+        }
+    }
+
+    function clearDeNotice() {
+        const box = document.getElementById('deTransferNotice');
+        if (box) {
+            box.classList.add('de-hidden');
+            box.textContent = '';
+        }
+    }
+
     function switchMainWorkspace(wsKey) {
         document.querySelectorAll('.de-panel').forEach(p => p.classList.remove('is-active'));
-        document.querySelectorAll('.entity-tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.entity-tab-btn').forEach(b => {
+            b.classList.remove('active');
+            b.setAttribute('aria-selected', 'false');
+        });
         const p = document.getElementById('workspace_' + wsKey);
         const t = document.getElementById('wsTab_' + wsKey);
         if (p) p.classList.add('is-active');
-        if (t) t.classList.add('active');
+        if (t) {
+            t.classList.add('active');
+            t.setAttribute('aria-selected', 'true');
+        }
     }
 
     function switchTransferSubtab(tab) {
@@ -807,13 +844,14 @@ foreach ($entities as $def) {
     }
 
     async function runInspectUpload() {
+        clearDeNotice();
         const fi = document.getElementById('deFileInput');
         if (!fi || !fi.files || !fi.files[0]) {
-            alert('Please select a CSV, XLSX, or JSON file first.');
+            showDeNotice('Please select a CSV, XLSX, or JSON file first.', true);
             return;
         }
         const fd = new FormData();
-        fd.append(CSRF_NAME, CSRF_TOKEN);
+        fd.append(CSRF_NAME, getLiveCsrf());
         fd.append('entity_type', state.activeEntity);
         fd.append('import_file', fi.files[0]);
 
@@ -823,7 +861,7 @@ foreach ($entities as $def) {
             const res = await fetch(URLS.inspect, { method: 'POST', headers: {'X-Requested-With':'XMLHttpRequest'}, body: fd });
             const data = await res.json();
             if (!data.success || !data.inspection) {
-                alert(data.error || 'Could not inspect file.');
+                showDeNotice(data.error || 'Could not inspect file.', true);
                 return;
             }
             const ins = data.inspection;
@@ -849,7 +887,7 @@ foreach ($entities as $def) {
 
             const sw = document.getElementById('deInspectSampleWrap');
             if ((ins.sample_rows || []).length > 0 && (ins.headers || []).length > 0) {
-                document.getElementById('deInspectSampleHead').innerHTML = '<tr>' + ins.headers.map(h => '<th>' + escHtml(h) + '</th>').join('') + '</tr>';
+                document.getElementById('deInspectSampleHead').innerHTML = '<tr>' + ins.headers.map(h => '<th scope="col">' + escHtml(h) + '</th>').join('') + '</tr>';
                 document.getElementById('deInspectSampleBody').innerHTML = ins.sample_rows.map(r =>
                     '<tr>' + ins.headers.map(h => '<td>' + escHtml(r[h] ?? '') + '</td>').join('') + '</tr>'
                 ).join('');
@@ -860,20 +898,21 @@ foreach ($entities as $def) {
 
             document.getElementById('deMappingCard').classList.remove('de-hidden');
         } catch (err) {
-            alert('Inspect error: ' + err.message);
+            showDeNotice('Inspect error: ' + err.message, true);
         } finally {
             btn.disabled = false;
         }
     }
 
     async function runDryRunValidation() {
+        clearDeNotice();
         const fi = document.getElementById('deFileInput');
         if (!state.stagingKey && (!fi || !fi.files || !fi.files[0])) {
-            alert('Please select a file first.');
+            showDeNotice('Please select a file first.', true);
             return;
         }
         const fd = new FormData();
-        fd.append(CSRF_NAME, CSRF_TOKEN);
+        fd.append(CSRF_NAME, getLiveCsrf());
         fd.append('entity_type', state.activeEntity);
         fd.append('duplicate_rule', document.getElementById('deDuplicateRule').value);
         const cm = collectColumnMapping();
@@ -894,7 +933,7 @@ foreach ($entities as $def) {
             const res = await fetch(URLS.preview, { method: 'POST', headers: {'X-Requested-With':'XMLHttpRequest'}, body: fd });
             const data = await res.json();
             if (!data.success || !data.preview) {
-                alert(data.error || 'Dry-run validation failed.');
+                showDeNotice(data.error || 'Dry-run validation failed.', true);
                 return;
             }
             const p = data.preview;
@@ -932,21 +971,22 @@ foreach ($entities as $def) {
 
             document.getElementById('dePreviewCard').classList.remove('de-hidden');
         } catch (err) {
-            alert('Validation error: ' + err.message);
+            showDeNotice('Validation error: ' + err.message, true);
         } finally {
             btn.disabled = false;
         }
     }
 
     async function executeChunkedImport() {
+        clearDeNotice();
         if (!state.stagingKey) {
-            alert('Please run validation first.');
+            showDeNotice('Please run validation first.', true);
             return;
         }
         const entity = state.activeEntity;
         const rule = document.getElementById('deDuplicateRule').value;
         const fd = new FormData();
-        fd.append(CSRF_NAME, CSRF_TOKEN);
+        fd.append(CSRF_NAME, getLiveCsrf());
         fd.append('entity_type', entity);
         fd.append('duplicate_rule', rule);
         fd.append('staging_key', state.stagingKey);
@@ -976,7 +1016,7 @@ foreach ($entities as $def) {
 
             while (offset < total) {
                 const cfd = new FormData();
-                cfd.append(CSRF_NAME, CSRF_TOKEN);
+                cfd.append(CSRF_NAME, getLiveCsrf());
                 cfd.append('batch_id', batch.batch_id);
                 cfd.append('staging_key', state.stagingKey);
                 cfd.append('offset', offset);
@@ -1007,7 +1047,7 @@ foreach ($entities as $def) {
             }
 
             const ffd = new FormData();
-            ffd.append(CSRF_NAME, CSRF_TOKEN);
+            ffd.append(CSRF_NAME, getLiveCsrf());
             ffd.append('batch_id', batch.batch_id);
             ffd.append('staging_key', state.stagingKey);
             ffd.append('success', '1');
@@ -1047,16 +1087,26 @@ foreach ($entities as $def) {
         document.getElementById('undoCreatedCount').textContent = imp;
         document.getElementById('undoUpdatedCount').textContent = upd;
         document.getElementById('undoForm').action = URLS.revertBase + '/' + encodeURIComponent(batchId);
-        document.getElementById('undoModal').style.display = 'flex';
+        const modal = document.getElementById('undoModal');
+        if (modal) {
+            modal.style.display = 'flex';
+            modal.setAttribute('aria-hidden', 'false');
+            const closeBtn = modal.querySelector('.modal-close-btn');
+            if (closeBtn) closeBtn.focus();
+        }
     }
 
     function closeUndoModal() {
-        document.getElementById('undoModal').style.display = 'none';
+        const modal = document.getElementById('undoModal');
+        if (modal) {
+            modal.style.display = 'none';
+            modal.setAttribute('aria-hidden', 'true');
+        }
     }
 
     async function scheduleApi(url, statusEl) {
         const fd = new FormData();
-        fd.append(CSRF_NAME, CSRF_TOKEN);
+        fd.append(CSRF_NAME, getLiveCsrf());
         const res = await fetch(url, { method: 'POST', headers: {'X-Requested-With':'XMLHttpRequest'}, body: fd });
         const data = await res.json();
         if (!data.success) {
@@ -1085,20 +1135,57 @@ foreach ($entities as $def) {
         }
     }
 
-    async function deleteScheduledFeed(id) {
+    async function executeDeleteScheduledFeed(id) {
         const st = document.getElementById('deSchedActionStatus');
         const data = await scheduleApi(URLS.schedDeleteBase + '/' + id, st);
         if (data) {
             const row = document.getElementById('schedRow_' + id);
             if (row) row.remove();
             st.innerHTML = '<span class="nh-c-green">Deleted scheduled feed #' + escHtml(id) + '.</span>';
+            if (typeof window.showToast === 'function') {
+                window.showToast('Scheduled feed #' + id + ' deleted.', 'success');
+            }
         }
     }
 
-    // Bind file upload, drag-drop, and schedule creation via CSP-safe listeners
+    function deleteScheduledFeed(id) {
+        if (typeof window.confirmModal === 'function') {
+            window.confirmModal({
+                title: 'Delete Scheduled Feed?',
+                message: 'Are you sure you want to remove scheduled feed #' + id + '? Past imported batches remain unaffected.',
+                confirmText: 'Delete Feed',
+                type: 'danger'
+            }).then(function(ok) {
+                if (ok) executeDeleteScheduledFeed(id);
+            });
+            return;
+        }
+        executeDeleteScheduledFeed(id);
+    }
+
+    // Bind file upload, drag-drop, modal Escape/backdrop, and schedule creation via CSP-safe listeners
+    const undoModalEl = document.getElementById('undoModal');
+    if (undoModalEl && !undoModalEl.dataset.deBound) {
+        undoModalEl.dataset.deBound = '1';
+        undoModalEl.addEventListener('click', function(e) {
+            if (e.target === undoModalEl) closeUndoModal();
+        });
+    }
+
+    const onUndoKeydown = function(e) {
+        if (e.key === 'Escape') closeUndoModal();
+    };
+    if (typeof window.registerTabListener === 'function') {
+        window.registerTabListener(document, 'keydown', onUndoKeydown);
+    } else if (!window.__nhDeEscBound) {
+        window.__nhDeEscBound = true;
+        document.addEventListener('keydown', onUndoKeydown);
+    }
+
     const dz = document.getElementById('deUploadDropzone');
     const fi = document.getElementById('deFileInput');
-    if (dz && fi) {
+    if (dz && fi && !dz.dataset.deBound) {
+        dz.dataset.deBound = '1';
         dz.addEventListener('click', function() { fi.click(); });
         dz.addEventListener('dragover', function(e) { e.preventDefault(); dz.classList.add('dragover'); });
         dz.addEventListener('dragleave', function() { dz.classList.remove('dragover'); });
@@ -1116,13 +1203,14 @@ foreach ($entities as $def) {
     }
 
     const schedForm = document.getElementById('deScheduleForm');
-    if (schedForm) {
+    if (schedForm && !schedForm.dataset.deBound) {
+        schedForm.dataset.deBound = '1';
         schedForm.addEventListener('submit', async function(e) {
             e.preventDefault();
             const status = document.getElementById('deSchedCreateStatus');
             status.innerHTML = '<span class="nh-c-indigo-d">Validating SSRF rules &amp; saving feed...</span>';
             const fd = new FormData(schedForm);
-            fd.append(CSRF_NAME, CSRF_TOKEN);
+            fd.append(CSRF_NAME, getLiveCsrf());
             try {
                 const res = await fetch(URLS.schedCreate, { method: 'POST', headers: {'X-Requested-With':'XMLHttpRequest'}, body: fd });
                 const data = await res.json();

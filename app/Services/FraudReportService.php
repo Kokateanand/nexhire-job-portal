@@ -231,6 +231,23 @@ class FraudReportService {
                             'fa-info-circle'
                         );
                     }
+                } elseif ($scope === 'user' && $reportedUserId) {
+                    // User scope: remove all active/pending/paused listings and ads belonging to sanctioned user
+                    $db->prepare("UPDATE jobs SET status = 'removed', is_featured = 0 WHERE recruiter_id = ? AND status IN ('active', 'pending_review', 'paused')")->execute([$reportedUserId]);
+                    $db->prepare("
+                        UPDATE ad_bookings
+                        SET status = 'cancelled',
+                            rejection_reason = 'Account suspended/banned for trust & safety violations',
+                            updated_at = NOW()
+                        WHERE user_id = ? AND status IN ('active', 'paid_pending_review', 'scheduled')
+                    ")->execute([$reportedUserId]);
+                    if ($reportedJobId) {
+                        $db->prepare("UPDATE jobs SET status = 'removed' WHERE id = ?")->execute([$reportedJobId]);
+                        if (class_exists('AdMarketplaceService') || file_exists(dirname(__DIR__) . '/Services/AdMarketplaceService.php')) {
+                            require_once dirname(__DIR__) . '/Services/AdMarketplaceService.php';
+                            AdMarketplaceService::cascadeJobStateChange($reportedJobId, 'removed');
+                        }
+                    }
                 } elseif ($reportedJobId) {
                     // Job scope: remove only the specific reported job
                     $db->prepare("UPDATE jobs SET status = 'removed' WHERE id = ?")->execute([$reportedJobId]);
@@ -289,6 +306,14 @@ class FraudReportService {
             logActivity('fraud_enforced', "Admin #{$adminId} enforced {$action} ({$scope}) on report #{$reportId}", 'fraud_report', $reportId);
 
             $db->commit();
+            if (class_exists('CacheInvalidator')) {
+                if ($reportedUserId) {
+                    CacheInvalidator::onUserMutated($reportedUserId);
+                }
+                if ($reportedCompanyId) {
+                    CacheInvalidator::onCompanyMutated($reportedCompanyId);
+                }
+            }
             return ['success' => true, 'message' => "Enforcement action '{$action}' applied successfully."];
         } catch (\Throwable $e) {
             if ($db->inTransaction()) $db->rollBack();

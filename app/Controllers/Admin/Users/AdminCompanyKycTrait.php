@@ -153,22 +153,40 @@ trait AdminCompanyKycTrait {
         $company = $companyModel->findById($companyId);
         if (!$company) { $this->flash('error', 'Company not found.'); $this->back(); return; }
         if (!$this->assertOptimisticLock(getDB(), 'companies', $companyId, '', 'company record', false)) return;
-        
+
+        $name = trim((string)$this->input('name', ''));
+        if ($name === '' || mb_strlen($name) < 2) {
+            $this->flash('error', 'Company name must be at least 2 characters.');
+            $this->back();
+            return;
+        }
+        $website = trim((string)$this->input('website', ''));
+        if ($website !== '' && (!filter_var($website, FILTER_VALIDATE_URL) || !preg_match('#^https?://#i', $website))) {
+            $this->flash('error', 'Website URL must be a valid http:// or https:// address.');
+            $this->back();
+            return;
+        }
+        $rawStatus = strtolower(trim((string)$this->input('status', (string)($company['status'] ?? 'active'))));
+        $status = in_array($rawStatus, ['active', 'inactive', 'pending'], true) ? $rawStatus : (string)($company['status'] ?? 'active');
+
         $isVerified = $this->input('is_verified', 0) ? 1 : 0;
         $companyModel->update((int) $id, [
-            'name' => $this->input('name'),
-            'industry' => $this->input('industry'),
-            'employee_count' => $this->input('employee_count'),
-            'website' => $this->input('website'),
-            'city' => $this->input('city'),
-            'state' => $this->input('state'),
-            'district' => $this->input('district') ?: null,
-            'country' => $this->input('country') ?: 'India',
-            'status' => $this->input('status'),
-            'is_verified' => $isVerified,
-            'verified_at' => $isVerified ? (!empty($company['verified_at']) ? $company['verified_at'] : date('Y-m-d H:i:s')) : null,
+            'name'           => $name,
+            'industry'       => trim((string)$this->input('industry', '')) ?: null,
+            'employee_count' => trim((string)$this->input('employee_count', '')) ?: null,
+            'website'        => $website !== '' ? $website : null,
+            'city'           => trim((string)$this->input('city', '')) ?: null,
+            'state'          => trim((string)$this->input('state', '')) ?: null,
+            'district'       => trim((string)$this->input('district', '')) ?: null,
+            'country'        => trim((string)$this->input('country', '')) ?: 'India',
+            'status'         => $status,
+            'is_verified'    => $isVerified,
+            'verified_at'    => $isVerified ? (!empty($company['verified_at']) ? $company['verified_at'] : date('Y-m-d H:i:s')) : null,
         ]);
-        
+
+        if (class_exists('CacheInvalidator')) {
+            CacheInvalidator::onCompanyMutated($companyId);
+        }
         logActivity('company_edited_by_admin', "Company #{$id} edited by admin", 'company', (int) $id);
         $this->flash('success', 'Company details updated successfully!'); $this->back();
     }

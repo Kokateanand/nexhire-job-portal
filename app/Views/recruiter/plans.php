@@ -58,7 +58,7 @@
 <?php else: ?>
 <div class="glass-card" style="padding: 22px 26px; border-left: 4px solid var(--warning); margin-bottom: 32px; background: rgba(226, 138, 0, 0.05); border-radius: 16px; border-top: 1px solid var(--border-color); border-right: 1px solid var(--border-color); border-bottom: 1px solid var(--border-color);">
     <h4 style="color: var(--text-primary); margin: 0 0 4px; font-size: 1.15rem; font-family: var(--font-heading)">No Active Subscription</h4>
-    <p class="nh-fs-135 nh-c-sec nh-m-0">You are currently on the default <strong>Free Trial</strong>. Upgrade to access premium postings and candidate resume database search.</p>
+    <p class="nh-fs-135 nh-c-sec nh-m-0">You are currently on the <strong>Free Starter tier</strong>. Upgrade or start a 14-day Free Trial to unlock higher job quotas and candidate resume database search.</p>
 </div>
 <?php endif; ?>
 
@@ -227,13 +227,13 @@
 </div>
 
 <!-- CHECKOUT MODAL -->
-<div id="checkoutModal" class="checkout-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; z-index:1000; align-items:center; justify-content:center">
+<div id="checkoutModal" class="checkout-modal" role="dialog" aria-modal="true" aria-labelledby="checkoutModalHeading" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; z-index:2010; align-items:center; justify-content:center">
     <div class="checkout-modal-overlay" data-csp-click="closeCheckoutModal" style="position:absolute; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.65); backdrop-filter:blur(4px)"></div>
     <div class="checkout-modal-container glass-card nh-modal-panel nh-mw-480" style="position:relative; padding:30px; border:1px solid rgba(108,99,255,0.25); background:linear-gradient(135deg, var(--bg-card), var(--bg-secondary)); border-radius:24px; box-shadow:0 24px 80px rgba(0,0,0,0.4)">
         
         <div class="nh-d-flex nh-jc-between nh-ai-center nh-mb-20">
-            <h3 class="nh-ff-heading nh-fs-18 nh-m-0"><i class="fas fa-shopping-bag nh-c-primary nh-mr-8"></i> Plan Checkout</h3>
-            <button type="button" data-csp-click="closeCheckoutModal" style="background:none; border:none; color:var(--text-muted); font-size:24px; cursor:pointer; outline:none" aria-label="Close">&times;</button>
+            <h3 id="checkoutModalHeading" class="nh-ff-heading nh-fs-18 nh-m-0"><i class="fas fa-shopping-bag nh-c-primary nh-mr-8"></i> Plan Checkout</h3>
+            <button type="button" data-csp-click="closeCheckoutModal" style="background:none; border:none; color:var(--text-muted); font-size:24px; cursor:pointer; outline:none; min-width:44px; min-height:44px; display:inline-flex; align-items:center; justify-content:center; border-radius:50%;" aria-label="Close">&times;</button>
         </div>
         
         <div class="nh-mb-20 nh-p-16 nh-br-12 nh-bg-sec nh-b-border">
@@ -243,14 +243,14 @@
                 <span class="nh-c-sec">Original Price:</span>
                 <span id="checkout-original-price" class="nh-fw-700 nh-c-text"><?= e(formatCurrency(0)) ?></span>
             </div>
-            <div id="checkout-discount-row" style="display:none; justify-content:space-between; margin-top:8px; font-size:14px; color:var(--accent)">
+            <div id="checkout-discount-row" style="display:none; justify-content:space-between; margin-top:8px; font-size:14px; color:#047857; font-weight:600">
                 <span>Discount Applied:</span>
                 <span id="checkout-discount-val">-<?= e(formatCurrency(0)) ?></span>
             </div>
             <hr style="border:none; border-top:1px solid var(--border-color); margin:12px 0">
             <div class="nh-d-flex nh-jc-between nh-fs-16 nh-fw-700">
                 <span class="nh-c-text">Total Due:</span>
-                <span id="checkout-total-price" class="nh-c-accent"><?= e(formatCurrency(0)) ?></span>
+                <span id="checkout-total-price" style="color:#047857"><?= e(formatCurrency(0)) ?></span>
             </div>
         </div>
         
@@ -291,10 +291,10 @@
 
 
 <script nonce="<?= cspNonce() ?>">
-const PLAN_CURRENCY_SYMBOL = <?= json_encode(function_exists('currencySymbol') ? currencySymbol() : '₹') ?>;
-const PLAN_CURRENCY_POS    = <?= json_encode(function_exists('getSetting') ? trim((string)getSetting('currency_position', 'before')) : 'before') ?>;
-const PLAN_CURRENCY_DEC    = <?= ((function_exists('getSetting') ? trim((string)getSetting('currency_decimals', '2')) : '2') === '0') ? 0 : 2 ?>;
-let currentPlanPrice = 0;
+var PLAN_CURRENCY_SYMBOL = <?= json_encode(function_exists('currencySymbol') ? currencySymbol() : '₹') ?>;
+var PLAN_CURRENCY_POS    = <?= json_encode(function_exists('getSetting') ? trim((string)getSetting('currency_position', 'before')) : 'before') ?>;
+var PLAN_CURRENCY_DEC    = <?= ((function_exists('getSetting') ? trim((string)getSetting('currency_decimals', '2')) : '2') === '0') ? 0 : 2 ?>;
+var currentPlanPrice = 0;
 
 function formatPlanCurrency(val) {
     const numStr = Number(val || 0).toFixed(PLAN_CURRENCY_DEC);
@@ -334,7 +334,7 @@ function applyCoupon() {
     
     if (!code) {
         statusEl.textContent = 'Please enter a coupon code.';
-        statusEl.style.color = 'var(--danger)';
+        statusEl.style.color = '#b91c1c';
         statusEl.style.display = 'block';
         return;
     }
@@ -342,21 +342,22 @@ function applyCoupon() {
     statusEl.textContent = 'Verifying coupon...';
     statusEl.style.color = 'var(--text-secondary)';
     statusEl.style.display = 'block';
+    const liveCsrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '<?= csrf_token() ?>';
     
     // Call AJAX endpoint
     fetch('<?= url("/api/v1/coupons/validate") ?>', {
         method: 'POST',
         headers: {
             'Content-Type': 'application/x-www-form-urlencoded',
-            'X-CSRF-TOKEN': '<?= csrf_token() ?>'
+            'X-CSRF-TOKEN': liveCsrf
         },
-        body: 'code=' + encodeURIComponent(code) + '&plan_id=' + planId
+        body: 'code=' + encodeURIComponent(code) + '&plan_id=' + encodeURIComponent(planId)
     })
     .then(response => response.json())
     .then(data => {
         if (data.success) {
             statusEl.textContent = 'Coupon applied successfully! ' + data.discount_percent + '% discount.';
-            statusEl.style.color = 'var(--success)';
+            statusEl.style.color = '#047857';
             
             // Calculate final price
             const discount = (currentPlanPrice * parseFloat(data.discount_percent)) / 100;
@@ -370,7 +371,7 @@ function applyCoupon() {
             document.getElementById('checkout-coupon-hidden').value = data.code;
         } else {
             statusEl.textContent = data.error || 'Failed to apply coupon.';
-            statusEl.style.color = 'var(--danger)';
+            statusEl.style.color = '#b91c1c';
             
             // Reset totals
             document.getElementById('checkout-discount-row').style.display = 'none';
@@ -380,7 +381,7 @@ function applyCoupon() {
     })
     .catch(error => {
         statusEl.textContent = 'Failed to communicate with coupon system. Please try again.';
-        statusEl.style.color = 'var(--danger)';
+        statusEl.style.color = '#b91c1c';
     });
 }
 
@@ -402,6 +403,18 @@ function openCancelModal(isRefundEligible) {
 
 function closeCancelModal() {
     document.getElementById('cancelModal').style.display = 'none';
+}
+
+if (!window.__nhPlansEscBound) {
+    window.__nhPlansEscBound = true;
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') {
+            var co = document.getElementById('checkoutModal');
+            if (co && co.classList.contains('active')) closeCheckoutModal();
+            var ca = document.getElementById('cancelModal');
+            if (ca && ca.style.display === 'flex') closeCancelModal();
+        }
+    });
 }
 
 function toggleCancelOtherField() {
@@ -427,13 +440,13 @@ if (window.NexHireActions) {
 </script>
 
 <!-- CANCELLATION SURVEY & REFUND POLICY MODAL -->
-<div id="cancelModal" class="checkout-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; z-index:1000; align-items:center; justify-content:center">
+<div id="cancelModal" class="checkout-modal" role="dialog" aria-modal="true" aria-labelledby="cancelModalHeading" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; z-index:2010; align-items:center; justify-content:center">
     <div class="checkout-modal-overlay" data-csp-click="closeCancelModal" style="position:absolute; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.65); backdrop-filter:blur(4px)"></div>
     <div class="checkout-modal-container glass-card nh-modal-panel nh-mw-480" style="position:relative; padding:30px; border:1px solid rgba(220,53,69,0.25); background:linear-gradient(135deg, var(--bg-card), var(--bg-secondary)); border-radius:24px; box-shadow:0 24px 80px rgba(0,0,0,0.4)">
         
         <div class="nh-d-flex nh-jc-between nh-ai-center nh-mb-20">
-            <h3 class="nh-ff-heading nh-fs-18 nh-m-0 nh-c-red"><i class="fas fa-times-circle nh-c-red nh-mr-8"></i> Cancel Subscription</h3>
-            <button type="button" data-csp-click="closeCancelModal" style="background:none; border:none; color:var(--text-muted); font-size:24px; cursor:pointer; outline:none" aria-label="Close">&times;</button>
+            <h3 id="cancelModalHeading" class="nh-ff-heading nh-fs-18 nh-m-0 nh-c-red"><i class="fas fa-times-circle nh-c-red nh-mr-8"></i> Cancel Subscription</h3>
+            <button type="button" data-csp-click="closeCancelModal" style="background:none; border:none; color:var(--text-muted); font-size:24px; cursor:pointer; outline:none; min-width:44px; min-height:44px; display:inline-flex; align-items:center; justify-content:center; border-radius:50%;" aria-label="Close">&times;</button>
         </div>
         
         <form action="<?= url('/recruiter/plans/cancel') ?>" method="POST" id="cancel-form">
@@ -460,7 +473,7 @@ if (window.NexHireActions) {
             
             <!-- Refund Options Block -->
             <div id="refund_options_block" style="margin-bottom:25px; padding:16px; border-radius:12px; background:rgba(0, 217, 165, 0.05); border:1px solid rgba(0, 217, 165, 0.15)">
-                <div class="nh-fs-13 nh-fw-700 nh-c-accent nh-mb-8 nh-d-flex nh-ai-center nh-gap-6">
+                <div class="nh-fs-13 nh-fw-700 nh-mb-8 nh-d-flex nh-ai-center nh-gap-6" style="color:#047857">
                     <i class="fas fa-gift"></i> Good News: You are eligible for a refund!
                 </div>
                 <p class="nh-fs-12 nh-c-sec nh-mb-12">Your purchase meets the refund eligibility rules (within 14 days and low portal usage).</p>

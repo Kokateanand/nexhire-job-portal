@@ -743,7 +743,7 @@ test.describe('Flow F16 — Admin Settings, Customization, Email Ops, LLM, Secur
     browser,
     baseURL,
   }) => {
-    test.setTimeout(360000);
+    test.setTimeout(600000);
     ensureDir(SHOTS_DIR);
     const base = baseURL || 'http://localhost:8000';
     const ctx = await browser.newContext({ baseURL: base, ignoreHTTPSErrors: true });

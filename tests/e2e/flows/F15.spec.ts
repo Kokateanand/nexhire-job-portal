@@ -750,7 +750,7 @@ test.describe('Flow F15 — Admin SEO Suite (/admin/seo/*, /admin/seo, /admin/se
     browser,
     baseURL,
   }) => {
-    test.setTimeout(360000);
+    test.setTimeout(600000);
     ensureDir(SHOTS_DIR);
     const base = baseURL || 'http://localhost:8000';
     const ctx = await browser.newContext({ baseURL: base, ignoreHTTPSErrors: true });

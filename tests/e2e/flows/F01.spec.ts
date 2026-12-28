@@ -284,7 +284,7 @@ test.describe('Flow F01 — Visitor Public Browse, Search, Read & Tool Tryout', 
 
     await loginApplyLink.click();
     await page.waitForURL(/\/login\?intended=/);
-    await page.waitForTimeout(1600);
+    await page.waitForTimeout(2300);
     await page.locator('#login-identifier').fill(manifest.emails.seeker);
     await page.locator('#password').fill(manifest.password);
     await page.locator('button[type="submit"].btn-auth-pill').click();

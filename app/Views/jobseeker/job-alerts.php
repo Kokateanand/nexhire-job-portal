@@ -210,12 +210,18 @@
                     <label class="form-label nh-fw-600 nh-fs-13"><i class="fas fa-map-marker-alt nh-c-primary nh-mr-4"></i> State</label>
                     <select name="state_id" id="alertStateSelect" aria-label="Filter job alert state" class="form-control" data-default-state="<?= (int)$defaultStateId ?>" data-csp-change="loadAlertDistricts" data-csp-arg0-type="value">
                         <option value="">Any State</option>
+                        <?php foreach (($states ?? []) as $st): ?>
+                        <option value="<?= (int)$st['id'] ?>" <?= (int)$st['id'] === $defaultStateId ? 'selected' : '' ?>><?= e($st['name']) ?></option>
+                        <?php endforeach; ?>
                     </select>
                 </div>
                 <div class="form-group">
                     <label class="form-label nh-fw-600 nh-fs-13"><i class="fas fa-city nh-c-primary nh-mr-4"></i> District</label>
                     <select name="district_id" id="alertDistrictSelect" aria-label="Filter job alert district" class="form-control" data-default-district="<?= (int)$defaultDistrictId ?>">
                         <option value="">Any District</option>
+                        <?php foreach (($defaultDistricts ?? []) as $dst): ?>
+                        <option value="<?= (int)$dst['id'] ?>" <?= (int)$dst['id'] === $defaultDistrictId ? 'selected' : '' ?>><?= e($dst['name']) ?></option>
+                        <?php endforeach; ?>
                     </select>
                 </div>
                 <div class="form-group">
@@ -365,6 +371,9 @@
                         <label class="form-label nh-fs-13 nh-fw-600">State</label>
                         <select name="state_id" id="editAlertState" class="form-control" data-csp-change="loadEditAlertDistricts" data-csp-arg0-type="value" data-csp-arg1="">
                             <option value="">Any State</option>
+                            <?php foreach (($states ?? []) as $st): ?>
+                            <option value="<?= (int)$st['id'] ?>"><?= e($st['name']) ?></option>
+                            <?php endforeach; ?>
                         </select>
                     </div>
                     <div class="form-group">
@@ -763,15 +772,25 @@ function toggleAlertsPillChoice(checkbox) {
     }
 }
 
-// Load states and pre-fill registration/profile defaults cleanly
+// Server-rendered states/districts load at byte 0; fetch only on demand or empty fallback
+let alertDistReqSeq = 0;
 (function() {
     const stateSel = document.getElementById('alertStateSelect');
+    const distSel = document.getElementById('alertDistrictSelect');
     const editStateSel = document.getElementById('editAlertState');
     if (!stateSel && !editStateSel) return;
+
+    const needStatesFetch = (stateSel && stateSel.options.length <= 1) || (editStateSel && editStateSel.options.length <= 1);
+    if (!needStatesFetch) {
+        if (stateSel && stateSel.value && stateSel.value !== '0' && distSel && distSel.options.length <= 1) {
+            loadAlertDistricts(stateSel.value, distSel.getAttribute('data-default-district') || '');
+        }
+        return;
+    }
+
     fetch('/api/states').then(r => r.json()).then(data => {
-        if (stateSel) {
+        if (stateSel && stateSel.options.length <= 1) {
             const defState = stateSel.getAttribute('data-default-state') || '';
-            const distSel = document.getElementById('alertDistrictSelect');
             const defDist = distSel ? (distSel.getAttribute('data-default-district') || '') : '';
             data.forEach(s => {
                 const opt = document.createElement('option');
@@ -784,7 +803,7 @@ function toggleAlertsPillChoice(checkbox) {
                 loadAlertDistricts(defState, defDist);
             }
         }
-        if (editStateSel) {
+        if (editStateSel && editStateSel.options.length <= 1) {
             data.forEach(s => {
                 const opt = document.createElement('option');
                 opt.value = s.id;
@@ -797,10 +816,14 @@ function toggleAlertsPillChoice(checkbox) {
 
 function loadAlertDistricts(stateId, preselectDistId = '') {
     const distSel = document.getElementById('alertDistrictSelect');
+    const stateSel = document.getElementById('alertStateSelect');
     if (!distSel) return;
+    const reqSeq = ++alertDistReqSeq;
     distSel.innerHTML = '<option value="">Any District</option>';
     if (!stateId || stateId === '0') return;
     fetch('/api/districts?state_id=' + encodeURIComponent(stateId)).then(r => r.json()).then(data => {
+        if (reqSeq !== alertDistReqSeq) return;
+        if (stateSel && String(stateSel.value || '') !== String(stateId)) return;
         data.forEach(d => {
             const opt = document.createElement('option');
             opt.value = d.id;
@@ -812,6 +835,7 @@ function loadAlertDistricts(stateId, preselectDistId = '') {
 }
 
 function resetCreateAlertDefaults() {
+    ++alertDistReqSeq;
     const stateSel = document.getElementById('alertStateSelect');
     const distSel = document.getElementById('alertDistrictSelect');
     const wtSel = document.getElementById('createAlertWorkType');

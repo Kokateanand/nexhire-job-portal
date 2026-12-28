@@ -178,10 +178,19 @@ class SeekerAccountService {
         }
         unset($aRow);
 
+        $defaultStateId = !empty($profile['state_id']) ? (int)$profile['state_id'] : 0;
+        $defaultDistricts = [];
+        if ($defaultStateId > 0) {
+            $dStmt = $this->db->prepare("SELECT id, name FROM districts WHERE state_id = :sid ORDER BY name");
+            $dStmt->execute(['sid' => $defaultStateId]);
+            $defaultDistricts = $dStmt->fetchAll(PDO::FETCH_ASSOC);
+        }
+
         return [
             'alerts'              => $alertRows,
             'categories'          => (new Category())->getActive(),
             'states'              => $this->db->query("SELECT id, name FROM states ORDER BY name")->fetchAll(PDO::FETCH_ASSOC),
+            'defaultDistricts'    => $defaultDistricts,
             'userPrefCats'        => $userPrefCats,
             'selectedCatIds'      => $selectedCatIds,
             'preferredWorkTypes'  => $preferredWorkTypes,

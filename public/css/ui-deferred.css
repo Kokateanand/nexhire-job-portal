@@ -1648,17 +1648,15 @@ html[data-theme="dark"] .form-alert-error,
     font-size: 11.5px;
     font-weight: 600;
     font-family: inherit;
-    color: #94a3b8;
-    background: rgba(30, 41, 59, 0.85);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: #f8fafc;
+    background: #0f172a;
+    border: 1px solid rgba(148, 163, 184, 0.35);
     border-radius: 6px;
     cursor: pointer;
     transition: all 0.2s ease;
     user-select: none;
     line-height: 1.4;
-    opacity: 0.85;
+    opacity: 1;
 }
 
 .code-block-wrapper:hover .code-copy-btn,
@@ -1668,8 +1666,8 @@ html[data-theme="dark"] .form-alert-error,
 
 .code-copy-btn:hover {
     color: #ffffff;
-    background: rgba(51, 65, 85, 0.95);
-    border-color: rgba(255, 255, 255, 0.25);
+    background: #1e293b;
+    border-color: rgba(255, 255, 255, 0.35);
     transform: translateY(-1px);
 }
 
@@ -1678,9 +1676,9 @@ html[data-theme="dark"] .form-alert-error,
 }
 
 .code-copy-btn.copied {
-    color: #10b981 !important;
-    border-color: rgba(16, 185, 129, 0.5) !important;
-    background: rgba(16, 185, 129, 0.2) !important;
+    color: #ecfdf5 !important;
+    border-color: #059669 !important;
+    background: #065f46 !important;
     animation: copyPulse 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 

@@ -105,7 +105,10 @@ class SeekerAccountService {
             try {
                 $this->db->prepare("DELETE FROM personal_access_tokens WHERE user_id = ?")->execute([$userId]);
             } catch (\Throwable $e) {
-                // Table may be omitted on trimmed test schemas; primary soft-delete already succeeded.
+                $msg = strtolower($e->getMessage());
+                if (!str_contains($msg, "doesn't exist") && !str_contains($msg, 'base table')) {
+                    error_log('[SeekerAccountService::deactivateAccount] Token cleanup failed: ' . $e->getMessage());
+                }
             }
             $this->db->commit();
         } catch (\Throwable $e) {

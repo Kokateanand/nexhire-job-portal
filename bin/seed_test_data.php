@@ -652,14 +652,11 @@ if ($adPkgId <= 0) {
     $adPkgId = (int)$pdo->lastInsertId();
 }
 $seedUidList = implode(',', array_map('intval', array_values($userIds)));
-if ($seedUidList !== '') {
-    $pdo->exec("DELETE FROM ad_analytics_daily WHERE booking_id IN (SELECT id FROM ad_bookings WHERE user_id IN ({$seedUidList}) AND booking_reference <> 'F1-AD-SANDBOX-001')");
-    $pdo->exec("DELETE FROM ad_status_history WHERE booking_id IN (SELECT id FROM ad_bookings WHERE user_id IN ({$seedUidList}) AND booking_reference <> 'F1-AD-SANDBOX-001')");
-    $pdo->exec("DELETE FROM ad_bookings WHERE user_id IN ({$seedUidList}) AND booking_reference <> 'F1-AD-SANDBOX-001'");
-    try {
-        $pdo->exec("DELETE FROM jobseeker_education WHERE degree LIKE 'F3 IDOR BTech %'");
-    } catch (\Throwable $_) {
-    }
+$pdo->exec("DELETE FROM ad_analytics_daily WHERE booking_id IN (SELECT id FROM ad_bookings WHERE user_id IN ({$seedUidList}) AND booking_reference <> 'F1-AD-SANDBOX-001')");
+$pdo->exec("DELETE FROM ad_status_history WHERE booking_id IN (SELECT id FROM ad_bookings WHERE user_id IN ({$seedUidList}) AND booking_reference <> 'F1-AD-SANDBOX-001')");
+$pdo->exec("DELETE FROM ad_bookings WHERE user_id IN ({$seedUidList}) AND booking_reference <> 'F1-AD-SANDBOX-001'");
+if ($pdo->query("SHOW TABLES LIKE 'jobseeker_education'")->fetchColumn()) {
+    $pdo->exec("DELETE FROM jobseeker_education WHERE degree LIKE 'F3 IDOR BTech %'");
 }
 $bookingRef = 'F1-AD-SANDBOX-001';
 $hasBooking = $pdo->prepare('SELECT id FROM ad_bookings WHERE booking_reference = ? LIMIT 1');

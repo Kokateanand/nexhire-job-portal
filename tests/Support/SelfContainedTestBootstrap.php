@@ -765,6 +765,10 @@ class SelfContainedTestBootstrap {
         $cleanDir($rootDir . '/writable/rate_limits', ['.htaccess', 'slots', 'cleanup.lock']);
         $cleanDir($rootDir . '/writable/jwt_blacklist');
         $cleanDir($rootDir . '/writable/session', ['.htaccess'], 'sess_');
+        $maintFlag = $rootDir . '/writable/maintenance.flag';
+        if (is_file($maintFlag)) {
+            @unlink($maintFlag);
+        }
     }
 
     /**

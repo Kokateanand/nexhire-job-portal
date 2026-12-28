@@ -323,10 +323,14 @@
                     if (trigger.target === '_blank') {
                         window.open(trigger.href, '_blank');
                     } else {
+                        window.dispatchEvent(new CustomEvent('nexhire:navigating', { detail: { target: 'confirm' } }));
                         window.location.href = trigger.href;
                     }
                 } else if (trigger.type === 'submit' && trigger.form) {
                     trigger.form._isConfirmedSubmit = true;
+                    if (!trigger.form.hasAttribute('data-ajax') && trigger.form.target !== '_blank') {
+                        window.dispatchEvent(new CustomEvent('nexhire:navigating', { detail: { target: 'confirm' } }));
+                    }
                     if (trigger.name) {
                         let hidden = trigger.form.querySelector(`input[name="${trigger.name}"][data-confirm-temp]`);
                         if (!hidden) {
@@ -385,6 +389,9 @@
 
             if (confirmed) {
                 form._isConfirmedSubmit = true;
+                if (!form.hasAttribute('data-ajax') && form.target !== '_blank') {
+                    window.dispatchEvent(new CustomEvent('nexhire:navigating', { detail: { target: 'confirm' } }));
+                }
                 form.submit();
             }
         }, true);

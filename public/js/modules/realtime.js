@@ -23,7 +23,10 @@
     const state = {
         config: null,
         isSyncing: false,
+        unloading: false,
         timer: null,
+        initialTimer: null,
+        activeController: null,
         channel: null,
         highestNotifId: 0,
         highestMsgId: 0,
@@ -411,9 +414,26 @@
         } catch (e) {}
     }
 
+    function pauseForNavigation() {
+        state.unloading = true;
+        if (state.initialTimer) {
+            clearTimeout(state.initialTimer);
+            state.initialTimer = null;
+        }
+        if (state.timer) {
+            clearTimeout(state.timer);
+            state.timer = null;
+        }
+        if (state.activeController) {
+            try { state.activeController.abort(); } catch (e) {}
+            state.activeController = null;
+        }
+        releaseLeadership();
+    }
+
     async function syncNow(opts) {
         opts = opts || {};
-        if (!state.config || !state.config.enabled) return null;
+        if (state.unloading || !state.config || !state.config.enabled) return null;
         if (state.isSyncing) return null;
 
         const isInitial = Boolean(opts.isInitial);
@@ -429,6 +449,7 @@
 
         state.isSyncing = true;
         const controller = window.AbortController ? new AbortController() : null;
+        state.activeController = controller;
         const abortTimer = controller ? setTimeout(() => controller.abort(), 8000) : null;
 
         try {
@@ -468,6 +489,10 @@
                 signal: controller ? controller.signal : undefined
             });
 
+            if (res.status === 401) {
+                pauseForNavigation();
+                return null;
+            }
             if (res.status === 429) {
                 state.consecutiveErrors = Math.min(state.consecutiveErrors + 1, 3);
                 return null;
@@ -490,12 +515,15 @@
             return null;
         } finally {
             if (abortTimer) clearTimeout(abortTimer);
+            if (state.activeController === controller) {
+                state.activeController = null;
+            }
             state.isSyncing = false;
         }
     }
 
     function scheduleNextPoll() {
-        if (!state.config || !state.config.enabled) return;
+        if (state.unloading || !state.config || !state.config.enabled) return;
         if (state.timer) clearTimeout(state.timer);
         state.timer = setTimeout(async function () {
             await syncNow({ isInitial: false, force: false });
@@ -544,7 +572,9 @@
         setupCrossTabSync();
 
         // Fast non-blocking initial sync (150ms after DOM interactive) + recurring adaptive timer
-        setTimeout(async function () {
+        state.initialTimer = setTimeout(async function () {
+            state.initialTimer = null;
+            if (state.unloading) return;
             await syncNow({ isInitial: true, force: true });
             scheduleNextPoll();
         }, 150);
@@ -573,7 +603,27 @@
             if (state.lastUnreadMsgs !== null) updateMessageBadges(state.lastUnreadMsgs);
         });
 
-        window.addEventListener('beforeunload', releaseLeadership);
+        window.addEventListener('beforeunload', pauseForNavigation);
+        window.addEventListener('pagehide', pauseForNavigation);
+        window.addEventListener('nexhire:navigating', pauseForNavigation);
+        window.addEventListener('pageshow', function (ev) {
+            if (ev && ev.persisted) {
+                state.unloading = false;
+                scheduleNextPoll();
+            }
+        });
+        document.addEventListener('submit', function (e) {
+            const f = e && e.target;
+            if (f && !e.defaultPrevented && f.getAttribute && !f.hasAttribute('data-ajax') && f.target !== '_blank') {
+                pauseForNavigation();
+            }
+        });
+        document.addEventListener('click', function (e) {
+            const a = e && e.target && e.target.closest ? e.target.closest('a[href*="/logout"]') : null;
+            if (a && !e.defaultPrevented) {
+                pauseForNavigation();
+            }
+        });
         document.addEventListener('nexhire:request_sync', function () {
             syncNow({ isInitial: false, force: true });
         });
@@ -581,6 +631,7 @@
 
     window.NexHireRealtime = {
         syncNow: syncNow,
+        pause: pauseForNavigation,
         updateNotificationBadges: updateNotificationBadges,
         updateMessageBadges: updateMessageBadges,
         playSound: playSound,

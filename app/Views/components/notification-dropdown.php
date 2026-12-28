@@ -161,19 +161,43 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
+    let notifNavigating = false;
+    let notifController = null;
+    let preloadTimer = null;
+
+    function stopNotifActivity() {
+        notifNavigating = true;
+        if (preloadTimer) {
+            clearTimeout(preloadTimer);
+            preloadTimer = null;
+        }
+        if (notifController) {
+            try { notifController.abort(); } catch (e) {}
+            notifController = null;
+        }
+    }
+
     function fetchRecentNotifications(silent) {
+        if (notifNavigating) return;
         if (!silent) {
             loadingState.style.display = 'block';
             emptyState.style.display = 'none';
             listContainer.innerHTML = '';
         }
 
+        notifController = window.AbortController ? new AbortController() : null;
+        const activeCtrl = notifController;
         fetch('<?= url('/api/notifications') ?>', {
             headers: { 'X-Requested-With': 'XMLHttpRequest' },
-            credentials: 'same-origin'
+            credentials: 'same-origin',
+            signal: activeCtrl ? activeCtrl.signal : undefined
         })
-        .then(r => r.json())
+        .then(r => {
+            if (!r.ok) return null;
+            return r.json();
+        })
         .then(data => {
+            if (!data || notifNavigating) return;
             loadingState.style.display = 'none';
             const notifications = data.notifications || [];
             if (silent) listContainer.innerHTML = '';
@@ -186,7 +210,12 @@ document.addEventListener('DOMContentLoaded', function() {
             notifications.forEach(notif => appendNotificationItem(notif, false));
         })
         .catch(() => {
-            loadingState.style.display = 'none';
+            if (loadingState) loadingState.style.display = 'none';
+        })
+        .finally(() => {
+            if (notifController === activeCtrl) {
+                notifController = null;
+            }
         });
     }
 
@@ -330,7 +359,29 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 
+    window.addEventListener('beforeunload', stopNotifActivity);
+    window.addEventListener('pagehide', stopNotifActivity);
+    window.addEventListener('nexhire:navigating', stopNotifActivity);
+    window.addEventListener('pageshow', function(ev) {
+        if (ev && ev.persisted) notifNavigating = false;
+    });
+    document.addEventListener('submit', function(e) {
+        const f = e && e.target;
+        if (f && !e.defaultPrevented && f.getAttribute && !f.hasAttribute('data-ajax') && f.target !== '_blank') {
+            stopNotifActivity();
+        }
+    });
+    document.addEventListener('click', function(e) {
+        const a = e && e.target && e.target.closest ? e.target.closest('a[href*="/logout"]') : null;
+        if (a && !e.defaultPrevented) {
+            stopNotifActivity();
+        }
+    });
+
     // Preload recent list silently in background so bell opens instantaneously
-    setTimeout(() => fetchRecentNotifications(true), 900);
+    preloadTimer = setTimeout(() => {
+        preloadTimer = null;
+        if (!notifNavigating) fetchRecentNotifications(true);
+    }, 900);
 });
 </script>

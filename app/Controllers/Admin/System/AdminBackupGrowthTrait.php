@@ -1,7 +1,7 @@
 <?php
 /**
  * Trait AdminBackupGrowthTrait
- * Backups lifecycle, VAPID keys, team seats governance, referrals, and wallets.
+ * Backups lifecycle, VAPID keys, and team seats governance.
  */
 trait AdminBackupGrowthTrait {
 
@@ -687,21 +687,6 @@ trait AdminBackupGrowthTrait {
             $this->flash('error', 'Primary owner seat cannot be revoked.');
         }
         $this->redirect(url('/admin/teams'));
-    }
-
-    public function referrals(): void {
-        $this->requireRole(ROLE_ADMIN);
-        $this->render404();
-    }
-
-    public function moderateReferral(string $id): void {
-        $this->requireRole(ROLE_ADMIN);
-        $this->render404();
-    }
-
-    public function adjustWalletCredits(): void {
-        $this->requireRole(ROLE_ADMIN);
-        $this->render404();
     }
 
 }

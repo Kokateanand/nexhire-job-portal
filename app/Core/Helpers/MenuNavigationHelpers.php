@@ -520,12 +520,7 @@ function disabledGlobalModuleForPath(string $path): ?array {
         }
     }
 
-    // 7. Referral & Wallet Credits (permanently removed)
-    if ($norm === '/recruiter/referrals' || $norm === '/seeker/referrals' || $norm === '/admin/referrals' || str_starts_with($norm, '/admin/referrals/')) {
-        return ['setting' => 'module_referrals_enabled', 'label' => 'Referral Program'];
-    }
-
-    // 8. Candidate Profile Boosts
+    // 7. Candidate Profile Boosts
     if ($norm === '/seeker/boost-profile' || str_starts_with($norm, '/seeker/boost-profile/')) {
         if (!isModuleEnabled('module_boosts_enabled')) {
             return ['setting' => 'module_boosts_enabled', 'label' => 'Candidate Profile Boosts'];

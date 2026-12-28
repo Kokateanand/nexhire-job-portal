@@ -860,7 +860,7 @@ class AdMarketplaceService {
                 }
             }
 
-            // Create record in payments table (deducting wallet credits atomically if requested)
+            // Create record in payments table
             $txId = $paymentData['transaction_id'] ?? ('TXN_AD_' . strtoupper(bin2hex(random_bytes(6))));
             $method = $paymentData['payment_method'] ?? 'online';
             $totalAmount = (float)$booking['total_amount'];

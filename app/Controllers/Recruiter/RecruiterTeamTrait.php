@@ -1,6 +1,6 @@
 <?php
 /**
- * NexHire - Recruiter Team Collaboration & Referral Program Trait
+ * NexHire - Recruiter Team Collaboration Trait
  */
 trait RecruiterTeamTrait {
 
@@ -103,10 +103,5 @@ trait RecruiterTeamTrait {
         $res = TeamAccessService::resendInvite((int)$company['id'], $userId, (int)$id);
         $this->flash($res['success'] ? 'success' : 'error', $res['message'] ?? $res['error'] ?? 'Action completed.');
         $this->redirect(url('/recruiter/team'));
-    }
-
-    public function referrals(): void {
-        $this->requireRole(ROLE_RECRUITER);
-        $this->render404();
     }
 }

@@ -762,15 +762,6 @@ if (!$findNotif->fetchColumn()) {
         ->execute([$userIds['seeker']]);
 }
 
-$pdo->prepare("INSERT INTO credit_wallets (user_id, balance) VALUES (?, 250.00) ON DUPLICATE KEY UPDATE balance = GREATEST(balance, 250.00)")
-    ->execute([$userIds['recruiter_approved']]);
-$hasCredit = $pdo->prepare('SELECT id FROM credit_transactions WHERE user_id = ? LIMIT 1');
-$hasCredit->execute([$userIds['recruiter_approved']]);
-if (!$hasCredit->fetchColumn()) {
-    $pdo->prepare("INSERT INTO credit_transactions (user_id, type, amount, balance_after, reference_type, description) VALUES (?, 'signup_bonus', 250.00, 250.00, 'seed', 'F1 sandbox wallet credit')")
-        ->execute([$userIds['recruiter_approved']]);
-}
-
 // Reset rate limits in testing mode so fresh runs aren't throttled
 if ($appEnv === 'testing') {
     $rlDir = $rootDir . '/writable/rate_limits';

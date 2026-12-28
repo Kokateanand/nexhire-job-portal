@@ -373,8 +373,7 @@ trait RecruiterAdsTrait {
             (int)$userId,
             $booking,
             'ad_promotion',
-            trim((string)$this->input('gateway', '')),
-            false
+            trim((string)$this->input('gateway', ''))
         );
         if (!empty($prep['expired'])) {
             $this->flash('error', 'Your 15-minute soft hold has expired. Please select your promotion dates again.');
@@ -404,7 +403,6 @@ trait RecruiterAdsTrait {
         }
 
         require_once ROOT_PATH . '/app/Services/PaymentService.php';
-        // ReferralService removed
 
         $bookingId = (int)$this->input('booking_id');
         if ($bookingId <= 0) {
@@ -434,9 +432,7 @@ trait RecruiterAdsTrait {
             }
         }
 
-        $totalAmt = (float)$booking['total_amount'];
-        $walletCredits = 0.0;
-        $payableAmount = max(0.0, round($totalAmt, 2));
+        $payableAmount = max(0.0, round((float)$booking['total_amount'], 2));
 
         $method = strtolower(trim((string)$this->input('payment_method', '')));
         $txId = '';
@@ -449,10 +445,9 @@ trait RecruiterAdsTrait {
                 url('/recruiter/ads/checkout/phonepe-return'),
                 $userId,
                 [
-                    'scope'          => 'ad',
-                    'booking_id'     => $bookingId,
-                    'booking_ref'    => (string)$booking['booking_reference'],
-                    'wallet_credits' => $walletCredits,
+                    'scope'       => 'ad',
+                    'booking_id'  => $bookingId,
+                    'booking_ref' => (string)$booking['booking_reference'],
                 ]
             );
             if (!empty($verifyRes['redirect_url'])) {
@@ -478,7 +473,7 @@ trait RecruiterAdsTrait {
             $txId = 'TXN_AD_' . strtoupper(bin2hex(random_bytes(6)));
         }
 
-        $this->finalizeAdBookingCheckout($bookingId, $userId, $txId, $method ?: 'card', $walletCredits);
+        $this->finalizeAdBookingCheckout($bookingId, $userId, $txId, $method ?: 'card');
         if ($idempotencyKey !== '') {
             $doneCheck = AdMarketplaceService::getBookingById($bookingId);
             $okStatus = $doneCheck && in_array($doneCheck['status'] ?? '', ['active', 'scheduled', 'paid_pending_review', 'completed'], true);
@@ -505,7 +500,6 @@ trait RecruiterAdsTrait {
         }
 
         require_once ROOT_PATH . '/app/Services/PaymentService.php';
-        // ReferralService removed
 
         $ctx = PaymentService::getPendingPhonePeContext($txnId);
         $bookingId = (int)(($ctx && (int)($ctx['user_id'] ?? 0) === $userId) ? ($ctx['booking_id'] ?? 0) : Session::get('ad_checkout_booking_id', 0));
@@ -524,8 +518,7 @@ trait RecruiterAdsTrait {
             return;
         }
 
-        $walletCredits = (float)($ctx['wallet_credits'] ?? 0.0);
-        $payableAmount = max(0.0, round((float)$booking['total_amount'] - $walletCredits, 2));
+        $payableAmount = max(0.0, round((float)$booking['total_amount'], 2));
 
         $verifyRes = PaymentService::verifyGatewayCheckoutSubmission(
             'phonepe',
@@ -541,20 +534,19 @@ trait RecruiterAdsTrait {
         }
 
         Session::remove('phonepe_txn_id');
-        $this->finalizeAdBookingCheckout($bookingId, $userId, (string)$verifyRes['transaction_id'], 'phonepe', $walletCredits);
+        $this->finalizeAdBookingCheckout($bookingId, $userId, (string)$verifyRes['transaction_id'], 'phonepe');
     }
 
-    private function finalizeAdBookingCheckout(int $bookingId, int $userId, string $txId, string $method, float $walletCredits): void {
+    private function finalizeAdBookingCheckout(int $bookingId, int $userId, string $txId, string $method): void {
         $booking = AdMarketplaceService::getBookingById($bookingId);
-        $payablePaise = $booking ? (int)round(max(0.0, (float)$booking['total_amount'] - $walletCredits) * 100) : 0;
+        $payablePaise = $booking ? (int)round(max(0.0, (float)$booking['total_amount']) * 100) : 0;
 
-        // If gateway captured payment (not 0-amount wallet) and hold expired, route through PaymentService so
+        // If gateway captured payment and hold expired, route through PaymentService so
         // free slots recover or taken slots trigger an automatic refund + buyer & admin notification!
         $res = AdMarketplaceService::confirmBookingPayment($bookingId, $userId, [
             'transaction_id'             => $txId,
             'payment_method'             => $method,
-            'wallet_credits_used'        => $walletCredits,
-            'allow_expired_if_slot_free' => ($method !== 'wallet' && $booking && !empty($booking['hold_expires_at'])),
+            'allow_expired_if_slot_free' => ($booking && !empty($booking['hold_expires_at'])),
         ]);
 
         if (empty($res['success']) && !empty($res['slot_taken']) && $booking) {
@@ -564,8 +556,7 @@ trait RecruiterAdsTrait {
                 (string)$booking['booking_reference'],
                 $payablePaise,
                 $txId,
-                ucfirst($method) . ' Gateway',
-                $walletCredits
+                ucfirst($method) . ' Gateway'
             );
             Session::remove('ad_checkout_booking_id');
             if (!empty($lateRes['data']['refunded'])) {

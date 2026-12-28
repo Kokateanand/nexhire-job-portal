@@ -649,13 +649,7 @@ trait RecruiterBillingTrait {
         require_once ROOT_PATH . '/app/Services/PaymentService.php';
 
         $userId = (int)Session::userId();
-        $applyWallet = false;
-        Session::remove('checkout_apply_wallet');
-
-        $walletPreview = ['enabled' => false, 'wallet_balance' => 0.0, 'max_usable' => 0.0];
-        $walletCreditsApplied = 0.0;
         $payableAfterCredits = round($amount, 2);
-        Session::set('checkout_wallet_credits', 0.0);
 
         $requestedGw = trim((string)$this->input('gateway', Session::get('checkout_gateway', '')));
         if ($requestedGw !== '') {
@@ -671,7 +665,6 @@ trait RecruiterBillingTrait {
                 'plan_id'         => $planId,
                 'coupon_code'     => (string)$coupon,
                 'discount_amount' => (string)$discount,
-                'wallet_credits'  => (string)$walletCreditsApplied,
                 'idempotency_key' => $idempotencyKey,
             ]
         );
@@ -713,9 +706,6 @@ trait RecruiterBillingTrait {
             'plan'                  => $plan,
             'amount'                => $amount,
             'payableAmount'         => $payableAfterCredits,
-            'walletPreview'         => $walletPreview,
-            'applyWallet'           => $applyWallet,
-            'walletCreditsApplied'  => $walletCreditsApplied,
             'discount'              => $discount,
             'coupon'                => $coupon,
             'gateway'               => $gateway,
@@ -815,7 +805,6 @@ trait RecruiterBillingTrait {
         
         require_once ROOT_PATH . '/app/Services/PaymentService.php';
 
-        $walletCredits = 0.0;
         $gatewayPayable = round($amount, 2);
 
         $gateway = strtolower(trim((string)(Session::get('checkout_gateway') ?: getSetting('payment_gateway', 'razorpay'))));
@@ -859,7 +848,6 @@ trait RecruiterBillingTrait {
                     'coupon'          => $coupon,
                     'discount'        => $discount,
                     'amount'          => $amount,
-                    'wallet_credits'  => $walletCredits,
                     'gateway_payable' => $gatewayPayable,
                     'idempotency_key' => $idempotencyKey,
                 ]
@@ -891,7 +879,6 @@ trait RecruiterBillingTrait {
             (float)$amount,
             (float)$discount,
             $coupon,
-            (float)$walletCredits,
             (float)$gatewayPayable,
             $paymentMethod,
             $idempotencyKey
@@ -919,16 +906,14 @@ trait RecruiterBillingTrait {
             $amount = (float)Session::get('checkout_amount', 0);
             $discount = (float)Session::get('checkout_discount', 0);
             $coupon = Session::get('checkout_coupon', null);
-            $walletCredits = (float)Session::get('checkout_wallet_credits', 0);
-            $gatewayPayable = max(0.0, round($amount - $walletCredits, 2));
+            $gatewayPayable = max(0.0, round($amount, 2));
             $idempotencyKey = Session::get('checkout_idempotency_key');
         } else {
             $planId = (int)($ctx['plan_id'] ?? 0);
             $amount = (float)($ctx['amount'] ?? 0);
             $discount = (float)($ctx['discount'] ?? 0);
             $coupon = $ctx['coupon'] ?? null;
-            $walletCredits = (float)($ctx['wallet_credits'] ?? 0);
-            $gatewayPayable = (float)($ctx['gateway_payable'] ?? max(0.0, round($amount - $walletCredits, 2)));
+            $gatewayPayable = (float)($ctx['gateway_payable'] ?? max(0.0, round($amount, 2)));
             $idempotencyKey = $ctx['idempotency_key'] ?? null;
         }
 
@@ -975,7 +960,6 @@ trait RecruiterBillingTrait {
             $amount,
             $discount,
             $coupon,
-            $walletCredits,
             $gatewayPayable,
             'phonepe',
             $idempotencyKey
@@ -983,7 +967,7 @@ trait RecruiterBillingTrait {
     }
 
     /**
-     * Shared atomic subscription checkout fulfillment for Razorpay, Stripe, PhonePe, and Wallet
+     * Shared atomic subscription checkout fulfillment for Razorpay, Stripe, and PhonePe
      */
     private function fulfillSubscriptionCheckout(
         PDO $db,
@@ -995,7 +979,6 @@ trait RecruiterBillingTrait {
         float $amount,
         float $discount,
         ?string $coupon,
-        float $walletCredits,
         float $gatewayPayable,
         string $paymentMethod,
         ?string $idempotencyKey = null
@@ -1038,9 +1021,6 @@ trait RecruiterBillingTrait {
                     $this->redirect(url('/recruiter/dashboard'));
                     return;
                 }
-
-                // Wallet credit redemption removed with referral program
-                $actualCreditsUsed = 0.0;
 
                 // Atomically lock & increment coupon use count (checks expiration + max_uses inside TX!)
                 if (!empty($coupon)) {
@@ -1110,7 +1090,7 @@ trait RecruiterBillingTrait {
                         'method'   => $paymentMethodLabel,
                         'tx'       => $transactionId,
                         'coupon'   => $coupon,
-                        'discount' => round($discount + $actualCreditsUsed, 2),
+                        'discount' => round($discount, 2),
                         'id'       => $pendingPayId,
                     ]);
                     $invRowStmt = $db->prepare("SELECT invoice_number FROM payments WHERE id = ?");
@@ -1121,7 +1101,7 @@ trait RecruiterBillingTrait {
                     $paymentId = (new PaymentService($db))->recordTransaction([
                         'user_id'          => $userId,
                         'amount'           => $gatewayPayable,
-                        'discount_amount'  => round($discount + $actualCreditsUsed, 2),
+                        'discount_amount'  => round($discount, 2),
                         'currency'         => $curCode,
                         'payment_method'   => $paymentMethodLabel,
                         'gateway'          => $gwSlug,
@@ -1368,8 +1348,6 @@ trait RecruiterBillingTrait {
         Session::remove('checkout_coupon');
         Session::remove('checkout_idempotency_key');
         Session::remove('checkout_gateway_order_id');
-        Session::remove('checkout_wallet_credits');
-        Session::remove('checkout_apply_wallet');
         Session::remove('phonepe_txn_id');
 
         $this->flash('info', 'Checkout session was cancelled.');

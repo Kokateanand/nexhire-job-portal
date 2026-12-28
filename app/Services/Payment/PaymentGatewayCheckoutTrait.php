@@ -377,7 +377,7 @@ trait PaymentGatewayCheckoutTrait {
     }
 
     /**
-     * Validate active soft hold, compute wallet redemption, and prepare multi-gateway checkout view payload
+     * Validate active soft hold and prepare multi-gateway checkout view payload
      * shared across Job Seeker boost checkouts and Recruiter ad promotion checkouts.
      *
      * @param array<string, mixed> $booking
@@ -387,8 +387,7 @@ trait PaymentGatewayCheckoutTrait {
         int $userId,
         array $booking,
         string $checkoutType,
-        string $requestedGateway,
-        bool $applyWallet
+        string $requestedGateway
     ): array {
         if (!empty($booking['hold_expires_at']) && strtotime((string)$booking['hold_expires_at']) <= time()) {
             if (class_exists('AdMarketplaceService') || is_file(dirname(__DIR__) . '/AdMarketplaceService.php')) {
@@ -402,11 +401,7 @@ trait PaymentGatewayCheckoutTrait {
             ? max(0, strtotime((string)$booking['hold_expires_at']) - time())
             : 0;
 
-        // Referral wallet checkout disabled (referral program removed)
-        $totalAmt = (float)($booking['total_amount'] ?? 0.0);
-        $walletPreview = ['enabled' => false, 'wallet_balance' => 0.0, 'max_usable' => 0.0];
-        $walletCreditsApplied = 0.0;
-        $payableAmount = round($totalAmt, 2);
+        $payableAmount = round((float)($booking['total_amount'] ?? 0.0), 2);
 
         $sessKey = $checkoutType === 'candidate_boost' ? 'boost_checkout_idempotency_key' : 'ad_checkout_idempotency_key';
         $idempotencyKey = class_exists('Session') ? (string)\Session::get($sessKey, '') : '';
@@ -426,7 +421,6 @@ trait PaymentGatewayCheckoutTrait {
                 'booking_id'      => (int)$booking['id'],
                 'booking_ref'     => (string)$booking['booking_reference'],
                 'type'            => $checkoutType,
-                'wallet_credits'  => (string)$walletCreditsApplied,
                 'idempotency_key' => $idempotencyKey,
             ]
         );
@@ -436,9 +430,6 @@ trait PaymentGatewayCheckoutTrait {
             'view_data' => [
                 'secondsRemaining'     => $secondsRemaining,
                 'payableAmount'        => $payableAmount,
-                'walletPreview'        => $walletPreview,
-                'applyWallet'          => $applyWallet,
-                'walletCreditsApplied' => $walletCreditsApplied,
                 'idempotencyKey'       => $idempotencyKey,
                 'gateway'              => $checkoutCtx['gateway'],
                 'availableGateways'    => $checkoutCtx['available_gateways'],

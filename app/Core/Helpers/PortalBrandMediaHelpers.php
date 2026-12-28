@@ -204,9 +204,6 @@ function isModuleEnabled(string $settingKey, string $default = '1'): bool {
         return (string) getSetting('module_chatbot_enabled', $default) !== '0'
             && (string) getSetting('chatbot_enabled', $default) !== '0';
     }
-    if (in_array($settingKey, ['module_referrals_enabled', 'referral_program_enabled'], true)) {
-        return false;
-    }
     return (string) getSetting($settingKey, $default) !== '0';
 }
 }

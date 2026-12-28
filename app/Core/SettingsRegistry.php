@@ -68,6 +68,22 @@ class SettingsRegistry {
     ];
 
     /**
+     * Retired referral & wallet keys whose legacy DB rows remain deferred to post-launch cleanup (OQ-01).
+     *
+     * @var array<int, string>
+     */
+    public const RETIRED_LEGACY_KEYS = [
+        'module_referrals_enabled',
+        'referral_program_enabled',
+        'payment_allow_wallet_credits',
+        'wallet_max_checkout_discount_pct',
+        'referral_referrer_reward',
+        'referral_referee_reward',
+        'referral_reward_trigger',
+        'referral_max_monthly_per_user',
+    ];
+
+    /**
      * Bidirectional alias groups (keeping legacy & canonical setting keys synchronized).
      *
      * @var array<string, string>
@@ -178,8 +194,6 @@ class SettingsRegistry {
         'module_boosts_enabled'           => 'module_profile_boost_enabled',
         'module_chatbot_enabled'          => 'chatbot_enabled',
         'chatbot_enabled'                 => 'module_chatbot_enabled',
-        'module_referrals_enabled'        => 'referral_program_enabled',
-        'referral_program_enabled'        => 'module_referrals_enabled',
     ];
 
     /**
@@ -404,8 +418,6 @@ class SettingsRegistry {
             'module_interview_questions_enabled' => $d('modules', 'bool', '1', 'bool', 'public', 'Enable Interview Questions Bank'),
             'module_chatbot_enabled'             => $d('modules', 'bool', '1', 'bool', 'public', 'Enable AI Chatbot Widget & API'),
             'chatbot_enabled'                    => $d('chatbot', 'bool', '1', 'bool', 'public', 'Enable AI Chatbot Widget'),
-            'module_referrals_enabled'           => $d('modules', 'bool', '0', 'bool', 'public', 'Enable Referral & Wallet Credits Program'),
-            'referral_program_enabled'           => $d('general', 'bool', '0', 'bool', 'public', 'Enable Referral & Wallet Credits'),
             'module_boosts_enabled'              => $d('modules', 'bool', '1', 'bool', 'public', 'Enable Candidate Profile Boosts'),
             'module_profile_boost_enabled'       => $d('modules', 'bool', '1', 'bool', 'public', 'Enable Candidate Profile Boosts'),
             'jobseeker_ads_enabled'              => $d('ads', 'bool', '1', 'bool', 'public', 'Enable Candidate Profile Boosts'),
@@ -453,11 +465,6 @@ class SettingsRegistry {
             'admin_items_per_page'            => $d('general', 'int', '20', ['min' => 10, 'max' => 100], 'private', 'Admin Table Items Per Page'),
             'min_job_salary'                  => $d('payments', 'int', '10000', ['min' => 0, 'max' => 100000000], 'public', 'Minimum Salary Floor'),
             'tax_percentage'                  => $d('payments', 'float', '18.00', ['min' => 0.0, 'max' => 100.0], 'public', 'Tax / GST Percentage'),
-            'wallet_max_checkout_discount_pct'=> $d('payments', 'int', '100', ['min' => 0, 'max' => 100], 'public', 'Max Wallet Checkout Discount %'),
-            'referral_referrer_reward'        => $d('general', 'int', '100', ['min' => 0, 'max' => 100000], 'public', 'Referrer Reward Credits'),
-            'referral_referee_reward'         => $d('general', 'int', '50', ['min' => 0, 'max' => 100000], 'public', 'Referee Welcome Credits'),
-            'referral_reward_trigger'         => $d('general', 'select', 'verified', ['in' => ['verified', 'signup']], 'private', 'Referral Reward Trigger'),
-            'referral_max_monthly_per_user'   => $d('general', 'int', '20', ['min' => 1, 'max' => 500], 'private', 'Monthly Referral Cap'),
             'ai_rate_limit_per_min'           => $d('ai_suite', 'int', '10', ['min' => 2, 'max' => 60], 'private', 'AI Requests Per Minute'),
             'chatbot_rate_limit_per_min'      => $d('ai_suite', 'int', '30', ['min' => 5, 'max' => 120], 'private', 'Chatbot Requests Per Minute'),
 
@@ -515,7 +522,6 @@ class SettingsRegistry {
             'payment_razorpay_enabled'=> $d('payments', 'bool', '1', 'bool', 'public', 'Enable Razorpay'),
             'payment_stripe_enabled'  => $d('payments', 'bool', '1', 'bool', 'public', 'Enable Stripe'),
             'payment_phonepe_enabled' => $d('payments', 'bool', '1', 'bool', 'public', 'Enable PhonePe'),
-            'payment_allow_wallet_credits' => $d('payments', 'bool', '0', 'bool', 'public', 'Allow Wallet Credits'),
             'razorpay_key_id'         => $d('payments', 'text', '', 'max:255', 'public', 'Razorpay Key ID'),
             'razorpay_key_secret'     => $d('payments', 'secret', '', 'max:512', 'private', 'Razorpay Key Secret'),
             'razorpay_webhook_secret' => $d('payments', 'secret', '', 'max:512', 'private', 'Razorpay Webhook Secret'),
@@ -705,6 +711,9 @@ class SettingsRegistry {
      * @return array{valid:bool, value:string, error:?string, skip:bool}
      */
     public static function validate(string $key, mixed $rawValue): array {
+        if (in_array($key, self::RETIRED_LEGACY_KEYS, true)) {
+            return ['valid' => true, 'value' => '', 'error' => null, 'skip' => true];
+        }
         $def = self::getDefinition($key);
         $rule = $def['validation'] ?? '';
         $type = $def['type'] ?? 'text';
@@ -1029,8 +1038,6 @@ class SettingsRegistry {
                 $val = (string)($meta['default'] ?? '');
                 if ($key === 'module_chatbot_enabled' && isset($existing['chatbot_enabled'])) {
                     $val = function_exists('getSetting') ? getSetting('chatbot_enabled', $val) : $val;
-                } elseif ($key === 'module_referrals_enabled' && isset($existing['referral_program_enabled'])) {
-                    $val = function_exists('getSetting') ? getSetting('referral_program_enabled', $val) : $val;
                 } elseif ($key === 'module_boosts_enabled' && isset($existing['module_profile_boost_enabled'])) {
                     $val = function_exists('getSetting') ? getSetting('module_profile_boost_enabled', $val) : $val;
                 }
@@ -1134,6 +1141,9 @@ class SettingsRegistry {
         $skippedPrivate = 0;
         foreach ($rows as $r) {
             $k = (string)$r['setting_key'];
+            if (in_array($k, self::RETIRED_LEGACY_KEYS, true)) {
+                continue;
+            }
             $val = (string)($r['setting_value'] ?? '');
             $isPriv = self::isPrivate($k);
             $isSecret = self::isSecretFieldName($k) || (self::getDefinition($k)['type'] ?? '') === 'secret';
@@ -1478,7 +1488,7 @@ class SettingsRegistry {
         if (str_starts_with($key, 'seo_') || str_starts_with($key, 'google_') || str_starts_with($key, 'sitemap_') || str_starts_with($key, 'robots_') || str_starts_with($key, 'clarity_')) return 'seo';
         if (str_starts_with($key, 'theme_') || str_starts_with($key, 'font_') || str_starts_with($key, 'heading_font_')) return 'appearance';
         if (str_starts_with($key, 'chatbot_') || str_starts_with($key, 'gemini_') || str_starts_with($key, 'chatgpt_') || str_starts_with($key, 'ai_') || $key === 'custom_api_key') return 'ai_suite';
-        if (str_starts_with($key, 'payment_') || str_starts_with($key, 'razorpay_') || str_starts_with($key, 'stripe_') || str_starts_with($key, 'phonepe_') || str_starts_with($key, 'wallet_') || str_starts_with($key, 'referral_') || str_starts_with($key, 'currency') || str_starts_with($key, 'invoice_') || $key === 'tax_percentage' || $key === 'min_job_salary') return 'payments';
+        if (str_starts_with($key, 'payment_') || str_starts_with($key, 'razorpay_') || str_starts_with($key, 'stripe_') || str_starts_with($key, 'phonepe_') || str_starts_with($key, 'currency') || str_starts_with($key, 'invoice_') || $key === 'tax_percentage' || $key === 'min_job_salary') return 'payments';
         if (str_starts_with($key, 'calendar_') || str_starts_with($key, 'company_team') || str_starts_with($key, 'ats_')) return 'jobs';
         if (str_starts_with($key, 'module_') || str_starts_with($key, 'role_sidebar_')) return 'modules';
         if (str_starts_with($key, 'web_push_') || str_starts_with($key, 'vapid_') || str_starts_with($key, 'pwa_') || str_starts_with($key, 'webrtc_') || str_starts_with($key, 'turn_') || str_starts_with($key, 'stun_')) return 'realtime';

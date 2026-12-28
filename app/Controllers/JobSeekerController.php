@@ -163,8 +163,7 @@ class JobSeekerController extends Controller {
             (int)$userId,
             $booking,
             'candidate_boost',
-            trim((string)$this->input('gateway', '')),
-            false
+            trim((string)$this->input('gateway', ''))
         );
         if (!empty($prep['expired'])) {
             $this->flash('error', 'Your 15-minute soft hold has expired. Please select your boost dates again.');

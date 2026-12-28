@@ -469,10 +469,9 @@ try {
         'module_scrapers_enabled'   => '0',
         'module_interviews_enabled' => '0',
         'module_chatbot_enabled'    => '0',
-        'module_referrals_enabled'  => '0',
         'module_boosts_enabled'     => '0',
     ]);
-    dynCheck($modPost['code'] === 302, 'POST /admin/customization disables all 8 core feature switches');
+    dynCheck($modPost['code'] === 302, 'POST /admin/customization disables all active core feature switches');
 
     $routeChecks = [
         ['AI Tools (Seeker)',        "http://127.0.0.1:{$testPort}/seeker/ai-tools",        $seekerCookie, 'GET'],
@@ -620,7 +619,8 @@ try {
 
     $dbAllKeys = $db->query("SELECT setting_key FROM site_settings")->fetchAll(PDO::FETCH_COLUMN);
     $regAllKeys = array_keys(\App\Core\SettingsRegistry::all());
-    $unregisteredKeys = array_values(array_diff($dbAllKeys, $regAllKeys));
+    // Exclude retired OQ-01 referral/wallet DB keys deferred to post-launch schema cleanup (AFTER-LAUNCH.md)
+    $unregisteredKeys = array_values(array_diff($dbAllKeys, $regAllKeys, \App\Core\SettingsRegistry::RETIRED_LEGACY_KEYS));
     dynCheck(
         count($unregisteredKeys) === 0,
         'All database site_settings keys are formally registered in SettingsRegistry::all()',

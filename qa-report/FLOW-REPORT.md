@@ -109,11 +109,11 @@ All 4 logged questions remain **OPEN** in [`OWNER-QUESTIONS.md`](OWNER-QUESTIONS
 
 ## 7. Final Hostinger Deployment Build & Rehearsal Proof
 
-Executed after the final code/test commit (`7af12ff`):
+Executed after the final code/test commit (`7af12ff`) and post-test cleanup of temporary `F12` location artifacts:
 - **`php build_hostinger_zip.php` (`BUILD_EXIT=0`):**
-  - Created [`nexhire_deploy.zip`](../nexhire_deploy.zip) (`5.83 MB`, `6,117,946` bytes, `1,149` files: `(root)` `14`, `app/` `466`, `bin/` `3`, `database/` `98`, `public/` `342`, `vendor/` `192`, `writable/` `34`).
-  - Forbidden-File Audit: **`PASSED (0 violations across 1,149 files)`**.
-  - [`hostinger_live/`](../hostinger_live) Sync & Parity: **`PASSED (exact extracted match)`** (`19.47 MB`, `.keys/update_private.key` excluded).
+  - Created [`nexhire_deploy.zip`](../nexhire_deploy.zip) (`5.83 MB`, `6,116,641` bytes, `1,143` files: `(root)` `14`, `app/` `466`, `bin/` `3`, `database/` `98`, `public/` `336`, `vendor/` `192`, `writable/` `34`).
+  - Forbidden-File Audit: **`PASSED (0 violations across 1,143 files)`**.
+  - [`hostinger_live/`](../hostinger_live) Sync & Parity: **`PASSED (exact extracted match)`** (`19.46 MB`, `.keys/update_private.key` excluded).
 - **`php tests/e2e/f5_verify_package_and_rehearsal.php` (`SUMMARY: passed=17 failed=0`, `F5_REHEARSAL_EXIT=0`):**
   - Confirmed `0` `.env`, `0` markdown files, `0` AI/test paths, `0` `.sql` dumps outside `database/migrations/`, `0` user uploads, `0` sessions/backups/logs, `0` embedded live secrets/private keys, and `747 / 747` packaged `.php` files pass `php -l`.
   - Installed Site 1 cleanly on empty DB (`125` tables), generated an encrypted full backup (`.zip.enc` + `.sha256`), and restored onto extracted empty Site 2 (`0 -> 125` tables with identical table row counts + restored private resume & public avatar files).

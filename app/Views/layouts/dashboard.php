@@ -628,9 +628,10 @@ $completenessLink = $completenessLink ?? '';
     <script nonce="<?= cspNonce() ?>">window.NEXHIRE_DISABLE_MODERN_SELECT = <?= !empty($disableModernSelect) ? 'true' : 'false' ?>; window.NEXHIRE_DISABLE_LAZYLOAD = <?= !empty($disableLazyloadJs) ? 'true' : 'false' ?>;</script>
     <?php endif; ?>
     <script nonce="<?= cspNonce() ?>" src="<?= asset('js/app.js') ?>" defer></script>
+    <script nonce="<?= cspNonce() ?>" src="<?= asset('js/modules/modals.js') ?>" data-chunk="modals" defer></script>
     <script nonce="<?= cspNonce() ?>" src="<?= asset('js/modules/realtime.js') ?>" defer></script>
     <?php
-    $coreDashScripts = ['app.js', 'modules/realtime.js', 'location-selector.js', 'dashboard.js', 'modules/dashboard-tabs.js', 'modules/pwa.js'];
+    $coreDashScripts = ['app.js', 'modules/modals.js', 'modules/realtime.js', 'location-selector.js', 'dashboard.js', 'modules/dashboard-tabs.js', 'modules/pwa.js'];
     if (!empty($extraJs)): foreach (array_unique($extraJs) as $js):
         if (in_array(ltrim((string)$js, '/'), $coreDashScripts, true)) continue;
     ?>

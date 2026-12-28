@@ -497,6 +497,79 @@
         } catch (err) {}
     }, true);
 
+    function readConfirmOptions(el, defaultMessage) {
+        return {
+            message: el.getAttribute('data-confirm') || defaultMessage,
+            title: el.getAttribute('data-confirm-title'),
+            type: el.getAttribute('data-confirm-type'),
+            confirmText: el.getAttribute('data-confirm-text'),
+            cancelText: el.getAttribute('data-confirm-cancel'),
+            icon: el.getAttribute('data-confirm-icon')
+        };
+    }
+
+    function submitConfirmedForm(form) {
+        form._isConfirmedSubmit = true;
+        if (!form.hasAttribute('data-ajax') && form.target !== '_blank') {
+            global.dispatchEvent(new CustomEvent('nexhire:navigating', { detail: { target: 'confirm' } }));
+        }
+        form.submit();
+    }
+
+    function invokeDeferredConfirm(targetEl, e, options, onConfirmed) {
+        if (global._confirmModalDelegationInitialized || e.defaultPrevented) {
+            return false;
+        }
+        e.preventDefault();
+        e.stopPropagation();
+        if (targetEl._confirmPending) return true;
+        targetEl._confirmPending = true;
+
+        const runFallbackConfirm = function () {
+            if (global.confirm(options.message)) {
+                onConfirmed();
+            }
+        };
+
+        const openModal = function () {
+            if (typeof global.confirmModal === 'function') {
+                return Promise.resolve(global.confirmModal(options)).then(function (confirmed) {
+                    if (confirmed) onConfirmed();
+                });
+            }
+            runFallbackConfirm();
+            return Promise.resolve();
+        };
+
+        let pending;
+        if (typeof global.confirmModal === 'function') {
+            pending = openModal();
+        } else if (global.NexHire && typeof global.NexHire.loadChunk === 'function') {
+            pending = global.NexHire.loadChunk('modals').then(openModal, runFallbackConfirm);
+        } else if (document.readyState === 'loading') {
+            pending = new Promise(function (resolve) {
+                document.addEventListener('DOMContentLoaded', function onReady() {
+                    document.removeEventListener('DOMContentLoaded', onReady);
+                    if (typeof global.confirmModal === 'function') {
+                        openModal().then(resolve, resolve);
+                    } else if (global.NexHire && typeof global.NexHire.loadChunk === 'function') {
+                        global.NexHire.loadChunk('modals').then(openModal, runFallbackConfirm).then(resolve, resolve);
+                    } else {
+                        runFallbackConfirm();
+                        resolve();
+                    }
+                });
+            });
+        } else {
+            pending = Promise.resolve().then(runFallbackConfirm);
+        }
+
+        Promise.resolve(pending).finally(function () {
+            delete targetEl._confirmPending;
+        });
+        return true;
+    }
+
     document.addEventListener('click', function (e) {
         const el = e.target;
         if (!el || !el.closest) return;
@@ -507,9 +580,45 @@
 
         const confirmBtn = el.closest('[data-confirm]');
         if (confirmBtn && confirmBtn.tagName !== 'FORM') {
-            if (!window.confirm(confirmBtn.dataset.confirm || 'Are you sure?')) {
-                e.preventDefault();
-                e.stopPropagation();
+            if (confirmBtn._isConfirmedAction) return;
+            if (invokeDeferredConfirm(confirmBtn, e, readConfirmOptions(confirmBtn, 'Are you sure?'), function () {
+                confirmBtn._isConfirmedAction = true;
+                if (confirmBtn.tagName.toLowerCase() === 'a' && confirmBtn.href) {
+                    if (confirmBtn.target === '_blank') {
+                        global.open(confirmBtn.href, '_blank');
+                    } else {
+                        global.dispatchEvent(new CustomEvent('nexhire:navigating', { detail: { target: 'confirm' } }));
+                        global.location.href = confirmBtn.href;
+                    }
+                } else if (confirmBtn.type === 'submit' && confirmBtn.form) {
+                    confirmBtn.form._isConfirmedSubmit = true;
+                    if (!confirmBtn.form.hasAttribute('data-ajax') && confirmBtn.form.target !== '_blank') {
+                        global.dispatchEvent(new CustomEvent('nexhire:navigating', { detail: { target: 'confirm' } }));
+                    }
+                    if (confirmBtn.name) {
+                        let hidden = confirmBtn.form.querySelector('input[name="' + confirmBtn.name + '"][data-confirm-temp]');
+                        if (!hidden) {
+                            hidden = document.createElement('input');
+                            hidden.type = 'hidden';
+                            hidden.name = confirmBtn.name;
+                            hidden.setAttribute('data-confirm-temp', 'true');
+                            confirmBtn.form.appendChild(hidden);
+                        }
+                        hidden.value = confirmBtn.value;
+                    }
+                    if (typeof confirmBtn.form.requestSubmit === 'function') {
+                        try {
+                            confirmBtn.form.requestSubmit(confirmBtn);
+                        } catch (err) {
+                            submitConfirmedForm(confirmBtn.form);
+                        }
+                    } else {
+                        submitConfirmedForm(confirmBtn.form);
+                    }
+                } else {
+                    confirmBtn.click();
+                }
+            })) {
                 return;
             }
         }
@@ -701,8 +810,10 @@
         const form = e.target;
         if (!form || form.tagName !== 'FORM') return;
         if (form.dataset && form.dataset.confirm) {
-            if (!window.confirm(form.dataset.confirm)) {
-                e.preventDefault();
+            if (form._isConfirmedSubmit) return;
+            if (invokeDeferredConfirm(form, e, readConfirmOptions(form, 'Are you sure?'), function () {
+                submitConfirmedForm(form);
+            })) {
                 return;
             }
         }

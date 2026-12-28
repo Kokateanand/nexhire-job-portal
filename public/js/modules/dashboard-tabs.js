@@ -92,6 +92,7 @@ if (window.NexHireActions) {
 
     let progressBarTimer = null;
     let currentAbortController = null;
+    let renderSequence = 0;
 
     function getCleanUrlKey(rawUrl) {
         try {
@@ -271,54 +272,76 @@ if (window.NexHireActions) {
         return null;
     }
 
-    // Execute inline and external scripts sequentially (preserving active CSP nonce)
+    // Execute inline and external scripts sequentially (preserving active CSP nonce & waiting for external bundles)
     function executeContentScripts(container, stagedScripts = null, activeNonce = '') {
-        if (!container) return;
+        if (!container) return null;
         const resolvedNonce = activeNonce || (document.querySelector('script[nonce]')?.nonce || '');
 
-        if (Array.isArray(stagedScripts) && stagedScripts.length > 0) {
-            stagedScripts.forEach(({ marker, oldScript, hasNonce }) => {
-                if (!marker || !marker.parentNode) return;
-                const newScript = document.createElement('script');
-                Array.from(oldScript.attributes).forEach(attr => {
-                    if (attr.name !== 'nonce') {
-                        newScript.setAttribute(attr.name, attr.value);
-                    }
-                });
-                if (hasNonce && resolvedNonce) {
-                    newScript.setAttribute('nonce', resolvedNonce);
-                    newScript.nonce = resolvedNonce;
-                }
-                if (oldScript.src) {
-                    newScript.src = oldScript.src;
-                } else {
-                    newScript.textContent = oldScript.textContent;
-                }
-                marker.parentNode.replaceChild(newScript, marker);
-            });
-            return;
-        }
+        const items = (Array.isArray(stagedScripts) && stagedScripts.length > 0)
+            ? stagedScripts.map(({ marker, oldScript, hasNonce }) => ({ target: marker, oldScript, hasNonce }))
+            : Array.from(container.querySelectorAll('script')).map(oldScript => ({
+                target: oldScript,
+                oldScript,
+                hasNonce: oldScript.hasAttribute('nonce') || Boolean(oldScript.nonce),
+            }));
 
-        const scripts = Array.from(container.querySelectorAll('script'));
-        scripts.forEach(oldScript => {
+        const hasExternal = items.some(item => item.oldScript && item.oldScript.src && !item.oldScript.hasAttribute('async'));
+        const buildScript = (oldScript, hasNonce) => {
             const newScript = document.createElement('script');
-            const hadNonceAttr = oldScript.hasAttribute('nonce') || Boolean(oldScript.nonce);
+            const keepAsync = oldScript.hasAttribute('async');
             Array.from(oldScript.attributes).forEach(attr => {
-                if (attr.name !== 'nonce') {
+                if (attr.name !== 'nonce' && attr.name !== 'defer') {
                     newScript.setAttribute(attr.name, attr.value);
                 }
             });
-            if (hadNonceAttr && resolvedNonce) {
+            if (hasNonce && resolvedNonce) {
                 newScript.setAttribute('nonce', resolvedNonce);
                 newScript.nonce = resolvedNonce;
             }
             if (oldScript.src) {
+                newScript.async = keepAsync;
                 newScript.src = oldScript.src;
             } else {
                 newScript.textContent = oldScript.textContent;
             }
-            oldScript.parentNode.replaceChild(newScript, oldScript);
-        });
+            return newScript;
+        };
+
+        if (!hasExternal) {
+            items.forEach(({ target, oldScript, hasNonce }) => {
+                if (!target || !target.parentNode) return;
+                target.parentNode.replaceChild(buildScript(oldScript, hasNonce), target);
+            });
+            return null;
+        }
+
+        const runIndex = (idx) => {
+            while (idx < items.length) {
+                const { target, oldScript, hasNonce } = items[idx++];
+                if (!target || !target.parentNode) continue;
+                const newScript = buildScript(oldScript, hasNonce);
+                if (!oldScript.src || oldScript.hasAttribute('async')) {
+                    target.parentNode.replaceChild(newScript, target);
+                    continue;
+                }
+                return new Promise(resolve => {
+                    let done = false;
+                    const finish = () => {
+                        if (done) return;
+                        done = true;
+                        clearTimeout(timer);
+                        resolve();
+                    };
+                    const timer = setTimeout(finish, 5000);
+                    newScript.addEventListener('load', finish, { once: true });
+                    newScript.addEventListener('error', finish, { once: true });
+                    target.parentNode.replaceChild(newScript, target);
+                }).then(() => runIndex(idx));
+            }
+            return Promise.resolve();
+        };
+
+        return runIndex(0);
     }
 
     // Update active state in sidebar navigation
@@ -381,35 +404,21 @@ if (window.NexHireActions) {
         container.style.pointerEvents = '';
         container.replaceChildren(tmpl.content);
 
+        const myRenderSeq = ++renderSequence;
+
         // Sync title
         const resolvedTitle = extractTitle(html, title);
         if (resolvedTitle) {
             document.title = resolvedTitle;
         }
 
-        // Sync history
+        // Sync history BEFORE executing scripts so init handlers see the target URL & query params
         if (pushState) {
             history.pushState({ pjax: true, url }, '', url);
         }
 
         // Sync sidebar highlight
         updateActiveSidebarLink(url);
-
-        // Re-execute scripts with active shell nonce
-        executeContentScripts(container, stagedScripts, activeNonce);
-
-        // Re-trigger DOM lifecycle events and reinitialize global components
-        setTimeout(() => {
-            try {
-                document.dispatchEvent(new CustomEvent('DOMContentLoaded', { bubbles: true }));
-                window.dispatchEvent(new CustomEvent('load', { bubbles: true }));
-            } catch (e) {}
-
-            if (typeof initDropdownsAndToasts === 'function') initDropdownsAndToasts();
-            if (typeof initCounters === 'function') initCounters();
-            if (typeof initScrollAnimations === 'function') initScrollAnimations();
-            if (typeof initFaqAccordions === 'function') initFaqAccordions();
-        }, 15);
 
         // Auto-close mobile sidebar if open
         const sidebar = document.querySelector('.sidebar');
@@ -420,13 +429,39 @@ if (window.NexHireActions) {
         // Scroll to top
         window.scrollTo({ top: 0, behavior: 'instant' });
 
-        // Dispatch global notification events on both document and window
-        const tabEvt = new CustomEvent('tab:loaded', { detail: { url } });
-        const pageEvt = new CustomEvent('page:updated', { detail: { url } });
-        document.dispatchEvent(tabEvt);
-        window.dispatchEvent(tabEvt);
-        document.dispatchEvent(pageEvt);
-        window.dispatchEvent(pageEvt);
+        const finalizeRender = () => {
+            if (myRenderSeq !== renderSequence) return;
+
+            // Re-trigger DOM lifecycle events and reinitialize global components
+            setTimeout(() => {
+                if (myRenderSeq !== renderSequence) return;
+                try {
+                    document.dispatchEvent(new CustomEvent('DOMContentLoaded', { bubbles: true }));
+                    window.dispatchEvent(new CustomEvent('load', { bubbles: true }));
+                } catch (e) {}
+
+                if (typeof initDropdownsAndToasts === 'function') initDropdownsAndToasts();
+                if (typeof initCounters === 'function') initCounters();
+                if (typeof initScrollAnimations === 'function') initScrollAnimations();
+                if (typeof initFaqAccordions === 'function') initFaqAccordions();
+            }, 15);
+
+            // Dispatch global notification events on both document and window
+            const tabEvt = new CustomEvent('tab:loaded', { detail: { url } });
+            const pageEvt = new CustomEvent('page:updated', { detail: { url } });
+            document.dispatchEvent(tabEvt);
+            window.dispatchEvent(tabEvt);
+            document.dispatchEvent(pageEvt);
+            window.dispatchEvent(pageEvt);
+        };
+
+        // Re-execute scripts with active shell nonce
+        const scriptPromise = executeContentScripts(container, stagedScripts, activeNonce);
+        if (scriptPromise && typeof scriptPromise.then === 'function') {
+            scriptPromise.then(finalizeRender);
+        } else {
+            finalizeRender();
+        }
     }
 
     // Navigate to tab

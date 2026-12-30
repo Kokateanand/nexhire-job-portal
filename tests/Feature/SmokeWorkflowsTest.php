@@ -275,6 +275,9 @@ class SmokeWorkflowsTest extends TestCase {
         $resumeAbsPath = $resumeDir . '/' . $resumeFilename;
         $resumeRelPath = 'writable/uploads/resumes/' . $resumeFilename;
         file_put_contents($resumeAbsPath, "%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n");
+        // Register the resume on the seeker's own profile so ApplicationService's anti-IDOR ownership guard allows owner apply
+        $this->db->prepare("INSERT INTO jobseeker_profiles (user_id, resume_path) VALUES (?, ?) ON DUPLICATE KEY UPDATE resume_path = VALUES(resume_path)")
+                 ->execute([$seekerId, $resumeRelPath]);
 
         try {
             $appService = new ApplicationService();

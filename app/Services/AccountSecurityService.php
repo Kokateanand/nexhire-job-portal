@@ -319,6 +319,17 @@ class AccountSecurityService {
         $db->prepare("UPDATE users SET profile_photo = NULL, updated_at = NOW() WHERE id = ?")->execute([$userId]);
         Session::set('user_photo', null);
 
+        // A03-BUG-04: Invalidate cached user & profile completeness after avatar removal
+        if (class_exists('CacheInvalidator')) {
+            CacheInvalidator::onUserMutated($userId);
+        }
+        if (class_exists('CandidateProfileService')) {
+            CandidateProfileService::clearCompletenessCache($userId);
+        } elseif (file_exists(__DIR__ . '/CandidateProfileService.php')) {
+            require_once __DIR__ . '/CandidateProfileService.php';
+            CandidateProfileService::clearCompletenessCache($userId);
+        }
+
         return [
             'removed'  => $removed,
             'initials' => function_exists('getInitials') ? getInitials((string)Session::get('user_name', 'U')) : 'U',
@@ -649,6 +660,13 @@ class AccountSecurityService {
                 (string)($onboardingMeta['account_type'] ?? 'company'),
                 $onboardingMeta['hiring_for'] ?? null
             );
+
+            // Explicitly assign creator as company owner seat (A09-BUG-01)
+            $db = getDB();
+            $db->prepare("
+                INSERT IGNORE INTO company_team_members (company_id, user_id, invited_by, email, full_name, team_role, status, invited_at, accepted_at)
+                VALUES (?, ?, ?, ?, ?, 'owner', 'active', NOW(), NOW())
+            ")->execute([(int)$companyId, (int)$userId, (int)$userId, strtolower(trim($email)), $fullName]);
 
             $otpModel = new OTP();
             $emailOtp = $otpModel->generateOTP($email, 'registration', $userId);

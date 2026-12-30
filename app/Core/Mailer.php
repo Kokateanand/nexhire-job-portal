@@ -548,6 +548,7 @@ class Mailer {
                               FROM email_queue 
                                WHERE (status IN ('pending', 'queued') OR status = '')
                                  AND attempts < GREATEST(1, COALESCE(max_attempts, 3))
+                                 AND (attempts = 0 OR updated_at <= DATE_SUB(NOW(), INTERVAL POW(2, LEAST(attempts, 6)) MINUTE))
                                ORDER BY priority ASC, created_at ASC 
                                LIMIT :batch");
         $stmt->bindValue(':batch', $batchSize, PDO::PARAM_INT);

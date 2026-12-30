@@ -124,10 +124,23 @@ class CommunityController extends Controller {
         $communityId = (int)$this->input('community_id');
         $content = trim((string)$this->input('content', ''));
         $title = trim((string)$this->input('title', ''));
-        $postType = (string)$this->input('post_type', 'discussion');
+        $postType = strtolower(trim((string)$this->input('post_type', 'discussion')));
+        if (!in_array($postType, ['discussion', 'question', 'tip'], true)) {
+            $postType = 'discussion';
+        }
 
         if ($content === '') {
             $this->flash('error', 'Post content is required.');
+            $this->back();
+            return;
+        }
+        if (mb_strlen($title) > 255) {
+            $this->flash('error', 'Post title cannot exceed 255 characters.');
+            $this->back();
+            return;
+        }
+        if (mb_strlen($content) > 10000) {
+            $this->flash('error', 'Post content cannot exceed 10,000 characters.');
             $this->back();
             return;
         }

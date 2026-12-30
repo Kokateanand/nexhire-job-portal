@@ -103,6 +103,15 @@ class FraudReportService {
         $countStmt->execute([$userId]);
         $total = (int)$countStmt->fetchColumn();
 
+        // Global status KPI counts across all pages for this user (BUG-A04-01)
+        $statusCounts = ['open' => 0, 'investigating' => 0, 'action_taken' => 0, 'dismissed' => 0, 'resolved' => 0];
+        $stStmt = $db->prepare("SELECT status, COUNT(*) as cnt FROM fraud_reports WHERE reporter_id = ? GROUP BY status");
+        $stStmt->execute([$userId]);
+        foreach ($stStmt->fetchAll(PDO::FETCH_ASSOC) as $sr) {
+            $k = strtolower((string)($sr['status'] ?? ''));
+            $statusCounts[$k] = (int)($sr['cnt'] ?? 0);
+        }
+
         $stmt = $db->prepare("
             SELECT fr.*,
                    j.title AS job_title, j.slug AS job_slug,
@@ -125,6 +134,7 @@ class FraudReportService {
         return [
             'data' => $items,
             'total' => $total,
+            'status_counts' => $statusCounts,
             'page' => $page,
             'per_page' => $perPage,
             'total_pages' => (int)ceil($total / $perPage)
@@ -191,7 +201,7 @@ class FraudReportService {
 
                 // 2. If scope is company, suspend company and all company recruiters
                 if ($scope === 'company' && $reportedCompanyId) {
-                    $db->prepare("UPDATE companies SET is_active = 0 WHERE id = ?")->execute([$reportedCompanyId]);
+                    $db->prepare("UPDATE companies SET is_active = 0, status = 'inactive' WHERE id = ?")->execute([$reportedCompanyId]);
 
                     // Terminate all recruiters under this company
                     $recStmt = $db->prepare("

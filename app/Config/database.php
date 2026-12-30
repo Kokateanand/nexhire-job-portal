@@ -153,12 +153,13 @@ if (!function_exists('getDB')) {
                 $mysqlTzOffset = '+05:30';
             }
             $options = [
-                PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
-                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-                PDO::ATTR_EMULATE_PREPARES   => false, // Use real prepared statements
-                PDO::ATTR_PERSISTENT         => false, // Strictly non-persistent: prevents connection exhaustion on Hostinger shared limits
-                PDO::ATTR_TIMEOUT            => 5,     // 5-second connection timeout: fails fast to prevent worker exhaustion
-                PDO::MYSQL_ATTR_INIT_COMMAND => "SET NAMES " . DB_CHARSET . ", time_zone = '{$mysqlTzOffset}', sql_mode = 'STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION'",
+                PDO::ATTR_ERRMODE                  => PDO::ERRMODE_EXCEPTION,
+                PDO::ATTR_DEFAULT_FETCH_MODE       => PDO::FETCH_ASSOC,
+                PDO::ATTR_EMULATE_PREPARES         => false, // Use real prepared statements
+                PDO::ATTR_PERSISTENT               => false, // Strictly non-persistent: prevents connection exhaustion on Hostinger shared limits
+                PDO::ATTR_TIMEOUT                  => 5,     // 5-second connection timeout: fails fast to prevent worker exhaustion
+                PDO::MYSQL_ATTR_USE_BUFFERED_QUERY => true,
+                PDO::MYSQL_ATTR_INIT_COMMAND       => "SET NAMES " . DB_CHARSET . ", time_zone = '{$mysqlTzOffset}', sql_mode = 'STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION'",
             ];
             try {
                 try {
@@ -174,7 +175,7 @@ if (!function_exists('getDB')) {
                     }
                 }
             } catch (PDOException $e) {
-                if (defined('NEXHIRE_TEST_MODE') || env('APP_ENV') === 'testing') {
+                if (defined('NEXHIRE_TEST_MODE') || env('APP_ENV') === 'testing' || PHP_SAPI === 'cli') {
                     throw $e;
                 }
                 error_log("[NexHire Database Error] Connection failed: " . $e->getMessage());
@@ -256,12 +257,13 @@ if (!function_exists('getMigrationDB')) {
         }
         $dsn = "mysql:host=" . DB_HOST . $portSuffix . ";dbname=" . DB_NAME . ";charset=" . DB_CHARSET;
         return new PDO($dsn, $migUser, $migPass, [
-            PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
-            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-            PDO::ATTR_EMULATE_PREPARES   => false,
-            PDO::ATTR_PERSISTENT         => false,
-            PDO::ATTR_TIMEOUT            => 10,
-            PDO::MYSQL_ATTR_INIT_COMMAND => "SET NAMES " . DB_CHARSET . ", time_zone = '{$mysqlTzOffset}', sql_mode = 'STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION'",
+            PDO::ATTR_ERRMODE                  => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE       => PDO::FETCH_ASSOC,
+            PDO::ATTR_EMULATE_PREPARES         => false,
+            PDO::ATTR_PERSISTENT               => false,
+            PDO::ATTR_TIMEOUT                  => 10,
+            PDO::MYSQL_ATTR_USE_BUFFERED_QUERY => true,
+            PDO::MYSQL_ATTR_INIT_COMMAND       => "SET NAMES " . DB_CHARSET . ", time_zone = '{$mysqlTzOffset}', sql_mode = 'STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION'",
         ]);
     }
 }

@@ -137,39 +137,11 @@ assertCheck(str_contains($constructorSource, '$this->requireRole(ROLE_ADMIN)'), 
 echo "\n[3/4] Live HTTP requests: Non-Admins receive HTTP 403 Forbidden...\n";
 
 // Ensure ephemeral test server is running
-$serverProcess = null;
-$fp = @fsockopen('127.0.0.1', 8000, $errno, $errstr, 1);
-if ($fp) {
-    fclose($fp);
-} else {
-    $logFile = dirname(__DIR__, 2) . '/writable/logs/test_server.log';
-    $desc = [0 => ['pipe', 'r'], 1 => ['file', $logFile, 'a'], 2 => ['file', $logFile, 'a']];
-    $serverProcess = proc_open('php -S 127.0.0.1:8000 -t public public/index.php', $desc, $pipes, dirname(__DIR__, 2));
-    for ($i = 0; $i < 20; $i++) {
-        usleep(150000); // 150ms
-        $testFp = @fsockopen('127.0.0.1', 8000, $errno, $errstr, 0.5);
-        if ($testFp) {
-            fclose($testFp);
-            break;
-        }
-    }
-    register_shutdown_function(function() use (&$serverProcess) {
-        if ($serverProcess) {
-            $status = proc_get_status($serverProcess);
-            if (!empty($status['pid'])) {
-                if (stripos(PHP_OS, 'WIN') === 0) {
-                    shell_exec("taskkill /F /T /PID {$status['pid']} 2>&1");
-                } else {
-                    posix_kill($status['pid'], SIGKILL);
-                }
-            }
-            proc_close($serverProcess);
-        }
-    });
-}
+$srvInfo = \Tests\Support\SelfContainedTestBootstrap::ensureHttpServer('127.0.0.1', 8000);
+$GLOBALS['__nh_test_base_url'] = $srvInfo['baseUrl'];
 
 function requestHttp(string $path, string $method = 'GET', array $headers = []): array {
-    $ch = curl_init('http://127.0.0.1:8000' . $path);
+    $ch = curl_init(($GLOBALS['__nh_test_base_url'] ?? 'http://127.0.0.1:8000') . $path);
     curl_setopt_array($ch, [
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_HEADER         => true,

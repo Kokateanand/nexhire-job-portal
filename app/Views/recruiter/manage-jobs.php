@@ -104,8 +104,9 @@ if ($kycStatus !== 'approved'):
                             </td>
                             <td class="nh-p-16" data-label="Date Posted"><?= e(formatDate((string)$job['created_at'])) ?></td>
                             <td class="nh-p-16" id="recruiter-manage-job-apps-<?= (int)$job['id'] ?>" data-label="Applicants">
-                                <a href="<?= e(url('/recruiter/applicants/' . $job['id'])) ?>" class="badge info nh-td-none nh-fw-600" aria-label="<?= (int)$job['applications_count'] ?> Applicants">
-                                    <i class="fas fa-users"></i> <span class="app-count-num"><?= (int)$job['applications_count'] ?></span> Applicants
+                                <?php $appCnt = (int)$job['applications_count']; ?>
+                                <a href="<?= e(url('/recruiter/applicants/' . $job['id'])) ?>" class="badge info nh-td-none nh-fw-600" aria-label="<?= $appCnt ?> <?= $appCnt === 1 ? 'Applicant' : 'Applicants' ?>">
+                                    <i class="fas fa-users"></i> <span class="app-count-num"><?= $appCnt ?></span> <?= $appCnt === 1 ? 'Applicant' : 'Applicants' ?>
                                 </a>
                             </td>
                             <td class="nh-p-16" data-label="Status">
@@ -142,20 +143,27 @@ if ($kycStatus !== 'approved'):
                                     </a>
                                     
                                     <!-- Toggle status (Pause/Resume) -->
-                                    <?php if (in_array($job['status'], ['draft', 'pending_review', 'rejected', 'expired'], true)): ?>
+                                    <?php if (in_array($job['status'], ['draft', 'pending_review', 'rejected', 'expired', 'closed'], true)): ?>
                                         <button type="button" class="btn btn-ghost" style="color:var(--text-muted); cursor:not-allowed;" title="<?= e(match($job['status']) {
                                             'pending_review' => 'Pending Admin Review — Awaiting Approval',
                                             'rejected' => 'Rejected by Admin — Edit & Resubmit',
                                             'expired' => 'Expired — Edit deadline to renew',
+                                            'closed' => 'Closed — Duplicate or edit to reopen',
                                             default => 'Draft — Edit & Submit when ready'
                                         }) ?>" disabled aria-label="Status Locked">
-                                            <i class="fas <?= $job['status'] === 'rejected' ? 'fa-ban' : 'fa-hourglass-start' ?>"></i>
+                                            <i class="fas <?= in_array($job['status'], ['rejected', 'closed'], true) ? 'fa-ban' : 'fa-hourglass-start' ?>"></i>
                                         </button>
                                     <?php else: ?>
                                         <form action="<?= e(url('/recruiter/jobs/toggle/' . $job['id'])) ?>" method="POST" class="nh-m-0">
                                             <?= csrf_field() ?>
                                             <button type="submit" class="btn btn-ghost nh-p-6-12 nh-fs-13 nh-c-warning" title="<?= $job['status'] === 'active' ? 'Pause Job' : 'Activate Job' ?>" aria-label="<?= $job['status'] === 'active' ? 'Pause Job' : 'Activate Job' ?>">
                                                 <i class="fas <?= $job['status'] === 'active' ? 'fa-pause' : 'fa-play' ?>"></i>
+                                            </button>
+                                        </form>
+                                        <form action="<?= e(url('/recruiter/jobs/close/' . $job['id'])) ?>" method="POST" class="nh-m-0" data-confirm="Close this job? It will stop accepting new applications while keeping existing applicants intact.">
+                                            <?= csrf_field() ?>
+                                            <button type="submit" class="btn btn-ghost nh-p-6-12 nh-fs-13 nh-c-danger" title="Close Job" aria-label="Close Job">
+                                                <i class="fas fa-lock"></i> Close
                                             </button>
                                         </form>
                                     <?php endif; ?>

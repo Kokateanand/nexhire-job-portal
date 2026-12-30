@@ -130,6 +130,19 @@
     outline: none;
 }
 
+.hero-search .search-input:focus,
+.hero-search .search-input:focus-visible,
+.hero-search .location-autocomplete .location-input:focus,
+.hero-search .location-autocomplete .location-input:focus-visible {
+    outline: none !important;
+    outline-offset: 0 !important;
+}
+
+.hero-search:focus-within {
+    border-color: var(--primary, #4f46e5);
+    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.14), 0 12px 32px rgba(15, 23, 42, 0.08);
+}
+
 .hero-search .search-btn {
     height: 48px;
     min-height: 48px;
@@ -185,10 +198,11 @@
 
 /* Hero floating card overflow fix */
 .hero-premium-section {
-    overflow: hidden;
+    overflow: visible;
     overflow-x: clip;
     padding: calc(var(--header-height) + 60px) 0 80px;
     position: relative;
+    z-index: 2;
 }
 
 .hero-premium-section > .container {
@@ -305,10 +319,6 @@
     margin-left: 4px;
 }
 
-[data-theme="dark"] .ticker-item strong {
-    color: var(--accent);
-}
-
 .hero-graphic-3d-wrapper {
     transform-style: preserve-3d;
 }
@@ -324,10 +334,6 @@
 .hero-right-column:hover .mockup-glass-card {
     border-color: rgba(0, 217, 165, 0.45) !important;
     box-shadow: 0 32px 76px -12px rgba(24, 28, 66, 0.34), 0 14px 36px -6px rgba(0, 217, 165, 0.22), 0 0 56px rgba(0, 217, 165, 0.18) !important;
-}
-
-[data-theme="dark"] .hero-right-column .mockup-glass-card {
-    box-shadow: 0 30px 70px -10px rgba(0, 0, 0, 0.65), 0 0 56px rgba(108, 99, 255, 0.25) !important;
 }
 
 .floating-glass-card {
@@ -399,23 +405,6 @@
     border-color: rgba(108, 99, 255, 0.45);
     background: var(--bg-card, #ffffff);
     box-shadow: 0 10px 30px rgba(108, 99, 255, 0.1);
-}
-
-[data-theme="dark"] .faq-accordion-item {
-    background: #181828;
-    border-color: rgba(255, 255, 255, 0.08);
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
-}
-
-[data-theme="dark"] .faq-accordion-item:hover {
-    border-color: rgba(108, 99, 255, 0.45);
-    box-shadow: 0 8px 25px rgba(108, 99, 255, 0.2);
-}
-
-[data-theme="dark"] .faq-accordion-item.active {
-    border-color: rgba(108, 99, 255, 0.6);
-    background: #1e1e32;
-    box-shadow: 0 10px 30px rgba(108, 99, 255, 0.25);
 }
 
 .faq-accordion-toggle {
@@ -534,24 +523,6 @@
     box-shadow: 0 4px 14px rgba(108, 99, 255, 0.35);
 }
 
-[data-theme="dark"] .faq-category-btn {
-    background: #181828;
-    border-color: rgba(255, 255, 255, 0.08);
-    color: #94a3b8;
-}
-
-[data-theme="dark"] .faq-category-btn:hover {
-    background: #232338;
-    color: #ffffff;
-    border-color: rgba(108, 99, 255, 0.4);
-}
-
-[data-theme="dark"] .faq-category-btn.active {
-    background: linear-gradient(135deg, #6C63FF, #8B5CF6);
-    color: #ffffff !important;
-    border-color: transparent;
-}
-
 .btn-faq-action {
     background: var(--bg-card, #ffffff);
     border: 1px solid var(--border-color);
@@ -570,28 +541,12 @@
     border-color: rgba(108, 99, 255, 0.3);
 }
 
-[data-theme="dark"] .btn-faq-action {
-    background: #181828;
-    border-color: rgba(255, 255, 255, 0.08);
-    color: #94a3b8;
-}
-
-[data-theme="dark"] .btn-faq-action:hover {
-    background: #232338;
-    color: #ffffff;
-}
-
 .faq-highlight {
     background: rgba(254, 240, 138, 0.6);
     color: inherit;
     padding: 1px 3px;
     border-radius: 3px;
     font-weight: 700;
-}
-
-[data-theme="dark"] .faq-highlight {
-    background: rgba(234, 179, 8, 0.35);
-    color: #fef08a;
 }
 
 .faq-accordion-toggle:focus-visible,
@@ -621,12 +576,7 @@
     border-color: rgba(74, 66, 209, 0.3) !important;
     box-shadow: 0 16px 40px rgba(74, 66, 209, 0.08) !important;
 }
-[data-theme="dark"] .hiring-banner-section {
-    background: linear-gradient(180deg, rgba(24, 24, 46, 0.96) 0%, rgba(18, 18, 36, 0.98) 100%) !important;
-}
-[data-theme="dark"] .hiring-path-card:hover {
-    background: rgba(30, 32, 58, 0.92) !important;
-}
+
 .hiring-path-card:hover .btn {
     transform: translateY(-2px);
     box-shadow: 0 6px 18px rgba(74, 66, 209, 0.35) !important;
@@ -637,7 +587,8 @@
     padding: calc(var(--header-height) + 60px) 0 96px;
     position: relative;
     overflow-x: clip;
-    overflow-y: hidden;
+    overflow-y: visible;
+    z-index: 2;
 }
 .hero-ambient-right {
     position: absolute;
@@ -712,19 +663,7 @@ html .nh-ac-dropdown.nh-ac-dropdown--loc[class] {
     min-width: min(260px, calc(100vw - 32px));
     max-width: min(380px, calc(100vw - 24px));
 }
-[data-theme="dark"] .nh-ac-dropdown {
-    background: #141628 !important;
-    border-color: rgba(255, 255, 255, 0.12);
-    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.58);
-}
-[data-theme="dark"] .nh-ac-item {
-    background: transparent;
-    color: #f1f5f9;
-    border-bottom-color: rgba(255, 255, 255, 0.08);
-}
-[data-theme="dark"] .nh-ac-item:hover {
-    background: rgba(108, 99, 255, 0.18);
-}
+
 .nh-ac-dropdown.is-open {
     display: block;
 }
@@ -1008,10 +947,17 @@ html .nh-ac-dropdown.nh-ac-dropdown--loc[class] {
 
 /* Hiring Banner Section */
 .hiring-banner-section {
-    padding: 55px 0;
+    padding: 84px 0;
     position: relative;
     overflow: hidden;
-    background: linear-gradient(180deg, #f2effc 0%, #eae8fc 50%, #dfdafa 100%);
+    background: linear-gradient(
+        180deg,
+        rgba(242, 239, 252, 0) 0%,
+        rgba(242, 239, 252, 0.72) 15%,
+        #eae8fc 50%,
+        rgba(223, 218, 250, 0.88) 78%,
+        rgba(223, 218, 250, 0) 100%
+    );
 }
 .hiring-deco-icon {
     position: absolute;
@@ -1141,13 +1087,27 @@ html .nh-ac-dropdown.nh-ac-dropdown--loc[class] {
     display: inline-block;
     transition: all 0.2s ease;
 }
+.hiring-path-btn,
+.hiring-path-btn:hover,
+.hiring-path-btn:focus-visible {
+    color: #ffffff !important;
+}
 .hiring-path-btn--emp {
     background: #4a42d1;
     box-shadow: 0 4px 12px rgba(74, 66, 209, 0.2);
 }
+.hiring-path-btn--emp:hover {
+    background: #3d35b8;
+    color: #ffffff !important;
+}
 .hiring-path-btn--seeker {
     background: #008060;
     box-shadow: 0 4px 12px rgba(0, 128, 96, 0.2);
+}
+.hiring-path-btn--seeker:hover {
+    background: #006b50;
+    color: #ffffff !important;
+    box-shadow: 0 6px 18px rgba(0, 107, 80, 0.32) !important;
 }
 .hiring-right-col {
     flex: 1.2;

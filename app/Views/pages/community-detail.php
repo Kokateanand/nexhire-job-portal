@@ -149,8 +149,14 @@ function likePost(id, btn) {
         return;
     }
     fetch('<?= url('/communities/like/') ?>' + id, { method:'POST', headers:{'X-Requested-With':'XMLHttpRequest','Content-Type':'application/x-www-form-urlencoded'}, body:'csrf_token=<?= csrf_token() ?>' })
-    .then(r=>r.json()).then(d=>{
-        const cnt = parseInt(btn.textContent) + (d.liked ? 1 : -1);
+    .then(r => r.json().then(d => ({ ok: r.ok, d }))).then(({ ok, d }) => {
+        if (!ok || !d || !d.success) {
+            if (typeof window.showToast === 'function') {
+                window.showToast((d && d.error) ? d.error : 'Unable to update like right now.', 'error');
+            }
+            return;
+        }
+        const cnt = Math.max(0, (parseInt(btn.textContent, 10) || 0) + (d.liked ? 1 : -1));
         btn.innerHTML = '<i class="fas fa-heart" style="' + (d.liked?'color:var(--danger)':'') + '"></i> ' + cnt;
         if (typeof window.showToast === 'function') {
             window.showToast(d.message || (d.liked ? 'Post liked!' : 'Post unliked.'), d.liked ? 'success' : 'info');

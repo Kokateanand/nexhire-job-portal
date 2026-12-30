@@ -57,7 +57,7 @@
             <div style="width:70px; height:70px; border-radius:50%; background:rgba(108,99,255,0.08); color:var(--primary); display:inline-flex; align-items:center; justify-content:center; font-size:28px; margin-bottom:16px;">
                 <i class="fas fa-calendar-plus"></i>
             </div>
-            <h3 class="nh-fs-18 nh-fw-700 nh-mb-6">No Upcoming Interviews Scheduled</h3>
+            <h2 class="nh-fs-18 nh-fw-700 nh-mb-6">No Upcoming Interviews Scheduled</h2>
             <p class="nh-maxw-480" style="color:var(--text-muted); font-size:14px; margin:0 auto 20px">
                 You don't have any interviews scheduled. Open any job's applicant pipeline or Kanban board to schedule video calls with shortlisted candidates.
             </p>
@@ -148,7 +148,7 @@
                                 <a href="<?= e(url('/interview/room/' . $iv['room_token'])) ?>" class="btn btn-primary" style="padding:9px 18px; font-size:13.5px; font-weight:700; border-radius:10px; display:inline-flex; align-items:center; gap:7px;">
                                     <i class="fas fa-video"></i> Join Room
                                 </a>
-                            <?php elseif ($iv['type'] === 'online' && !empty($iv['meeting_link'])): ?>
+                            <?php elseif ($iv['type'] === 'online' && !empty($iv['meeting_link']) && preg_match('#^https?://#i', (string)$iv['meeting_link'])): ?>
                                 <a href="<?= e($iv['meeting_link']) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="padding:9px 18px; font-size:13.5px; font-weight:700; border-radius:10px; background:#2563eb; border-color:#2563eb;">
                                     <i class="fas fa-external-link-alt"></i> Open Call
                                 </a>
@@ -220,7 +220,7 @@
                             <span class="badge <?= match($piv['status']) { 'completed' => 'success', 'cancelled' => 'danger', default => 'secondary' } ?> nh-tt-upper nh-fs-11 nh-p-4-10">
                                 <?= e($piv['status']) ?>
                             </span>
-                            <button type="button" class="btn btn-outline btn-sm nh-p-4-10 nh-fs-12" data-csp-click="openFeedbackModal" data-csp-arg0="<?= (int)$piv['id'] ?>" data-csp-arg0-type="number" data-csp-arg1="<?= e($piv['candidate_name']) ?>">
+                            <button type="button" class="btn btn-outline btn-sm nh-p-4-10 nh-fs-12" data-csp-click="openFeedbackModal" data-csp-arg0="<?= (int)$piv['id'] ?>" data-csp-arg0-type="number" data-csp-arg1="<?= e($piv['candidate_name']) ?>" data-csp-arg2="<?= e($piv['status']) ?>" data-csp-arg3="<?= e($piv['feedback'] ?? '') ?>">
                                 <i class="fas fa-edit"></i> Notes
                             </button>
                         </div>

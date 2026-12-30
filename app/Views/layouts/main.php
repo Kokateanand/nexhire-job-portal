@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="<?= e(class_exists('Lang') ? Lang::getLocale() : 'en') ?>" data-theme="light">
+<html lang="<?= e(class_exists('Lang') ? Lang::getLocale() : 'en') ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -238,7 +238,9 @@
         header('X-Robots-Tag: ' . $robotsDirective);
     }
 ?>
+<?php if ((int) http_response_code() < 400 && empty($isErrorPage)): ?>
     <link rel="canonical" href="<?= e($cleanCanonicalUrl) ?>">
+<?php endif; ?>
 <?php
 
     // Local SEO Geo Metadata
@@ -447,14 +449,8 @@
     }
     ?>
     
-    <!-- Theme Initializer script (avoid page flash) -->
     <script nonce="<?= cspNonce() ?>">
-        (function() {
-            var savedTheme = 'light';
-            try { savedTheme = localStorage.getItem('nexhire_theme') || 'light'; } catch(e){}
-            document.documentElement.setAttribute('data-theme', savedTheme);
-            window.isLoggedIn = <?= Session::isLoggedIn() ? 'true' : 'false' ?>;
-        })();
+        window.isLoggedIn = <?= Session::isLoggedIn() ? 'true' : 'false' ?>;
     </script>
     <?= renderInitialStateScript() ?>
 

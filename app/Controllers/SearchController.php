@@ -182,14 +182,20 @@ class SearchController extends Controller {
     public function apiSearch(): void {
         header('Content-Type: application/json; charset=utf-8');
         header('X-Content-Type-Options: nosniff');
-        header('Cache-Control: public, max-age=60, stale-while-revalidate=120');
-
-        $q = trim((string)($this->input('q') ?? $this->input('query') ?? ''));
-        if (mb_strlen($q) > 100) {
-            $q = mb_substr($q, 0, 100);
+        if (Session::isLoggedIn()) {
+            header('Cache-Control: private, no-store, no-cache, must-revalidate, max-age=0');
+        } else {
+            header('Cache-Control: public, max-age=60, stale-while-revalidate=120');
         }
 
-        if (mb_strlen($q) < 2) {
+        $q = trim((string)($this->input('q') ?? $this->input('query') ?? ''));
+        if (mb_strlen($q, 'UTF-8') > 100) {
+            $q = mb_substr($q, 0, 100, 'UTF-8');
+        }
+
+        $qLen = mb_strlen($q, 'UTF-8');
+        $hasNonAscii = ($qLen === 1 && preg_match('/[^\x00-\x7F]/u', $q) === 1);
+        if ($qLen === 0 || ($qLen < 2 && !$hasNonAscii)) {
             $emptyPayload = [
                 'success' => true,
                 'query'   => $q,

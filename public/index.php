@@ -145,6 +145,24 @@ if (is_string($reqPath) && preg_match('#^/uploads/(resumes|documents|kyc|reports
 // Route static files directly if using PHP built-in web server (excluding .map, sensitive configs, dynamic SEO endpoints, and extra .php scripts)
 if (php_sapi_name() === 'cli-server') {
     if (is_string($reqPath)) {
+        // Canonical 301 parity with public/.htaccess for /index.php, *.php, and trailing slashes (GET/HEAD only)
+        $reqMethod = strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+        if (in_array($reqMethod, ['GET', 'HEAD'], true)) {
+            $qs = (isset($_SERVER['QUERY_STRING']) && $_SERVER['QUERY_STRING'] !== '') ? ('?' . $_SERVER['QUERY_STRING']) : '';
+            if (strtolower($reqPath) === '/index.php') {
+                header('Location: /' . $qs, true, 301);
+                exit;
+            }
+            if (preg_match('#^/(.+)\.php$#i', $reqPath, $phpM) && !is_file(__DIR__ . $reqPath)) {
+                header('Location: /' . $phpM[1] . $qs, true, 301);
+                exit;
+            }
+            if ($reqPath !== '/' && str_ends_with($reqPath, '/') && !preg_match('#^/install(?:/|$)#i', $reqPath) && !is_dir(__DIR__ . $reqPath)) {
+                $trimmedPath = rtrim($reqPath, '/') ?: '/';
+                header('Location: ' . $trimmedPath . $qs, true, 301);
+                exit;
+            }
+        }
         if (strtolower($reqPath) !== '/manifest.json' && !$isAdminBackupMvcRoute && preg_match('/\.(map|env|sql|git|log|ini|yml|yaml|json|lock|sh|bak)$/i', $reqPath)) {
             http_response_code(404);
             header('Content-Type: text/plain; charset=utf-8');

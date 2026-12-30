@@ -122,7 +122,8 @@ class Company extends Model {
             $userMobile = !empty($r['user_mobile']) ? \App\Core\Crypto::decryptField((string)$r['user_mobile'], 'users.mobile', false) : '';
             unset($r['recruiter_phone']);
             $r['user_mobile'] = $userMobile;
-            if ($recPhone !== '' && $recPhone !== null) {
+            // A09-BUG-10: Keep companies.phone distinct from recruiter personal phone (only fallback if company phone empty)
+            if (($r['phone'] ?? '') === '' && $recPhone !== '' && $recPhone !== null) {
                 $r['phone'] = $recPhone;
             }
             $r['contact_phone'] = ($recPhone !== '' && $recPhone !== null) ? $recPhone : ($userMobile !== '' ? $userMobile : ($r['phone'] ?? ''));
@@ -293,54 +294,31 @@ class Company extends Model {
     }
 
     /**
-     * Find an existing company by name (updating unverified location metadata) or create a new company.
+     * Create a new company during self-service recruiter onboarding.
+     * Fails closed on colliding active company names to prevent tenant takeover (A09-BUG-01).
+     *
+     * @throws \DomainException When an active company with the same name already exists.
      */
     public function findOrCreateForOnboarding(string $companyName, array $unverifiedUpdates, array $createDefaults): int {
-        $stmt = $this->db->prepare("SELECT id, is_verified FROM companies WHERE name = :n AND deleted_at IS NULL LIMIT 1 FOR UPDATE");
-        $stmt->execute(['n' => $companyName]);
-        $existing = $stmt->fetch(PDO::FETCH_ASSOC);
-
-        if ($existing) {
-            $companyId = (int)$existing['id'];
-            if (empty($existing['is_verified'])) {
-                $encAddr = !empty($unverifiedUpdates['address'])
-                    ? \App\Core\Crypto::encryptField((string)$unverifiedUpdates['address'], 'companies.address', false)
-                    : null;
-                $upd = $this->db->prepare("UPDATE companies SET
-                    city = COALESCE(:city, city),
-                    state = COALESCE(:state, state),
-                    district = COALESCE(:district, district),
-                    state_id = COALESCE(:sid, state_id),
-                    district_id = COALESCE(:did, district_id),
-                    taluka_id = COALESCE(:tid, taluka_id),
-                    village_id = COALESCE(:vid, village_id),
-                    pincode = COALESCE(:pin, pincode),
-                    address = COALESCE(:addr, address)
-                    WHERE id = :cid");
-                $upd->execute([
-                    'city'     => $unverifiedUpdates['city'] ?? null,
-                    'state'    => $unverifiedUpdates['state'] ?? null,
-                    'district' => $unverifiedUpdates['district'] ?? null,
-                    'sid'      => $unverifiedUpdates['state_id'] ?? null,
-                    'did'      => $unverifiedUpdates['district_id'] ?? null,
-                    'tid'      => $unverifiedUpdates['taluka_id'] ?? null,
-                    'vid'      => $unverifiedUpdates['village_id'] ?? null,
-                    'pin'      => $unverifiedUpdates['pincode'] ?? null,
-                    'addr'     => $encAddr,
-                    'cid'      => $companyId,
-                ]);
-            }
-            return $companyId;
+        $normalizedName = trim($companyName);
+        if ($normalizedName === '') {
+            throw new \InvalidArgumentException('Company name is required.');
         }
 
+        $stmt = $this->db->prepare("SELECT id FROM companies WHERE LOWER(TRIM(name)) = LOWER(:n) AND deleted_at IS NULL LIMIT 1 FOR UPDATE");
+        $stmt->execute(['n' => $normalizedName]);
+        if ($stmt->fetch(PDO::FETCH_ASSOC)) {
+            throw new \DomainException('A company with this name is already registered. Please ask your company administrator for a team invitation link, or register using your unique legal business name.');
+        }
+
+        $createDefaults['name'] = $normalizedName;
         try {
             return $this->create($createDefaults);
         } catch (\Throwable $compEx) {
-            $stmtRe = $this->db->prepare("SELECT id FROM companies WHERE name = :n AND deleted_at IS NULL LIMIT 1");
-            $stmtRe->execute(['n' => $companyName]);
-            $existingRe = $stmtRe->fetch(PDO::FETCH_ASSOC);
-            if ($existingRe) {
-                return (int)$existingRe['id'];
+            $stmtRe = $this->db->prepare("SELECT id FROM companies WHERE LOWER(TRIM(name)) = LOWER(:n) AND deleted_at IS NULL LIMIT 1");
+            $stmtRe->execute(['n' => $normalizedName]);
+            if ($stmtRe->fetch(PDO::FETCH_ASSOC)) {
+                throw new \DomainException('A company with this name is already registered. Please ask your company administrator for a team invitation link, or register using your unique legal business name.');
             }
             throw $compEx;
         }

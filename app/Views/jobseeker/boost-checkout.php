@@ -84,7 +84,7 @@ $curSym = class_exists('PaymentService') ? PaymentService::getConfiguredCurrency
     (function() {
         var secondsLeft = <?= (int)$secondsRemaining ?>;
         var displayEl = document.getElementById('countdownDisplay');
-        var payBtns = document.querySelectorAll('.js-pay-button, #payButton, #stripe-submit-btn, #razorpay-pay-btn');
+        var payBtns = document.querySelectorAll('.js-pay-button, #stripe-submit-btn, #razorpay-pay-btn');
 
         function tick() {
             if (secondsLeft <= 0) {

@@ -60,7 +60,7 @@
     ]) ?>
     <?= component('stat-card', [
         'title'   => 'Shortlisted',
-        'value'   => ($statusCounts['shortlisted'] ?? 0) + ($statusCounts['interview'] ?? 0),
+        'value'   => (int)($statusCounts['shortlisted'] ?? 0),
         'valueId' => 'seeker-stat-shortlisted',
         'icon'    => 'fas fa-clipboard-check',
         'variant' => 'accent'
@@ -118,7 +118,7 @@
             <i class="fas fa-eye"></i>
         </div>
         <div>
-            <div class="nh-fs-14 nh-fw-700 nh-c-text"><?= (int)$totalViews ?> Profile Views</div>
+            <div class="nh-fs-14 nh-fw-700 nh-c-text"><?= (int)$totalViews ?> <?= (int)$totalViews === 1 ? 'Profile View' : 'Profile Views' ?></div>
             <div class="nh-fs-115 nh-c-muted">Who viewed my profile &rarr;</div>
         </div>
     </a>
@@ -129,7 +129,7 @@
             <i class="fas fa-video"></i>
         </div>
         <div>
-            <div class="nh-fs-14 nh-fw-700 nh-c-text"><?= (int)$upcomingInterviewsCount ?> Interviews</div>
+            <div class="nh-fs-14 nh-fw-700 nh-c-text"><?= (int)$upcomingInterviewsCount ?> <?= (int)$upcomingInterviewsCount === 1 ? 'Interview' : 'Interviews' ?></div>
             <div class="nh-fs-115 nh-c-muted">View schedule &amp; links &rarr;</div>
         </div>
     </a>
@@ -171,9 +171,9 @@ $userPrefCats = $userPrefCats ?? [];
         </div>
         <div>
             <div class="seeker-prefs-title-row">
-                <h3 class="seeker-prefs-heading">
+                <h2 class="seeker-prefs-heading">
                     Instant Job Alert Preferences
-                </h3>
+                </h2>
                 <span class="badge seeker-prefs-badge">
                     <i class="fas fa-bolt"></i> Real-time
                 </span>
@@ -270,9 +270,9 @@ $missingSkillsCloud = array_slice(array_keys($missingSkillsCount), 0, 8);
     
     <!-- ACTUAL CONTENT (Initially Hidden) -->
     <div id="seeker-ats-content" class="seeker-hidden">
-        <h3 class="dashboard-card-title nh-mb-20 nh-fs-16 nh-d-flex nh-ai-center nh-gap-8">
+        <h2 class="dashboard-card-title nh-mb-20 nh-fs-16 nh-d-flex nh-ai-center nh-gap-8">
             <i class="fas fa-chart-line nh-c-primary"></i> 🚀 Seeker ATS Performance & Optimization Hub
-        </h3>
+        </h2>
         
         <div class="grid grid-3 gap-4 nh-ai-center">
             
@@ -296,7 +296,7 @@ $missingSkillsCloud = array_slice(array_keys($missingSkillsCount), 0, 8);
             
             <!-- Missing Skills Cloud Column -->
             <div>
-                <h4 class="seeker-sub-h4"><i class="fas fa-tag nh-c-accent"></i> Missing Critical Skills</h4>
+                <h3 class="seeker-sub-h4"><i class="fas fa-tag nh-c-accent"></i> Missing Critical Skills</h3>
                 <p class="seeker-sub-desc">Skills frequently requested in your field but missing from your profile resume:</p>
                 <div class="nh-d-flex nh-flex-wrap nh-gap-8">
                     <?php if (empty($missingSkillsCloud)): ?>
@@ -313,7 +313,7 @@ $missingSkillsCloud = array_slice(array_keys($missingSkillsCount), 0, 8);
             
             <!-- Live Completeness Checklist Column -->
             <div>
-                <h4 class="seeker-sub-h4"><i class="fas fa-tasks nh-c-warning"></i> 100/100 Profile Completeness</h4>
+                <h3 class="seeker-sub-h4"><i class="fas fa-tasks nh-c-warning"></i> 100/100 Profile Completeness</h3>
                 <div class="nh-d-flex nh-flex-col nh-gap-8">
                     <?php
                     $checklist = [
@@ -375,7 +375,7 @@ document.addEventListener("DOMContentLoaded", function() {
 <div class="dashboard-card mb-3">
     <div class="nh-d-flex nh-jc-between nh-ai-center nh-flex-wrap nh-gap-16">
         <div class="nh-flex-min-240">
-            <h4 class="seeker-support-h4"><i class="fas fa-headset nh-c-primary nh-mr-8"></i> Help & Support Center</h4>
+            <h2 class="seeker-support-h4"><i class="fas fa-headset nh-c-primary nh-mr-8"></i> Help & Support Center</h2>
             <p class="nh-c-muted nh-fs-12 nh-m-0">Raise a support ticket, register a complaint, or share feedback on site performance and suggestions.</p>
         </div>
         <div class="nh-d-flex nh-gap-10 nh-ai-center nh-flex-wrap">
@@ -389,13 +389,17 @@ document.addEventListener("DOMContentLoaded", function() {
 <?php if ($totalApplied > 0): ?>
 <div class="dashboard-card mb-3" id="seeker-pipeline-card">
     <div class="dashboard-card-header">
-        <h3 class="dashboard-card-title">Application Pipeline</h3>
+        <h2 class="dashboard-card-title">Application Pipeline</h2>
         <a href="<?= url('/seeker/applications') ?>" class="dashboard-card-action">View All →</a>
     </div>
     <div class="pipeline">
-        <?php foreach (['applied'=>'Applied','under_review'=>'Under Review','shortlisted'=>'Shortlisted','interview'=>'Interview','selected'=>'Selected'] as $key => $label): ?>
-        <div class="pipeline-stage <?= ($statusCounts[$key] ?? 0) > 0 ? 'active' : '' ?>" id="pipeline-stage-<?= e($key) ?>">
-            <span class="pipeline-count" id="pipeline-count-<?= e($key) ?>"><?= (int)($statusCounts[$key] ?? 0) ?></span>
+        <?php foreach (['applied'=>'Applied','under_review'=>'Under Review','shortlisted'=>'Shortlisted','interview'=>'Interview','offered'=>'Offered'] as $key => $label):
+            $stageCount = ($key === 'offered')
+                ? ((int)($statusCounts['offered'] ?? 0) + (int)($statusCounts['selected'] ?? 0))
+                : (int)($statusCounts[$key] ?? 0);
+        ?>
+        <div class="pipeline-stage <?= $stageCount > 0 ? 'active' : '' ?>" id="pipeline-stage-<?= e($key) ?>">
+            <span class="pipeline-count" id="pipeline-count-<?= e($key) ?>"><?= $stageCount ?></span>
             <?= e($label) ?>
         </div>
         <?php endforeach; ?>
@@ -407,7 +411,7 @@ document.addEventListener("DOMContentLoaded", function() {
 <div class="grid grid-2 gap-3">
     <div class="dashboard-card">
         <div class="dashboard-card-header">
-            <h3 class="dashboard-card-title">Recent Applications</h3>
+            <h2 class="dashboard-card-title">Recent Applications</h2>
         </div>
         <?php if (empty($recentApps)): ?>
         <div class="empty-state seeker-empty-compact" id="seeker-recent-apps-empty">
@@ -441,7 +445,7 @@ document.addEventListener("DOMContentLoaded", function() {
     <div class="dashboard-card">
         <div class="dashboard-card-header nh-d-flex nh-jc-between nh-ai-center nh-flex-wrap nh-gap-8">
             <div>
-                <h3 class="dashboard-card-title nh-m-0">Recommended Jobs</h3>
+                <h2 class="dashboard-card-title nh-m-0">Recommended Jobs</h2>
                 <?php if (!empty($seekerContext)): ?>
                 <div class="nh-fs-12 nh-c-muted nh-mt-2">
                     <?= !empty($seekerContext['is_fresher']) ? 'Tailored for Fresher roles' : ('Matched to ' . e((string)($seekerContext['exp_years'] ?? '1+')) . ' yrs exp') ?><?= !empty($seekerContext['city']) ? ' · ' . e($seekerContext['city']) : '' ?>
@@ -486,7 +490,7 @@ $shouldShowModal = (isset($_GET['onboarding']) && $_GET['onboarding'] == '1') &&
 
 <!-- 3-STEP ONBOARDING JOB PREFERENCES POPUP MODAL -->
 <div id="onboardingPrefModal" class="modal-overlay seeker-ob-modal-overlay<?= $shouldShowModal ? ' is-open' : '' ?>">
-    <div class="modal nh-modal-panel nh-mw-680 seeker-ob-modal-dialog">
+    <div class="modal active nh-modal-panel nh-mw-680 seeker-ob-modal-dialog" style="opacity:1; visibility:visible; position:relative; transform:none;">
         
         <!-- Modal Header -->
         <div class="seeker-ob-modal-head">
@@ -495,9 +499,9 @@ $shouldShowModal = (isset($_GET['onboarding']) && $_GET['onboarding'] == '1') &&
                     <i class="fas fa-magic"></i>
                 </div>
                 <div>
-                    <h3 class="seeker-ob-head-title">
+                    <h2 class="seeker-ob-head-title">
                         Set Your Job Preferences
-                    </h3>
+                    </h2>
                     <p class="seeker-ob-head-sub">
                         Get matched with real-time job openings instantly
                     </p>
@@ -526,9 +530,9 @@ $shouldShowModal = (isset($_GET['onboarding']) && $_GET['onboarding'] == '1') &&
                     <div class="nh-fs-11 nh-tt-upper nh-fw-700 nh-c-primary nh-ls-05 nh-mb-2">
                         Step 1 of 3 · Job Categories
                     </div>
-                    <h4 class="seeker-ob-step-h4">
+                    <h3 class="seeker-ob-step-h4">
                         Which type of jobs are you looking for?
-                    </h4>
+                    </h3>
                     <p class="nh-m-0 nh-fs-13 nh-c-sec">
                         Select at least 1 category (or skip to the next step).
                     </p>
@@ -558,9 +562,9 @@ $shouldShowModal = (isset($_GET['onboarding']) && $_GET['onboarding'] == '1') &&
                     <div class="nh-fs-11 nh-tt-upper nh-fw-700 nh-c-primary nh-ls-05 nh-mb-2">
                         Step 2 of 3 · Work Arrangement
                     </div>
-                    <h4 class="seeker-ob-step-h4">
+                    <h3 class="seeker-ob-step-h4">
                         Where do you prefer to work?
-                    </h4>
+                    </h3>
                     <p class="nh-m-0 nh-fs-13 nh-c-sec">
                         Select all work modes you are comfortable with.
                     </p>
@@ -617,9 +621,9 @@ $shouldShowModal = (isset($_GET['onboarding']) && $_GET['onboarding'] == '1') &&
                     <div class="nh-fs-11 nh-tt-upper nh-fw-700 nh-c-primary nh-ls-05 nh-mb-2">
                         Step 3 of 3 · Employment Type & Alerts
                     </div>
-                    <h4 class="seeker-ob-step-h4">
+                    <h3 class="seeker-ob-step-h4">
                         Employment Type & Real-Time Alerts
-                    </h4>
+                    </h3>
                     <p class="nh-m-0 nh-fs-13 nh-c-sec">
                         Select contract types and confirm your notification preferences.
                     </p>

@@ -6,7 +6,11 @@ const PORTAL_SITE_NAME = (SW_URL.searchParams.get('site') || '').trim() || 'Job 
 const RAW_THEME = (SW_URL.searchParams.get('theme') || '').trim();
 const PORTAL_THEME_COLOR = /^#[0-9a-f]{3,8}$/i.test(RAW_THEME) ? RAW_THEME : '#6c63ff';
 const RAW_ICON = (SW_URL.searchParams.get('icon') || '').trim();
-const PORTAL_PUSH_ICON = (RAW_ICON.startsWith('/') || RAW_ICON.startsWith('https://') || RAW_ICON.startsWith('http://'))
+const PORTAL_PUSH_ICON = (
+  (RAW_ICON.startsWith('/') && !RAW_ICON.startsWith('//')) ||
+  RAW_ICON.startsWith('https://') ||
+  RAW_ICON.startsWith('http://')
+)
   ? RAW_ICON
   : '/android-chrome-192x192.png';
 const PORTAL_SITE_SLUG = PORTAL_SITE_NAME.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'portal';
@@ -68,7 +72,6 @@ function isOfflineReadablePage(pathname) {
     pathname.startsWith('/jobs/') ||
     pathname === '/companies' ||
     pathname.startsWith('/companies/') ||
-    pathname === '/seeker/saved-jobs' ||
     pathname === '/tools' ||
     pathname.startsWith('/tools/')
   );

@@ -210,42 +210,15 @@ class PaymentWebhookController extends Controller {
             return;
         }
 
-        // Parse signature header: t=timestamp,v1=signature
-        $timestamp = null;
-        $signatures = [];
-        foreach (explode(',', $sigHeader) as $part) {
-            $item = explode('=', trim($part), 2);
-            if (count($item) === 2) {
-                if ($item[0] === 't') {
-                    $timestamp = $item[1];
-                } elseif ($item[0] === 'v1') {
-                    $signatures[] = $item[1];
-                }
-            }
-        }
-
-        if (!$timestamp || !is_numeric($timestamp) || empty($signatures)) {
-            $this->respondWebhook(['error' => 'Malformed Stripe-Signature header.'], 400);
-            return;
-        }
-
-        // Replay protection is enforced atomically via webhook_events(gateway, event_id),
-        // not by rejecting delayed webhook deliveries past 300s or 24h.
-        // Cryptographic HMAC SHA-256 verification
-        $signedPayload = "{$timestamp}.{$rawPayload}";
-        $expectedSignature = hash_hmac('sha256', $signedPayload, $webhookSecret);
-
-        $signatureValid = false;
-        foreach ($signatures as $sig) {
-            if (hash_equals($expectedSignature, $sig)) {
-                $signatureValid = true;
-                break;
-            }
-        }
-
-        if (!$signatureValid) {
-            logActivity('webhook_auth_failure', 'Invalid Stripe webhook HMAC signature rejected.');
-            $this->respondWebhook(['error' => 'Signature verification failed.'], 401);
+        // Parse & verify Stripe-Signature header via App\Services\WebhookSignatureValidator
+        // (replay protection is enforced atomically via webhook_events(gateway, event_id), so tolerance=null accepts delayed retries)
+        require_once dirname(__DIR__) . '/Services/WebhookSignatureValidator.php';
+        $sigResult = \App\Services\WebhookSignatureValidator::verifyStripe($rawPayload, $sigHeader, $webhookSecret, null);
+        if (!$sigResult['valid']) {
+            $err = (string)($sigResult['error'] ?? 'Signature verification failed.');
+            $code = (int)($sigResult['code'] ?? 401);
+            logActivity('webhook_auth_failure', 'Invalid Stripe webhook rejected: ' . $err);
+            $this->respondWebhook(['error' => $err], $code);
             return;
         }
 
@@ -659,8 +632,8 @@ class PaymentWebhookController extends Controller {
         $success = !empty($decoded['success']) && (($decoded['code'] ?? '') === 'PAYMENT_SUCCESS');
         $data = $decoded['data'] ?? [];
         $merchantTransactionId = $data['merchantTransactionId'] ?? ($data['transactionId'] ?? ('pp_evt_' . hash('sha256', $rawPayload)));
-        $eventId = 'pp_' . $merchantTransactionId;
         $eventType = $decoded['code'] ?? ($success ? 'PAYMENT_SUCCESS' : 'PAYMENT_ERROR');
+        $eventId = 'pp_' . $merchantTransactionId . '_' . strtoupper((string)preg_replace('/[^A-Z0-9_]/i', '', (string)$eventType));
 
         // Replay protection is enforced atomically via webhook_events(gateway, event_id),
         // not by rejecting delayed PhonePe callbacks after 300s.

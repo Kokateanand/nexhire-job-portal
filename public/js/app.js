@@ -376,66 +376,11 @@ function initNavToggle() {
 }
 
 /**
- * Dark / Light Theme Controller & LocalStorage Persistence
+ * Register Core Navigation & Layout CSP Actions
  */
-function initThemeToggle() {
-    let savedTheme = 'light';
-    try {
-        savedTheme = localStorage.getItem('nexhire_theme') || (window.AppState ? window.AppState.get('theme') : 'light') || 'light';
-    } catch (e) { }
-
-    function applyTheme(theme, isInitialSync) {
-        if (document.documentElement.getAttribute('data-theme') !== theme) {
-            document.documentElement.setAttribute('data-theme', theme);
-        }
-        try {
-            if (localStorage.getItem('nexhire_theme') !== theme) {
-                localStorage.setItem('nexhire_theme', theme);
-            }
-        } catch (e) { }
-
-        if (window.AppState && window.AppState.get('theme') !== theme) {
-            window.AppState.setState({ theme }, false);
-        }
-
-        if (isInitialSync && theme === 'light') {
-            return;
-        }
-
-        const icons = document.querySelectorAll('.theme-toggle-icon, #mobileDrawerThemeIcon');
-        const labels = document.querySelectorAll('.theme-toggle-label, #mobileDrawerThemeLabel');
-        const btns = document.querySelectorAll('.theme-toggle-btn, #mobileThemeToggleBtn');
-
-        icons.forEach(icon => {
-            icon.className = theme === 'dark' ? 'fas fa-sun theme-toggle-icon' : 'fas fa-moon theme-toggle-icon';
-            icon.style.color = theme === 'dark' ? '#f59e0b' : '';
-        });
-        labels.forEach(label => {
-            label.textContent = theme === 'dark' ? 'Light Theme' : 'Dark Theme';
-        });
-        btns.forEach(btn => {
-            btn.classList.toggle('active', theme === 'dark');
-            btn.setAttribute('aria-label', theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
-        });
-        window.dispatchEvent(new CustomEvent('themeChanged', { detail: { theme } }));
-    }
-
-    applyTheme(savedTheme, true);
-
-    window.toggleTheme = function () {
-        if (window.AppState) {
-            const next = window.AppState.toggleTheme();
-            applyTheme(next);
-            return next;
-        }
-        const currentTheme = document.documentElement.getAttribute('data-theme') || 'light';
-        const nextTheme = currentTheme === 'dark' ? 'light' : 'dark';
-        applyTheme(nextTheme);
-        return nextTheme;
-    };
+function initNavActions() {
     if (window.NexHireActions) {
         window.NexHireActions.register({
-            toggleTheme: window.toggleTheme,
             toggleMobileNav: window.toggleMobileNav,
             closeMobileMenu: window.closeMobileMenu,
             toggleSidebarCollapse: window.toggleSidebarCollapse,
@@ -504,14 +449,21 @@ function initDropdownsAndToasts() {
                 }
             });
 
-            // Universal Modal Dismissal on ESC
-            document.querySelectorAll('.modal, .modal-wrapper, [role="dialog"], [id$="Modal"]').forEach(m => {
-                if (m.style && m.style.display && m.style.display !== 'none' && m.id !== 'preJoinModal') {
+            // Universal Modal Dismissal on ESC (covers inline style AND class-toggled modals — BUG-A22-01)
+            document.querySelectorAll('.modal, .modal-wrapper, .filter-drawer, [role="dialog"], [id$="Modal"]').forEach(m => {
+                const isClassOpen = m.classList.contains('open') || m.classList.contains('active') || m.classList.contains('show');
+                const isStyleOpen = m.style && m.style.display && m.style.display !== 'none';
+                if ((isStyleOpen || isClassOpen) && m.id !== 'preJoinModal') {
+                    m.classList.remove('open', 'active', 'show');
                     const closeBtn = m.querySelector('.modal-close-btn, .modal-close, .site-search-close-btn, [aria-label*="Close" i]');
                     if (closeBtn) {
                         closeBtn.click();
-                    } else {
+                    }
+                    if (m.style && m.style.display && m.style.display !== 'none') {
                         m.style.display = 'none';
+                    }
+                    if (m.getAttribute('role') === 'dialog' && m.hasAttribute('aria-hidden')) {
+                        m.setAttribute('aria-hidden', 'true');
                     }
                 }
             });
@@ -1099,13 +1051,10 @@ class AppStateStore {
             ? window.__APP_INITIAL_STATE__
             : {};
 
-        let localTheme = 'light';
-        try {
-            localTheme = localStorage.getItem('nexhire_theme') || dehydrated.theme || 'light';
-        } catch (e) {}
+        try { localStorage.removeItem('nexhire_theme'); } catch (e) {}
 
         this._state = {
-            theme: localTheme,
+            theme: 'light',
             user: dehydrated.user || {
                 id: null,
                 role: null,
@@ -1176,13 +1125,6 @@ class AppStateStore {
             changedKeys.push(key);
         });
 
-        if (updates.theme !== undefined || persist) {
-            try {
-                localStorage.setItem('nexhire_theme', this._state.theme);
-                document.documentElement.setAttribute('data-theme', this._state.theme);
-            } catch (e) {}
-        }
-
         if (updates.sidebar && updates.sidebar.collapsed !== undefined) {
             try {
                 localStorage.setItem('nexhire_sidebar_collapsed', String(this._state.sidebar.collapsed));
@@ -1229,12 +1171,6 @@ class AppStateStore {
         }
 
         return () => {};
-    }
-
-    toggleTheme() {
-        const next = this._state.theme === 'dark' ? 'light' : 'dark';
-        this.setState({ theme: next }, true);
-        return next;
     }
 
     setNotificationCount(count) {
@@ -1450,8 +1386,8 @@ function initCore() {
     // Navbar scroll effect
     initNavbarScroll();
 
-    // Dark / Light Theme Controller
-    initThemeToggle();
+    // Navigation & Layout CSP Actions
+    initNavActions();
 
     // Dropdowns and server toast auto-dismiss
     initDropdownsAndToasts();

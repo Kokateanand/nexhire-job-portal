@@ -179,7 +179,7 @@ class StateManager {
         }
 
         return [
-            'theme'         => self::getPreference('theme', $_SESSION['theme'] ?? 'light'),
+            'theme'         => 'light',
             'user'          => [
                 'id'         => $userId,
                 'role'       => $userRole,

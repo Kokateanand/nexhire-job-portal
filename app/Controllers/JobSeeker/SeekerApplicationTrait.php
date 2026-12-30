@@ -67,8 +67,9 @@ trait SeekerApplicationTrait {
             return;
         }
         
-        // Rate limit job applications to prevent cover letter AI API abuse (Checklist Item 3)
-        if (!RateLimiter::check('apply_job', 10, 60)) {
+        // Rate limit job applications per user (A07-BUG-11) to avoid blocking legitimate users behind shared NAT/campus IPs
+        $applyRateKey = 'apply_job_u_' . (int)Session::userId();
+        if (!RateLimiter::check($applyRateKey, 10, 60) || !RateLimiter::check('apply_job_ip_' . RateLimiter::getClientIp(), 60, 60)) {
             if ($this->isAjax()) {
                 $this->json(['success' => false, 'error' => 'Too many job applications. Please wait a minute before applying again.'], 429);
                 return;
@@ -213,12 +214,15 @@ trait SeekerApplicationTrait {
         
         $questions = $jobModel->getScreeningQuestions($jobId);
         
-        $submittedAnswers = $_POST['answers'] ?? [];
+        $submittedAnswers = is_array($_POST['answers'] ?? null) ? $_POST['answers'] : [];
         
-        // Validate required questions
+        // Validate required questions (A07-BUG-01: safely normalize array answers before trim)
         foreach ($questions as $q) {
-            $ansText = $submittedAnswers[$q['id']] ?? '';
-            if ($q['is_required'] && (!isset($submittedAnswers[$q['id']]) || trim($ansText) === '')) {
+            $rawAns = $submittedAnswers[$q['id']] ?? null;
+            $ansText = is_array($rawAns)
+                ? implode(', ', array_filter(array_map('strval', $rawAns), static fn($v) => trim($v) !== ''))
+                : trim((string)($rawAns ?? ''));
+            if ($q['is_required'] && $ansText === '') {
                 $cleanupUploadedResume();
                 if ($this->isAjax()) {
                     $this->json(['success' => false, 'error' => 'Please answer all required screening questions: "' . $q['question_text'] . '"'], 400);
@@ -230,7 +234,7 @@ trait SeekerApplicationTrait {
         }
         
         $appService = new ApplicationService();
-        $applyRes = $appService->apply($jobId, $userId, $resumePath, $coverLetter, $submittedAnswers);
+        $applyRes = $appService->apply($jobId, $userId, $resumePath, $coverLetter, $submittedAnswers, !empty($newlyUploadedResumePath));
         if (!$applyRes['success']) {
             $cleanupUploadedResume();
             $this->respondWith(false, $applyRes['error'], [], null, 400);
@@ -526,9 +530,14 @@ trait SeekerApplicationTrait {
         if ($existingStatus === null) {
             $profileModel = new Profile();
             $profile = $profileModel->getByUserId($userId);
-            $resumePath = $profile['resume_path'] ?? null;
+            $resumePath = !empty($profile['resume_path']) ? (string)$profile['resume_path'] : null;
 
-            (new Application())->apply($jobId, $userId, $resumePath, 'Applied externally via Company Site.');
+            // A07-BUG-08: Only create a job_applications row when a resume exists (no NULL-resume ghost apps)
+            // Route through ApplicationService::apply() for confirmation email & notification parity (BUG-A08-05)
+            if ($resumePath !== null) {
+                $appSvc = new ApplicationService();
+                $appSvc->apply($jobId, $userId, $resumePath, 'Applied externally via Company Site.', []);
+            }
             logActivity('external_apply_click', "Clicked external apply link for job: " . $job['title'], 'job', $jobId);
         }
 
@@ -560,6 +569,11 @@ trait SeekerApplicationTrait {
         
         if (!$app) {
             $this->json(['success' => false, 'error' => 'Application not found'], 404);
+            return;
+        }
+        // A07-BUG-05: Block proof uploads on withdrawn or rejected applications
+        if (in_array((string)($app['status'] ?? ''), ['withdrawn', 'rejected'], true)) {
+            $this->json(['success' => false, 'error' => 'Cannot upload proof for a withdrawn or rejected application.'], 409);
             return;
         }
         

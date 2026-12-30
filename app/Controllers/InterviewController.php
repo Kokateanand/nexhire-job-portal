@@ -127,8 +127,17 @@ class InterviewController extends Controller {
             $this->json(['success' => false, 'message' => 'Interview room not found.'], 404);
             return;
         }
+        if ($ctx['status'] === 410) {
+            $this->json(['success' => false, 'message' => 'Interview room has ended or expired.'], 410);
+            return;
+        }
         if ($ctx['status'] !== 200) {
             $this->json(['success' => false, 'message' => 'Unauthorized access to ICE configuration.'], 403);
+            return;
+        }
+        $ivStatus = strtolower((string)($ctx['interview']['status'] ?? ''));
+        if (in_array($ivStatus, ['completed', 'cancelled', 'no_show'], true)) {
+            $this->json(['success' => false, 'message' => 'Interview room is no longer active.'], 410);
             return;
         }
         header('Cache-Control: no-store, private');
@@ -153,6 +162,20 @@ class InterviewController extends Controller {
         $ctx = $this->resolveRoomAccess($token, true);
         if (($ctx['status'] ?? 404) === 404) {
             $this->render404('Room Not Found');
+            return;
+        }
+        if ($ctx['status'] === 410) {
+            $interview = $ctx['interview'] ?? [];
+            $isSeeker = !empty($ctx['isSeeker']);
+            $reasonLabel = (($ctx['reason'] ?? '') === 'expired') ? 'Expired' : ucfirst((string)($interview['status'] ?? 'Ended'));
+            http_response_code(410);
+            $this->view('interview.ended', [
+                'pageTitle'    => 'Interview ' . $reasonLabel,
+                'interview'    => $interview,
+                'isSeeker'     => $isSeeker,
+                'endedReason'  => $ctx['reason'] ?? 'ended',
+                'extraCss'     => ['interview-ended.css'],
+            ], 'main');
             return;
         }
         if ($ctx['status'] !== 200) {
@@ -354,8 +377,32 @@ class InterviewController extends Controller {
      */
     public function leave(string $token): void {
         if (!$this->validateCsrf()) return;
+        if (!preg_match('/^[a-f0-9]{16,64}$/i', $token)) {
+            $this->json(['success' => false, 'message' => 'Invalid room token format.'], 400);
+            return;
+        }
+        $ctx = $this->resolveRoomAccess($token, false);
+        if (($ctx['status'] ?? 403) !== 200) {
+            $code = ($ctx['status'] ?? 403) === 404 ? 404 : (($ctx['status'] ?? 403) === 410 ? 410 : 403);
+            $this->json(['success' => false, 'message' => 'Unauthorized to modify this interview room.'], $code);
+            return;
+        }
         $peerId = trim((string)$this->input('peer_id', ''));
+        $isHost = !empty($ctx['isLeadRecruiter']) || !empty($ctx['isCompanyRecruiter']) || !empty($ctx['isAdmin']);
         if ($peerId !== '') {
+            $allowed = $isHost;
+            if (!$allowed) {
+                $uid = (int)($ctx['userId'] ?? 0);
+                $db = getDB();
+                $pChk = $db->prepare("SELECT user_id FROM interview_room_participants WHERE room_token = ? AND peer_id = ? LIMIT 1");
+                $pChk->execute([$token, $peerId]);
+                $pOwner = $pChk->fetchColumn();
+                $allowed = ($pOwner !== false && $uid > 0 && (int)$pOwner === $uid) || ($pOwner !== false && $uid === 0 && !empty($ctx['isInvitedPanelist']));
+            }
+            if (!$allowed) {
+                $this->json(['success' => false, 'message' => 'Only hosts can remove other participants.'], 403);
+                return;
+            }
             (new InterviewService())->removeRoomParticipant($token, $peerId);
         }
         if (Session::has('is_guest_panelist') || Session::has('guest_panel_token')) {
@@ -528,7 +575,8 @@ class InterviewController extends Controller {
 
         $interview = (array)$res['interview'];
 
-        $ics = CalendarInviteService::buildIcsContent($interview, 'REQUEST');
+        $icsMethod = (strtolower((string)($interview['status'] ?? '')) === 'cancelled') ? 'CANCEL' : 'REQUEST';
+        $ics = CalendarInviteService::buildIcsContent($interview, $icsMethod);
         $brandPrefix = function_exists('siteBrandSlug') ? siteBrandSlug() : 'portal';
         $filename = $brandPrefix . '-interview-' . (int)$interview['id'] . '.ics';
 

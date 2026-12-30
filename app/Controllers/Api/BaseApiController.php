@@ -165,8 +165,8 @@ class BaseApiController extends Controller {
             \App\Services\AuditService::logForbidden(
                 $_SERVER['REQUEST_URI'] ?? '',
                 $message,
-                $this->currentUserId ?? null,
-                $this->currentUserRole ?? null,
+                $this->currentUserId ?? ($this->authenticatedUser['id'] ?? null),
+                $this->currentUserRole ?? ($this->authenticatedUser['role'] ?? null),
                 array_merge(['error_code' => $errorCode], $details)
             );
         }
@@ -319,6 +319,34 @@ class BaseApiController extends Controller {
             $val = array_slice($val, 0, $maxItems);
         }
         return $val;
+    }
+
+    /**
+     * Enforce scoped token ability (PAT / JWT abilities claim).
+     */
+    protected function requireAbility(string $ability): bool {
+        if (!is_array($this->tokenRecord)) {
+            return true; // First-party browser session has full user scope
+        }
+        $abilities = $this->tokenRecord['abilities'] ?? ['*'];
+        if (is_string($abilities)) {
+            $decoded = json_decode($abilities, true);
+            $abilities = is_array($decoded) ? $decoded : ['*'];
+        }
+        if (!class_exists('ApiToken') && defined('APP_PATH') && file_exists(APP_PATH . '/Models/ApiToken.php')) {
+            require_once APP_PATH . '/Models/ApiToken.php';
+        }
+        $allowed = false;
+        if (class_exists('ApiToken')) {
+            $allowed = \ApiToken::can(['abilities' => $abilities], $ability);
+        } else {
+            $allowed = in_array('*', $abilities, true) || in_array($ability, $abilities, true);
+        }
+        if (!$allowed) {
+            $this->respondForbidden("Token lacks required ability '{$ability}'.", 'INSUFFICIENT_SCOPE', ['required_ability' => $ability]);
+            return false;
+        }
+        return true;
     }
 
     /**

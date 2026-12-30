@@ -162,12 +162,17 @@ class SelfContainedTestBootstrap {
         $pass = (string)(getenv('DB_PASS') !== false ? getenv('DB_PASS') : '');
         $portSql = ($port !== '' && $port !== '3306' && $host !== 'localhost') ? ";port={$port}" : '';
 
+        $pdoOptions = [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            PDO::ATTR_TIMEOUT => 5,
+        ];
+        if (defined('PDO::MYSQL_ATTR_USE_BUFFERED_QUERY')) {
+            $pdoOptions[PDO::MYSQL_ATTR_USE_BUFFERED_QUERY] = true;
+        }
+
         try {
-            $rootPdo = new PDO("mysql:host={$host}{$portSql};charset=utf8mb4", $user, $pass, [
-                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-                PDO::ATTR_TIMEOUT => 5,
-            ]);
+            $rootPdo = new PDO("mysql:host={$host}{$portSql};charset=utf8mb4", $user, $pass, $pdoOptions);
         } catch (\Throwable $e) {
             return;
         }
@@ -214,21 +219,22 @@ class SelfContainedTestBootstrap {
         $db->exec("CREATE TABLE IF NOT EXISTS `migrations` (`id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, `migration` VARCHAR(255) NOT NULL UNIQUE, `batch` INT UNSIGNED NOT NULL DEFAULT 1, `executed_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
         $executed = [];
-        foreach ($db->query("SELECT migration FROM migration_history")->fetchAll(PDO::FETCH_COLUMN) ?: [] as $row) {
-            $executed[basename((string)$row, '.php')] = true;
+        $histStmt = $db->query("SELECT migration FROM migration_history");
+        foreach ($histStmt ? ($histStmt->fetchAll(PDO::FETCH_COLUMN) ?: []) : [] as $row) {
+            $executed[\BackupManager::canonicalMigrationName((string)$row)] = true;
+        }
+        if ($histStmt) {
+            $histStmt->closeCursor();
         }
 
-        $files = [];
-        foreach (glob($migrationsDir . '/*.php') ?: [] as $f) {
-            $files[basename($f, '.php')] = $f;
-        }
+        $files = \BackupManager::getCodeMigrationFiles();
         if (empty($files)) {
             return;
         }
         \BackupManager::sortMigrationKeys($files);
         $pending = array_diff_key($files, $executed);
         if (empty($pending)) {
-            // Ensure legacy `migrations` table also has all PHP migrations recorded
+            // Ensure legacy `migrations` table also has all migrations recorded
             $legStmt = $db->prepare("INSERT IGNORE INTO migrations (migration, batch) VALUES (?, 1)");
             foreach (array_keys($files) as $slug) {
                 $legStmt->execute([$slug]);
@@ -240,9 +246,53 @@ class SelfContainedTestBootstrap {
         $insHist = $db->prepare("INSERT INTO migration_history (migration, batch) VALUES (?, ?) ON DUPLICATE KEY UPDATE batch = VALUES(batch)");
         $insLeg = $db->prepare("INSERT IGNORE INTO migrations (migration, batch) VALUES (?, ?)");
         foreach ($pending as $name => $path) {
-            \BackupManager::executeMigrationFile($db, $path);
+            if (str_ends_with(strtolower($path), '.sql')) {
+                self::executeSqlMigrationFile($db, $path);
+            } else {
+                \BackupManager::executeMigrationFile($db, $path);
+            }
             $insHist->execute([$name, $nextBatch]);
             $insLeg->execute([$name, $nextBatch]);
+        }
+    }
+
+    /**
+     * Execute a .sql migration file via buffered COM_QUERY statements with full rowset draining.
+     */
+    public static function executeSqlMigrationFile(PDO $db, string $path): void {
+        if (!is_file($path)) {
+            throw new RuntimeException("SQL migration file not found: {$path}");
+        }
+        $rawSql = (string)file_get_contents($path);
+        foreach (\BackupManager::splitSqlStatements($rawSql) as $stmtSql) {
+            $trimmed = trim($stmtSql);
+            if ($trimmed === '' || preg_match('/^USE\s+/i', $trimmed)) {
+                continue;
+            }
+            try {
+                $stmt = $db->query($trimmed);
+                if ($stmt instanceof \PDOStatement) {
+                    do {
+                        if ($stmt->columnCount() > 0) {
+                            $stmt->fetchAll();
+                        }
+                    } while ($stmt->nextRowset());
+                    $stmt->closeCursor();
+                }
+            } catch (\PDOException $pe) {
+                $code = (int)($pe->errorInfo[1] ?? 0);
+                $msg = $pe->getMessage();
+                if (
+                    in_array($code, [1050, 1060, 1061, 1091], true)
+                    || str_contains($msg, 'Duplicate key')
+                    || str_contains($msg, 'Duplicate column')
+                    || str_contains($msg, 'already exists')
+                    || str_contains($msg, "Can't DROP")
+                ) {
+                    continue;
+                }
+                throw $pe;
+            }
         }
     }
 

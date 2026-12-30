@@ -74,11 +74,21 @@ class RecruiterController extends Controller {
      */
     public function analytics(): void {
         $this->requireRole(ROLE_RECRUITER);
-        $userId = Session::userId();
+        $userId = (int)Session::userId();
+
+        // A10-BUG-06: Enforce team permission parity with sidebar menu filtering
+        if (class_exists('TeamAccessService')
+            && !TeamAccessService::hasPermission($userId, 'manage_jobs')
+            && !TeamAccessService::hasPermission($userId, 'manage_billing')
+            && !TeamAccessService::hasPermission($userId, 'manage_company')) {
+            $this->flash('error', 'Your team role does not have permission to access job analytics.');
+            $this->redirect(url('/recruiter/dashboard'));
+            return;
+        }
 
         // IDOR Defense: Prevent one recruiter from viewing another recruiter's analytics
         $requestedRecruiterId = $_GET['recruiter_id'] ?? $_GET['user_id'] ?? null;
-        if ($requestedRecruiterId !== null && (int)$requestedRecruiterId !== (int)$userId) {
+        if ($requestedRecruiterId !== null && (int)$requestedRecruiterId !== $userId) {
             if ($this->isAjax()) {
                 $this->json(['success' => false, 'error' => 'Access denied. You can only view your own analytics.'], 403);
                 return;
@@ -89,10 +99,11 @@ class RecruiterController extends Controller {
 
         $fromDate = trim($_GET['from_date'] ?? '');
         $toDate = trim($_GET['to_date'] ?? '');
-        $metrics = $this->computeAnalyticsMetrics((int)$userId, $fromDate, $toDate);
+        $metrics = $this->computeAnalyticsMetrics($userId, $fromDate, $toDate);
 
         $this->view('recruiter.analytics', [
             'pageTitle'        => 'Job Analytics',
+            'kycStatus'        => $this->getKycStatus(),
             'jobs'             => $metrics['jobs'],
             'totalViews'       => $metrics['totalViews'],
             'totalApps'        => $metrics['totalApps'],
@@ -108,7 +119,15 @@ class RecruiterController extends Controller {
      */
     public function apiAnalytics(): void {
         $this->requireRole(ROLE_RECRUITER);
-        $userId = Session::userId();
+        $userId = (int)Session::userId();
+
+        if (class_exists('TeamAccessService')
+            && !TeamAccessService::hasPermission($userId, 'manage_jobs')
+            && !TeamAccessService::hasPermission($userId, 'manage_billing')
+            && !TeamAccessService::hasPermission($userId, 'manage_company')) {
+            $this->json(['success' => false, 'error' => 'Your team role does not have permission to access job analytics.'], 403);
+            return;
+        }
 
         $requestedRecruiterId = $_GET['recruiter_id'] ?? $_GET['user_id'] ?? null;
         if ($requestedRecruiterId !== null && (int)$requestedRecruiterId !== (int)$userId) {
@@ -279,6 +298,16 @@ class RecruiterController extends Controller {
         $this->requireRole(ROLE_RECRUITER);
         $userId = (int)(Session::get('user_id') ?? 0);
 
+        // A10-BUG-06: Enforce team permission parity on performance reports
+        if (class_exists('TeamAccessService')
+            && !TeamAccessService::hasPermission($userId, 'manage_jobs')
+            && !TeamAccessService::hasPermission($userId, 'manage_billing')
+            && !TeamAccessService::hasPermission($userId, 'manage_company')) {
+            $this->flash('error', 'Your team role does not have permission to access performance reports.');
+            $this->redirect(url('/recruiter/dashboard'));
+            return;
+        }
+
         $tab = (string)($this->input('tab', 'summary'));
         if (!in_array($tab, ['summary', 'jobs', 'applications', 'activity'], true)) {
             $tab = 'summary';
@@ -298,6 +327,7 @@ class RecruiterController extends Controller {
 
         $this->view('recruiter.reports', [
             'pageTitle'  => 'Employer Performance Reports',
+            'kycStatus'  => $this->getKycStatus(),
             'activeTab'  => $tab,
             'reportData' => $reportData,
             'filters'    => $filters,

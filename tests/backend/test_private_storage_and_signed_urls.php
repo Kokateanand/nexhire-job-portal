@@ -211,7 +211,9 @@ function makeHttpRequest(string $url): array {
     ];
 }
 
-$baseUrl = 'http://127.0.0.1:8000';
+$baseUrl = class_exists('\\Tests\\Support\\SelfContainedTestBootstrap')
+    ? \Tests\Support\SelfContainedTestBootstrap::ensureHttpServer('127.0.0.1', 8000)['baseUrl']
+    : 'http://127.0.0.1:8000';
 
 // 8.1 Test that DIRECT access to private uploads is strictly blocked (HTTP 403)
 $directResumeHttp = makeHttpRequest($baseUrl . '/uploads/resumes/direct_leak_test.pdf');

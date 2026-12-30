@@ -659,26 +659,42 @@ function addOrUpdateParticipantTile(peerId, name, role, stream) {
     if (!tile) {
         tile = document.createElement('div');
         tile.className = 'participant-tile';
-        tile.id = 'tile_' + peerId;
-
-        tile.innerHTML = `
-            <video id="video_${peerId}" class="participant-video" autoplay playsinline style="display:none;"></video>
-            
-            <div id="avatar_${peerId}" class="participant-avatar-card" style="display:flex;">
-                <div class="avatar-circle">${getInitialsFromName(name)}</div>
-                <div class="avatar-name">${name}</div>
-                <div class="avatar-role">${role}</div>
-            </div>
-
-            <div class="tile-name-badge">
-                <i class="fas fa-user-circle"></i>
-                <span>${name}</span>
-            </div>
-
-            <div class="tile-mic-badge is-live" id="mic_badge_${peerId}">
-                <i class="fas fa-microphone"></i>
-            </div>
-        `;
+        const safePeerId = String(peerId || '').replace(/[^a-zA-Z0-9_-]/g, '');
+        tile.id = 'tile_' + safePeerId;
+        const vid = document.createElement('video');
+        vid.id = 'video_' + safePeerId;
+        vid.className = 'participant-video';
+        vid.autoplay = true;
+        vid.playsInline = true;
+        vid.style.display = 'none';
+        const avatarCard = document.createElement('div');
+        avatarCard.id = 'avatar_' + safePeerId;
+        avatarCard.className = 'participant-avatar-card';
+        avatarCard.style.display = 'flex';
+        const circle = document.createElement('div');
+        circle.className = 'avatar-circle';
+        circle.textContent = getInitialsFromName(name);
+        const nameEl = document.createElement('div');
+        nameEl.className = 'avatar-name';
+        nameEl.textContent = name || '';
+        const roleEl = document.createElement('div');
+        roleEl.className = 'avatar-role';
+        roleEl.textContent = role || '';
+        avatarCard.append(circle, nameEl, roleEl);
+        const nameBadge = document.createElement('div');
+        nameBadge.className = 'tile-name-badge';
+        const userIcon = document.createElement('i');
+        userIcon.className = 'fas fa-user-circle';
+        const badgeName = document.createElement('span');
+        badgeName.textContent = name || '';
+        nameBadge.append(userIcon, document.createTextNode(' '), badgeName);
+        const micBadge = document.createElement('div');
+        micBadge.className = 'tile-mic-badge is-live';
+        micBadge.id = 'mic_badge_' + safePeerId;
+        const micIcon = document.createElement('i');
+        micIcon.className = 'fas fa-microphone';
+        micBadge.appendChild(micIcon);
+        tile.append(vid, avatarCard, nameBadge, micBadge);
 
         grid.appendChild(tile);
     } else {
@@ -1092,38 +1108,47 @@ function updatePeopleSidebarList(participants) {
         const row = document.createElement('div');
         row.className = 'people-item';
 
-        // Recruiter Host Action Buttons for other participants
-        let hostActionsHtml = '';
+        const left = document.createElement('div');
+        left.style.cssText = 'display:flex; align-items:center; gap:10px;';
+        const av = document.createElement('div');
+        av.className = 'people-avatar';
+        av.textContent = getInitialsFromName(p.participant_name);
+        const info = document.createElement('div');
+        const nameDiv = document.createElement('div');
+        nameDiv.style.cssText = 'font-size:13px; font-weight:600; color:#fff;';
+        nameDiv.textContent = nameLabel;
+        const roleDiv = document.createElement('div');
+        roleDiv.style.cssText = 'font-size:11px; color:rgba(255,255,255,0.5);';
+        roleDiv.textContent = p.participant_role || '';
+        info.append(nameDiv, roleDiv);
+        left.append(av, info);
+        const right = document.createElement('div');
+        right.style.cssText = 'display:flex; align-items:center; gap:8px;';
         if (isRecruiter && !isMe) {
-            hostActionsHtml = `
-                <div class="host-actions-wrap">
-                    <button type="button" class="btn-host-ctrl btn-host-mute" title="Mute Participant's Mic" aria-label="Mute Participant">
-                        <i class="fas fa-microphone-slash"></i>
-                    </button>
-                    <button type="button" class="btn-host-ctrl btn-host-kick" title="Remove from Meeting" aria-label="Remove from Meeting">
-                        <i class="fas fa-user-minus"></i>
-                    </button>
-                </div>
-            `;
+            const actWrap = document.createElement('div');
+            actWrap.className = 'host-actions-wrap';
+            const muteBtn = document.createElement('button');
+            muteBtn.type = 'button';
+            muteBtn.className = 'btn-host-ctrl btn-host-mute';
+            muteBtn.title = "Mute Participant's Mic";
+            muteBtn.setAttribute('aria-label', 'Mute Participant');
+            muteBtn.innerHTML = '<i class="fas fa-microphone-slash"></i>';
+            muteBtn.addEventListener('click', () => hostMutePeer(p.peer_id, p.participant_name));
+            const kickBtn = document.createElement('button');
+            kickBtn.type = 'button';
+            kickBtn.className = 'btn-host-ctrl btn-host-kick';
+            kickBtn.title = 'Remove from Meeting';
+            kickBtn.setAttribute('aria-label', 'Remove from Meeting');
+            kickBtn.innerHTML = '<i class="fas fa-user-minus"></i>';
+            kickBtn.addEventListener('click', () => hostKickPeer(p.peer_id, p.participant_name));
+            actWrap.append(muteBtn, kickBtn);
+            right.appendChild(actWrap);
         }
-
-        row.innerHTML = `
-            <div style="display:flex; align-items:center; gap:10px;">
-                <div class="people-avatar">${getInitialsFromName(p.participant_name)}</div>
-                <div>
-                    <div style="font-size:13px; font-weight:600; color:#fff;">${nameLabel}</div>
-                    <div style="font-size:11px; color:rgba(255,255,255,0.5);">${p.participant_role}</div>
-                </div>
-            </div>
-            <div style="display:flex; align-items:center; gap:8px;">
-                ${hostActionsHtml}
-                <span style="font-size:12px; color:${isMicLive ? '#00d9a5' : '#ef4444'};">
-                    <i class="fas fa-${isMicLive ? 'microphone' : 'microphone-slash'}"></i>
-                </span>
-            </div>
-        `;
-        row.querySelector('.btn-host-mute')?.addEventListener('click', () => hostMutePeer(p.peer_id, p.participant_name));
-        row.querySelector('.btn-host-kick')?.addEventListener('click', () => hostKickPeer(p.peer_id, p.participant_name));
+        const micSpan = document.createElement('span');
+        micSpan.style.cssText = 'font-size:12px; color:' + (isMicLive ? '#00d9a5' : '#ef4444') + ';';
+        micSpan.innerHTML = '<i class="fas fa-' + (isMicLive ? 'microphone' : 'microphone-slash') + '"></i>';
+        right.appendChild(micSpan);
+        row.append(left, right);
         container.appendChild(row);
     });
 }
@@ -1154,7 +1179,7 @@ function hostKickPeer(targetPeerId, targetName) {
     fetch(CFG.urls.leave, {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({ peer_id: targetPeerId })
+        body: new URLSearchParams({ _csrf_token: CSRF_TOKEN, csrf_token: CSRF_TOKEN, peer_id: targetPeerId })
     }).catch(() => {});
 
     removeParticipantTile(targetPeerId);
@@ -1188,6 +1213,8 @@ async function saveRecruiterNotes(showNotification = false) {
             method: 'POST',
             headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
             body: new URLSearchParams({
+                _csrf_token: CSRF_TOKEN,
+                csrf_token: CSRF_TOKEN,
                 notes: notesContent
             })
         });
@@ -1340,7 +1367,10 @@ async function submitPanelistInvite(event) {
         const data = await res.json();
         if (data.success) {
             alertEl.className = 'panelist-alert alert-success';
-            alertEl.innerHTML = `<i class="fas fa-check-circle"></i> ${data.message}`;
+            alertEl.textContent = '';
+            const okIcon = document.createElement('i');
+            okIcon.className = 'fas fa-check-circle';
+            alertEl.append(okIcon, document.createTextNode(' ' + (data.message || 'Invitation sent.')));
             alertEl.style.display = 'block';
             document.getElementById('panelistInviteForm').reset();
             showRoomToast(`Invitation sent to ${name || email} as ${role}!`, 'success', 'fa-envelope-open-text');
@@ -1349,7 +1379,10 @@ async function submitPanelistInvite(event) {
             }, 2500);
         } else {
             alertEl.className = 'panelist-alert alert-error';
-            alertEl.innerHTML = `<i class="fas fa-exclamation-circle"></i> ${data.message || 'Failed to send invitation.'}`;
+            alertEl.textContent = '';
+            const errIcon = document.createElement('i');
+            errIcon.className = 'fas fa-exclamation-circle';
+            alertEl.append(errIcon, document.createTextNode(' ' + (data.message || 'Failed to send invitation.')));
             alertEl.style.display = 'block';
         }
     } catch(err) {
@@ -1498,6 +1531,8 @@ async function submitEndMeeting(event) {
             method: 'POST',
             headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
             body: new URLSearchParams({
+                _csrf_token: CSRF_TOKEN,
+                csrf_token: CSRF_TOKEN,
                 feedback: feedback,
                 app_status_update: appStatus
             })

@@ -42,7 +42,7 @@ $renderPostCheckoutForm = static function (string $paymentMethod, string $button
 $payableLabel = function_exists('formatCurrency') ? formatCurrency($payableAmount) : (e($curSym) . number_format($payableAmount, 2));
 ?>
 
-    <?php if (count($availableGateways) > 1): ?>
+    <?php if (count($availableGateways) > 1 && !$isMockMode): ?>
     <div class="nh-d-flex nh-gap-8 nh-flex-wrap nh-mb-18">
         <?php
         $gwLabels = [

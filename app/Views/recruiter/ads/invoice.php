@@ -52,7 +52,7 @@
                 <div style="font-size: 12px; color: #4b5563; margin-top: 6px;">
                     <strong>Invoice Date:</strong> <?= e($inv['invoice_date']) ?><br>
                     <strong>Booking Ref:</strong> <?= e($inv['booking_ref']) ?><br>
-                    <strong>Status:</strong> <span style="color: #047857; font-weight: 700; text-transform: uppercase;"><?= e($inv['status_label']) ?></span>
+                    <strong>Status:</strong> <span style="color: <?= e($inv['status_color'] ?? '#047857') ?>; font-weight: 700; text-transform: uppercase;"><?= e($inv['status_label']) ?></span>
                 </div>
             </div>
         </div>
@@ -75,7 +75,7 @@
                 <div style="font-size: 11px; text-transform: uppercase; font-weight: 700; color: #4b5563; margin-bottom: 8px;">Payment Details</div>
                 <div style="font-size: 13px; color: #374151; line-height: 1.6;">
                     <strong>Transaction ID:</strong> <?= e($inv['transaction_id']) ?><br>
-                    <strong>Payment Mode:</strong> Online Gateway<br>
+                    <strong>Payment Mode:</strong> <?= e($inv['payment_mode'] ?? 'Online Gateway') ?><br>
                     <?php if (!empty($inv['place_of_supply'])): ?><strong>Place of Supply:</strong> <?= e($inv['place_of_supply']) ?><br><?php endif; ?>
                     <strong>Reverse Charge:</strong> No
                 </div>

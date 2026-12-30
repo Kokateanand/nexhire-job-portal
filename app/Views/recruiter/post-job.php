@@ -130,14 +130,14 @@ $kycStatus = $kycStatus ?? 'not_submitted';
         </div>
     <?php endif; ?>
 
-    <form action="<?= e($actionUrl) ?>" method="POST" id="jobPostForm" data-autosave="recruiter_job_<?= $isEdit ? (int)$job['id'] : 'new' ?>" data-is-edit="<?= $isEdit ? '1' : '0' ?>" data-exp-min="<?= (int)$expMinVal ?>" data-exp-max="<?= (int)$expMaxVal ?>" data-sq-count="<?= empty($sqs) ? 0 : count($sqs) ?>">
+    <form action="<?= e($actionUrl) ?>" method="POST" id="jobPostForm" data-autosave="recruiter_job_<?= $isEdit ? (int)$job['id'] : 'new' ?>" data-is-edit="<?= $isEdit ? '1' : '0' ?>" data-exp-min="<?= (float)$expMinVal ?>" data-exp-max="<?= (float)$expMaxVal ?>" data-sq-count="<?= empty($sqs) ? 0 : count($sqs) ?>">
         <?= csrf_field() ?>
         
         <!-- SECTION 1: Basic Job Detail -->
         <div class="dashboard-card mb-4" style="border-radius:16px; padding:28px; border:1px solid var(--border-color); box-shadow:0 4px 20px rgba(0,0,0,0.02)">
-            <h3 style="font-family:var(--font-heading); font-size:1.15rem; font-weight:700; margin-bottom:20px; color:var(--text-primary); border-bottom:2px solid var(--primary-light); padding-bottom:8px">
+            <h2 style="font-family:var(--font-heading); font-size:1.15rem; font-weight:700; margin-bottom:20px; color:var(--text-primary); border-bottom:2px solid var(--primary-light); padding-bottom:8px">
                 <i class="fas fa-info-circle nh-c-primary nh-mr-8"></i> Basic Job Detail
-            </h3>
+            </h2>
             
             <div class="form-group mb-4">
                 <label class="form-label nh-fw-600 nh-fs-14 nh-mb-8">Job Type <span class="nh-c-danger">*</span></label>
@@ -295,12 +295,12 @@ $kycStatus = $kycStatus ?? 'not_submitted';
 
             <?php $curSym = function_exists('currencySymbol') ? currencySymbol() : '₹'; $minSalFloor = max(0, (int)getSetting('min_job_salary', 10000)); ?>
             <div class="form-group mb-4">
-                <label for="recruiterSalaryMin" class="form-label nh-fw-600 nh-fs-14 nh-mb-8">Monthly in-hand salary <span class="nh-c-danger">*</span> <span class="nh-fs-12 nh-c-muted nh-fw-400">(Minimum <?= e(formatCurrency($minSalFloor, 0)) ?>)</span></label>
+                <label for="recruiterSalaryMin" class="form-label nh-fw-600 nh-fs-14 nh-mb-8">Annual Salary / CTC <span class="nh-c-danger">*</span> <span class="nh-fs-12 nh-c-muted nh-fw-400">(Per year, minimum <?= e(formatCurrency($minSalFloor, 0)) ?>)</span></label>
                 <div class="nh-d-flex nh-gap-10 nh-ai-center">
-                    <input type="number" name="salary_min" id="recruiterSalaryMin" placeholder="Min Salary (min <?= e(formatCurrency($minSalFloor, 0)) ?>)" value="<?= $salaryMinVal ?>" min="<?= (int)$minSalFloor ?>" step="500" required class="form-control nh-br-10 nh-p-12-16 nh-b-border nh-flex-1">
+                    <input type="number" name="salary_min" id="recruiterSalaryMin" placeholder="Min Annual CTC (min <?= e(formatCurrency($minSalFloor, 0)) ?>)" value="<?= $salaryMinVal ?>" min="<?= (int)$minSalFloor ?>" step="500" required class="form-control nh-br-10 nh-p-12-16 nh-b-border nh-flex-1">
                     <span class="nh-c-muted">To</span>
-                    <label for="recruiterSalaryMax" class="sr-only">Maximum monthly salary</label>
-                    <input type="number" name="salary_max" id="recruiterSalaryMax" placeholder="Max Salary (<?= e($curSym) ?>)" value="<?= $salaryMaxVal ?>" min="<?= (int)$minSalFloor ?>" step="500" required class="form-control nh-br-10 nh-p-12-16 nh-b-border nh-flex-1">
+                    <label for="recruiterSalaryMax" class="sr-only">Maximum annual salary</label>
+                    <input type="number" name="salary_max" id="recruiterSalaryMax" placeholder="Max Annual CTC (<?= e($curSym) ?>)" value="<?= $salaryMaxVal ?>" min="<?= (int)$minSalFloor ?>" step="500" required class="form-control nh-br-10 nh-p-12-16 nh-b-border nh-flex-1">
                 </div>
                 <div id="salaryError" style="display:none; color:#e74c3c; font-size:0.8rem; margin-top:6px; font-weight:500;"><i class="fas fa-exclamation-circle"></i> <span id="salaryErrorText"></span></div>
             </div>

@@ -17,7 +17,7 @@ $isFresher = !empty($completeness['is_fresher']);
         <h1 class="dashboard-title"><i class="fas fa-id-card nh-c-primary"></i> My Candidate Profile</h1>
         <p class="dashboard-subtitle nh-mb-8">Build a complete, verified profile to maximize discovery by top recruiters and companies.</p>
         <div class="nh-mt-6">
-            <?= lastUpdatedDate($profile['updated_at'] ?? '2026-11-23', 'M j, Y') ?>
+            <?= !empty($profile['updated_at']) ? lastUpdatedDate($profile['updated_at'], 'M j, Y') : '<span class="nh-fs-12 nh-c-muted">Profile not updated yet</span>' ?>
         </div>
     </div>
     <div class="profile-progress-badge" style="display:inline-flex; align-items:center; gap:12px; flex-shrink:0; width:auto; max-width:100%; flex-wrap:wrap; background:var(--bg-glass); padding:10px 18px; border-radius:14px; border:1px solid var(--border-color); box-shadow: 0 4px 12px rgba(0,0,0,0.05);">
@@ -37,9 +37,9 @@ $isFresher = !empty($completeness['is_fresher']);
                 <i class="fas <?= $score >= 80 ? 'fa-check-circle' : 'fa-chart-line' ?>"></i>
             </div>
             <div>
-                <h3 class="nh-fs-16 nh-m-0 nh-ff-heading">
+                <h2 class="nh-fs-16 nh-m-0 nh-ff-heading">
                     <?= $score >= 100 ? 'All-Star Profile (100% Complete)' : ($score >= 80 ? 'Strong Profile — Excellent Visibility' : 'Profile Optimization in Progress') ?>
-                </h3>
+                </h2>
                 <span class="nh-fs-125 nh-c-muted">
                     <?= $isFresher ? 'Fresher track enabled: projects & certifications count towards full 100% rating.' : 'Profiles above 80% receive up to 4x more recruiter profile visits.' ?>
                 </span>
@@ -238,8 +238,24 @@ $isFresher = !empty($completeness['is_fresher']);
                         <div class="form-group">
                             <label for="totalExpYears">Total Experience (Years)</label>
                             <?php $expValDisplay = isset($profile['total_experience_years']) && $profile['total_experience_years'] !== '' ? (string)$profile['total_experience_years'] : ''; ?>
-                            <input type="number" step="0.5" min="0" max="50" name="total_experience_years" id="totalExpYears" value="<?= e($expValDisplay) ?>" placeholder="0 for Fresher">
+                            <input type="number" step="0.5" min="0" max="70" name="total_experience_years" id="totalExpYears" value="<?= e($expValDisplay) ?>" placeholder="0 for Fresher">
                             <span class="nh-fs-11 nh-c-muted nh-d-block nh-mt-3">Set `0` for Fresher or years of experience</span>
+                        </div>
+                    </div>
+
+                    <?php $pCurCodeTop = function_exists('currencyCode') ? currencyCode() : 'INR'; $pCurSymTop = function_exists('currencySymbol') ? currencySymbol() : '₹'; ?>
+                    <div class="grid grid-3 gap-2 nh-mt-10">
+                        <div class="form-group">
+                            <label for="currentCompany">Current Company</label>
+                            <input type="text" name="current_company" id="currentCompany" maxlength="150" value="<?= e($profile['current_company'] ?? '') ?>" placeholder="e.g. Infosys / Self-employed">
+                        </div>
+                        <div class="form-group">
+                            <label for="currentDesignation">Current Designation</label>
+                            <input type="text" name="current_designation" id="currentDesignation" maxlength="150" value="<?= e($profile['current_designation'] ?? '') ?>" placeholder="e.g. Software Engineer">
+                        </div>
+                        <div class="form-group">
+                            <label for="currentSalary">Current Salary (<?= e($pCurCodeTop === 'INR' ? 'LPA' : ($pCurSymTop . ' ' . $pCurCodeTop . ' / yr')) ?>)</label>
+                            <input type="number" step="<?= $pCurCodeTop === 'INR' ? '0.1' : '100' ?>" min="0" name="current_salary" id="currentSalary" value="<?= e($profile['current_salary'] ?? '') ?>" placeholder="<?= $pCurCodeTop === 'INR' ? 'e.g. 6.5' : 'e.g. 65000' ?>">
                         </div>
                     </div>
 
@@ -414,12 +430,17 @@ $isFresher = !empty($completeness['is_fresher']);
                                         <?php if (!empty($edu['percentage'])): ?>Score: <strong><?= e($edu['percentage']) ?>%</strong><?php endif; ?>
                                     </span>
                                 </div>
-                                <form action="<?= e(url('/seeker/profile/education/delete/' . $edu['id'])) ?>" method="POST" data-confirm="Delete this education record?">
-                                    <?= csrf_field() ?>
-                                    <button type="submit" class="btn btn-ghost btn-sm nh-c-danger nh-p-4-8" title="Delete">
-                                        <i class="fas fa-trash-alt"></i>
+                                <div class="nh-d-flex nh-gap-6 nh-ai-center">
+                                    <button type="button" class="btn btn-ghost btn-sm nh-p-4-8 nh-c-primary" data-profile-edit="education" data-record="<?= e(json_encode($edu)) ?>" title="Edit">
+                                        <i class="fas fa-edit"></i>
                                     </button>
-                                </form>
+                                    <form action="<?= e(url('/seeker/profile/education/delete/' . $edu['id'])) ?>" method="POST" data-confirm="Delete this education record?">
+                                        <?= csrf_field() ?>
+                                        <button type="submit" class="btn btn-ghost btn-sm nh-c-danger nh-p-4-8" title="Delete">
+                                            <i class="fas fa-trash-alt"></i>
+                                        </button>
+                                    </form>
+                                </div>
                             </div>
                         <?php endforeach; ?>
                     </div>
@@ -430,8 +451,9 @@ $isFresher = !empty($completeness['is_fresher']);
                 <div class="dashboard-card-header nh-mb-16">
                     <h3 class="dashboard-card-title">Add Education Record</h3>
                 </div>
-                <form action="<?= url('/seeker/profile/education') ?>" method="POST">
+                <form action="<?= url('/seeker/profile/education') ?>" method="POST" id="eduForm">
                     <?= csrf_field() ?>
+                    <input type="hidden" name="id" id="eduId" value="">
                     <div class="grid grid-2 gap-2">
                         <div class="form-group">
                             <label for="degree">Degree / Qualification <span class="nh-c-danger">*</span></label>
@@ -456,7 +478,10 @@ $isFresher = !empty($completeness['is_fresher']);
                             <input type="text" name="percentage" id="percentage" placeholder="e.g. 82.5">
                         </div>
                     </div>
-                    <button type="submit" class="btn btn-primary"><i class="fas fa-plus"></i> Add Education</button>
+                    <div class="nh-d-flex nh-gap-10 nh-ai-center">
+                        <button type="submit" class="btn btn-primary" data-default-label="Add Education" data-edit-label="Update Education"><i class="fas fa-plus"></i> Add Education</button>
+                        <button type="button" class="btn btn-outline btn-cancel-edit" data-form="eduForm" style="display:none">Cancel Edit</button>
+                    </div>
                 </form>
             </div>
         </div>
@@ -490,18 +515,23 @@ $isFresher = !empty($completeness['is_fresher']);
                                     <h4 class="nh-mb-4 nh-fs-15 nh-fw-700"><?= e($exp['designation']) ?></h4>
                                     <p class="nh-mb-4 nh-fs-135 nh-c-sec"><?= e($exp['company_name']) ?></p>
                                     <span class="nh-fs-12 nh-c-muted nh-d-block nh-mb-6">
-                                        <?= date('M Y', strtotime($exp['from_date'])) ?> – <?= !empty($exp['is_current']) ? 'Present' : date('M Y', strtotime($exp['to_date'])) ?>
+                                        <?= !empty($exp['from_date']) ? date('M Y', strtotime((string)$exp['from_date'])) : 'Unspecified' ?> – <?= !empty($exp['is_current']) ? 'Present' : (!empty($exp['to_date']) ? date('M Y', strtotime((string)$exp['to_date'])) : 'Unspecified') ?>
                                     </span>
                                     <?php if (!empty($exp['description'])): ?>
                                         <p class="nh-fs-13 nh-c-text nh-m-0 nh-lh-14"><?= nl2br(e($exp['description'])) ?></p>
                                     <?php endif; ?>
                                 </div>
-                                <form action="<?= e(url('/seeker/profile/experience/delete/' . $exp['id'])) ?>" method="POST" data-confirm="Delete this work experience record?">
-                                    <?= csrf_field() ?>
-                                    <button type="submit" class="btn btn-ghost btn-sm nh-c-danger nh-p-4-8" title="Delete">
-                                        <i class="fas fa-trash-alt"></i>
+                                <div class="nh-d-flex nh-gap-6 nh-ai-center">
+                                    <button type="button" class="btn btn-ghost btn-sm nh-p-4-8 nh-c-primary" data-profile-edit="experience" data-record="<?= e(json_encode($exp)) ?>" title="Edit">
+                                        <i class="fas fa-edit"></i>
                                     </button>
-                                </form>
+                                    <form action="<?= e(url('/seeker/profile/experience/delete/' . $exp['id'])) ?>" method="POST" data-confirm="Delete this work experience record?">
+                                        <?= csrf_field() ?>
+                                        <button type="submit" class="btn btn-ghost btn-sm nh-c-danger nh-p-4-8" title="Delete">
+                                            <i class="fas fa-trash-alt"></i>
+                                        </button>
+                                    </form>
+                                </div>
                             </div>
                         <?php endforeach; ?>
                     </div>
@@ -514,6 +544,7 @@ $isFresher = !empty($completeness['is_fresher']);
                 </div>
                 <form action="<?= url('/seeker/profile/experience') ?>" method="POST" id="experienceForm">
                     <?= csrf_field() ?>
+                    <input type="hidden" name="id" id="expId" value="">
                     <div class="grid grid-2 gap-2">
                         <div class="form-group">
                             <label for="companyName">Company Name <span class="nh-c-danger">*</span></label>
@@ -545,7 +576,10 @@ $isFresher = !empty($completeness['is_fresher']);
                         <label for="expDesc">Role Description & Key Accomplishments</label>
                         <textarea name="description" id="expDesc" rows="3" placeholder="Summarize your key responsibilities, leadership, tools used, and business impact..."></textarea>
                     </div>
-                    <button type="submit" class="btn btn-primary"><i class="fas fa-plus"></i> Add Experience</button>
+                    <div class="nh-d-flex nh-gap-10 nh-ai-center">
+                        <button type="submit" class="btn btn-primary" data-default-label="Add Experience" data-edit-label="Update Experience"><i class="fas fa-plus"></i> Add Experience</button>
+                        <button type="button" class="btn btn-outline btn-cancel-edit" data-form="experienceForm" style="display:none">Cancel Edit</button>
+                    </div>
                 </form>
             </div>
         </div>
@@ -597,12 +631,17 @@ $isFresher = !empty($completeness['is_fresher']);
                                         <?php endif; ?>
                                     </div>
                                 </div>
-                                <form action="<?= e(url('/seeker/profile/projects/delete/' . $proj['id'])) ?>" method="POST" data-confirm="Delete this project?">
-                                    <?= csrf_field() ?>
-                                    <button type="submit" class="btn btn-ghost btn-sm nh-c-danger nh-p-4-8" title="Delete">
-                                        <i class="fas fa-trash-alt"></i>
+                                <div class="nh-d-flex nh-gap-6 nh-ai-center">
+                                    <button type="button" class="btn btn-ghost btn-sm nh-p-4-8 nh-c-primary" data-profile-edit="projects" data-record="<?= e(json_encode($proj)) ?>" title="Edit">
+                                        <i class="fas fa-edit"></i>
                                     </button>
-                                </form>
+                                    <form action="<?= e(url('/seeker/profile/projects/delete/' . $proj['id'])) ?>" method="POST" data-confirm="Delete this project?">
+                                        <?= csrf_field() ?>
+                                        <button type="submit" class="btn btn-ghost btn-sm nh-c-danger nh-p-4-8" title="Delete">
+                                            <i class="fas fa-trash-alt"></i>
+                                        </button>
+                                    </form>
+                                </div>
                             </div>
                         <?php endforeach; ?>
                     </div>
@@ -615,6 +654,7 @@ $isFresher = !empty($completeness['is_fresher']);
                 </div>
                 <form action="<?= url('/seeker/profile/projects') ?>" method="POST" id="projectForm">
                     <?= csrf_field() ?>
+                    <input type="hidden" name="id" id="projId" value="">
                     <div class="grid grid-2 gap-2">
                         <div class="form-group">
                             <label for="projTitle">Project Title <span class="nh-c-danger">*</span></label>
@@ -664,7 +704,10 @@ $isFresher = !empty($completeness['is_fresher']);
                         <label for="projDescription">Project Description</label>
                         <textarea name="description" id="projDescription" rows="3" placeholder="Detail the purpose, technical architecture, challenges solved, and key features..."></textarea>
                     </div>
-                    <button type="submit" class="btn btn-primary"><i class="fas fa-plus"></i> Add Project</button>
+                    <div class="nh-d-flex nh-gap-10 nh-ai-center">
+                        <button type="submit" class="btn btn-primary" data-default-label="Add Project" data-edit-label="Update Project"><i class="fas fa-plus"></i> Add Project</button>
+                        <button type="button" class="btn btn-outline btn-cancel-edit" data-form="projectForm" style="display:none">Cancel Edit</button>
+                    </div>
                 </form>
             </div>
         </div>
@@ -700,12 +743,17 @@ $isFresher = !empty($completeness['is_fresher']);
                                         </div>
                                     <?php endif; ?>
                                 </div>
-                                <form action="<?= e(url('/seeker/profile/certifications/delete/' . $cert['id'])) ?>" method="POST" data-confirm="Delete this certification?">
-                                    <?= csrf_field() ?>
-                                    <button type="submit" class="btn btn-ghost btn-sm nh-c-danger nh-p-4-8" title="Delete">
-                                        <i class="fas fa-trash-alt"></i>
+                                <div class="nh-d-flex nh-gap-6 nh-ai-center">
+                                    <button type="button" class="btn btn-ghost btn-sm nh-p-4-8 nh-c-primary" data-profile-edit="certifications" data-record="<?= e(json_encode($cert)) ?>" title="Edit">
+                                        <i class="fas fa-edit"></i>
                                     </button>
-                                </form>
+                                    <form action="<?= e(url('/seeker/profile/certifications/delete/' . $cert['id'])) ?>" method="POST" data-confirm="Delete this certification?">
+                                        <?= csrf_field() ?>
+                                        <button type="submit" class="btn btn-ghost btn-sm nh-c-danger nh-p-4-8" title="Delete">
+                                            <i class="fas fa-trash-alt"></i>
+                                        </button>
+                                    </form>
+                                </div>
                             </div>
                         <?php endforeach; ?>
                     </div>
@@ -718,6 +766,7 @@ $isFresher = !empty($completeness['is_fresher']);
                 </div>
                 <form action="<?= url('/seeker/profile/certifications') ?>" method="POST" id="certForm">
                     <?= csrf_field() ?>
+                    <input type="hidden" name="id" id="certRecordId" value="">
                     <div class="grid grid-2 gap-2">
                         <div class="form-group">
                             <label for="certTitle">Certification Title <span class="nh-c-danger">*</span></label>
@@ -755,7 +804,10 @@ $isFresher = !empty($completeness['is_fresher']);
                             <input type="url" name="credential_url" id="certUrl" placeholder="https://aws.amazon.com/verification/...">
                         </div>
                     </div>
-                    <button type="submit" class="btn btn-primary"><i class="fas fa-plus"></i> Add Certification</button>
+                    <div class="nh-d-flex nh-gap-10 nh-ai-center">
+                        <button type="submit" class="btn btn-primary" data-default-label="Add Certification" data-edit-label="Update Certification"><i class="fas fa-plus"></i> Add Certification</button>
+                        <button type="button" class="btn btn-outline btn-cancel-edit" data-form="certForm" style="display:none">Cancel Edit</button>
+                    </div>
                 </form>
             </div>
         </div>
@@ -782,19 +834,29 @@ $isFresher = !empty($completeness['is_fresher']);
                                     <span class="badge" style="background:var(--bg-secondary); border:1px solid var(--border-color); font-size:11px; padding:2px 8px; text-transform:capitalize;">
                                         <?= e($lng['proficiency']) ?>
                                     </span>
+                                    <?php
+                                    $lngCaps = [];
+                                    if (!empty($lng['can_read'])) $lngCaps[] = 'Read';
+                                    if (!empty($lng['can_write'])) $lngCaps[] = 'Write';
+                                    if (!empty($lng['can_speak'])) $lngCaps[] = 'Speak';
+                                    ?>
+                                    <?php if (!empty($lngCaps)): ?>
                                     <div class="nh-fs-12 nh-c-muted nh-mt-4">
-                                        Can: 
-                                        <?= !empty($lng['can_read']) ? 'Read · ' : '' ?>
-                                        <?= !empty($lng['can_write']) ? 'Write · ' : '' ?>
-                                        <?= !empty($lng['can_speak']) ? 'Speak' : '' ?>
+                                        Can: <?= e(implode(' · ', $lngCaps)) ?>
                                     </div>
+                                    <?php endif; ?>
                                 </div>
-                                <form action="<?= e(url('/seeker/profile/languages/delete/' . $lng['id'])) ?>" method="POST" data-confirm="Remove language?">
-                                    <?= csrf_field() ?>
-                                    <button type="submit" class="btn btn-ghost btn-sm nh-c-danger nh-p-4-8" title="Delete">
-                                        <i class="fas fa-trash-alt"></i>
+                                <div class="nh-d-flex nh-gap-6 nh-ai-center">
+                                    <button type="button" class="btn btn-ghost btn-sm nh-p-4-8 nh-c-primary" data-profile-edit="languages" data-record="<?= e(json_encode($lng)) ?>" title="Edit">
+                                        <i class="fas fa-edit"></i>
                                     </button>
-                                </form>
+                                    <form action="<?= e(url('/seeker/profile/languages/delete/' . $lng['id'])) ?>" method="POST" data-confirm="Remove language?">
+                                        <?= csrf_field() ?>
+                                        <button type="submit" class="btn btn-ghost btn-sm nh-c-danger nh-p-4-8" title="Delete">
+                                            <i class="fas fa-trash-alt"></i>
+                                        </button>
+                                    </form>
+                                </div>
                             </div>
                         <?php endforeach; ?>
                     </div>
@@ -805,8 +867,9 @@ $isFresher = !empty($completeness['is_fresher']);
                 <div class="dashboard-card-header nh-mb-16">
                     <h3 class="dashboard-card-title">Add Language</h3>
                 </div>
-                <form action="<?= url('/seeker/profile/languages') ?>" method="POST">
+                <form action="<?= url('/seeker/profile/languages') ?>" method="POST" id="langForm">
                     <?= csrf_field() ?>
+                    <input type="hidden" name="id" id="langId" value="">
                     <div class="grid grid-2 gap-2">
                         <div class="form-group">
                             <label for="langName">Language Name <span class="nh-c-danger">*</span></label>
@@ -836,7 +899,10 @@ $isFresher = !empty($completeness['is_fresher']);
                             </label>
                         </div>
                     </div>
-                    <button type="submit" class="btn btn-primary"><i class="fas fa-plus"></i> Add Language</button>
+                    <div class="nh-d-flex nh-gap-10 nh-ai-center">
+                        <button type="submit" class="btn btn-primary" data-default-label="Add Language" data-edit-label="Update Language"><i class="fas fa-plus"></i> Add Language</button>
+                        <button type="button" class="btn btn-outline btn-cancel-edit" data-form="langForm" style="display:none">Cancel Edit</button>
+                    </div>
                 </form>
             </div>
         </div>
@@ -870,12 +936,17 @@ $isFresher = !empty($completeness['is_fresher']);
                                         <p class="nh-fs-13 nh-c-text nh-m-0 nh-lh-14"><?= nl2br(e($ach['description'])) ?></p>
                                     <?php endif; ?>
                                 </div>
-                                <form action="<?= e(url('/seeker/profile/achievements/delete/' . $ach['id'])) ?>" method="POST" data-confirm="Delete this achievement?">
-                                    <?= csrf_field() ?>
-                                    <button type="submit" class="btn btn-ghost btn-sm nh-c-danger nh-p-4-8" title="Delete">
-                                        <i class="fas fa-trash-alt"></i>
+                                <div class="nh-d-flex nh-gap-6 nh-ai-center">
+                                    <button type="button" class="btn btn-ghost btn-sm nh-p-4-8 nh-c-primary" data-profile-edit="achievements" data-record="<?= e(json_encode($ach)) ?>" title="Edit">
+                                        <i class="fas fa-edit"></i>
                                     </button>
-                                </form>
+                                    <form action="<?= e(url('/seeker/profile/achievements/delete/' . $ach['id'])) ?>" method="POST" data-confirm="Delete this achievement?">
+                                        <?= csrf_field() ?>
+                                        <button type="submit" class="btn btn-ghost btn-sm nh-c-danger nh-p-4-8" title="Delete">
+                                            <i class="fas fa-trash-alt"></i>
+                                        </button>
+                                    </form>
+                                </div>
                             </div>
                         <?php endforeach; ?>
                     </div>
@@ -886,8 +957,9 @@ $isFresher = !empty($completeness['is_fresher']);
                 <div class="dashboard-card-header nh-mb-16">
                     <h3 class="dashboard-card-title">Add Achievement</h3>
                 </div>
-                <form action="<?= url('/seeker/profile/achievements') ?>" method="POST">
+                <form action="<?= url('/seeker/profile/achievements') ?>" method="POST" id="achForm">
                     <?= csrf_field() ?>
+                    <input type="hidden" name="id" id="achId" value="">
                     <div class="grid grid-2 gap-2">
                         <div class="form-group">
                             <label for="achTitle">Achievement / Honor Title <span class="nh-c-danger">*</span></label>
@@ -906,7 +978,10 @@ $isFresher = !empty($completeness['is_fresher']);
                         <label for="achDesc">Description & Details</label>
                         <textarea name="description" id="achDesc" rows="3" placeholder="Briefly summarize what this honor was awarded for..."></textarea>
                     </div>
-                    <button type="submit" class="btn btn-primary"><i class="fas fa-plus"></i> Add Achievement</button>
+                    <div class="nh-d-flex nh-gap-10 nh-ai-center">
+                        <button type="submit" class="btn btn-primary" data-default-label="Add Achievement" data-edit-label="Update Achievement"><i class="fas fa-plus"></i> Add Achievement</button>
+                        <button type="button" class="btn btn-outline btn-cancel-edit" data-form="achForm" style="display:none">Cancel Edit</button>
+                    </div>
                 </form>
             </div>
         </div>
@@ -984,7 +1059,7 @@ $isFresher = !empty($completeness['is_fresher']);
                         <?php $pCurCode = function_exists('currencyCode') ? currencyCode() : 'INR'; $pCurSym = function_exists('currencySymbol') ? currencySymbol() : '₹'; ?>
                         <div class="form-group">
                             <label for="prefSalary">Expected Salary (<?= e($pCurCode === 'INR' ? 'LPA' : ($pCurSym . ' ' . $pCurCode . ' / yr')) ?>)</label>
-                            <input type="number" step="<?= $pCurCode === 'INR' ? '0.1' : '100' ?>" name="expected_salary" id="prefSalary" placeholder="<?= $pCurCode === 'INR' ? 'e.g. 12.0' : 'e.g. 85000' ?>" value="<?= e($profile['expected_salary'] ?? '') ?>">
+                            <input type="number" step="<?= $pCurCode === 'INR' ? '0.1' : '100' ?>" min="0" name="expected_salary" id="prefSalary" placeholder="<?= $pCurCode === 'INR' ? 'e.g. 12.0' : 'e.g. 85000' ?>" value="<?= e($profile['expected_salary'] ?? '') ?>">
                         </div>
                         <div class="form-group">
                             <label for="prefJobType">Preferred Job Type</label>
@@ -1547,5 +1622,67 @@ document.addEventListener('DOMContentLoaded', function() {
             );
         });
     }
+
+    // Inline Edit population for Education, Experience, Projects, Certifications, Languages, Achievements (BUG-A05-06)
+    const editFormMap = {
+        education: 'eduForm',
+        experience: 'experienceForm',
+        projects: 'projectForm',
+        certifications: 'certForm',
+        languages: 'langForm',
+        achievements: 'achForm',
+    };
+
+    function resetProfileEditForm(form) {
+        if (!form) return;
+        form.reset();
+        const idInput = form.querySelector('input[name="id"]');
+        if (idInput) idInput.value = '';
+        const submitBtn = form.querySelector('button[type="submit"][data-default-label]');
+        if (submitBtn) {
+            submitBtn.innerHTML = '<i class="fas fa-plus"></i> ' + submitBtn.dataset.defaultLabel;
+        }
+        const cancelBtn = form.querySelector('.btn-cancel-edit');
+        if (cancelBtn) cancelBtn.style.display = 'none';
+        const chk = form.querySelector('#isCurrentCheckbox, #projOngoingCheckbox, #certNoExpireCheckbox');
+        if (chk) chk.dispatchEvent(new Event('change'));
+    }
+
+    document.addEventListener('click', function(e) {
+        const editBtn = e.target.closest('[data-profile-edit]');
+        if (editBtn) {
+            const section = editBtn.dataset.profileEdit;
+            const formId = editFormMap[section];
+            const form = formId ? document.getElementById(formId) : null;
+            if (!form) return;
+            let rec = {};
+            try { rec = JSON.parse(editBtn.dataset.record || '{}'); } catch (_) { return; }
+            resetProfileEditForm(form);
+            const idInput = form.querySelector('input[name="id"]');
+            if (idInput && rec.id) idInput.value = String(rec.id);
+            Object.keys(rec).forEach(k => {
+                const el = form.querySelector(`[name="${k}"]`);
+                if (!el || k === 'id') return;
+                if (el.type === 'checkbox') {
+                    el.checked = Number(rec[k]) === 1;
+                    el.dispatchEvent(new Event('change'));
+                } else {
+                    el.value = rec[k] !== null && rec[k] !== undefined ? String(rec[k]) : '';
+                }
+            });
+            const submitBtn = form.querySelector('button[type="submit"][data-edit-label]');
+            if (submitBtn) {
+                submitBtn.innerHTML = '<i class="fas fa-save"></i> ' + submitBtn.dataset.editLabel;
+            }
+            const cancelBtn = form.querySelector('.btn-cancel-edit');
+            if (cancelBtn) cancelBtn.style.display = 'inline-flex';
+            form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            return;
+        }
+        const cancelBtn = e.target.closest('.btn-cancel-edit');
+        if (cancelBtn && cancelBtn.dataset.form) {
+            resetProfileEditForm(document.getElementById(cancelBtn.dataset.form));
+        }
+    });
 });
 </script>

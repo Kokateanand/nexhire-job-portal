@@ -257,9 +257,7 @@
     margin-bottom: 22px;
 }
 
-[data-theme="dark"] .seo-snippet-preview {
-    background: rgba(0, 0, 0, 0.25);
-}
+
 
 .snippet-header {
     font-size: 11px;
@@ -292,13 +290,9 @@
     font-family: Arial, sans-serif;
 }
 
-[data-theme="dark"] .snippet-title {
-    color: #60a5fa;
-}
 
-[data-theme="dark"] .snippet-url {
-    color: #34d399;
-}
+
+
 
 .snippet-desc {
     color: var(--text-secondary);

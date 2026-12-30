@@ -78,7 +78,10 @@ $template = $template ?? '6';
             </h3>
             
             <div class="form-group">
-                <label for="resumeSelector">Select Saved Resume Version</label>
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px">
+                    <label for="resumeSelector" style="margin-bottom:0">Select Saved Resume Version</label>
+                    <span id="primaryResumeBadge" class="badge badge-success" style="display:none; font-size:11px; padding:2px 8px"><i class="fas fa-star"></i> Primary</span>
+                </div>
                 <select id="resumeSelector" class="form-control" data-csp-change="loadSelectedResume">
                     <option value="profile">Default Profile (Old Resume)</option>
                     <option value="new">+ Create New Resume</option>
@@ -90,10 +93,13 @@ $template = $template ?? '6';
                 <input type="text" id="resumeTitleInput" class="form-control" placeholder="e.g. Senior PHP Developer - Tailored">
             </div>
 
-            <div style="display:flex; gap:10px; margin-top:15px">
+            <div style="display:flex; gap:10px; margin-top:15px; flex-wrap:wrap">
                 <button type="button" data-csp-click="saveCurrentResume" class="btn btn-primary btn-sm nh-flex-1"><i class="fas fa-save"></i> Save Resume</button>
+                <button type="button" id="setPrimaryResumeBtn" data-csp-click="setPrimaryCurrentResume" class="btn btn-outline btn-sm" style="display:none"><i class="far fa-star"></i> Set as Primary</button>
                 <button type="button" id="deleteResumeBtn" data-csp-click="deleteCurrentResume" class="btn btn-outline btn-sm" style="display:none; color:var(--danger); border-color:var(--danger)"><i class="fas fa-trash-alt"></i> Delete</button>
             </div>
+
+            <div id="savedResumesList" style="margin-top:14px; display:none; flex-direction:column; gap:8px"></div>
 
             <!-- Upload & Parse Old Resume Option -->
             <div style="margin-top: 15px; border-top: 1px dashed var(--border-color); padding-top: 15px;">
@@ -215,7 +221,7 @@ $template = $template ?? '6';
                     <input type="text" id="infoState" class="form-control" data-csp-input="updateStateFromForm">
                 </div>
             </div>
-            <div class="grid grid-3 gap-2">
+            <div class="nh-d-flex nh-flex-col nh-gap-8">
                 <div class="form-group">
                     <label for="infoLinkedIn"><i class="fab fa-linkedin" style="color:#0077b5"></i> LinkedIn URL</label>
                     <input type="text" id="infoLinkedIn" class="form-control" placeholder="linkedin.com/in/..." data-csp-input="updateStateFromForm">
@@ -364,8 +370,8 @@ $template = $template ?? '6';
         </div>
 
         <!-- Sheet Canvas wrapper (keeps proper layout aspect ratios) -->
-        <div class="resume-preview-workspace" tabindex="0" aria-label="Resume print preview canvas" style="background:#e2e8f0; display:flex; justify-content:center; padding:30px 10px; border-radius:12px; border:1px solid var(--border-color); flex:1; overflow:auto">
-            <div id="resume-sheet" class="resume-sheet" style="background:white; color:#333; box-shadow:0 10px 25px rgba(0,0,0,0.1); border-radius:2px; transition: all 0.3s ease;">
+        <div class="resume-preview-workspace" tabindex="0" aria-label="Resume print preview canvas" style="background:#e2e8f0; display:flex; justify-content:flex-start; align-items:flex-start; padding:24px 16px; border-radius:12px; border:1px solid var(--border-color); flex:1; overflow:auto">
+            <div id="resume-sheet" class="resume-sheet" style="background:white; color:#333; box-shadow:0 10px 25px rgba(0,0,0,0.1); border-radius:2px; transition: all 0.3s ease; margin:0 auto; flex-shrink:0;">
                 <!-- Content injected dynamically via renderPreview() -->
             </div>
         </div>

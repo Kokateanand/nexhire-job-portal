@@ -16,6 +16,11 @@ class JobMutationService {
      */
     public static function validateJobFormInputs(callable $input, array $options = []): array {
         if (!empty($options['check_lengths'])) {
+            $descVal = trim(strip_tags((string)$input('description', '')));
+            if ($descVal !== '' && mb_strlen($descVal) < 20) {
+                // A11-BUG-10: Match API v1 minimum description length
+                return ['ok' => false, 'error' => 'Description must be at least 20 characters.', 'deadline' => null, 'work_type' => '', 'job_type' => ''];
+            }
             $limits = [
                 'description'      => [10000, 'Description'],
                 'requirements'     => [5000,  'Requirements'],
@@ -31,16 +36,57 @@ class JobMutationService {
 
         $rawSalMin = $input('salary_min');
         $rawSalMax = $input('salary_max');
+        $salFloor = max(0.0, (float)(function_exists('getSetting') ? getSetting('min_job_salary', 10000) : 10000));
+        $salMaxCap = 100000000.0;
         if (!empty($options['check_non_negative_salary'])) {
             foreach ([$rawSalMin, $rawSalMax] as $val) {
-                if ($val !== null && $val !== '' && (!is_numeric($val) || (float)$val < 0)) {
-                    return ['ok' => false, 'error' => 'Salary cannot be negative.', 'deadline' => null, 'work_type' => '', 'job_type' => ''];
+                if ($val !== null && $val !== '') {
+                    if (!is_numeric($val)) {
+                        return ['ok' => false, 'error' => 'Salary must be a valid number.', 'deadline' => null, 'work_type' => '', 'job_type' => ''];
+                    }
+                    if ((float)$val < 0) {
+                        return ['ok' => false, 'error' => 'Salary cannot be negative.', 'deadline' => null, 'work_type' => '', 'job_type' => ''];
+                    }
+                    // A11-BUG-07: Reject absurd numeric overflows before hitting DB
+                    if ((float)$val > $salMaxCap) {
+                        return ['ok' => false, 'error' => 'Salary exceeds the maximum allowed value.', 'deadline' => null, 'work_type' => '', 'job_type' => ''];
+                    }
+                    // A11-BUG-06: Reject below-floor salaries explicitly instead of silently clamping
+                    if ($salFloor > 0 && (float)$val < $salFloor) {
+                        return ['ok' => false, 'error' => 'Salary must be at least ' . number_format($salFloor) . '.', 'deadline' => null, 'work_type' => '', 'job_type' => ''];
+                    }
                 }
             }
         }
         if ($rawSalMin !== null && $rawSalMin !== '' && $rawSalMax !== null && $rawSalMax !== '') {
             if ((float)$rawSalMin > (float)$rawSalMax) {
                 return ['ok' => false, 'error' => 'Minimum salary cannot exceed maximum salary.', 'deadline' => null, 'work_type' => '', 'job_type' => ''];
+            }
+        }
+
+        // A11-BUG-06: Validate experience bounds explicitly instead of silently clamping
+        $rawExpMin = $input('experience_min');
+        $rawExpMax = $input('experience_max');
+        if ($rawExpMin !== null && $rawExpMin !== '' && (!is_numeric($rawExpMin) || (float)$rawExpMin < 0 || (float)$rawExpMin > 70)) {
+            return ['ok' => false, 'error' => 'Minimum experience must be between 0 and 70 years.', 'deadline' => null, 'work_type' => '', 'job_type' => ''];
+        }
+        if ($rawExpMax !== null && $rawExpMax !== '' && (!is_numeric($rawExpMax) || (float)$rawExpMax < 0 || (float)$rawExpMax > 70)) {
+            return ['ok' => false, 'error' => 'Maximum experience must be between 0 and 70 years.', 'deadline' => null, 'work_type' => '', 'job_type' => ''];
+        }
+        if ($rawExpMin !== null && $rawExpMin !== '' && $rawExpMax !== null && $rawExpMax !== '' && (float)$rawExpMin > (float)$rawExpMax) {
+            return ['ok' => false, 'error' => 'Minimum experience cannot exceed maximum experience.', 'deadline' => null, 'work_type' => '', 'job_type' => ''];
+        }
+
+        // Validate vacancies as a positive whole integer within [1, 10000] (BUG-A11-03 / BUG-A11-04)
+        $rawVacancies = $input('vacancies', '1');
+        if ($rawVacancies !== null && trim((string)$rawVacancies) !== '') {
+            $vacStr = trim((string)$rawVacancies);
+            if (!preg_match('/^\d+$/', $vacStr)) {
+                return ['ok' => false, 'error' => 'Vacancies must be a whole number of at least 1.', 'deadline' => null, 'work_type' => '', 'job_type' => ''];
+            }
+            $vacInt = (int)$vacStr;
+            if ($vacInt < 1 || $vacInt > 10000) {
+                return ['ok' => false, 'error' => 'Vacancies must be between 1 and 10,000.', 'deadline' => null, 'work_type' => '', 'job_type' => ''];
             }
         }
 
@@ -236,7 +282,7 @@ class JobMutationService {
             'job_type'            => $jobType,
             'skills_required'     => $locData['skills'],
             'qualification'       => $input('qualification'),
-            'vacancies'           => $input('vacancies', 1),
+            'vacancies'           => max(1, min(10000, (int)($input('vacancies', 1) ?: 1))),
             'deadline'            => $input('deadline') ?: null,
             'is_urgent'           => $input('is_urgent', 0) ? 1 : 0,
             'is_walk_in'          => $input('is_walk_in', 0) ? 1 : 0,
@@ -265,6 +311,10 @@ class JobMutationService {
             $text = trim((string)($q['text'] ?? ''));
             if ($text === '') {
                 continue;
+            }
+            // A11-BUG-03: Cap question length to prevent MySQL length exception / transaction rollback
+            if (mb_strlen($text) > 250) {
+                $text = mb_substr($text, 0, 250);
             }
             $normKey = strtolower($text);
             if (isset($seenQuestions[$normKey])) {

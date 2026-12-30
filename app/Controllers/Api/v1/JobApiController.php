@@ -172,7 +172,8 @@ class JobApiController extends BaseApiController {
             $deadlinePassed = !empty($job['deadline']) && strtotime((string)$job['deadline'] . ' 23:59:59') < time();
             $isPubliclyVisible = (($job['status'] ?? '') === 'active')
                 && ((int)($job['company_is_active'] ?? 1) === 1)
-                && !in_array($job['company_status'] ?? '', ['rejected', 'suspended', 'inactive'], true)
+                && !in_array($job['company_status'] ?? '', ['rejected', 'suspended', 'inactive', 'pending'], true)
+                && (($job['company_document_status'] ?? '') !== 'rejected')
                 && (($job['recruiter_status'] ?? 'active') === 'active')
                 && !$deadlinePassed;
 
@@ -207,6 +208,13 @@ class JobApiController extends BaseApiController {
      */
     public function store(): void {
         $user = $this->requireAuthenticatedUser(['recruiter', 'admin']);
+        if (!$this->requireAbility('jobs:write')) {
+            return;
+        }
+        if ($user['role'] === 'admin' && class_exists('\AdminScopeService') && !\AdminScopeService::canAccessModule('jobs', (int)$user['id'])) {
+            $this->respondForbidden('Your admin role does not have access to create jobs.');
+            return;
+        }
         $body = $this->getJsonBody();
 
         $errors = [];
@@ -267,20 +275,54 @@ class JobApiController extends BaseApiController {
             $workType = $this->normalizeWorkType((string)($body['work_type'] ?? 'onsite')) ?? 'onsite';
             $jobType = $this->normalizeJobType((string)($body['job_type'] ?? 'full_time')) ?? 'full_time';
 
+            // A11-BUG-04: Reject negative salary & past deadlines instead of silently clamping/accepting
+            $salFloor = $this->getSalaryFloor();
+            if (array_key_exists('salary_min', $body) && $body['salary_min'] !== null && $body['salary_min'] !== '') {
+                if (!is_numeric($body['salary_min']) || (float)$body['salary_min'] < 0 || ($salFloor > 0 && (float)$body['salary_min'] < $salFloor)) {
+                    $this->respondError("Invalid salary_min. Must be a positive number >= {$salFloor}.", 422);
+                    return;
+                }
+            }
+            if (array_key_exists('salary_max', $body) && $body['salary_max'] !== null && $body['salary_max'] !== '') {
+                if (!is_numeric($body['salary_max']) || (float)$body['salary_max'] < 0 || ($salFloor > 0 && (float)$body['salary_max'] < $salFloor)) {
+                    $this->respondError("Invalid salary_max. Must be a positive number >= {$salFloor}.", 422);
+                    return;
+                }
+            }
+            if (!empty($body['deadline'])) {
+                $dl = trim((string)$body['deadline']);
+                if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $dl) || strtotime($dl) === false || $dl < date('Y-m-d')) {
+                    $this->respondError('Deadline must be a valid date (YYYY-MM-DD) today or in the future.', 422);
+                    return;
+                }
+            }
+
             [$sanitizedSalMin, $sanitizedSalMax] = $this->sanitizeSalaryPair(
                 $body['salary_min'] ?? null,
                 $body['salary_max'] ?? null
             );
 
+            $categoryId = (int)$body['category_id'];
+            $catChk = getDB()->prepare("SELECT id FROM job_categories WHERE id = ? AND is_active = 1 LIMIT 1");
+            $catChk->execute([$categoryId]);
+            if (!$catChk->fetchColumn()) {
+                $this->respondError('Invalid or inactive category_id.', 422);
+                return;
+            }
+            $cleanDesc = function_exists('sanitizeHtml') ? sanitizeHtml((string)$body['description']) : strip_tags((string)$body['description']);
+            $cleanReq = isset($body['requirements'])
+                ? (function_exists('sanitizeHtml') ? sanitizeHtml((string)$body['requirements']) : strip_tags((string)$body['requirements']))
+                : null;
+
             $slug = strtolower(trim(preg_replace('/[^A-Za-z0-9-]+/', '-', $body['title']))) . '-' . time() . '-' . rand(100, 999);
             $data = [
                 'recruiter_id'        => $user['id'],
                 'company_id'          => $companyId,
-                'category_id'         => (int)$body['category_id'],
-                'title'               => htmlspecialchars(trim($body['title']), ENT_QUOTES, 'UTF-8'),
+                'category_id'         => $categoryId,
+                'title'               => trim(strip_tags((string)$body['title'])),
                 'slug'                => $slug,
-                'description'         => $body['description'],
-                'requirements'        => $body['requirements'] ?? null,
+                'description'         => $cleanDesc,
+                'requirements'        => $cleanReq,
                 'job_type'            => $jobType,
                 'work_type'           => $workType,
                 'experience_min'      => $body['experience_min'] ?? null,
@@ -312,6 +354,9 @@ class JobApiController extends BaseApiController {
      */
     public function update(string|int $id): void {
         $user = $this->requireAuthenticatedUser(['recruiter', 'admin']);
+        if (!$this->requireAbility('jobs:write')) {
+            return;
+        }
         $jobId = (int)$id;
 
         try {
@@ -344,14 +389,49 @@ class JobApiController extends BaseApiController {
             }
 
             $salFloor = $this->getSalaryFloor();
-            if (array_key_exists('salary_min', $updateData) && $updateData['salary_min'] !== null && is_numeric($updateData['salary_min'])) {
-                $updateData['salary_min'] = max($salFloor, (float)$updateData['salary_min']);
+            if (array_key_exists('salary_min', $updateData) && $updateData['salary_min'] !== null && $updateData['salary_min'] !== '') {
+                if (!is_numeric($updateData['salary_min']) || (float)$updateData['salary_min'] < 0 || ($salFloor > 0 && (float)$updateData['salary_min'] < $salFloor)) {
+                    $this->respondError("Invalid salary_min. Must be a positive number >= {$salFloor}.", 422);
+                    return;
+                }
+                $updateData['salary_min'] = (float)$updateData['salary_min'];
             }
-            if (array_key_exists('salary_max', $updateData) && $updateData['salary_max'] !== null && is_numeric($updateData['salary_max'])) {
+            if (array_key_exists('salary_max', $updateData) && $updateData['salary_max'] !== null && $updateData['salary_max'] !== '') {
+                if (!is_numeric($updateData['salary_max']) || (float)$updateData['salary_max'] < 0 || ($salFloor > 0 && (float)$updateData['salary_max'] < $salFloor)) {
+                    $this->respondError("Invalid salary_max. Must be a positive number >= {$salFloor}.", 422);
+                    return;
+                }
                 $minCmp = isset($updateData['salary_min']) && is_numeric($updateData['salary_min'])
                     ? (float)$updateData['salary_min']
                     : (is_numeric($job['salary_min'] ?? null) ? max($salFloor, (float)$job['salary_min']) : $salFloor);
-                $updateData['salary_max'] = max($minCmp, (float)$updateData['salary_max']);
+                if ((float)$updateData['salary_max'] < $minCmp) {
+                    $this->respondError('Invalid salary_max. Must be greater than or equal to salary_min.', 422);
+                    return;
+                }
+                $updateData['salary_max'] = (float)$updateData['salary_max'];
+            }
+            if (array_key_exists('vacancies', $updateData)) {
+                if (!is_numeric($updateData['vacancies']) || (int)$updateData['vacancies'] < 1) {
+                    $this->respondError('Vacancies must be a positive integer >= 1.', 422);
+                    return;
+                }
+                $updateData['vacancies'] = (int)$updateData['vacancies'];
+            }
+            if (array_key_exists('category_id', $updateData)) {
+                $catIdUpd = (int)$updateData['category_id'];
+                $catChkUpd = getDB()->prepare("SELECT id FROM job_categories WHERE id = ? AND is_active = 1 LIMIT 1");
+                $catChkUpd->execute([$catIdUpd]);
+                if ($catIdUpd <= 0 || !$catChkUpd->fetchColumn()) {
+                    $this->respondError('Invalid or inactive category_id.', 422);
+                    return;
+                }
+                $updateData['category_id'] = $catIdUpd;
+            }
+            if (array_key_exists('description', $updateData) && $updateData['description'] !== null) {
+                $updateData['description'] = function_exists('sanitizeHtml') ? sanitizeHtml((string)$updateData['description']) : strip_tags((string)$updateData['description']);
+            }
+            if (array_key_exists('requirements', $updateData) && $updateData['requirements'] !== null) {
+                $updateData['requirements'] = function_exists('sanitizeHtml') ? sanitizeHtml((string)$updateData['requirements']) : strip_tags((string)$updateData['requirements']);
             }
 
             if (isset($updateData['work_type'])) {
@@ -394,7 +474,37 @@ class JobApiController extends BaseApiController {
                 }
             }
 
+            // A12-BUG-04: Validate deadline format & non-past date on PUT
+            if (array_key_exists('deadline', $updateData) && $updateData['deadline'] !== null && $updateData['deadline'] !== '') {
+                $dl = trim((string)$updateData['deadline']);
+                if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $dl) || strtotime($dl) === false || $dl < date('Y-m-d')) {
+                    $this->respondError('Deadline must be a valid date (YYYY-MM-DD) today or in the future.', 422);
+                    return;
+                }
+                $updateData['deadline'] = $dl;
+            }
+            if (array_key_exists('title', $updateData)) {
+                $updateData['title'] = trim(strip_tags((string)$updateData['title']));
+            }
+
+            // A12-BUG-01: Major edit on active job triggers admin re-review when require_job_approval is enabled
+            $requireApproval = function_exists('getSetting') && getSetting('require_job_approval', '1') === '1';
+            $isMajorChange = (array_key_exists('title', $updateData) && trim((string)$updateData['title']) !== trim((string)($job['title'] ?? '')))
+                || (array_key_exists('category_id', $updateData) && (int)$updateData['category_id'] !== (int)($job['category_id'] ?? 0));
+            if ($user['role'] !== 'admin' && ($job['status'] ?? '') === 'active' && $requireApproval && $isMajorChange && !isset($updateData['status'])) {
+                $updateData['status'] = 'pending_review';
+            }
+
             $jobModel->update($jobId, $updateData);
+
+            // A12-BUG-02: Cascade status change to ad bookings / featured flag
+            if (isset($updateData['status']) && $updateData['status'] !== ($job['status'] ?? '')) {
+                if (\class_exists('AdMarketplaceService') || (defined('APP_PATH') && file_exists(APP_PATH . '/Services/AdMarketplaceService.php'))) {
+                    require_once APP_PATH . '/Services/AdMarketplaceService.php';
+                    \AdMarketplaceService::cascadeJobStateChange($jobId, (string)$updateData['status']);
+                }
+            }
+
             $updatedJob = $jobModel->findById($jobId);
             $this->invalidateJobApiCaches($jobId, $updatedJob['slug'] ?? null);
 
@@ -410,6 +520,9 @@ class JobApiController extends BaseApiController {
      */
     public function destroy(string|int $id): void {
         $user = $this->requireAuthenticatedUser(['recruiter', 'admin']);
+        if (!$this->requireAbility('jobs:delete')) {
+            return;
+        }
         $jobId = (int)$id;
 
         try {
@@ -419,10 +532,19 @@ class JobApiController extends BaseApiController {
                 return;
             }
 
-            $jobModel->update($jobId, ['status' => 'closed']);
+            // A12-BUG-02: Soft-delete consistently with web ('removed' + deleted_at) and cascade ad cancellation
+            $jobModel->update($jobId, [
+                'status'      => 'removed',
+                'is_featured' => 0,
+                'deleted_at'  => date('Y-m-d H:i:s'),
+            ]);
+            if (\class_exists('AdMarketplaceService') || (defined('APP_PATH') && file_exists(APP_PATH . '/Services/AdMarketplaceService.php'))) {
+                require_once APP_PATH . '/Services/AdMarketplaceService.php';
+                \AdMarketplaceService::cascadeJobStateChange($jobId, 'removed');
+            }
             $this->invalidateJobApiCaches($jobId, $job['slug'] ?? null);
 
-            $this->respondSuccess(['id' => $jobId, 'status' => 'closed'], 'Job listing closed successfully');
+            $this->respondSuccess(['id' => $jobId, 'status' => 'removed'], 'Job listing removed successfully');
         } catch (Throwable $e) {
             $this->respondServerError('Failed to delete job listing', $e);
         }
@@ -460,11 +582,15 @@ class JobApiController extends BaseApiController {
 
         $isAllowed = false;
         if ($user['role'] === 'admin') {
-            $isAllowed = class_exists('\AdminScopeService')
-                ? \AdminScopeService::canAccessEntity('jobs', $jobId, (int)$user['id'])
-                : true;
+            $moduleOk = !class_exists('\AdminScopeService')
+                || \AdminScopeService::canAccessModule('jobs', (int)$user['id']);
+            $entityOk = !class_exists('\AdminScopeService')
+                || \AdminScopeService::canAccessEntity('jobs', $jobId, (int)$user['id']);
+            $isAllowed = $moduleOk && $entityOk;
         } elseif ((int)$job['recruiter_id'] === $user['id']) {
             $isAllowed = true;
+        } elseif (!empty($job['company_id']) && class_exists('TeamAccessService')) {
+            $isAllowed = \TeamAccessService::canAccessCompanyResource((int)$user['id'], (int)$job['recruiter_id'], (int)$job['company_id'], 'manage_jobs');
         }
 
         if (!$isAllowed) {

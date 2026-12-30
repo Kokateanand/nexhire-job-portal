@@ -688,6 +688,13 @@ class AdMarketplaceService {
                     $headline = 'Spotlight: ' . $comp['name'];
                 }
             } elseif ($promotedType === 'banner_image') {
+                // Verify advertiser's company (if associated) is active and not suspended
+                $bnCompStmt = $db->prepare("SELECT c.is_active, c.status FROM recruiter_profiles rp JOIN companies c ON rp.company_id = c.id WHERE rp.user_id = ? LIMIT 1");
+                $bnCompStmt->execute([$userId]);
+                $bnComp = $bnCompStmt->fetch(PDO::FETCH_ASSOC);
+                if ($bnComp && ((int)($bnComp['is_active'] ?? 1) === 0 || ($bnComp['status'] ?? 'active') !== 'active')) {
+                    throw new Exception('Company account is currently inactive or suspended.');
+                }
                 if ($headline === '') {
                     throw new Exception('Headline is required for banner advertising campaigns.');
                 }
@@ -696,18 +703,44 @@ class AdMarketplaceService {
                 }
             }
 
-            // Security: Validate destination URL against javascript/data URIs or open redirects
+            // Security: Validate destination URL against javascript/data URIs, quotes/angle-brackets, or open redirects
             if ($destUrl !== '') {
                 $parsed = parse_url($destUrl);
-                if (!$parsed || !isset($parsed['scheme']) || !in_array(strtolower($parsed['scheme']), ['http', 'https'], true)) {
+                if (
+                    !$parsed
+                    || !isset($parsed['scheme'])
+                    || !in_array(strtolower($parsed['scheme']), ['http', 'https'], true)
+                    || empty($parsed['host'])
+                    || !filter_var($destUrl, FILTER_VALIDATE_URL)
+                    || preg_match('/["\'<>`\s]/', $destUrl)
+                ) {
                     throw new Exception('Destination URL must be a valid web address starting with http:// or https://');
                 }
             }
 
-            // Fetch package details
+            // Restrict candidate_profile boosts strictly to the candidate_boost placement
+            if ($promotedType === 'candidate_profile') {
+                $plStmt = $db->prepare("SELECT slug FROM ad_placements WHERE id = ? LIMIT 1");
+                $plStmt->execute([$placementId]);
+                $plSlug = strtolower((string)$plStmt->fetchColumn());
+                if ($plSlug !== 'candidate_boost') {
+                    throw new Exception('Candidate profile boosts can only use the candidate boost placement.');
+                }
+            }
+
+            // Fetch package details and enforce placement + ad_type binding
             $pkg = self::getPackageById($packageId);
             if (!$pkg || !$pkg['is_active']) {
                 throw new Exception('Selected promotion package is inactive or not found.');
+            }
+            if (!empty($pkg['placement_id']) && (int)$pkg['placement_id'] !== $placementId) {
+                throw new Exception('Selected package does not belong to this ad placement.');
+            }
+            $pkgAdType = strtolower(trim((string)($pkg['ad_type'] ?? 'all')));
+            $normPkgAdType = ($pkgAdType === 'sponsored_job') ? 'job' : $pkgAdType;
+            $normPromoted = (strtolower($promotedType) === 'sponsored_job') ? 'job' : strtolower($promotedType);
+            if ($normPkgAdType !== '' && $normPkgAdType !== 'all' && $normPkgAdType !== $normPromoted) {
+                throw new Exception('Selected package is not valid for this ad type.');
             }
 
             $durationDays = (int)$pkg['duration_days'];
@@ -837,6 +870,11 @@ class AdMarketplaceService {
             }
             // Lock placement row to serialize overlapping slot capacity checks
             $db->prepare("SELECT id FROM ad_placements WHERE id = ? FOR UPDATE")->execute([$booking['placement_id']]);
+
+            if (in_array($booking['status'], ['suspended', 'rejected_refunded'], true)) {
+                $db->rollBack();
+                return ['success' => false, 'status' => $booking['status'], 'error' => 'This booking is ' . $booking['status'] . ' and cannot be reactivated by payment.'];
+            }
 
             if (in_array($booking['status'], ['active', 'scheduled', 'paid_pending_review', 'completed'], true)) {
                 $db->commit();
@@ -1072,21 +1110,39 @@ class AdMarketplaceService {
     }
 
     /**
-     * Admin: Reject a paid booking with automatic full refund
+     * Admin: Reject a paid booking with automatic full refund (3-phase gateway-first flow).
      */
     public static function rejectBooking(int $bookingId, int $adminUserId, string $reason, ?string $adminNotes = null): array {
         $db = getDB();
+        $booking = self::getBookingById($bookingId);
+        if (!$booking) {
+            return ['success' => false, 'error' => 'Booking not found.'];
+        }
+        if (!in_array($booking['status'], ['paid_pending_review', 'active', 'scheduled'], true)) {
+            return ['success' => false, 'error' => "Cannot reject booking in '{$booking['status']}' state."];
+        }
+
+        $previousStatus = (string)$booking['status'];
+        $paymentId = !empty($booking['payment_id']) ? (int)$booking['payment_id'] : 0;
+
+        // If a payment is linked, delegate refund strictly to 3-phase PaymentService::refundPayment()
+        // OUTSIDE any open DB transaction so gateway API runs without locks and DB is updated ONLY after gateway confirmation.
+        if ($paymentId > 0) {
+            require_once ROOT_PATH . '/app/Services/PaymentService.php';
+            $paySvc = new \PaymentService();
+            $refundRes = $paySvc->refundPayment($paymentId, $adminUserId, $reason);
+            if (empty($refundRes['success'])) {
+                return [
+                    'success' => false,
+                    'code'    => (int)($refundRes['code'] ?? 502),
+                    'status'  => $refundRes['status'] ?? 'refund_failed',
+                    'error'   => (string)($refundRes['error'] ?? 'Gateway refund failed; booking was not marked refunded.'),
+                ];
+            }
+        }
+
         $db->beginTransaction();
-
         try {
-            $booking = self::getBookingById($bookingId);
-            if (!$booking) {
-                throw new Exception('Booking not found.');
-            }
-            if (!in_array($booking['status'], ['paid_pending_review', 'active', 'scheduled'], true)) {
-                throw new Exception("Cannot reject booking in '{$booking['status']}' state.");
-            }
-
             $stmt = $db->prepare("
                 UPDATE ad_bookings SET 
                     status = 'rejected_refunded',
@@ -1104,25 +1160,15 @@ class AdMarketplaceService {
                 'id'     => $bookingId,
             ]);
 
-            // Update payment record to refunded
-            if (!empty($booking['payment_id'])) {
-                $db->prepare("
-                    UPDATE payments SET 
-                        status = 'refunded',
-                        refunded_amount = amount,
-                        updated_at = NOW()
-                    WHERE id = ?
-                ")->execute([$booking['payment_id']]);
-            }
-
-            // Check if job should lose is_featured
+            // Ensure promoted job loses featured badge only when no other active promotion remains
             if ($booking['promoted_type'] === 'job') {
-                $db->prepare("UPDATE jobs SET is_featured = 0 WHERE id = ?")->execute([$booking['promoted_id']]);
+                self::clearJobFeaturedIfNoOtherActiveBooking($db, (int)$booking['promoted_id'], $bookingId);
             }
 
-            self::logStatusChange($bookingId, 'rejected_refunded', $booking['status'], $adminUserId, $reason, [
+            self::logStatusChange($bookingId, 'rejected_refunded', $previousStatus, $adminUserId, $reason, [
                 'refunded_amount' => (float)$booking['total_amount'],
                 'admin_notes'     => $adminNotes,
+                'payment_id'      => $paymentId ?: null,
             ]);
 
             $db->commit();
@@ -1133,12 +1179,15 @@ class AdMarketplaceService {
                     $refundAmount = (float)$booking['total_amount'];
                     $curSym = class_exists('PaymentService') ? PaymentService::getConfiguredCurrencySymbol() : (function_exists('currencySymbol') ? currencySymbol() : '₹');
                     $refundFmt = function_exists('formatCurrency') ? formatCurrency($refundAmount) : ($curSym . number_format($refundAmount, 2));
+                    $msgText = $paymentId > 0
+                        ? "Your campaign '{$booking['booking_reference']}' was rejected: {$reason}. A full refund of {$refundFmt} has been issued."
+                        : "Your campaign '{$booking['booking_reference']}' was rejected: {$reason}.";
                     (new NotificationService())->send(
                         (int)$booking['user_id'],
-                        'Ad Promotion Rejected & Refunded',
-                        "Your campaign '{$booking['booking_reference']}' was rejected: {$reason}. A full refund of {$refundFmt} has been issued.",
+                        $paymentId > 0 ? 'Ad Promotion Rejected & Refunded' : 'Ad Promotion Rejected',
+                        $msgText,
                         'warning',
-                        '/recruiter/ads',
+                        ($booking['promoted_type'] === 'candidate_profile') ? '/seeker/boost-profile' : '/recruiter/ads',
                         'fa-times-circle'
                     );
                 } catch (\Throwable $notifEx) {
@@ -1148,8 +1197,10 @@ class AdMarketplaceService {
 
             return [
                 'success'         => true,
-                'refunded_amount' => (float)$booking['total_amount'],
-                'message'         => 'Booking rejected and full refund successfully issued.',
+                'refunded_amount' => $paymentId > 0 ? (float)$booking['total_amount'] : 0.0,
+                'message'         => $paymentId > 0
+                    ? 'Booking rejected and full refund successfully issued via payment gateway.'
+                    : 'Booking rejected.',
             ];
         } catch (\Throwable $e) {
             if ($db->inTransaction()) {
@@ -1178,7 +1229,7 @@ class AdMarketplaceService {
         $db->prepare("UPDATE ad_bookings SET is_paused = 1, updated_at = NOW() WHERE id = ?")->execute([$bookingId]);
 
         if ($booking['promoted_type'] === 'job') {
-            $db->prepare("UPDATE jobs SET is_featured = 0 WHERE id = ?")->execute([$booking['promoted_id']]);
+            self::clearJobFeaturedIfNoOtherActiveBooking($db, (int)$booking['promoted_id'], $bookingId);
         }
 
         self::logStatusChange($bookingId, 'paused', 'active', $userId, 'Campaign paused by user');
@@ -1271,6 +1322,10 @@ class AdMarketplaceService {
             return ['success' => false, 'error' => 'Unauthorized.'];
         }
 
+        if (!in_array($booking['status'], ['active', 'scheduled', 'completed'], true)) {
+            return ['success' => false, 'error' => "Only active, scheduled, or completed campaigns can be extended. Current status: {$booking['status']}."];
+        }
+
         $pkg = self::getPackageById($packageId);
         if (!$pkg || !$pkg['is_active']) {
             return ['success' => false, 'error' => 'Selected package is not active.'];
@@ -1341,7 +1396,7 @@ class AdMarketplaceService {
             $stmt->execute([$cleanReason, $bookingId]);
 
             if (($booking['promoted_type'] ?? '') === 'job' && !empty($booking['promoted_id'])) {
-                $db->prepare("UPDATE jobs SET is_featured = 0 WHERE id = ?")->execute([$booking['promoted_id']]);
+                self::clearJobFeaturedIfNoOtherActiveBooking($db, (int)$booking['promoted_id'], $bookingId);
             }
 
             self::logStatusChange($bookingId, 'cancelled', $curStatus, $userId, $cleanReason);
@@ -1586,7 +1641,42 @@ class AdMarketplaceService {
         ");
         $stmtDaily->execute([$bookingId]);
 
+        // Enforce included_clicks package cap if configured (> 0)
+        $capStmt = $db->prepare("
+            SELECT b.clicks_count, b.promoted_type, b.promoted_id, COALESCE(pkg.included_clicks, 0) AS included_clicks
+            FROM ad_bookings b
+            LEFT JOIN ad_packages pkg ON b.package_id = pkg.id
+            WHERE b.id = ? AND b.status = 'active' LIMIT 1
+        ");
+        $capStmt->execute([$bookingId]);
+        $capRow = $capStmt->fetch(PDO::FETCH_ASSOC);
+        if ($capRow && (int)$capRow['included_clicks'] > 0 && (int)$capRow['clicks_count'] >= (int)$capRow['included_clicks']) {
+            $db->prepare("UPDATE ad_bookings SET status = 'completed', updated_at = NOW() WHERE id = ? AND status = 'active'")->execute([$bookingId]);
+            if (($capRow['promoted_type'] ?? '') === 'job' && !empty($capRow['promoted_id'])) {
+                self::clearJobFeaturedIfNoOtherActiveBooking($db, (int)$capRow['promoted_id'], $bookingId);
+            }
+            self::logStatusChange($bookingId, 'completed', 'active', 0, 'Reached included clicks quota cap');
+        }
+
         return true;
+    }
+
+    /**
+     * Clear jobs.is_featured only if no other active/scheduled booking promotes this job.
+     */
+    private static function clearJobFeaturedIfNoOtherActiveBooking(PDO $db, int $jobId, int $excludeBookingId): void {
+        if ($jobId <= 0) {
+            return;
+        }
+        $chk = $db->prepare("
+            SELECT COUNT(*) FROM ad_bookings
+            WHERE promoted_type = 'job' AND promoted_id = ? AND id != ?
+              AND status IN ('active', 'scheduled') AND is_paused = 0 AND end_date >= CURDATE()
+        ");
+        $chk->execute([$jobId, $excludeBookingId]);
+        if ((int)$chk->fetchColumn() === 0) {
+            $db->prepare("UPDATE jobs SET is_featured = 0 WHERE id = ?")->execute([$jobId]);
+        }
     }
 
     /**
@@ -1638,15 +1728,42 @@ class AdMarketplaceService {
     }
 
     /**
-     * Cascade job state changes: if job is paused, closed, or removed, deactivate active ad booking
+     * Cascade job state changes (A12-BUG-03):
+     * - 'paused': pause active/scheduled ad bookings so unpausing restores paid campaign.
+     * - 'active': resume paused active/scheduled ad bookings and restore is_featured if active ad exists.
+     * - terminal states ('closed', 'removed', 'expired', 'rejected', etc.): cancel ad bookings and clear is_featured.
      */
     public static function cascadeJobStateChange(int $jobId, string $newStatus): void {
-        if ($newStatus !== 'active') {
-            $db = getDB();
+        $db = getDB();
+        if ($newStatus === 'paused') {
             $db->prepare("
-                UPDATE ad_bookings 
-                SET status = 'cancelled', 
-                    rejection_reason = 'Underlying job closed, paused, or removed',
+                UPDATE ad_bookings
+                SET is_paused = 1,
+                    updated_at = NOW()
+                WHERE promoted_type = 'job' AND promoted_id = ? AND status IN ('active', 'paid_pending_review', 'scheduled')
+            ")->execute([$jobId]);
+            $db->prepare("UPDATE jobs SET is_featured = 0 WHERE id = ?")->execute([$jobId]);
+        } elseif ($newStatus === 'active') {
+            $db->prepare("
+                UPDATE ad_bookings
+                SET is_paused = 0,
+                    updated_at = NOW()
+                WHERE promoted_type = 'job' AND promoted_id = ? AND status IN ('active', 'scheduled') AND is_paused = 1
+            ")->execute([$jobId]);
+            $hasActiveAd = $db->prepare("
+                SELECT 1 FROM ad_bookings
+                WHERE promoted_type = 'job' AND promoted_id = ? AND status = 'active' AND (is_paused IS NULL OR is_paused = 0)
+                LIMIT 1
+            ");
+            $hasActiveAd->execute([$jobId]);
+            if ($hasActiveAd->fetchColumn()) {
+                $db->prepare("UPDATE jobs SET is_featured = 1 WHERE id = ?")->execute([$jobId]);
+            }
+        } else {
+            $db->prepare("
+                UPDATE ad_bookings
+                SET status = 'cancelled',
+                    rejection_reason = 'Underlying job closed, expired, or removed',
                     updated_at = NOW()
                 WHERE promoted_type = 'job' AND promoted_id = ? AND status IN ('active', 'paid_pending_review', 'scheduled')
             ")->execute([$jobId]);
@@ -1764,13 +1881,16 @@ class AdMarketplaceService {
                    pkg.name as package_name, pkg.duration_days, pkg.included_impressions, pkg.included_clicks,
                    j.title as job_title, j.slug as job_slug, j.status as job_status,
                    c.name as company_name, c.logo_path as company_logo, c.slug as company_slug, c.is_verified as company_verified,
-                   u.full_name as user_name, u.email as user_email
+                   u.full_name as user_name, u.email as user_email,
+                   pay.status as payment_status, pay.payment_method as payment_method, pay.gateway as gateway, pay.refund_id as refund_id,
+                   pay.invoice_number as invoice_number, pay.transaction_id as payment_reference
             FROM ad_bookings b
             JOIN ad_placements p ON b.placement_id = p.id
             LEFT JOIN ad_packages pkg ON b.package_id = pkg.id
             LEFT JOIN jobs j ON b.promoted_id = j.id AND b.promoted_type = 'job'
             LEFT JOIN companies c ON (j.company_id = c.id OR (b.promoted_type = 'company_spotlight' AND b.promoted_id = c.id))
             LEFT JOIN users u ON b.user_id = u.id
+            LEFT JOIN payments pay ON b.payment_id = pay.id
             WHERE b.id = ? LIMIT 1
         ");
         $stmt->execute([$id]);

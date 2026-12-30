@@ -25,10 +25,7 @@
     border-bottom-color: var(--badge-primary-text, #4338CA);
     font-weight: 700;
 }
-[data-theme="dark"] .entity-tab-btn.active {
-    color: var(--primary-light, #857EFF);
-    border-bottom-color: var(--primary-light, #857EFF);
-}
+
 .entity-tab-btn i {
     flex-shrink: 0;
 }

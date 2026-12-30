@@ -15,7 +15,7 @@ trait RecruiterProfileTrait {
         return [
             'role'               => ROLE_RECRUITER,
             'redirect'           => '/recruiter/settings',
-            'track_slice'        => false,
+            'track_slice'        => true,
             'allow_disable'      => true,
             'enable_log_action'  => '2fa_enabled',
             'enable_log_desc'    => 'Recruiter enabled Two-Factor Authentication',
@@ -50,8 +50,8 @@ trait RecruiterProfileTrait {
     protected function persistNotificationPreferences(): array {
         $userId = (int) Session::userId();
         $preferences = [
-            'email_new_application' => !empty($this->input('notif_email_new_app')) ? 1 : 0,
-            'email_daily_digest'    => !empty($this->input('notif_email_daily_digest')) ? 1 : 0,
+            'email_new_application' => (!empty($this->input('notif_email_new_app')) || !empty($this->input('email_new_application'))) ? 1 : 0,
+            'email_daily_digest'    => (!empty($this->input('notif_email_daily_digest')) || !empty($this->input('email_daily_digest'))) ? 1 : 0,
             'updated_at'            => date('Y-m-d H:i:s'),
         ];
         $jsonPrefs = json_encode($preferences);
@@ -163,21 +163,49 @@ trait RecruiterProfileTrait {
         $db = getDB();
         $uploaded = false;
         
-        // Fetch recruiter profile info
-        $rpStmt = $db->prepare("SELECT account_type, hiring_for, company_id FROM recruiter_profiles WHERE user_id = ?");
+        // Fetch recruiter profile info (A09-BUG-09: include statuses to prevent overwriting pending/approved KYC docs)
+        $rpStmt = $db->prepare("SELECT account_type, hiring_for, company_id, owner_document_status FROM recruiter_profiles WHERE user_id = ?");
         $rpStmt->execute([$userId]);
         $rp = $rpStmt->fetch() ?: [];
         $accountType = $rp['account_type'] ?? 'company';
         $hiringFor = $rp['hiring_for'] ?? 'own_company';
         $needsCompanyDoc = ($accountType !== 'individual');
+        $ownerDocStatus = strtolower((string)($rp['owner_document_status'] ?? 'not_submitted'));
         // --- Handle Owner/Identity Document ---
         $ownerFile = $this->file('owner_document');
-        // Check for partial or size upload errors
+        $compFile = $needsCompanyDoc ? $this->file('company_document') : null;
+
+        // A09-BUG-08: Pre-validate both uploaded documents' errors & status locks BEFORE committing any DB update
         if ($ownerFile && $ownerFile['error'] !== UPLOAD_ERR_OK && $ownerFile['error'] !== UPLOAD_ERR_NO_FILE) {
             $err = ($ownerFile['error'] === UPLOAD_ERR_PARTIAL) ? 'Identity document upload was interrupted. Please try again.' : 'Identity document upload failed due to file size or server limit.';
             $this->flash('error', $err);
             $this->redirect(url('/recruiter/approval'));
             return;
+        }
+        if ($needsCompanyDoc && $compFile && $compFile['error'] !== UPLOAD_ERR_OK && $compFile['error'] !== UPLOAD_ERR_NO_FILE) {
+            $err = ($compFile['error'] === UPLOAD_ERR_PARTIAL) ? 'Business document upload was interrupted. Please try again.' : 'Business document upload failed due to file size or server limit.';
+            $this->flash('error', $err);
+            $this->redirect(url('/recruiter/approval'));
+            return;
+        }
+        if ($ownerFile && $ownerFile['error'] === UPLOAD_ERR_OK && in_array($ownerDocStatus, ['pending', 'approved'], true)) {
+            $this->flash('error', 'Your identity document is already ' . $ownerDocStatus . ' and cannot be overwritten.');
+            $this->redirect(url('/recruiter/approval'));
+            return;
+        }
+        if ($needsCompanyDoc && $compFile && $compFile['error'] === UPLOAD_ERR_OK) {
+            if (class_exists('TeamAccessService') && !TeamAccessService::hasPermission((int)$userId, 'manage_company')) {
+                $this->flash('error', 'Your team role does not have permission to modify company KYC documents.');
+                $this->redirect(url('/recruiter/approval'));
+                return;
+            }
+            $preComp = (new Company())->getByRecruiterId($userId);
+            $preCompStatus = strtolower((string)($preComp['company_document_status'] ?? 'not_submitted'));
+            if ($preComp && in_array($preCompStatus, ['pending', 'verified', 'approved'], true)) {
+                $this->flash('error', 'Your company document is already ' . $preCompStatus . ' and cannot be overwritten.');
+                $this->redirect(url('/recruiter/approval'));
+                return;
+            }
         }
 
         // --- Handle Owner/Identity Document ---
@@ -220,6 +248,12 @@ trait RecruiterProfileTrait {
                 $companyModel = new Company();
                 $company = $companyModel->getByRecruiterId($userId);
                 if ($company) {
+                    $compDocStatus = strtolower((string)($company['company_document_status'] ?? 'not_submitted'));
+                    if (in_array($compDocStatus, ['pending', 'verified', 'approved'], true)) {
+                        $this->flash('error', 'Your company document is already ' . $compDocStatus . ' and cannot be overwritten.');
+                        $this->redirect(url('/recruiter/approval'));
+                        return;
+                    }
                     $companyModel->update($company['id'], [
                         'company_document_path' => $result['path'],
                         'company_document_status' => 'pending',
@@ -596,10 +630,10 @@ trait RecruiterProfileTrait {
             'headquarters'       => trim(strip_tags((string)$this->input('headquarters', ''))),
             'employee_count'     => trim(strip_tags((string)$this->input('employee_count', ''))),
             'founded_year'       => $foundedYear,
-            'city'               => $cityName ?: null,
-            'state'              => $stateName ?: null, 
+            'city'               => $cityName ?: ($existing['city'] ?? null),
+            'state'              => $stateName ?: ($existing['state'] ?? null), 
             'address'            => trim(strip_tags((string)$this->input('address', ''))),
-            'district'           => $districtName ?: null,
+            'district'           => $districtName ?: ($existing['district'] ?? null),
             'country'            => 'India',
             'state_id'           => $stateId ?: null,
             'district_id'        => $districtId ?: null,
@@ -615,9 +649,26 @@ trait RecruiterProfileTrait {
         // Handle logo upload
         $logo = $this->file('logo');
         $maxImage = function_exists('getMaxImageBytes') ? getMaxImageBytes() : MAX_IMAGE_SIZE;
-        if ($logo && $logo['error'] === UPLOAD_ERR_OK) {
+        if ($logo && $logo['error'] !== UPLOAD_ERR_NO_FILE) {
+            if ($logo['error'] === UPLOAD_ERR_INI_SIZE || $logo['error'] === UPLOAD_ERR_FORM_SIZE) {
+                $this->flash('error', 'Logo upload failed: file exceeds the maximum allowed image size.');
+                $this->redirect(url('/recruiter/company'));
+                return;
+            }
+            if ($logo['error'] !== UPLOAD_ERR_OK) {
+                $this->flash('error', 'Logo upload failed. Please try again.');
+                $this->redirect(url('/recruiter/company'));
+                return;
+            }
             $result = uploadFile($logo, 'logos', ALLOWED_IMAGE_TYPES, $maxImage);
             if ($result['success']) {
+                // Clean up previous logo file on disk when replacing (BUG-A09-03)
+                if (!empty($existing['logo_path']) && $existing['logo_path'] !== $result['path']) {
+                    $oldLogoAbs = PUBLIC_PATH . '/uploads/' . ltrim((string)$existing['logo_path'], '/');
+                    if (is_file($oldLogoAbs)) {
+                        @unlink($oldLogoAbs);
+                    }
+                }
                 $data['logo_path'] = $result['path'];
             } else {
                 $this->flash('error', 'Logo upload failed: ' . $result['error']);
@@ -628,9 +679,25 @@ trait RecruiterProfileTrait {
 
         // Handle cover/banner upload
         $cover = $this->file('cover');
-        if ($cover && $cover['error'] === UPLOAD_ERR_OK) {
+        if ($cover && $cover['error'] !== UPLOAD_ERR_NO_FILE) {
+            if ($cover['error'] === UPLOAD_ERR_INI_SIZE || $cover['error'] === UPLOAD_ERR_FORM_SIZE) {
+                $this->flash('error', 'Cover banner upload failed: file exceeds the maximum allowed image size.');
+                $this->redirect(url('/recruiter/company'));
+                return;
+            }
+            if ($cover['error'] !== UPLOAD_ERR_OK) {
+                $this->flash('error', 'Cover banner upload failed. Please try again.');
+                $this->redirect(url('/recruiter/company'));
+                return;
+            }
             $coverResult = uploadFile($cover, 'covers', ALLOWED_IMAGE_TYPES, $maxImage);
             if ($coverResult['success']) {
+                if (!empty($existing['cover_path']) && $existing['cover_path'] !== $coverResult['path']) {
+                    $oldCoverAbs = PUBLIC_PATH . '/uploads/' . ltrim((string)$existing['cover_path'], '/');
+                    if (is_file($oldCoverAbs)) {
+                        @unlink($oldCoverAbs);
+                    }
+                }
                 $data['cover_path'] = $coverResult['path'];
             } else {
                 $this->flash('error', 'Cover banner upload failed: ' . $coverResult['error']);
@@ -647,13 +714,12 @@ trait RecruiterProfileTrait {
             $companyId = $companyModel->createWithRecruiter($data, Session::userId());
         }
 
-        // Guarantee recruiter_profiles links to this company and syncs account_type
+        // Guarantee recruiter_profiles links to this company WITHOUT overwriting account_type (A09-BUG-03: prevents KYC bypass)
         $db->prepare("
             INSERT INTO recruiter_profiles (user_id, company_id, account_type, created_at, updated_at)
             VALUES (:uid, :cid, :act, NOW(), NOW())
             ON DUPLICATE KEY UPDATE
                 company_id = VALUES(company_id),
-                account_type = VALUES(account_type),
                 updated_at = NOW()
         ")->execute([
             'uid' => Session::userId(),

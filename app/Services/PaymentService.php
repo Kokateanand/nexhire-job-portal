@@ -683,8 +683,10 @@ class PaymentService {
         $extendedFromPrevious = false;
         $carryOverDays = 0;
 
+        $hasPlanPriceCol = self::tableHasColumn($db, 'user_subscriptions', 'plan_price');
+        $selectPrice = $hasPlanPriceCol ? ', plan_price' : '';
         $activeStmt = $db->prepare("
-            SELECT id, plan_id, ends_at, is_trial
+            SELECT id, plan_id, ends_at, is_trial, starts_at{$selectPrice}
             FROM user_subscriptions
             WHERE user_id = :uid AND status = 'active'
             ORDER BY ends_at DESC
@@ -693,12 +695,44 @@ class PaymentService {
         $activeStmt->execute(['uid' => $userId]);
         $activeSub = $activeStmt->fetch(PDO::FETCH_ASSOC);
 
+        $newPlanPrice = (float)($plan['price'] ?? 0.0);
+
         if ($activeSub) {
             $prevEndTs = !empty($activeSub['ends_at']) ? strtotime((string)$activeSub['ends_at']) : 0;
+            $prevPrice = (float)($activeSub['plan_price'] ?? 0.0);
+            if ($prevPrice <= 0.0 && !empty($activeSub['plan_id'])) {
+                try {
+                    $ppStmt = $db->prepare("SELECT price, duration_days FROM subscription_plans WHERE id = ? LIMIT 1");
+                    $ppStmt->execute([(int)$activeSub['plan_id']]);
+                    $ppRow = $ppStmt->fetch(PDO::FETCH_ASSOC);
+                    if ($ppRow) {
+                        $prevPrice = (float)($ppRow['price'] ?? 0.0);
+                        $prevDurDays = max(1, (int)($ppRow['duration_days'] ?? 30));
+                    }
+                } catch (\Throwable $_ppEx) {}
+            }
+            $prevDurDays = $prevDurDays ?? 30;
+            $isActivePaid = ((int)($activeSub['is_trial'] ?? 0) === 0 && $prevEndTs > $nowTs && $prevPrice > 0.0);
+
+            // Block immediate downgrade from an active paid subscription to a free (₹0) plan
+            if ($isActivePaid && !$isTrial && $newPlanPrice <= 0.0) {
+                $endsFormatted = date('d M Y', $prevEndTs);
+                throw new \DomainException("You already have an active paid subscription valid until {$endsFormatted}. Cancel or wait until it expires before switching to a Free plan.");
+            }
+
             if (!$isTrial && (int)($activeSub['is_trial'] ?? 0) === 0 && $prevEndTs > $nowTs) {
-                $baseEndTs = $prevEndTs;
-                $extendedFromPrevious = true;
-                $carryOverDays = (int)ceil(($prevEndTs - $nowTs) / 86400);
+                $rawRemainingDays = (int)ceil(($prevEndTs - $nowTs) / 86400);
+                // If same plan or cheaper plan, carry remaining days 1:1; if upgrading to a higher-priced plan,
+                // prorate remaining monetary value into equivalent days of the new plan (never inflate paid days).
+                if ($prevPrice > 0.0 && $newPlanPrice > $prevPrice) {
+                    $prevDailyRate = $prevPrice / max(1, $prevDurDays);
+                    $newDailyRate = $newPlanPrice / max(1, $durationDays);
+                    $carryOverDays = (int)max(0, min($rawRemainingDays, floor(($rawRemainingDays * $prevDailyRate) / max(0.01, $newDailyRate))));
+                } else {
+                    $carryOverDays = $rawRemainingDays;
+                }
+                $baseEndTs = $nowTs + ($carryOverDays * 86400);
+                $extendedFromPrevious = $carryOverDays > 0;
             }
             $db->prepare("UPDATE user_subscriptions SET status = 'expired' WHERE user_id = :uid AND status = 'active'")
                ->execute(['uid' => $userId]);
@@ -1173,6 +1207,17 @@ class PaymentService {
                     'error'    => 'Ad payment amount verification failed.',
                     'expected' => $expectedNetPaise,
                     'received' => $amountReceived,
+                ],
+            ];
+        }
+
+        // Explicitly refuse re-activating suspended or rejected/refunded bookings
+        if (in_array($booking['status'], ['suspended', 'rejected_refunded'], true)) {
+            return [
+                'status_code' => 409,
+                'data'        => [
+                    'error'      => 'Booking is ' . $booking['status'] . ' and cannot be reactivated by payment.',
+                    'booking_id' => $bookingId,
                 ],
             ];
         }

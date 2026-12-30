@@ -86,6 +86,19 @@ trait InterviewRoomTrait {
             return ['status' => 403];
         }
 
+        // Reject closed/expired room tokens (scheduled end time + 24h grace window)
+        $roomStatus = strtolower((string)($interview['status'] ?? ''));
+        if (in_array($roomStatus, ['completed', 'cancelled', 'no_show'], true)) {
+            return ['status' => 410, 'interview' => $interview, 'reason' => 'ended'];
+        }
+        if (!empty($interview['interview_date']) && !empty($interview['interview_time'])) {
+            $durMins = max(15, (int)($interview['duration_minutes'] ?? 45));
+            $scheduledEnd = strtotime((string)$interview['interview_date'] . ' ' . (string)$interview['interview_time']);
+            if ($scheduledEnd !== false && ($scheduledEnd + ($durMins * 60) + 86400) < time()) {
+                return ['status' => 410, 'interview' => $interview, 'reason' => 'expired'];
+            }
+        }
+
         return [
             'status'             => 200,
             'interview'          => $interview,
@@ -260,6 +273,10 @@ trait InterviewRoomTrait {
         if (!$isSeeker && !$isLeadRecruiter && !$isJobOwner && !$isCompanyRecruiter && !$isAdmin && !$isPanelist) {
             return ['status' => 403, 'message' => 'Unauthorized: You are not an authorized participant of this interview.'];
         }
+
+        // Sanitize client-supplied participant display metadata against stored DOM XSS
+        $name = mb_substr(trim(strip_tags($name)), 0, 80) ?: 'Participant';
+        $role = mb_substr(trim(strip_tags($role)), 0, 40) ?: 'Attendee';
 
         if ($peerId === '') {
             return ['status' => 400, 'message' => 'peer_id is required'];

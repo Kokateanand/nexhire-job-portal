@@ -52,7 +52,7 @@ foreach ($orderedHomeSections as $homeSectionKey):
                         <div class="nh-pos-rel">
                             <label for="heroLocationInput" class="sr-only">City, state, or pin</label>
                             <i class="fas fa-map-marker-alt hero-loc-icon"></i>
-                            <input type="text" id="heroLocationInput" class="location-input hero-loc-input" autocomplete="off" placeholder="<?= e(getSetting('hero_search_location_placeholder', 'City, state, or pin...')) ?>">
+                            <input type="text" name="location" id="heroLocationInput" class="location-input hero-loc-input" autocomplete="off" placeholder="<?= e(getSetting('hero_search_location_placeholder', 'City, state, or pin...')) ?>">
                         </div>
                         <input type="hidden" name="state_id" id="heroStateId">
                         <input type="hidden" name="district_id" id="heroDistrictId">
@@ -298,8 +298,10 @@ foreach ($orderedHomeSections as $homeSectionKey):
             <span class="badge badge-sm nh-bg-primary nh-c-white nh-fs-11 nh-fw-700 nh-br-12 nh-p-3-10"><?= htmlspecialchars(getSetting('featured_ads_badge', 'Promoted')) ?></span>
         </div>
         <div class="grid grid-4 gap-3">
-            <?php foreach ($homepageFeaturedAds as $ad): ?>
-            <a href="<?= e(url('/ads/click/' . ($ad['id'] ?? $ad['booking_reference'] ?? ''))) ?>" class="job-card nh-td-none nh-bg-card nh-b-border nh-br-16 nh-p-20 nh-d-block" target="_blank" rel="noopener">
+            <?php foreach ($homepageFeaturedAds as $ad):
+                $homeAdClickUrl = url('/ads/click/' . ($ad['id'] ?? $ad['booking_reference'] ?? '') . (empty($ad['is_house_ad']) ? '?type=marketplace' : ''));
+            ?>
+            <a href="<?= e($homeAdClickUrl) ?>" class="job-card nh-td-none nh-bg-card nh-b-border nh-br-16 nh-p-20 nh-d-block" target="_blank" rel="noopener">
                 <div class="nh-fw-700 nh-fs-15 nh-mb-6 nh-c-text"><?= e($ad['headline'] ?? $ad['campaign_name'] ?? 'Opportunity') ?></div>
                 <div class="nh-fs-12 nh-c-sec nh-mb-12"><?= e($ad['description'] ?? $ad['body'] ?? '') ?></div>
                 <div class="nh-d-flex nh-jc-between nh-ai-center nh-fs-11 nh-c-primary nh-fw-600">
@@ -670,11 +672,17 @@ endforeach;
             }
             jobBox.innerHTML = '';
             
-            // Matching job titles
+            // Matching job titles (A05-BUG-01: safe DOM textContent to prevent HTML/XSS injection)
             titles.forEach(title => {
                 const row = document.createElement('div');
                 row.className = 'nh-ac-item nh-ac-item--start';
-                row.innerHTML = `<i class="fas fa-search nh-ac-job-icon"></i> <span>${title}</span>`;
+                const icon = document.createElement('i');
+                icon.className = 'fas fa-search nh-ac-job-icon';
+                const span = document.createElement('span');
+                span.textContent = String(title ?? '');
+                row.appendChild(icon);
+                row.appendChild(document.createTextNode(' '));
+                row.appendChild(span);
                 row.onclick = () => {
                     jobInput.value = title;
                     jobBox.classList.remove('is-open');
@@ -687,9 +695,20 @@ endforeach;
             comps.forEach(c => {
                 const row = document.createElement('div');
                 row.className = 'nh-ac-item nh-ac-item--start nh-ac-item--company';
-                row.innerHTML = `<i class="fas fa-building nh-ac-comp-icon"></i> <strong>${c.name}</strong> <span class="nh-ac-comp-tag">Company</span>`;
+                const icon = document.createElement('i');
+                icon.className = 'fas fa-building nh-ac-comp-icon';
+                const strong = document.createElement('strong');
+                strong.textContent = String(c.name ?? '');
+                const tag = document.createElement('span');
+                tag.className = 'nh-ac-comp-tag';
+                tag.textContent = 'Company';
+                row.appendChild(icon);
+                row.appendChild(document.createTextNode(' '));
+                row.appendChild(strong);
+                row.appendChild(document.createTextNode(' '));
+                row.appendChild(tag);
                 row.onclick = () => {
-                    window.location.href = '<?= url('/companies/') ?>' + (c.slug || c.name);
+                    window.location.href = '<?= url('/companies/') ?>' + encodeURIComponent(c.slug || c.name);
                 };
                 jobBox.appendChild(row);
             });

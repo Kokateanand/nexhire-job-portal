@@ -27,11 +27,11 @@
                                 <?php endif; ?>
                             </div>
                             <div>
-                                <h3 class="nh-fs-16 nh-mb-2 nh-ff-heading">
+                                <h2 class="nh-fs-16 nh-mb-2 nh-ff-heading">
                                     <a href="<?= e(jobUrl($saved)) ?>" class="nh-td-none nh-c-text">
                                         <?= e($saved['title']) ?>
                                     </a>
-                                </h3>
+                                </h2>
                                 <p class="nh-fs-13 nh-c-muted"><?= e($saved['company_name']) ?></p>
                             </div>
                         </div>
@@ -42,7 +42,7 @@
                     </div>
                     
                     <div class="nh-d-flex nh-flex-wrap nh-gap-8 nh-mb-16">
-                        <span class="badge secondary nh-fs-11"><i class="fas fa-map-marker-alt"></i> <?= e($saved['city'] ?? 'Remote') ?></span>
+                        <span class="badge secondary nh-fs-11"><i class="fas fa-map-marker-alt"></i> <?= e(!empty($saved['city']) ? $saved['city'] : (($saved['work_type'] ?? '') === 'remote' ? 'Remote' : 'India')) ?></span>
                         <span class="badge secondary nh-fs-11"><i class="fas fa-briefcase"></i> <?= e(ucfirst(str_replace('_', ' ', $saved['work_type']))) ?></span>
                         <?php if ($saved['salary_min'] || $saved['salary_max']): ?>
                             <span class="badge secondary nh-fs-11 nh-c-accent">
@@ -72,7 +72,7 @@
             'totalRecords'   => $savedJobs['total'] ?? 0,
             'perPage'        => $perPage ?? ($savedJobs['per_page'] ?? 10),
             'perPageOptions' => [5, 10, 25, 50],
-            'baseUrl'        => url('/jobseeker/saved-jobs'),
+            'baseUrl'        => url('/seeker/saved-jobs'),
             'queryParams'    => $queryParams ?? ['per_page' => $perPage ?? 10]
         ]) ?>
     <?php endif; ?>
@@ -122,9 +122,16 @@ async function unsaveJob(jobId) {
                 card.style.opacity = '0';
                 setTimeout(() => {
                     card.remove();
-                    // Targeted DOM update: If no saved cards left, render empty-state without full page reload
+                    // Targeted DOM update: If on page 2+, go back to previous page; otherwise render empty state (A06-BUG-06)
                     const remainingCards = document.querySelectorAll('#savedJobsGrid .job-card');
                     if(remainingCards.length === 0) {
+                        const params = new URLSearchParams(window.location.search);
+                        const curPage = parseInt(params.get('page') || '1', 10);
+                        if (curPage > 1) {
+                            params.set('page', String(curPage - 1));
+                            window.location.href = window.location.pathname + '?' + params.toString();
+                            return;
+                        }
                         const container = document.querySelector('.dashboard-card');
                         if (container) {
                             container.innerHTML = `

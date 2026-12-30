@@ -649,12 +649,6 @@ body.modal-open .chatbot-fab {
     transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-[data-theme="dark"] .site-search-dialog {
-    background: rgba(18, 18, 30, 0.98);
-    border-color: rgba(255, 255, 255, 0.12);
-    box-shadow: 0 25px 60px rgba(0, 0, 0, 0.6);
-}
-
 .site-search-backdrop.open .site-search-dialog {
     transform: translateY(0) scale(1);
 }
@@ -690,17 +684,6 @@ body.modal-open .chatbot-fab {
     border-color: var(--primary, #6c63ff);
     background: var(--bg-card, #ffffff);
     box-shadow: 0 0 0 3px rgba(108, 99, 255, 0.15);
-}
-
-[data-theme="dark"] .site-search-input-wrap {
-    background: rgba(255, 255, 255, 0.04);
-    border-color: rgba(255, 255, 255, 0.12);
-}
-
-[data-theme="dark"] .site-search-input-wrap:focus-within {
-    background: rgba(255, 255, 255, 0.07);
-    border-color: var(--primary, #6c63ff);
-    box-shadow: 0 0 0 3px rgba(108, 99, 255, 0.25);
 }
 
 .site-search-icon {
@@ -791,12 +774,6 @@ body.modal-open .chatbot-fab {
     font-weight: 600;
 }
 
-[data-theme="dark"] .site-search-esc-kbd {
-    background: rgba(255, 255, 255, 0.08);
-    border-color: rgba(255, 255, 255, 0.15);
-    color: #94a3b8;
-}
-
 .site-search-close-btn {
     width: 44px !important;
     height: 44px !important;
@@ -828,17 +805,6 @@ body.modal-open .chatbot-fab {
     transform: scale(1.08) rotate(90deg);
     box-shadow: 0 4px 12px rgba(239, 68, 68, 0.35);
 }
-[data-theme="dark"] .site-search-close-btn {
-    background: rgba(255, 255, 255, 0.08) !important;
-    border-color: rgba(255, 255, 255, 0.15) !important;
-    color: #f8fafc !important;
-}
-[data-theme="dark"] .site-search-close-btn:hover,
-[data-theme="dark"] .site-search-close-btn:active {
-    background: #ef4444 !important;
-    border-color: #ef4444 !important;
-    color: #ffffff !important;
-}
 
 .site-search-mobile-close-btn {
     display: none;
@@ -859,10 +825,6 @@ body.modal-open .chatbot-fab {
 }
 .site-search-filters::-webkit-scrollbar {
     display: none;
-}
-
-[data-theme="dark"] .site-search-filters {
-    background: rgba(255, 255, 255, 0.02);
 }
 
 .site-search-chip {
@@ -912,17 +874,6 @@ body.modal-open .chatbot-fab {
     box-shadow: 0 2px 8px rgba(108, 99, 255, 0.35);
 }
 
-[data-theme="dark"] .site-search-chip {
-    background: rgba(255, 255, 255, 0.05);
-    border-color: rgba(255, 255, 255, 0.1);
-    color: #94a3b8;
-}
-
-[data-theme="dark"] .site-search-chip.active {
-    background: var(--primary, #6c63ff);
-    color: #ffffff;
-}
-
 /* Results Body */
 .site-search-body {
     overflow-y: auto;
@@ -960,11 +911,6 @@ body.modal-open .chatbot-fab {
 .site-search-item:hover,
 .site-search-item.selected {
     background: rgba(108, 99, 255, 0.08);
-}
-
-[data-theme="dark"] .site-search-item:hover,
-[data-theme="dark"] .site-search-item.selected {
-    background: rgba(108, 99, 255, 0.16);
 }
 
 .site-search-item-icon {
@@ -1027,10 +973,6 @@ body.modal-open .chatbot-fab {
     flex-shrink: 0;
 }
 
-[data-theme="dark"] .site-search-item-badge {
-    background: rgba(255, 255, 255, 0.08);
-}
-
 /* Empty State / Suggestions */
 .site-search-empty {
     padding: 24px 16px;
@@ -1073,10 +1015,6 @@ body.modal-open .chatbot-fab {
     color: var(--text-muted);
 }
 
-[data-theme="dark"] .site-search-footer {
-    background: rgba(255, 255, 255, 0.02);
-}
-
 .site-search-shortcuts {
     display: flex;
     gap: 14px;
@@ -1089,10 +1027,6 @@ body.modal-open .chatbot-fab {
     padding: 1px 5px;
     font-size: 10px;
     font-family: inherit;
-}
-
-[data-theme="dark"] .site-search-shortcuts kbd {
-    background: rgba(255, 255, 255, 0.08);
 }
 
 .site-search-view-all {
@@ -1146,10 +1080,6 @@ body.modal-open .chatbot-fab {
     white-space: nowrap;
     word-break: normal;
     flex-shrink: 0;
-}
-
-[data-theme="dark"] .nav-search-kbd {
-    background: rgba(255, 255, 255, 0.08);
 }
 
 .nav-search-icon-btn {
@@ -1251,11 +1181,7 @@ body.modal-open .chatbot-fab {
         border-color: #ef4444 !important;
         transform: scale(0.96);
     }
-    [data-theme="dark"] .site-search-mobile-close-btn {
-        background: rgba(255, 255, 255, 0.08);
-        border-color: rgba(255, 255, 255, 0.15);
-        color: #ffffff;
-    }
+    
 }
 
 /* === Responsive Chatbot & Search Chip Rules (Moved from responsive.css) === */

@@ -62,7 +62,7 @@ class ApplicationService {
     /**
      * Submit a job application
      */
-    public function apply(int $jobId, int $userId, ?string $resumePath = null, ?string $coverLetter = null, array $screeningAnswers = []): array {
+    public function apply(int $jobId, int $userId, ?string $resumePath = null, ?string $coverLetter = null, array $screeningAnswers = [], bool $isNewlyUploaded = false): array {
         if ($jobId <= 0) {
             return ['success' => false, 'error' => 'Invalid job ID.'];
         }
@@ -86,10 +86,10 @@ class ApplicationService {
         $db = getDB();
         $companyName = (string)($job['company_name'] ?? 'the employer');
         if (!empty($job['company_id'])) {
-            $compStmt = $db->prepare("SELECT name, is_active, deleted_at FROM companies WHERE id = ? LIMIT 1");
+            $compStmt = $db->prepare("SELECT name, is_active, deleted_at, company_document_status FROM companies WHERE id = ? LIMIT 1");
             $compStmt->execute([$job['company_id']]);
             $comp = $compStmt->fetch(\PDO::FETCH_ASSOC);
-            if (!$comp || !empty($comp['deleted_at']) || (int)$comp['is_active'] === 0) {
+            if (!$comp || !empty($comp['deleted_at']) || (int)$comp['is_active'] === 0 || ($comp['company_document_status'] ?? '') === 'rejected') {
                 return ['success' => false, 'error' => 'This job posting is unavailable because the company profile was removed or deactivated.'];
             }
             if (!empty($comp['name'])) {
@@ -162,26 +162,27 @@ class ApplicationService {
             }
         }
 
-        // Resume ownership verification: prevent using another candidate's resume path
-        $filenameOnly = basename($cleanResume);
-        $checkStmt = $db->prepare("
-            SELECT user_id FROM jobseeker_profiles WHERE (resume_path = ? OR resume_path LIKE ?) AND user_id != ?
-            UNION
-            SELECT jobseeker_id as user_id FROM job_applications WHERE (resume_path = ? OR resume_path LIKE ?) AND jobseeker_id != ?
-        ");
-        $checkStmt->execute([$cleanResume, '%' . $filenameOnly, $userId, $cleanResume, '%' . $filenameOnly, $userId]);
-        $otherOwners = $checkStmt->fetchAll(\PDO::FETCH_COLUMN);
-
-        if (!empty($otherOwners)) {
-            // Check if current user also legitimately owns this resume
+        // Resume ownership verification (A04-BUG-01): strict fail-closed allow-list.
+        // Unless the file was freshly uploaded in this request, prove $userId owns it in
+        // jobseeker_profiles, job_applications, or resume_parse_jobs (and never match another user's parse file).
+        if (!$isNewlyUploaded) {
+            $filenameOnly = basename($cleanResume);
+            $likeSuffix = '%/' . $filenameOnly;
             $ownStmt = $db->prepare("
-                SELECT user_id FROM jobseeker_profiles WHERE (resume_path = ? OR resume_path LIKE ?) AND user_id = ?
+                SELECT user_id FROM jobseeker_profiles WHERE (resume_path = ? OR resume_path LIKE ? OR resume_path = ?) AND user_id = ?
                 UNION
-                SELECT jobseeker_id as user_id FROM job_applications WHERE (resume_path = ? OR resume_path LIKE ?) AND jobseeker_id = ?
+                SELECT jobseeker_id as user_id FROM job_applications WHERE (resume_path = ? OR resume_path LIKE ? OR resume_path = ?) AND jobseeker_id = ?
+                UNION
+                SELECT user_id FROM resume_parse_jobs WHERE (file_path = ? OR file_path LIKE ? OR file_path = ?) AND user_id = ?
+                LIMIT 1
             ");
-            $ownStmt->execute([$cleanResume, '%' . $filenameOnly, $userId, $cleanResume, '%' . $filenameOnly, $userId]);
+            $ownStmt->execute([
+                $cleanResume, $likeSuffix, $filenameOnly, $userId,
+                $cleanResume, $likeSuffix, $filenameOnly, $userId,
+                $cleanResume, $likeSuffix, $filenameOnly, $userId,
+            ]);
             if (!$ownStmt->fetch()) {
-                return ['success' => false, 'error' => 'Unauthorized: You cannot use a resume belonging to another candidate.'];
+                return ['success' => false, 'error' => 'Unauthorized: You can only apply with a resume uploaded to your own account.'];
             }
         }
 
@@ -198,13 +199,36 @@ class ApplicationService {
             }
         }
 
-        // Validate that all required questions have non-empty answers
+        // Validate that all required questions have non-empty answers and match question_type (A07-BUG-03)
         foreach ($jobQuestions as $q) {
-            if (!empty($q['is_required'])) {
-                $ans = $screeningAnswers[$q['id']] ?? null;
-                $ansText = is_array($ans) ? implode(', ', $ans) : trim((string)($ans ?? ''));
-                if ($ansText === '') {
-                    return ['success' => false, 'error' => 'Please answer all required screening questions: "' . $q['question_text'] . '"'];
+            $ans = $screeningAnswers[$q['id']] ?? null;
+            $ansText = is_array($ans) ? implode(', ', array_filter(array_map('strval', $ans), static fn($v) => trim($v) !== '')) : trim((string)($ans ?? ''));
+            if (!empty($q['is_required']) && $ansText === '') {
+                return ['success' => false, 'error' => 'Please answer all required screening questions: "' . $q['question_text'] . '"'];
+            }
+            if ($ansText !== '') {
+                if (mb_strlen($ansText) > 2000) {
+                    return ['success' => false, 'error' => 'Screening answer is too long (maximum 2000 characters): "' . $q['question_text'] . '"'];
+                }
+                $qType = strtolower((string)($q['question_type'] ?? 'text'));
+                if ($qType === 'numeric' || $qType === 'number') {
+                    if (!is_numeric($ansText)) {
+                        return ['success' => false, 'error' => 'Please enter a valid number for: "' . $q['question_text'] . '"'];
+                    }
+                } elseif ($qType === 'yesno') {
+                    if (!in_array(strtolower($ansText), ['yes', 'no'], true)) {
+                        return ['success' => false, 'error' => 'Please answer Yes or No for: "' . $q['question_text'] . '"'];
+                    }
+                } elseif ($qType === 'choice') {
+                    $rawOpts = $q['options'] ?? '';
+                    $decodedOpts = is_array($rawOpts) ? $rawOpts : json_decode((string)$rawOpts, true);
+                    if (!is_array($decodedOpts)) {
+                        $decodedOpts = array_filter(array_map('trim', explode(',', (string)$rawOpts)));
+                    }
+                    $allowedChoices = array_map('strval', array_values($decodedOpts));
+                    if (!empty($allowedChoices) && !in_array($ansText, $allowedChoices, true)) {
+                        return ['success' => false, 'error' => 'Please select a valid option for: "' . $q['question_text'] . '"'];
+                    }
                 }
             }
         }
@@ -272,15 +296,31 @@ class ApplicationService {
             if ($startedTx && nhInTransaction($db)) {
                 $db->rollBack();
             }
-            if ($e->getCode() === '23000' || str_contains($e->getMessage(), 'Duplicate entry') || str_contains($e->getMessage(), 'uk_job_seeker')) {
+            $msg = $e->getMessage();
+            $code = (string)$e->getCode();
+            $errInfoCode = (int)($e->errorInfo[1] ?? 0);
+            if ($code === '23000' || str_contains($msg, 'Duplicate entry') || str_contains($msg, 'uk_job_seeker')) {
                 return ['success' => false, 'error' => 'You have already applied for this job.'];
             }
-            return ['success' => false, 'error' => 'Database error while recording application: ' . $e->getMessage()];
+            if ($code === '40001' || $errInfoCode === 1213 || str_contains($msg, 'Deadlock')) {
+                try {
+                    $chk = $db->prepare("SELECT id FROM job_applications WHERE job_id = ? AND jobseeker_id = ? LIMIT 1");
+                    $chk->execute([$jobId, $userId]);
+                    if ($chk->fetchColumn()) {
+                        return ['success' => false, 'error' => 'You have already applied for this job.'];
+                    }
+                } catch (\Throwable $_chkEx) {}
+                error_log("[ApplicationService::apply] Deadlock on job {$jobId} seeker {$userId}: " . $msg);
+                return ['success' => false, 'error' => 'Your application could not be processed due to a simultaneous request. Please try again.'];
+            }
+            error_log("[ApplicationService::apply] DB error on job {$jobId} seeker {$userId}: " . $msg);
+            return ['success' => false, 'error' => 'Unable to submit your application right now. Please try again shortly.'];
         } catch (\Throwable $e) {
             if ($startedTx && nhInTransaction($db)) {
                 $db->rollBack();
             }
-            return ['success' => false, 'error' => 'Failed to record application: ' . $e->getMessage()];
+            error_log("[ApplicationService::apply] Unexpected error on job {$jobId} seeker {$userId}: " . $e->getMessage());
+            return ['success' => false, 'error' => 'Unable to submit your application right now. Please try again shortly.'];
         }
 
         // Post-commit notifications (fault-tolerant: notification/email errors must not fail application)
@@ -412,27 +452,27 @@ class ApplicationService {
 
             $reasonClean = trim($reason) ?: 'No longer interested in this position';
             $withdrawnAt = date('Y-m-d H:i:s');
-            $recruiterNotes = !empty($notes) ? "Candidate note: {$notes}" : ($app['recruiter_notes'] ?? null);
+            $historyNote = !empty(trim($notes)) ? ($reasonClean . ' | Candidate note: ' . trim($notes)) : $reasonClean;
 
-            // Atomic conditional update guarded by status
+            // Atomic conditional update guarded by status (A07-BUG-06: never overwrite confidential recruiter_notes)
             $upStmt = $db->prepare("
                 UPDATE job_applications 
-                SET status = 'withdrawn', withdrawal_reason = ?, withdrawn_at = ?, recruiter_notes = ? 
+                SET status = 'withdrawn', withdrawal_reason = ?, withdrawn_at = ? 
                 WHERE id = ? AND status = ?
             ");
-            $upStmt->execute([$reasonClean, $withdrawnAt, $recruiterNotes, $applicationId, $app['status']]);
+            $upStmt->execute([$reasonClean, $withdrawnAt, $applicationId, $app['status']]);
 
             if ($upStmt->rowCount() === 0) {
                 if ($startedTx && nhInTransaction($db)) $db->rollBack();
                 return ['success' => false, 'error' => 'Application status was modified by another request.'];
             }
 
-            // Status history transition
+            // Status history transition (records optional candidate note without destroying recruiter_notes)
             $histStmt = $db->prepare("
                 INSERT INTO application_status_history (application_id, from_status, to_status, changed_by, notes, changed_at)
                 VALUES (?, ?, 'withdrawn', ?, ?, NOW())
             ");
-            $histStmt->execute([$applicationId, $app['status'], $userId, $reasonClean]);
+            $histStmt->execute([$applicationId, $app['status'], $userId, $historyNote]);
 
             // Decrement application count on job atomically
             $cntStmt = $db->prepare("UPDATE jobs SET applications_count = IF(applications_count > 0, applications_count - 1, 0) WHERE id = ?");
@@ -529,7 +569,8 @@ class ApplicationService {
             }
 
             // IDOR & Authorization check: verify changedByUserId has authority (owner, company team member, or admin)
-            $job = $this->jobModel->findById((int)$app['job_id']);
+            // A08-BUG-08: Allow managing existing applications even if the parent job was archived/soft-deleted
+            $job = $this->jobModel->withTrashed()->findById((int)$app['job_id']);
             $changedByUser = $this->userModel->findById($changedByUserId);
             $isAdmin = ($isAuthorizedAdmin || ($changedByUser && in_array($changedByUser['role'] ?? '', ['admin', 'superadmin'], true)));
             $isJobRecruiter = false;
@@ -671,7 +712,12 @@ class ApplicationService {
                         WHERE a.id = ?
                     ");
                     $hrStmt->execute([$toStatus, $applicationId]);
+                } else {
+                    $db->prepare("UPDATE hiring_records SET status = ?, updated_at = NOW() WHERE application_id = ?")->execute([$toStatus, $applicationId]);
                 }
+            } elseif (in_array($toStatus, ['rejected', 'offer_rescinded', 'withdrawn'], true)) {
+                // A08-BUG-09: Sync hiring_records when transitioning out of hired/joined
+                $db->prepare("UPDATE hiring_records SET status = ?, updated_at = NOW() WHERE application_id = ?")->execute([$toStatus, $applicationId]);
             }
 
             if ($startedTx && nhInTransaction($db)) {

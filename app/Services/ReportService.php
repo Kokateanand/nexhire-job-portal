@@ -4,6 +4,7 @@ namespace App\Services;
 use PDO;
 use Exception;
 use Cache;
+use TeamAccessService;
 
 /**
  * NexHire - Comprehensive Report & Analytics Service
@@ -22,6 +23,18 @@ use Cache;
  * 6. Summary Dashboard (Admin & Recruiter, 7/30/90 days trend & period comparison)
  */
 class ReportService {
+
+    private static function resolveAccessibleCompanyId(int $userId, string $role): int {
+        if ($role !== 'recruiter' || $userId <= 0) {
+            return 0;
+        }
+        if (!class_exists('TeamAccessService') && file_exists(__DIR__ . '/TeamAccessService.php')) {
+            require_once __DIR__ . '/TeamAccessService.php';
+        }
+        return (class_exists('TeamAccessService') && TeamAccessService::isEnabled())
+            ? TeamAccessService::getAccessibleCompanyId($userId)
+            : 0;
+    }
 
     /**
      * Parse date range and compute equivalent previous period for comparison.
@@ -223,17 +236,24 @@ class ReportService {
     public static function getJobsReport(array $filters, string $role = 'admin', int $userId = 0): array {
         $db = getDB();
         $periods = self::parseDatePeriods($filters);
+        $accessibleCompanyId = self::resolveAccessibleCompanyId($userId, $role);
 
-        $where = ["j.created_at >= :dfrom", "j.created_at <= :dto"];
+        $where = ["j.created_at >= :dfrom", "j.created_at <= :dto", "j.deleted_at IS NULL"];
         $params = [
             'dfrom' => $periods['cur_start'],
             'dto'   => $periods['cur_end'],
         ];
 
-        // Security check: Recruiter can strictly only access own jobs
+        // Security check: Recruiter can strictly only access own jobs or accessible company's jobs
         if ($role === 'recruiter') {
-            $where[] = "j.recruiter_id = :recruiter_id";
-            $params['recruiter_id'] = $userId;
+            if ($accessibleCompanyId > 0) {
+                $where[] = "(j.recruiter_id = :recruiter_id OR j.company_id = :company_id)";
+                $params['recruiter_id'] = $userId;
+                $params['company_id'] = $accessibleCompanyId;
+            } else {
+                $where[] = "j.recruiter_id = :recruiter_id";
+                $params['recruiter_id'] = $userId;
+            }
         } elseif (!empty($filters['recruiter_id']) && $filters['recruiter_id'] !== 'all') {
             $where[] = "j.recruiter_id = :recruiter_id";
             $params['recruiter_id'] = (int)$filters['recruiter_id'];
@@ -289,7 +309,7 @@ class ReportService {
         $appCounts = [];
         if (!empty($jobIds)) {
             $ph = implode(',', array_fill(0, count($jobIds), '?'));
-            $cntStmt = $db->prepare("SELECT job_id, COUNT(*) AS cnt FROM job_applications WHERE job_id IN ({$ph}) GROUP BY job_id");
+            $cntStmt = $db->prepare("SELECT job_id, COUNT(*) AS cnt FROM job_applications WHERE job_id IN ({$ph}) AND deleted_at IS NULL GROUP BY job_id");
             $cntStmt->execute($jobIds);
             foreach ($cntStmt->fetchAll(PDO::FETCH_ASSOC) as $ac) {
                 $appCounts[(int)$ac['job_id']] = (int)$ac['cnt'];
@@ -327,10 +347,16 @@ class ReportService {
             'dfrom' => $periods['prev_start'],
             'dto'   => $periods['prev_end']
         ];
-        $prevWhere = ["j.created_at >= :dfrom", "j.created_at <= :dto"];
+        $prevWhere = ["j.created_at >= :dfrom", "j.created_at <= :dto", "j.deleted_at IS NULL"];
         if ($role === 'recruiter') {
-            $prevWhere[] = "j.recruiter_id = :recruiter_id";
-            $prevParams['recruiter_id'] = $userId;
+            if ($accessibleCompanyId > 0) {
+                $prevWhere[] = "(j.recruiter_id = :recruiter_id OR j.company_id = :company_id)";
+                $prevParams['recruiter_id'] = $userId;
+                $prevParams['company_id'] = $accessibleCompanyId;
+            } else {
+                $prevWhere[] = "j.recruiter_id = :recruiter_id";
+                $prevParams['recruiter_id'] = $userId;
+            }
         } elseif (!empty($filters['recruiter_id']) && $filters['recruiter_id'] !== 'all') {
             $prevWhere[] = "j.recruiter_id = :recruiter_id";
             $prevParams['recruiter_id'] = (int)$filters['recruiter_id'];
@@ -371,6 +397,7 @@ class ReportService {
     public static function getRecruitersReport(array $filters, string $role = 'admin', int $userId = 0): array {
         $db = getDB();
         $periods = self::parseDatePeriods($filters);
+        $accessibleCompanyId = self::resolveAccessibleCompanyId($userId, $role);
 
         $where = ["u.role = 'recruiter'", "u.created_at >= :dfrom", "u.created_at <= :dto"];
         $params = [
@@ -378,10 +405,16 @@ class ReportService {
             'dto'   => $periods['cur_end']
         ];
 
-        // Security check: Recruiter strictly sees only their own employer profile & metrics
+        // Security check: Recruiter strictly sees only their own or seated company teammates' employer metrics
         if ($role === 'recruiter') {
-            $where[] = "u.id = :uid";
-            $params['uid'] = $userId;
+            if ($accessibleCompanyId > 0) {
+                $where[] = "(u.id = :uid OR rp.company_id = :cid)";
+                $params['uid'] = $userId;
+                $params['cid'] = $accessibleCompanyId;
+            } else {
+                $where[] = "u.id = :uid";
+                $params['uid'] = $userId;
+            }
         } else {
             if (!empty($filters['status']) && $filters['status'] !== 'all') {
                 if ($filters['status'] === 'approved' || $filters['status'] === 'verified') {
@@ -453,12 +486,20 @@ class ReportService {
             'dfrom' => $periods['prev_start'],
             'dto'   => $periods['prev_end']
         ];
-        $prevWhere = ["u.role = 'recruiter'", "u.created_at >= :dfrom", "u.created_at <= :dto"];
+        $prevWhere = ["u.role = 'recruiter'", "u.created_at >= :dfrom", "u.created_at <= :dto", "u.deleted_at IS NULL"];
+        $prevJoin = "";
         if ($role === 'recruiter') {
-            $prevWhere[] = "u.id = :uid";
-            $prevParams['uid'] = $userId;
+            if ($accessibleCompanyId > 0) {
+                $prevJoin = " LEFT JOIN recruiter_profiles rp ON u.id = rp.user_id";
+                $prevWhere[] = "(u.id = :uid OR rp.company_id = :cid)";
+                $prevParams['uid'] = $userId;
+                $prevParams['cid'] = $accessibleCompanyId;
+            } else {
+                $prevWhere[] = "u.id = :uid";
+                $prevParams['uid'] = $userId;
+            }
         }
-        $prevStmt = $db->prepare("SELECT COUNT(*) FROM users u WHERE " . implode(" AND ", $prevWhere));
+        $prevStmt = $db->prepare("SELECT COUNT(*) FROM users u{$prevJoin} WHERE " . implode(" AND ", $prevWhere));
         $prevStmt->execute($prevParams);
         $prevTotal = (int)$prevStmt->fetchColumn();
 
@@ -488,17 +529,24 @@ class ReportService {
     public static function getApplicationsReport(array $filters, string $role = 'admin', int $userId = 0): array {
         $db = getDB();
         $periods = self::parseDatePeriods($filters);
+        $accessibleCompanyId = self::resolveAccessibleCompanyId($userId, $role);
 
-        $where = ["ja.applied_at >= :dfrom", "ja.applied_at <= :dto"];
+        $where = ["ja.applied_at >= :dfrom", "ja.applied_at <= :dto", "ja.deleted_at IS NULL", "j.deleted_at IS NULL"];
         $params = [
             'dfrom' => $periods['cur_start'],
             'dto'   => $periods['cur_end']
         ];
 
-        // Security check: Recruiter strictly sees only applications for their own jobs
+        // Security check: Recruiter strictly sees only applications for their own or seated company's jobs
         if ($role === 'recruiter') {
-            $where[] = "j.recruiter_id = :recruiter_id";
-            $params['recruiter_id'] = $userId;
+            if ($accessibleCompanyId > 0) {
+                $where[] = "(j.recruiter_id = :recruiter_id OR j.company_id = :company_id)";
+                $params['recruiter_id'] = $userId;
+                $params['company_id'] = $accessibleCompanyId;
+            } else {
+                $where[] = "j.recruiter_id = :recruiter_id";
+                $params['recruiter_id'] = $userId;
+            }
         } elseif (!empty($filters['recruiter_id']) && $filters['recruiter_id'] !== 'all') {
             $where[] = "j.recruiter_id = :recruiter_id";
             $params['recruiter_id'] = (int)$filters['recruiter_id'];
@@ -527,7 +575,7 @@ class ReportService {
                    j.id as job_id, j.title as job_title,
                    COALESCE(c.name, j.client_company_name, 'Direct Employer') as company_name,
                    u.id as candidate_id, u.full_name as candidate_name, u.email as candidate_email,
-                   (SELECT COUNT(*) FROM job_applications ja2 WHERE ja2.jobseeker_id = ja.jobseeker_id) as candidate_history_count
+                   (SELECT COUNT(*) FROM job_applications ja2 WHERE ja2.jobseeker_id = ja.jobseeker_id AND ja2.deleted_at IS NULL) as candidate_history_count
             FROM job_applications ja
             INNER JOIN jobs j ON ja.job_id = j.id
             LEFT JOIN companies c ON j.company_id = c.id
@@ -562,10 +610,16 @@ class ReportService {
             'dfrom' => $periods['prev_start'],
             'dto'   => $periods['prev_end']
         ];
-        $prevWhere = ["ja.applied_at >= :dfrom", "ja.applied_at <= :dto"];
+        $prevWhere = ["ja.applied_at >= :dfrom", "ja.applied_at <= :dto", "ja.deleted_at IS NULL", "j.deleted_at IS NULL"];
         if ($role === 'recruiter') {
-            $prevWhere[] = "j.recruiter_id = :recruiter_id";
-            $prevParams['recruiter_id'] = $userId;
+            if ($accessibleCompanyId > 0) {
+                $prevWhere[] = "(j.recruiter_id = :recruiter_id OR j.company_id = :company_id)";
+                $prevParams['recruiter_id'] = $userId;
+                $prevParams['company_id'] = $accessibleCompanyId;
+            } else {
+                $prevWhere[] = "j.recruiter_id = :recruiter_id";
+                $prevParams['recruiter_id'] = $userId;
+            }
         } elseif (!empty($filters['recruiter_id']) && $filters['recruiter_id'] !== 'all') {
             $prevWhere[] = "j.recruiter_id = :recruiter_id";
             $prevParams['recruiter_id'] = (int)$filters['recruiter_id'];
@@ -728,8 +782,9 @@ class ReportService {
             $days = 30;
         }
 
-        $cacheKey = "report_summary_{$role}_{$userId}_{$days}";
-        return Cache::remember($cacheKey, 60, function() use ($days, $role, $userId) {
+        $accessibleCompanyId = self::resolveAccessibleCompanyId($userId, $role);
+        $cacheKey = "report_summary_{$role}_{$userId}_{$accessibleCompanyId}_{$days}";
+        return Cache::remember($cacheKey, 60, function() use ($days, $role, $userId, $accessibleCompanyId) {
             $db = getDB();
             $periods = self::parseDatePeriods(['date_from' => date('Y-m-d', strtotime("-{$days} days")), 'date_to' => date('Y-m-d')], $days);
 
@@ -844,24 +899,35 @@ class ReportService {
                     'timeline'   => $timeline
                 ];
             } else {
-                // Recruiter Scoped Overview
+                // Recruiter Scoped Overview (company-scoped for active teammates, fail-closed for unseated)
                 $recParams = ['uid' => $userId, 'c_start' => $periods['cur_start'], 'c_end' => $periods['cur_end']];
                 $prevRecParams = ['uid' => $userId, 'p_start' => $periods['prev_start'], 'p_end' => $periods['prev_end']];
+                $actJobsParams = ['uid' => $userId];
+                $jobScopePlain = 'recruiter_id = :uid';
+                $jobScopeAlias = 'j.recruiter_id = :uid';
 
-                // Jobs posted by recruiter
-                $curJobsStmt = $db->prepare("SELECT COUNT(*) FROM jobs WHERE recruiter_id = :uid AND created_at >= :c_start AND created_at <= :c_end");
+                if ($accessibleCompanyId > 0) {
+                    $recParams['cid'] = $accessibleCompanyId;
+                    $prevRecParams['cid'] = $accessibleCompanyId;
+                    $actJobsParams['cid'] = $accessibleCompanyId;
+                    $jobScopePlain = '(recruiter_id = :uid OR company_id = :cid)';
+                    $jobScopeAlias = '(j.recruiter_id = :uid OR j.company_id = :cid)';
+                }
+
+                // Jobs posted by recruiter / accessible company
+                $curJobsStmt = $db->prepare("SELECT COUNT(*) FROM jobs WHERE {$jobScopePlain} AND deleted_at IS NULL AND created_at >= :c_start AND created_at <= :c_end");
                 $curJobsStmt->execute($recParams);
                 $curJobs = (int)$curJobsStmt->fetchColumn();
 
-                $prevJobsStmt = $db->prepare("SELECT COUNT(*) FROM jobs WHERE recruiter_id = :uid AND created_at >= :p_start AND created_at <= :p_end");
+                $prevJobsStmt = $db->prepare("SELECT COUNT(*) FROM jobs WHERE {$jobScopePlain} AND deleted_at IS NULL AND created_at >= :p_start AND created_at <= :p_end");
                 $prevJobsStmt->execute($prevRecParams);
                 $prevJobs = (int)$prevJobsStmt->fetchColumn();
 
-                // Applications received for recruiter's jobs
+                // Applications received for recruiter's / accessible company's jobs
                 $curAppsStmt = $db->prepare("
                     SELECT COUNT(*) FROM job_applications ja
                     INNER JOIN jobs j ON ja.job_id = j.id
-                    WHERE j.recruiter_id = :uid AND ja.applied_at >= :c_start AND ja.applied_at <= :c_end
+                    WHERE {$jobScopeAlias} AND j.deleted_at IS NULL AND ja.deleted_at IS NULL AND ja.applied_at >= :c_start AND ja.applied_at <= :c_end
                 ");
                 $curAppsStmt->execute($recParams);
                 $curApps = (int)$curAppsStmt->fetchColumn();
@@ -869,7 +935,7 @@ class ReportService {
                 $prevAppsStmt = $db->prepare("
                     SELECT COUNT(*) FROM job_applications ja
                     INNER JOIN jobs j ON ja.job_id = j.id
-                    WHERE j.recruiter_id = :uid AND ja.applied_at >= :p_start AND ja.applied_at <= :p_end
+                    WHERE {$jobScopeAlias} AND j.deleted_at IS NULL AND ja.deleted_at IS NULL AND ja.applied_at >= :p_start AND ja.applied_at <= :p_end
                 ");
                 $prevAppsStmt->execute($prevRecParams);
                 $prevApps = (int)$prevAppsStmt->fetchColumn();
@@ -878,7 +944,7 @@ class ReportService {
                 $curHiresStmt = $db->prepare("
                     SELECT COUNT(*) FROM job_applications ja
                     INNER JOIN jobs j ON ja.job_id = j.id
-                    WHERE j.recruiter_id = :uid AND ja.status IN ('shortlisted', 'hired', 'joined')
+                    WHERE {$jobScopeAlias} AND j.deleted_at IS NULL AND ja.deleted_at IS NULL AND ja.status IN ('shortlisted', 'hired', 'joined')
                       AND ja.applied_at >= :c_start AND ja.applied_at <= :c_end
                 ");
                 $curHiresStmt->execute($recParams);
@@ -887,22 +953,22 @@ class ReportService {
                 $prevHiresStmt = $db->prepare("
                     SELECT COUNT(*) FROM job_applications ja
                     INNER JOIN jobs j ON ja.job_id = j.id
-                    WHERE j.recruiter_id = :uid AND ja.status IN ('shortlisted', 'hired', 'joined')
+                    WHERE {$jobScopeAlias} AND j.deleted_at IS NULL AND ja.deleted_at IS NULL AND ja.status IN ('shortlisted', 'hired', 'joined')
                       AND ja.applied_at >= :p_start AND ja.applied_at <= :p_end
                 ");
                 $prevHiresStmt->execute($prevRecParams);
                 $prevHires = (int)$prevHiresStmt->fetchColumn();
 
                 // Active job postings
-                $actJobsStmt = $db->prepare("SELECT COUNT(*) FROM jobs WHERE recruiter_id = :uid AND status = 'active'");
-                $actJobsStmt->execute(['uid' => $userId]);
+                $actJobsStmt = $db->prepare("SELECT COUNT(*) FROM jobs WHERE {$jobScopePlain} AND deleted_at IS NULL AND status = 'active'");
+                $actJobsStmt->execute($actJobsParams);
                 $activeJobs = (int)$actJobsStmt->fetchColumn();
 
                 // Recruiter trend timeline
                 $trendJobsStmt = $db->prepare("
                     SELECT DATE(created_at) as dt, COUNT(*) as cnt
                     FROM jobs
-                    WHERE recruiter_id = :uid AND created_at >= :c_start AND created_at <= :c_end
+                    WHERE {$jobScopePlain} AND deleted_at IS NULL AND created_at >= :c_start AND created_at <= :c_end
                     GROUP BY DATE(created_at)
                     ORDER BY dt ASC
                 ");
@@ -913,7 +979,7 @@ class ReportService {
                     SELECT DATE(ja.applied_at) as dt, COUNT(*) as cnt
                     FROM job_applications ja
                     INNER JOIN jobs j ON ja.job_id = j.id
-                    WHERE j.recruiter_id = :uid AND ja.applied_at >= :c_start AND ja.applied_at <= :c_end
+                    WHERE {$jobScopeAlias} AND j.deleted_at IS NULL AND ja.deleted_at IS NULL AND ja.applied_at >= :c_start AND ja.applied_at <= :c_end
                     GROUP BY DATE(ja.applied_at)
                     ORDER BY dt ASC
                 ");

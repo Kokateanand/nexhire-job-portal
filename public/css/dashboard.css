@@ -161,10 +161,7 @@
     font-weight: 600;
 }
 
-[data-theme="dark"] .sidebar-link.active {
-    background: rgba(108, 99, 255, 0.14);
-    color: var(--primary-light);
-}
+
 
 .sidebar-link.active i,
 .sidebar-link:hover i {
@@ -224,11 +221,7 @@
     font-size: 13px;
 }
 
-[data-theme="dark"] .dashboard-footer {
-    background: rgba(15, 15, 26, 0.88);
-    border-top-color: rgba(255, 255, 255, 0.08);
-    color: #94a3b8;
-}
+
 
 .dashboard-footer-inner {
     max-width: 1200px;
@@ -271,13 +264,9 @@
     color: var(--primary, #4f46e5);
 }
 
-[data-theme="dark"] .dashboard-footer-links a {
-    color: #cbd5e1;
-}
 
-[data-theme="dark"] .dashboard-footer-links a:hover {
-    color: var(--primary-light, #8b83ff);
-}
+
+
 
 #dashboard-tab-content:has(.kanban-board-container),
 #dashboard-tab-content:has(.dashboard-container--wide) {
@@ -1262,12 +1251,7 @@
     box-sizing: border-box;
 }
 
-[data-theme="dark"] .custom-dropdown-menu {
-    background: #141628 !important;
-    background-color: #141628 !important;
-    border-color: rgba(255, 255, 255, 0.12);
-    box-shadow: 0 20px 48px rgba(0, 0, 0, 0.55);
-}
+
 
 @keyframes dropdownFadeIn {
     from { opacity: 0; transform: translateY(-4px); }
@@ -1288,10 +1272,7 @@
     z-index: 2;
 }
 
-[data-theme="dark"] .custom-dropdown-search-wrap {
-    background: #141628;
-    border-bottom-color: rgba(255, 255, 255, 0.08);
-}
+
 
 .custom-dropdown-search-input {
     width: 100%;
@@ -1744,8 +1725,8 @@ img[loading="lazy"] {
 .stat-card-trend.down {
     color: var(--badge-danger-text, #B91C1C);
 }
-[data-theme="dark"] .stat-card-trend.up { color: #34D399; }
-[data-theme="dark"] .stat-card-trend.down { color: #F87171; }
+
+
 
 /* ============================================
    Profile Completion Ring - Moved from style.css
@@ -2154,8 +2135,9 @@ nav[aria-label="breadcrumb"] li:last-child,
     text-transform: uppercase;
     letter-spacing: 0.5px;
 }
-.nh-appl-card-head { display: flex; justify-content: space-between; align-items: start; }
-.nh-appl-card-left { display: flex; gap: 12px; align-items: center; }
+.nh-appl-card-head { display: flex; justify-content: space-between; align-items: start; gap: 10px; }
+.nh-appl-card-left { display: flex; gap: 12px; align-items: center; min-width: 0; flex: 1; }
+.nh-appl-card-head > .badge { flex-shrink: 0; }
 .applicant-checkbox.nh-appl-item-check { width: 18px; height: 18px; cursor: pointer; accent-color: var(--primary); margin-right: 4px; }
 .applicant-avatar.nh-appl-avatar {
     width: 48px;
@@ -2190,8 +2172,8 @@ nav[aria-label="breadcrumb"] li:last-child,
 .nh-appl-card-foot { display: flex; justify-content: space-between; align-items: center; margin-top: auto; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.05); }
 .nh-appl-card-foot--live { display: flex; gap: 8px; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--border-color); flex-wrap: wrap; }
 .nh-appl-rejected-pill { font-size: 11.5px; color: #b91c1c; font-weight: 700; background: rgba(231, 76, 60, 0.08); padding: 5px 10px; border-radius: 8px; border: 1px solid rgba(185, 28, 28, 0.25); }
-[data-theme="dark"] .nh-appl-rejected-pill { color: #fca5a5; border-color: rgba(252, 165, 165, 0.3); }
-[data-theme="dark"] .applicant-avatar.nh-appl-avatar { color: var(--primary-light, #a5b4fc); }
+
+
 .nh-appl-modal-overlay {
     display: none;
     position: fixed;
@@ -2210,10 +2192,7 @@ nav[aria-label="breadcrumb"] li:last-child,
     box-shadow: 0 24px 64px rgba(15, 23, 42, 0.22);
     position: relative;
 }
-[data-theme="dark"] .nh-appl-modal-panel {
-    background: #141628;
-    border-color: rgba(255, 255, 255, 0.12);
-}
+
 .nh-appl-modal-close {
     position: absolute;
     top: 16px; right: 16px;
@@ -2239,11 +2218,7 @@ nav[aria-label="breadcrumb"] li:last-child,
     border-color: #ef4444;
     color: #ffffff;
 }
-[data-theme="dark"] .nh-appl-modal-close {
-    background: rgba(255, 255, 255, 0.08);
-    border-color: rgba(255, 255, 255, 0.15);
-    color: #cbd5e1;
-}
+
 .nh-appl-modal-icon { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; }
 .nh-appl-modal-icon--primary { background: rgba(108, 99, 255, 0.12); color: var(--primary); }
 .nh-appl-modal-icon--accent { background: rgba(0, 217, 165, 0.12); color: var(--accent); }

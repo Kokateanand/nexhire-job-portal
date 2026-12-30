@@ -1225,8 +1225,7 @@ class SystemUpdateService {
      */
     private function runPendingMigrationsStrictly(PDO $db): array {
         require_once $this->rootPath . '/app/Core/BackupManager.php';
-        $db->exec("CREATE TABLE IF NOT EXISTS `migration_history` (`id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, `migration` VARCHAR(255) NOT NULL UNIQUE, `batch` INT UNSIGNED NOT NULL DEFAULT 1, `executed_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-        $db->exec("CREATE TABLE IF NOT EXISTS `migrations` (`id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, `migration` VARCHAR(255) NOT NULL UNIQUE, `batch` INT UNSIGNED NOT NULL DEFAULT 1, `executed_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        BackupManager::ensureMigrationTrackingTables($db);
 
         $executed = [];
         foreach ($db->query("SELECT migration FROM `migration_history` UNION SELECT migration FROM `migrations`")->fetchAll(PDO::FETCH_COLUMN) ?: [] as $m) {

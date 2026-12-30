@@ -45,7 +45,19 @@ trait AdminCategoryScraperTrait {
     private function invalidateCategoryCaches(): void {
         if (class_exists('Cache')) {
             Cache::forget('active_categories_with_counts');
+            Cache::forget('active_categories_api_list');
             Cache::forget('active_categories_all');
+            Cache::forget('api:categories:all');
+            Cache::forget('homepage_categories');
+            if (method_exists('Cache', 'forgetTag')) {
+                Cache::forgetTag('categories');
+            }
+            if (method_exists('Cache', 'forgetByTag')) {
+                Cache::forgetByTag('categories');
+            }
+        }
+        if (class_exists('PageCache') && method_exists('PageCache', 'clear')) {
+            PageCache::clear();
         }
     }
 
@@ -132,7 +144,7 @@ trait AdminCategoryScraperTrait {
             if (!filter_var($portalUrl, FILTER_VALIDATE_URL) || !in_array($scheme, ['http', 'https'], true)) {
                 return 'RSS and HTML scrapers require a valid http:// or https:// URL.';
             }
-            if (method_exists($this, 'isSafeRemoteUrl') && !$this->isSafeRemoteUrl($portalUrl)) {
+            if (function_exists('isSafeRemoteUrl') && !isSafeRemoteUrl($portalUrl)) {
                 return 'Scraper URL points to a disallowed or internal network address.';
             }
         }
@@ -309,7 +321,12 @@ trait AdminCategoryScraperTrait {
         $token = $this->input('token');
         $validToken = defined('SCRAPER_CRON_TOKEN') ? trim((string)SCRAPER_CRON_TOKEN) : '';
         
-        $isTokenAuth = !empty($validToken) && $validToken !== 'nexhire_scraper_secret_token' && hash_equals($validToken, (string)$token);
+        $blockedPlaceholders = ['nexhire_cron_token', 'nexhire_scraper_secret_token', 'generate_random_64_char_secure_token_for_cron'];
+        $isTokenAuth = $validToken !== ''
+            && strlen($validToken) >= 32
+            && !in_array(strtolower($validToken), $blockedPlaceholders, true)
+            && !str_starts_with(strtolower($validToken), 'change_this_to_')
+            && hash_equals($validToken, (string)$token);
         
         if (!defined('CLI_MODE') && !$isTokenAuth) {
             $this->requireRole(ROLE_ADMIN);

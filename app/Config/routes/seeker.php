@@ -85,6 +85,7 @@ $router->get('/resume-builder', 'AIController', 'resumeBuilder', 'resume.builder
 $router->get('/seeker/resumes/list', 'AIController', 'listResumes', 'seeker.resumes.list');
 $router->get('/seeker/resumes/get/{id}', 'AIController', 'getResume', 'seeker.resumes.get');
 $router->post('/seeker/resumes/save', 'AIController', 'saveResume', 'seeker.resumes.save');
+$router->post('/seeker/resumes/set-primary/{id}', 'AIController', 'setPrimaryResume', 'seeker.resumes.set-primary');
 $router->post('/seeker/resumes/delete/{id}', 'AIController', 'deleteResume', 'seeker.resumes.delete');
 $router->get('/seeker/resumes/fetch-profile', 'AIController', 'fetchProfile', 'seeker.resumes.fetch-profile');
 $router->post('/seeker/resumes/upload-parse', 'AIController', 'uploadParseResume', 'seeker.resumes.upload-parse')->middleware(['throttle:15,1']);
@@ -100,11 +101,12 @@ $router->post('/api/v1/seeker/ai-tools/import-url', 'AIController', 'importUrl',
 $router->get('/api/v1/seeker/resumes/list', 'AIController', 'listResumes', 'api.v1.seeker.resumes.list');
 $router->get('/api/v1/seeker/resumes/get/{id}', 'AIController', 'getResume', 'api.v1.seeker.resumes.get');
 $router->post('/api/v1/seeker/resumes/save', 'AIController', 'saveResume', 'api.v1.seeker.resumes.save');
+$router->post('/api/v1/seeker/resumes/set-primary/{id}', 'AIController', 'setPrimaryResume', 'api.v1.seeker.resumes.set-primary');
 $router->post('/api/v1/seeker/resumes/delete/{id}', 'AIController', 'deleteResume', 'api.v1.seeker.resumes.delete');
 $router->get('/api/v1/seeker/resumes/fetch-profile', 'AIController', 'fetchProfile', 'api.v1.seeker.resumes.fetch-profile');
 $router->post('/api/v1/seeker/resumes/upload-parse', 'AIController', 'uploadParseResume', 'api.v1.seeker.resumes.upload-parse')->middleware(['throttle:15,1']);
 $router->get('/api/v1/seeker/resumes/parse-status/{id}', 'AIController', 'parseStatus', 'api.v1.seeker.resumes.parse-status');
-$router->post('/api/v1/seeker/save-gemini-key', 'AIController', 'saveGeminiKey', 'api.v1.seeker.save-gemini-key');
+// A04-BUG-05: save-gemini-key is an admin-only action; removed from role:jobseeker route group.
 
 
 

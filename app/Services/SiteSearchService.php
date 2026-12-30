@@ -18,15 +18,20 @@ class SiteSearchService {
      */
     public static function searchEntities(string $q, int $limitJobs, int $limitCompanies, int $limitBlogs, int $limitFaqs): array {
         $db = getDB();
-        $paramLike = '%' . $q . '%';
+        $escapedQ = addcslashes($q, '%_\\');
+        $paramLike = '%' . $escapedQ . '%';
+        $viewerSeekerId = (class_exists('\Session') && \Session::isLoggedIn() && \Session::isRole(ROLE_JOBSEEKER)) ? (int)\Session::userId() : 0;
 
         $jobs = [];
         $companies = [];
         $blogs = [];
         $faqs = [];
 
-        // 1. Search Active Jobs
+        // 1. Search Active Jobs (A05-BUG-02/03/04/10: escape LIKE, enforce deadline/company status, exclude blocked companies)
         try {
+            $blockedJobClause = $viewerSeekerId > 0
+                ? " AND NOT EXISTS (SELECT 1 FROM blocked_companies bc WHERE bc.user_id = :viewer_sid AND bc.company_id = j.company_id)"
+                : "";
             $jobSql = "
                 SELECT j.id, j.title, j.slug, j.city, j.work_type, j.job_type, j.salary_display,
                        COALESCE(c.name, j.client_company_name, 'Verified Employer') AS company_name,
@@ -35,12 +40,15 @@ class SiteSearchService {
                 LEFT JOIN companies c ON j.company_id = c.id
                 WHERE j.status = 'active'
                   AND j.deleted_at IS NULL
+                  AND (j.deadline IS NULL OR j.deadline >= CURDATE())
+                  AND (c.id IS NULL OR (c.deleted_at IS NULL AND c.is_active = 1 AND c.status = 'active' AND (c.company_document_status IS NULL OR c.company_document_status != 'rejected'))){$blockedJobClause}
                   AND (
-                      j.title LIKE :q1
-                      OR j.skills_required LIKE :q2
-                      OR j.city LIKE :q3
-                      OR c.name LIKE :q4
-                      OR j.client_company_name LIKE :q5
+                      j.title LIKE :q1 ESCAPE '\\\\'
+                      OR j.skills_required LIKE :q2 ESCAPE '\\\\'
+                      OR j.city LIKE :q3 ESCAPE '\\\\'
+                      OR c.name LIKE :q4 ESCAPE '\\\\'
+                      OR j.client_company_name LIKE :q5 ESCAPE '\\\\'
+                      OR j.slug LIKE :q6 ESCAPE '\\\\'
                   )
                 ORDER BY j.is_featured DESC, j.created_at DESC
                 LIMIT :limit
@@ -51,6 +59,10 @@ class SiteSearchService {
             $stmt->bindValue(':q3', $paramLike, PDO::PARAM_STR);
             $stmt->bindValue(':q4', $paramLike, PDO::PARAM_STR);
             $stmt->bindValue(':q5', $paramLike, PDO::PARAM_STR);
+            $stmt->bindValue(':q6', $paramLike, PDO::PARAM_STR);
+            if ($viewerSeekerId > 0) {
+                $stmt->bindValue(':viewer_sid', $viewerSeekerId, PDO::PARAM_INT);
+            }
             $stmt->bindValue(':limit', $limitJobs, PDO::PARAM_INT);
             $stmt->execute();
             $rawJobs = $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -77,8 +89,11 @@ class SiteSearchService {
             $compSql = "
                 SELECT id, name, slug, industry, city, logo_path, is_verified
                 FROM companies
-                WHERE (status = 'active' OR is_active = 1)
-                  AND (name LIKE :q1 OR industry LIKE :q2 OR city LIKE :q3)
+                WHERE status = 'active'
+                  AND is_active = 1
+                  AND deleted_at IS NULL
+                  AND (company_document_status IS NULL OR company_document_status != 'rejected')
+                  AND (name LIKE :q1 ESCAPE '\\\\' OR industry LIKE :q2 ESCAPE '\\\\' OR city LIKE :q3 ESCAPE '\\\\')
                 ORDER BY is_verified DESC, name ASC
                 LIMIT :limit
             ";
@@ -114,7 +129,7 @@ class SiteSearchService {
                     FROM blogs b
                     LEFT JOIN blog_categories bc ON b.category_id = bc.id
                     WHERE b.status = 'published'
-                      AND (b.title LIKE :q1 OR b.excerpt LIKE :q2 OR b.tags LIKE :q3)
+                      AND (b.title LIKE :q1 ESCAPE '\\\\' OR b.excerpt LIKE :q2 ESCAPE '\\\\' OR b.tags LIKE :q3 ESCAPE '\\\\')
                     ORDER BY b.created_at DESC
                     LIMIT :limit
                 ";
@@ -149,7 +164,7 @@ class SiteSearchService {
                     SELECT id, question, answer
                     FROM faqs
                     WHERE is_active = 1
-                      AND (question LIKE :q1 OR answer LIKE :q2)
+                      AND (question LIKE :q1 ESCAPE '\\\\' OR answer LIKE :q2 ESCAPE '\\\\')
                     ORDER BY sort_order ASC
                     LIMIT :limit
                 ";

@@ -150,11 +150,11 @@ trait AdminBillingTrait {
                                             GROUP BY ja.category_id 
                                             ORDER BY cnt DESC")->fetchAll();
 
-        // Totals aligned with active non-deleted records
-        $totalUsers = (int) $db->query("SELECT COUNT(*) FROM users WHERE status != 'deleted'")->fetchColumn();
-        $activeJobs = (int) $db->query("SELECT COUNT(*) FROM jobs WHERE status = 'active'")->fetchColumn();
-        $totalApplications = (int) $db->query("SELECT COUNT(*) FROM job_applications")->fetchColumn();
-        $topCategories = $db->query("SELECT jc.name, COUNT(j.id) as jobs_count FROM job_categories jc LEFT JOIN jobs j ON jc.id = j.category_id GROUP BY jc.id ORDER BY jobs_count DESC LIMIT 5")->fetchAll();
+        // Totals aligned with active non-deleted records (A15-BUG-04, A15-BUG-05)
+        $totalUsers = (int) $db->query("SELECT COUNT(*) FROM users WHERE status != 'deleted' AND deleted_at IS NULL")->fetchColumn();
+        $activeJobs = (int) $db->query("SELECT COUNT(*) FROM jobs WHERE status = 'active' AND deleted_at IS NULL")->fetchColumn();
+        $totalApplications = (int) $db->query("SELECT COUNT(*) FROM job_applications WHERE deleted_at IS NULL")->fetchColumn();
+        $topCategories = $db->query("SELECT jc.name, COUNT(j.id) as jobs_count FROM job_categories jc LEFT JOIN jobs j ON jc.id = j.category_id AND j.status = 'active' AND j.deleted_at IS NULL GROUP BY jc.id ORDER BY jobs_count DESC LIMIT 5")->fetchAll();
 
         require_once ROOT_PATH . '/app/Services/PaymentReconciliationService.php';
         $attentionPaymentsCount = \App\Services\PaymentReconciliationService::countPaymentsNeedingAttention($db);
@@ -564,8 +564,9 @@ trait AdminBillingTrait {
         $stmt = $db->prepare("
             SELECT s.*, u.full_name, u.email, 
                    COALESCE(p.name, 'Archived Plan') as plan_name, 
-                   COALESCE(p.price, 0.00) as price, 
-                   pay.id as pay_record_id, pay.transaction_id 
+                   COALESCE(s.plan_price, p.price, 0.00) as price, 
+                   pay.id as pay_record_id, pay.transaction_id,
+                   pay.amount as paid_amount, pay.status as payment_status
             FROM user_subscriptions s 
             LEFT JOIN users u ON s.user_id = u.id 
             LEFT JOIN subscription_plans p ON s.plan_id = p.id 
@@ -578,11 +579,15 @@ trait AdminBillingTrait {
         $stmt->execute();
         $subs = $stmt->fetchAll(PDO::FETCH_ASSOC);
         
-        $revenue = $db->query("SELECT SUM(amount) as total FROM payments WHERE status IN ('paid', 'success')")->fetch()['total'] ?? 0.00;
+        // Reconciled revenue from payments (matches /admin/reports?tab=financial: gross minus refunds)
+        $grossRev = (float)($db->query("SELECT COALESCE(SUM(amount), 0.00) FROM payments WHERE status IN ('paid', 'completed', 'success', 'refunded', 'refund_pending', 'refund_failed')")->fetchColumn() ?: 0.00);
+        $refundRev = (float)($db->query("SELECT COALESCE(SUM(CASE WHEN refunded_amount > 0 THEN refunded_amount ELSE amount END), 0.00) FROM payments WHERE status = 'refunded'")->fetchColumn() ?: 0.00);
+        $revenue = max(0.00, $grossRev - $refundRev);
         $activeCount = $db->query("SELECT COUNT(*) as c FROM user_subscriptions WHERE status = 'active' AND ends_at > NOW()")->fetch()['c'];
         
-        // Group revenue by plan
-        $planRevenue = $db->query("SELECT p.name, SUM(pay.amount) as total FROM user_subscriptions s JOIN subscription_plans p ON s.plan_id = p.id JOIN payments pay ON s.payment_id = pay.id WHERE pay.status IN ('paid', 'success') GROUP BY p.name")->fetchAll();
+        // Group revenue by plan (actual paid net subscription revenue so percentages sum cleanly to 100%)
+        $planRevenue = $db->query("SELECT p.name, COALESCE(SUM(pay.amount), 0.00) as total FROM user_subscriptions s JOIN subscription_plans p ON s.plan_id = p.id JOIN payments pay ON s.payment_id = pay.id WHERE pay.status IN ('paid', 'completed', 'success', 'refund_pending', 'refund_failed') GROUP BY p.name")->fetchAll();
+        $planRevenueTotal = array_sum(array_map(static fn(array $r): float => (float)($r['total'] ?? 0), $planRevenue));
         
         // Load all non-deleted plans for management CRUD
         $plans = $db->query("SELECT id, name, slug, description, price, duration_days, job_post_limit, resume_view_limit, featured_jobs, urgent_jobs, max_team_seats, features, is_popular, is_active, sort_order, updated_at, plan_name FROM subscription_plans WHERE deleted_at IS NULL ORDER BY sort_order ASC, id ASC")->fetchAll();
@@ -613,7 +618,7 @@ trait AdminBillingTrait {
         }
 
         $enrichedSubs = \App\Services\SubscriptionService::enrichSubscriptions($subs);
-        $enrichedPlanRevenue = \App\Services\SubscriptionService::enrichPlanRevenue($planRevenue, (float)$revenue);
+        $enrichedPlanRevenue = \App\Services\SubscriptionService::enrichPlanRevenue($planRevenue, (float)($planRevenueTotal > 0 ? $planRevenueTotal : $revenue));
         $enrichedCoupons = \App\Services\SubscriptionService::enrichCoupons($coupons);
 
         require_once ROOT_PATH . '/app/Services/PaymentReconciliationService.php';

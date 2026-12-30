@@ -213,42 +213,46 @@ class Router {
         }
         
         // Check if route exists for this method
-        if (!isset($this->routes[$requestMethod])) {
-            $this->notFound();
-            return;
-        }
-        
-        foreach ($this->routes[$requestMethod] as $route) {
-            $params = $this->matchRoute($route['path'], $uri);
-            if ($params !== false) {
-                // Global Feature Switch Guard: Block routes immediately when module is disabled
-                if (function_exists('disabledGlobalModuleForPath')) {
-                    $disabledMod = disabledGlobalModuleForPath($uri);
-                    if ($disabledMod !== null) {
-                        $this->renderDisabledModuleResponse($uri, $disabledMod['label'] ?? 'This feature', $requestMethod);
-                        return;
+        if (isset($this->routes[$requestMethod])) {
+            foreach ($this->routes[$requestMethod] as $route) {
+                $params = $this->matchRoute($route['path'], $uri);
+                if ($params !== false) {
+                    // Global Feature Switch Guard: Block routes immediately when module is disabled
+                    if (function_exists('disabledGlobalModuleForPath')) {
+                        $disabledMod = disabledGlobalModuleForPath($uri);
+                        if ($disabledMod !== null) {
+                            $this->renderDisabledModuleResponse($uri, $disabledMod['label'] ?? 'This feature', $requestMethod);
+                            return;
+                        }
                     }
-                }
 
-                // Execute route middleware pipeline
-                if (!empty($route['middleware'])) {
-                    if (!$this->runMiddlewarePipeline($route['middleware'])) {
-                        return;
+                    // Execute route middleware pipeline
+                    if (!empty($route['middleware'])) {
+                        if (!$this->runMiddlewarePipeline($route['middleware'])) {
+                            return;
+                        }
                     }
-                }
 
-                // Framework-Level CSRF Protection: Enforce on every state-changing request using cookie auth
-                if ($this->requiresCsrfProtection($requestMethod, $uri, $route)) {
-                    if (!$this->verifyCsrfToken()) {
-                        return;
+                    // Framework-Level CSRF Protection: Enforce on every state-changing request using cookie auth
+                    if ($this->requiresCsrfProtection($requestMethod, $uri, $route)) {
+                        if (!$this->verifyCsrfToken()) {
+                            return;
+                        }
                     }
-                }
 
-                $this->callAction($route['controller'], $route['method'], $params);
-                return;
+                    $this->callAction($route['controller'], $route['method'], $params);
+                    return;
+                }
             }
         }
-        
+
+        // BUG-A03-03: Check if URI matches any other registered HTTP verb -> 405 Method Not Allowed
+        $allowedMethods = $this->findAllowedMethodsForUri($uri);
+        if (!empty($allowedMethods)) {
+            $this->methodNotAllowed($allowedMethods, $uri);
+            return;
+        }
+
         $this->notFound();
     }
 
@@ -535,7 +539,9 @@ class Router {
                                     $userId = (int)$verifyRes['payload']['sub'];
                                     require_once APP_PATH . '/Models/User.php';
                                     $userRecord = (new User())->find($userId);
-                                    if ($userRecord && $userRecord['status'] === 'active') {
+                                    $tokenSv = $verifyRes['payload']['sv'] ?? null;
+                                    $svValid = $tokenSv === null || (int)$tokenSv === (int)($userRecord['session_version'] ?? 1);
+                                    if ($userRecord && ($userRecord['status'] ?? '') === 'active' && empty($userRecord['deleted_at']) && $svValid) {
                                         $user = [
                                             'id'        => (int)$userRecord['id'],
                                             'user_id'   => (int)$userRecord['id'],
@@ -789,7 +795,7 @@ class Router {
                     }
 
                     if (class_exists('RateLimiter')) {
-                        $routeAction = 'route_' . md5($uri);
+                        $routeAction = 'route_' . md5($uri . '|' . $limit . '|' . $window);
                         $status = RateLimiter::statusUserOrIp($routeAction, $userId, $limit, $window, $ip);
                         
                         if (!headers_sent()) {
@@ -1001,6 +1007,84 @@ class Router {
             return;
         }
         $this->notFound();
+    }
+
+    /**
+     * Find all registered HTTP methods matching a given URI path.
+     *
+     * @return string[]
+     */
+    private function findAllowedMethodsForUri(string $uri): array {
+        $allowed = [];
+        foreach ($this->routes as $verb => $routes) {
+            foreach ($routes as $route) {
+                if ($this->matchRoute($route['path'], $uri) !== false) {
+                    $allowed[$verb] = true;
+                    break;
+                }
+            }
+        }
+        if (isset($allowed['GET'])) {
+            $allowed['HEAD'] = true;
+        }
+        $methods = array_keys($allowed);
+        sort($methods);
+        return $methods;
+    }
+
+    /**
+     * Handle 405 Method Not Allowed
+     *
+     * @param string[] $allowedMethods
+     */
+    private function methodNotAllowed(array $allowedMethods, string $uri): void {
+        $allowHeader = implode(', ', $allowedMethods);
+        if (!headers_sent()) {
+            http_response_code(405);
+            header('Allow: ' . $allowHeader);
+            header('X-Robots-Tag: noindex, nofollow');
+        }
+
+        $isAjax = (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest')
+            || (str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json'))
+            || (str_starts_with($uri, '/api/'));
+
+        if ($isAjax) {
+            if (!headers_sent()) {
+                header('Content-Type: application/json; charset=utf-8');
+            }
+            echo json_encode([
+                'success' => false,
+                'error'   => 'Method Not Allowed',
+                'code'    => 405,
+            ], JSON_UNESCAPED_SLASHES);
+            return;
+        }
+
+        $safeAllow = htmlspecialchars($allowHeader, ENT_QUOTES, 'UTF-8');
+        $safeHomeUrl = htmlspecialchars(function_exists('url') ? url('/') : '/', ENT_QUOTES, 'UTF-8');
+        $nonceAttr = class_exists(\App\Core\SecurityHeaders::class) ? \App\Core\SecurityHeaders::nonceAttr() : '';
+        $pageTitle = '405 Method Not Allowed';
+        $metaDescription = 'The requested HTTP method is not supported for this URL.';
+        $metaRobots = 'noindex, nofollow';
+        $isErrorPage = true;
+        $content = '<section class="error-405-section">'
+            . '<h1 class="error-405-title">405 &mdash; Method Not Allowed</h1>'
+            . '<p class="error-405-desc">The requested HTTP method is not supported for this endpoint. Allowed methods: <code>' . $safeAllow . '</code>.</p>'
+            . '<a href="' . $safeHomeUrl . '" class="btn btn-primary">Return Home</a>'
+            . '</section>'
+            . '<style' . $nonceAttr . '>'
+            . '.error-405-section{padding:72px 20px;text-align:center;max-width:640px;margin:0 auto;}'
+            . '.error-405-title{font-size:2rem;font-weight:800;margin:0 0 12px;}'
+            . '.error-405-desc{color:var(--text-secondary,#64748b);margin:0 0 24px;line-height:1.6;}'
+            . '</style>';
+
+        $layoutFile = defined('VIEWS_PATH') ? VIEWS_PATH . '/layouts/main.php' : '';
+        if ($layoutFile !== '' && file_exists($layoutFile)) {
+            require $layoutFile;
+        } else {
+            echo '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>405 Method Not Allowed</title></head><body>' . $content . '</body></html>';
+        }
     }
 
     /**

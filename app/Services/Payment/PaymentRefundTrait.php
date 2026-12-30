@@ -129,7 +129,7 @@ trait PaymentRefundTrait {
                 }
             }
 
-            $updPend = $db->prepare("UPDATE payments SET status = 'refund_pending', updated_at = {$nowSql} WHERE id = :id AND status IN ('paid', 'success', 'refund_failed')");
+            $updPend = $db->prepare("UPDATE payments SET status = 'refund_pending', updated_at = {$nowSql} WHERE id = :id AND status IN ('paid', 'refund_failed')");
             $updPend->execute(['id' => $paymentId]);
             if ($updPend->rowCount() === 0) {
                 $db->rollBack();
@@ -276,9 +276,17 @@ trait PaymentRefundTrait {
                         }
                     }
                     if (!empty($featuredJobIds)) {
-                        $jobIds = array_keys($featuredJobIds);
-                        $phJobs = implode(',', array_fill(0, count($jobIds), '?'));
-                        $db->prepare("UPDATE jobs SET is_featured = 0 WHERE id IN ({$phJobs})")->execute($jobIds);
+                        foreach (array_keys($featuredJobIds) as $fJobId) {
+                            $otherCnt = $db->prepare("
+                                SELECT COUNT(*) FROM ad_bookings
+                                WHERE promoted_type = 'job' AND promoted_id = ? AND payment_id != ?
+                                  AND status IN ('active', 'scheduled') AND is_paused = 0 AND end_date >= CURDATE()
+                            ");
+                            $otherCnt->execute([$fJobId, $paymentId]);
+                            if ((int)$otherCnt->fetchColumn() === 0) {
+                                $db->prepare("UPDATE jobs SET is_featured = 0 WHERE id = ?")->execute([$fJobId]);
+                            }
+                        }
                     }
                 }
             } catch (\Throwable $e) {
@@ -497,6 +505,28 @@ trait PaymentRefundTrait {
             }
             $db->prepare("UPDATE user_subscriptions SET status = 'cancelled', refund_status = 'refunded', auto_renew = 0, cancelled_at = NOW() WHERE payment_id = :pid")
                ->execute(['pid' => $payment['id']]);
+
+            // Also cancel any linked ad bookings and clear jobs.is_featured if no other active promotion remains
+            $adStmt = $db->prepare("SELECT id, promoted_type, promoted_id FROM ad_bookings WHERE payment_id = :pid FOR UPDATE");
+            $adStmt->execute(['pid' => $payment['id']]);
+            $linkedAds = $adStmt->fetchAll(\PDO::FETCH_ASSOC);
+            if (!empty($linkedAds)) {
+                $db->prepare("UPDATE ad_bookings SET status = 'rejected_refunded', rejection_reason = COALESCE(NULLIF(rejection_reason, ''), 'Refunded via payment gateway webhook') WHERE payment_id = :pid")
+                   ->execute(['pid' => $payment['id']]);
+                foreach ($linkedAds as $lad) {
+                    if (($lad['promoted_type'] ?? '') === 'job' && !empty($lad['promoted_id'])) {
+                        $otherActive = $db->prepare("
+                            SELECT COUNT(*) FROM ad_bookings
+                            WHERE promoted_type = 'job' AND promoted_id = ? AND id != ?
+                              AND status IN ('active', 'scheduled') AND end_date >= CURDATE()
+                        ");
+                        $otherActive->execute([(int)$lad['promoted_id'], (int)$lad['id']]);
+                        if ((int)$otherActive->fetchColumn() === 0) {
+                            $db->prepare("UPDATE jobs SET is_featured = 0 WHERE id = ?")->execute([(int)$lad['promoted_id']]);
+                        }
+                    }
+                }
+            }
 
             if ($startedTx && nhInTransaction($db)) {
                 $db->commit();

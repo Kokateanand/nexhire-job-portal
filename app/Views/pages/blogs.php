@@ -1,12 +1,12 @@
 <link rel="stylesheet" href="<?= asset('css/pages-blogs.css') ?>">
 
-<section style="padding: 120px 0 80px; position:relative; overflow:hidden">
+<section class="blogs-page-section">
     <div class="nh-ambient-600 nh-pe-none" style="position:absolute; top:-20%; right:-10%; background:radial-gradient(circle, rgba(108, 99, 255, 0.1) 0%, transparent 70%);"></div>
     <div class="container">
         <!-- Title Header -->
-        <div class="text-center mb-5">
-            <h1 style="font-family:var(--font-heading); font-size:3rem; margin-bottom:10px">Career Resources & News</h1>
-            <p class="nh-maxw-600" style="color:var(--text-secondary); margin:0 auto">Read articles on career tips, interview advice, and industry trends curated by <?= e(function_exists('siteBrandName') ? siteBrandName() : 'our') ?>'s HR experts.</p>
+        <div class="blogs-page-header">
+            <h1 class="blogs-page-title">Career Resources &amp; News</h1>
+            <p class="blogs-page-subtitle">Read articles on career tips, interview advice, and industry trends curated by <?= e(function_exists('siteBrandName') ? siteBrandName() : 'our') ?>'s HR experts.</p>
         </div>
 
         <!-- Categories Filter Pill Bar -->

@@ -413,7 +413,11 @@ trait AdminJobModerationTrait {
         $locData = JobMutationService::extractLocationAndSkills($inputFn);
         $applyUrl = $this->sanitizeUrl($this->input('apply_url', ''));
 
-        $formCheck = JobMutationService::validateJobFormInputs($inputFn);
+        $formCheck = JobMutationService::validateJobFormInputs($inputFn, [
+            'check_lengths'             => true,
+            'check_non_negative_salary' => true,
+            'validate_enums'            => true,
+        ]);
         if (!$formCheck['ok']) {
             $this->flash('error', $formCheck['error']);
             $this->redirect(url('/admin/jobs/create'));

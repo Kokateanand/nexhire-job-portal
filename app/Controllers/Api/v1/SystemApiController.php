@@ -26,14 +26,17 @@ class SystemApiController extends BaseApiController {
                 $dbLatencyMs = round((microtime(true) - $start) * 1000, 2);
             }
         } catch (Throwable $e) {
-            $dbStatus = 'error: ' . $e->getMessage();
+            error_log('[SystemApiController::ping] DB check failed: ' . $e->getMessage());
+            $isProd = defined('APP_ENV') && in_array(strtolower((string)APP_ENV), ['production', 'prod', 'live'], true);
+            $dbStatus = $isProd ? 'error' : ('error: ' . $e->getMessage());
         }
 
+        $isProdEnv = defined('APP_ENV') && in_array(strtolower((string)APP_ENV), ['production', 'prod', 'live'], true);
         $this->respondSuccess([
             'status'     => ($dbStatus === 'connected') ? 'healthy' : 'degraded',
             'api_version'=> 'v1',
             'timestamp'  => date('c'),
-            'environment'=> defined('APP_ENV') ? APP_ENV : 'production',
+            'environment'=> $isProdEnv ? 'production' : (defined('APP_ENV') ? APP_ENV : 'production'),
             'database'   => [
                 'status'     => $dbStatus,
                 'latency_ms' => $dbLatencyMs,

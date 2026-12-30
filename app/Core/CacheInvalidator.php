@@ -25,7 +25,9 @@ class CacheInvalidator {
         Cache::forgetByPrefix('jobs_featured_');
         Cache::forgetByPrefix('jobs_public_');
         Cache::forget('active_categories_with_counts');
+        Cache::forget('active_categories_api_list');
         Cache::forget('active_categories_all');
+        Cache::forget('api:categories:all');
         Cache::forget('active_ads_homepage');
         Cache::forget('active_ads_list');
         Cache::forget('public_sitemap_xml_data');
@@ -65,7 +67,9 @@ class CacheInvalidator {
             return;
         }
         Cache::forget('active_categories_with_counts');
+        Cache::forget('active_categories_api_list');
         Cache::forget('active_categories_all');
+        Cache::forget('api:categories:all');
         Cache::forgetByPrefix('category_');
         self::purgeLiteSpeedTags(['categories', 'public_page']);
     }

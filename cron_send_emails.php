@@ -251,14 +251,27 @@ foreach ($campaigns as $campaign) {
     $chunkSize = 500;
     $targetRole = $campaign['target_role'];
     $subject = str_replace(["\r", "\n"], '', $campaign['subject']);
-    $body = $campaign['body'];
+    $rawBody = (string)$campaign['body'];
+    $body = method_exists('Mailer', 'wrapBrandedHtml') ? Mailer::wrapBrandedHtml($rawBody, $subject) : $rawBody;
 
     while (true) {
         if ($targetRole === 'all') {
-            $userStmt = $db->prepare("SELECT id, email, full_name FROM users WHERE status = 'active' AND id > :last_id ORDER BY id ASC LIMIT {$chunkSize}");
+            $userStmt = $db->prepare("
+                SELECT u.id, u.email, u.full_name
+                FROM users u
+                LEFT JOIN email_suppressions es ON LOWER(es.email) = LOWER(u.email)
+                WHERE u.status = 'active' AND u.deleted_at IS NULL AND es.email IS NULL AND u.id > :last_id
+                ORDER BY u.id ASC LIMIT {$chunkSize}
+            ");
             $userStmt->execute(['last_id' => $lastId]);
         } else {
-            $userStmt = $db->prepare("SELECT id, email, full_name FROM users WHERE role = :role AND status = 'active' AND id > :last_id ORDER BY id ASC LIMIT {$chunkSize}");
+            $userStmt = $db->prepare("
+                SELECT u.id, u.email, u.full_name
+                FROM users u
+                LEFT JOIN email_suppressions es ON LOWER(es.email) = LOWER(u.email)
+                WHERE u.role = :role AND u.status = 'active' AND u.deleted_at IS NULL AND es.email IS NULL AND u.id > :last_id
+                ORDER BY u.id ASC LIMIT {$chunkSize}
+            ");
             $userStmt->execute(['role' => $targetRole, 'last_id' => $lastId]);
         }
         $users = $userStmt->fetchAll();
@@ -298,8 +311,10 @@ echo "  Campaigns compiled: {$campaignsCompiled}\n";
 // ── Step 4: Generate weekly application reports ──
 $reportsStmt = $db->query("SELECT jp.*, u.email, u.full_name 
                            FROM jobseeker_profiles jp 
-                           JOIN users u ON jp.user_id = u.id AND u.status = 'active'
-                           WHERE jp.last_report_sent_at IS NULL OR jp.last_report_sent_at < DATE_SUB(NOW(), INTERVAL 7 DAY)
+                           JOIN users u ON jp.user_id = u.id AND u.status = 'active' AND u.deleted_at IS NULL
+                           LEFT JOIN email_suppressions es ON LOWER(es.email) = LOWER(u.email)
+                           WHERE es.email IS NULL
+                             AND (jp.last_report_sent_at IS NULL OR jp.last_report_sent_at < DATE_SUB(NOW(), INTERVAL 7 DAY))
                            LIMIT 30");
 $reportsUsers = $reportsStmt->fetchAll();
 $reportsSent = 0;
@@ -318,6 +333,11 @@ $pendingAppsStmt = $db->prepare("SELECT a.*, j.title as job_title, c.name as com
 $updateProfileReportStmt = $db->prepare("UPDATE jobseeker_profiles SET last_report_sent_at = NOW() WHERE id = ?");
 
 foreach ($reportsUsers as $seeker) {
+    $notifPrefs = !empty($seeker['notification_preferences']) ? json_decode((string)$seeker['notification_preferences'], true) : [];
+    if (is_array($notifPrefs) && array_key_exists('email_weekly_report', $notifPrefs) && !$notifPrefs['email_weekly_report']) {
+        $updateProfileReportStmt->execute([$seeker['id']]);
+        continue;
+    }
     // Fetch applications in the last 7 days
     $recentAppsStmt->execute(['uid' => $seeker['user_id']]);
     $recentApps = $recentAppsStmt->fetchAll();

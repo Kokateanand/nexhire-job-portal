@@ -361,6 +361,10 @@ trait RecruiterOnboardingTrait {
                 Session::set('dev_mobile_otp', $regRes['mobile_otp']);
                 Session::set('dev_otp', $regRes['email_otp']);
             }
+        } catch (\DomainException $e) {
+            $this->flashAuthValidationError('company_name', $e->getMessage());
+            $this->redirect(url('/register/recruiter/step2'));
+            return;
         } catch (\Throwable $e) {
             if ($e instanceof \PDOException && (str_contains($e->getMessage(), 'Duplicate entry') || ($e->errorInfo[1] ?? 0) === 1062)) {
                 $this->flashAuthValidationError('company_name', 'An account with this email address or mobile number already exists.');

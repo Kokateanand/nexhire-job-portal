@@ -110,7 +110,7 @@ class Profile extends Model {
     
     public function calculateCompletion(int $userId): int {
         require_once __DIR__ . '/../Services/CandidateProfileService.php';
-        $res = CandidateProfileService::calculateCompleteness($userId);
+        $res = CandidateProfileService::calculateCompleteness($userId, true);
         return (int) ($res['score'] ?? 0);
     }
     
@@ -186,9 +186,12 @@ class Profile extends Model {
     }
     
     public function syncSkills(int $profileId, array $skills): void {
-        // Find existing verified skills
-        $existing = $this->query("SELECT skill_name FROM jobseeker_skills WHERE profile_id = :pid AND is_verified = 1", ['pid' => $profileId]);
-        $verifiedNames = array_map('strtolower', array_column($existing, 'skill_name'));
+        // Find existing verified skills AND their assessment-awarded proficiency levels (A03-BUG-05)
+        $existing = $this->query("SELECT skill_name, proficiency_level FROM jobseeker_skills WHERE profile_id = :pid AND is_verified = 1", ['pid' => $profileId]);
+        $verifiedMap = [];
+        foreach ($existing as $row) {
+            $verifiedMap[strtolower((string)$row['skill_name'])] = strtolower((string)($row['proficiency_level'] ?? 'intermediate'));
+        }
         
         $this->execute("DELETE FROM jobseeker_skills WHERE profile_id = :pid", ['pid' => $profileId]);
         $seen = [];
@@ -204,10 +207,14 @@ class Profile extends Model {
                 continue; // Deduplicate case-insensitively
             }
             $seen[$lower] = true;
-            $isVerified = in_array($lower, $verifiedNames, true) ? 1 : 0;
-            $level = strtolower(trim($skill['level'] ?? 'intermediate'));
-            if (!in_array($level, $validLevels, true)) {
-                $level = 'intermediate';
+            $isVerified = array_key_exists($lower, $verifiedMap) ? 1 : 0;
+            if ($isVerified) {
+                $level = in_array($verifiedMap[$lower], $validLevels, true) ? $verifiedMap[$lower] : 'intermediate';
+            } else {
+                $level = strtolower(trim($skill['level'] ?? 'intermediate'));
+                if (!in_array($level, $validLevels, true)) {
+                    $level = 'intermediate';
+                }
             }
             $placeholders[] = '(?, ?, ?, ?)';
             $params[] = $profileId;

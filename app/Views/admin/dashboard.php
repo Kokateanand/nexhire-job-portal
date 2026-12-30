@@ -162,7 +162,7 @@ if (!empty($jobStatusStats)) {
     <div class="stat-card stat-card-custom accent">
         <div class="stat-card-icon"><i class="fas fa-user-tie"></i></div>
         <div class="stat-card-value" id="admin-stat-seekers"><?= (int)$totalSeekers ?></div>
-        <div class="stat-card-label">Active Job Seekers</div>
+        <div class="stat-card-label">Registered Job Seekers</div>
         <div class="stat-card-trend nh-fs-11 nh-c-muted nh-fw-400 nh-mt-10">
             <i class="fas fa-chart-line nh-c-accent nh-mr-4"></i>
             <span>Profile building & applying</span>
@@ -192,10 +192,10 @@ if (!empty($jobStatusStats)) {
 
 <!-- Secondary Operational & Integrity KPI Grid -->
 <link rel="stylesheet" href="<?= asset('css/admin/dashboard.css') ?>">
-<div class="stats-grid animate-slide-up nh-grid-fit-220 nh-gap-16 nh-mb-24">
+<div class="stats-grid animate-slide-up nh-gap-16 nh-mb-24" style="grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));">
     <a href="<?= url('/admin/reports') ?>" class="stat-card stat-card-custom" style="text-decoration:none; background: linear-gradient(135deg, rgba(16, 185, 129, 0.08), rgba(16, 185, 129, 0.02)); border: 1px solid rgba(16, 185, 129, 0.25); border-radius: 12px; transition: transform 0.2s, box-shadow 0.2s;">
         <div class="stat-card-icon" style="background: rgba(16, 185, 129, 0.15); color: #10b981;"><i class="fas fa-wallet"></i></div>
-        <div class="stat-card-value nh-c-green" id="admin-stat-revenue"><?= e(formatCurrency((float)($grossRevenue ?? 0), 2)) ?></div>
+        <div class="stat-card-value nh-c-green" id="admin-stat-revenue" style="white-space:nowrap; font-size:clamp(1.15rem, 1.55vw, 1.55rem);"><?= e(formatCurrency((float)($grossRevenue ?? 0), 2)) ?></div>
         <div class="stat-card-label nh-fw-600">Platform Gross Revenue</div>
         <div class="stat-card-trend nh-fs-11 nh-c-muted nh-fw-400 nh-mt-10">
             <i class="fas fa-arrow-right nh-c-green nh-mr-4"></i>
@@ -236,7 +236,7 @@ if (!empty($jobStatusStats)) {
     <a href="<?= url('/admin/updates') ?>" class="stat-card stat-card-custom" style="text-decoration:none; background: linear-gradient(135deg, rgba(14, 165, 233, 0.08), rgba(14, 165, 233, 0.02)); border: 1px solid rgba(14, 165, 233, 0.25); border-radius: 12px; transition: transform 0.2s, box-shadow 0.2s;">
         <div class="stat-card-icon" style="background: rgba(14, 165, 233, 0.15); color: #0284c7;"><i class="fas fa-cloud-upload-alt"></i></div>
         <?php if (!empty($lastRemoteBackup['synced_at'])): ?>
-            <div class="stat-card-value nh-c-text" id="admin-stat-remote-backup-synced" style="font-size:17px;"><?= e(strtoupper((string)($lastRemoteBackup['provider'] ?? 'REMOTE'))) ?> Synced</div>
+            <div class="stat-card-value nh-c-text" id="admin-stat-remote-backup-synced" style="font-size:17px;"><?= e(ucwords(strtolower(str_replace('_', ' ', (string)($lastRemoteBackup['provider'] ?? 'Remote'))))) ?> Synced</div>
             <div class="stat-card-label nh-fw-600">Last Off-Site Backup</div>
             <div class="stat-card-trend nh-fs-11 nh-c-muted nh-fw-400 nh-mt-10" title="<?= e((string)($lastRemoteBackup['file'] ?? '')) ?>">
                 <i class="fas fa-check-circle nh-c-success nh-mr-4"></i>
@@ -258,7 +258,7 @@ if (!empty($jobStatusStats)) {
     <!-- Platform Growth Curve -->
     <div class="dashboard-card chart-card">
         <div class="dashboard-card-header" style="margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border-color)">
-            <h3 class="dashboard-card-title"><i class="fas fa-chart-area nh-c-primary nh-mr-8"></i> Platform Growth Trends</h3>
+            <h2 class="dashboard-card-title"><i class="fas fa-chart-area nh-c-primary nh-mr-8"></i> Platform Growth Trends</h2>
             <span class="nh-fs-12 nh-c-muted">User registrations (Last 6 Months)</span>
         </div>
         <div class="chart-card-body">
@@ -269,7 +269,7 @@ if (!empty($jobStatusStats)) {
     <!-- Job Market Share doughnut -->
     <div class="dashboard-card chart-card">
         <div class="dashboard-card-header" style="margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border-color)">
-            <h3 class="dashboard-card-title"><i class="fas fa-chart-pie nh-c-accent nh-mr-8"></i> Job Status Funnel</h3>
+            <h2 class="dashboard-card-title"><i class="fas fa-chart-pie nh-c-accent nh-mr-8"></i> Job Status Funnel</h2>
             <span class="nh-fs-12 nh-c-muted">Listing breakdown</span>
         </div>
         <div class="chart-card-body">
@@ -281,7 +281,7 @@ if (!empty($jobStatusStats)) {
 <!-- Administrative Operations & Command Tree Hub -->
 <div class="dashboard-card animate-slide-up" style="margin-bottom: 30px;">
     <div class="dashboard-card-header nh-mb-16 nh-d-flex nh-jc-between nh-ai-center">
-        <h3 class="dashboard-card-title"><i class="fas fa-sitemap nh-c-primary nh-mr-8"></i> Administrative Command Hub & Reports Tree</h3>
+        <h2 class="dashboard-card-title"><i class="fas fa-sitemap nh-c-primary nh-mr-8"></i> Administrative Command Hub & Reports Tree</h2>
         <span class="nh-fs-12 nh-c-muted">Direct unified access to all administrative dashboards</span>
     </div>
     <div class="grid grid-4 gap-3">
@@ -296,17 +296,13 @@ if (!empty($jobStatusStats)) {
             <small class="nh-c-muted nh-fs-11 nh-d-block nh-mt-4">Recruiter placements & salary trends</small>
         </a>
         <a href="<?= url('/admin/fraud-reports') ?>" class="glass-card text-center quick-control-card" style="text-decoration:none; padding: 20px; transition: 0.3s; display: block; --glow-color: rgba(239, 68, 68, 0.12); --border-glow: #ef4444; border-radius: 12px; position: relative;">
-            <?php if (($openFraudCount ?? 0) > 0): ?>
-                <span class="badge badge-danger" style="position: absolute; top: 12px; right: 12px; font-size: 10px;"><?= (int)$openFraudCount ?> Active</span>
-            <?php endif; ?>
+            <span class="badge badge-danger" id="admin-hub-fraud-badge" style="position: absolute; top: 12px; right: 12px; font-size: 10px;<?= ($openFraudCount ?? 0) > 0 ? '' : ' display:none;' ?>"><?= (int)($openFraudCount ?? 0) ?> Active</span>
             <i class="fas fa-shield-virus nh-fs-2r nh-c-red nh-mb-10 nh-d-block"></i>
             <span class="nh-fw-700 nh-c-text nh-fs-14">Fraud & Abuse Watch</span>
             <small class="nh-c-muted nh-fs-11 nh-d-block nh-mt-4">Investigate fake jobs & scam reports</small>
         </a>
         <a href="<?= url('/admin/companies') ?>" class="glass-card text-center quick-control-card" style="text-decoration:none; padding: 20px; transition: 0.3s; display: block; --glow-color: rgba(245, 158, 11, 0.12); --border-glow: #f59e0b; border-radius: 12px; position: relative;">
-            <?php if (($pendingKycCount ?? 0) > 0): ?>
-                <span class="badge badge-warning" style="position: absolute; top: 12px; right: 12px; font-size: 10px;"><?= (int)$pendingKycCount ?> Unverified</span>
-            <?php endif; ?>
+            <span class="badge badge-warning" id="admin-hub-kyc-badge" style="position: absolute; top: 12px; right: 12px; font-size: 10px;<?= ($pendingKycCount ?? 0) > 0 ? '' : ' display:none;' ?>"><?= (int)($pendingKycCount ?? 0) ?> Unverified</span>
             <i class="fas fa-building nh-fs-2r nh-c-amber nh-mb-10 nh-d-block"></i>
             <span class="nh-fw-700 nh-c-text nh-fs-14">Employers & KYC</span>
             <small class="nh-c-muted nh-fs-11 nh-d-block nh-mt-4">Approve documents & verify badges</small>
@@ -346,25 +342,25 @@ if (!empty($jobStatusStats)) {
         <!-- Tab 1: Recent Users -->
         <div id="recent-users-tab" class="tab-content active">
             <div class="table-container nh-mt-10 nh-ovx-auto">
-                <table class="table nh-w-100 nh-b-collapse">
+                <table class="table nh-w-100 nh-b-collapse nh-fs-11" style="table-layout:fixed;">
                     <thead>
                         <tr>
-                            <th scope="col">User</th>
-                            <th scope="col">Email</th>
-                            <th scope="col">Role</th>
-                            <th scope="col">Status</th>
-                            <th scope="col">Registered</th>
+                            <th scope="col" style="padding:6px 4px; width:24%;">User</th>
+                            <th scope="col" style="padding:6px 4px; width:28%;">Email</th>
+                            <th scope="col" style="padding:6px 4px; width:16%;">Role</th>
+                            <th scope="col" style="padding:6px 4px; width:14%;">Status</th>
+                            <th scope="col" style="padding:6px 4px; width:18%; white-space:nowrap;">Registered</th>
                         </tr>
                     </thead>
                     <tbody id="admin-recent-users-tbody">
                     <?php if (!empty($recentUsers)): ?>
                         <?php foreach ($recentUsers as $u): ?>
                         <tr id="admin-user-row-<?= (int)$u['id'] ?>">
-                            <td><strong class="nh-c-text"><?= e($u['full_name']) ?></strong></td>
-                            <td><a href="mailto:<?= e($u['email']) ?>" class="nh-c-inherit nh-td-none"><?= e($u['email']) ?></a></td>
-                            <td><span class="badge badge-<?= $u['role'] === 'recruiter' ? 'info' : ($u['role'] === 'admin' ? 'purple' : 'primary') ?>"><?= e(ucfirst($u['role'])) ?></span></td>
-                            <td><span class="badge <?= e(statusBadgeClass($u['status'])) ?>"><?= e(ucfirst($u['status'])) ?></span></td>
-                            <td><?= timeAgo($u['created_at']) ?></td>
+                            <td style="padding:6px 4px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"><strong class="nh-c-text" title="<?= e($u['full_name']) ?>"><?= e($u['full_name']) ?></strong></td>
+                            <td style="padding:6px 4px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"><a href="mailto:<?= e($u['email']) ?>" class="nh-c-inherit nh-td-none" title="<?= e($u['email']) ?>"><?= e($u['email']) ?></a></td>
+                            <td style="padding:6px 4px; white-space:nowrap;"><span class="badge badge-<?= $u['role'] === 'recruiter' ? 'info' : ($u['role'] === 'admin' ? 'purple' : 'primary') ?> nh-fs-10"><?= e(ucfirst($u['role'])) ?></span></td>
+                            <td style="padding:6px 4px; white-space:nowrap;"><span class="badge <?= e(statusBadgeClass($u['status'])) ?> nh-fs-10"><?= e(ucfirst($u['status'])) ?></span></td>
+                            <td style="padding:6px 4px; white-space:nowrap;"><?= timeAgo($u['created_at']) ?></td>
                         </tr>
                         <?php endforeach; ?>
                     <?php else: ?>
@@ -385,18 +381,18 @@ if (!empty($jobStatusStats)) {
             <div style="padding: 10px 0;">
                 <div class="grid grid-2 gap-3">
                     <div class="glass-card nh-p-16">
-                        <h4 class="nh-fs-13 nh-c-muted nh-tt-upper nh-mb-8">Job Applications</h4>
+                        <h3 class="nh-fs-13 nh-c-muted nh-tt-upper nh-mb-8">Job Applications</h3>
                         <div style="font-size: 24px; font-weight: 800; color: var(--info);" id="admin-stat-total-apps"><?= (int)$totalApps ?></div>
                         <p style="font-size: 12px; margin: 4px 0 0 0; color: var(--text-muted);">Total applicant profiles submitted</p>
                     </div>
                     <div class="glass-card nh-p-16">
-                        <h4 class="nh-fs-13 nh-c-muted nh-tt-upper nh-mb-8">Active Job Listings</h4>
+                        <h3 class="nh-fs-13 nh-c-muted nh-tt-upper nh-mb-8">Active Job Listings</h3>
                         <div class="nh-fs-24 nh-fw-800 nh-c-success" id="admin-stat-system-active-jobs"><?= (int)$activeJobs ?></div>
                         <p style="font-size: 12px; margin: 4px 0 0 0; color: var(--text-muted);">Published and live vacancies</p>
                     </div>
                 </div>
                 <div class="glass-card nh-p-16 nh-mt-16">
-                    <h4 class="nh-fs-13 nh-c-muted nh-tt-upper nh-mb-8">System Security & Sessions</h4>
+                    <h3 class="nh-fs-13 nh-c-muted nh-tt-upper nh-mb-8">System Security & Sessions</h3>
                     <p style="font-size: 13px; color: var(--text-secondary); margin: 0 0 8px 0;">Secure administrative authentication via OTP verification is enforced system-wide.</p>
                     <div class="nh-fs-12 nh-c-muted nh-fw-500">
                         <i class="fas fa-shield-alt nh-c-success nh-mr-6"></i>CSRF protection enabled
@@ -409,7 +405,7 @@ if (!empty($jobStatusStats)) {
     <!-- Right Column: Recent Activity Logs -->
     <div class="dashboard-card nh-p-24">
         <div class="dashboard-card-header" style="margin-bottom: 16px; padding-bottom: 8px; border-bottom: 1px solid var(--border-color)">
-            <h3 class="dashboard-card-title"><i class="fas fa-history nh-c-primary nh-mr-8"></i> System Activity Log</h3>
+            <h2 class="dashboard-card-title"><i class="fas fa-history nh-c-primary nh-mr-8"></i> System Activity Log</h2>
             <a href="<?= url('/admin/activity-log') ?>" class="dashboard-card-action nh-fs-12">View All</a>
         </div>
         

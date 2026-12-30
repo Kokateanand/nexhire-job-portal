@@ -149,7 +149,7 @@ if ($hasContactCms && trim((string)($cmsPage['content'] ?? '')) !== '') {
             $contactPhone = trim((string) getSetting('contact_phone', getSetting('site_phone', '')));
             $contactAddress = getSetting('contact_address', getSetting('site_address', (function_exists('siteBrandName') ? siteBrandName() : 'Portal') . ' Headquarters, Business District'));
             $contactWorkingHours = getSetting('contact_working_hours', 'Mon - Fri: 9:00 AM - 6:00 PM (IST)');
-            $contactMapCoords = getSetting('contact_map_coords', '28.6273° N, 77.3725° E');
+            $contactMapCoords = trim((string) getSetting('contact_map_coords', ''));
             $contactMapEmbed = getSetting('contact_map_embed', '');
 
             $cleanSocial = static fn(string $key): string => function_exists('cleanSocialProfileUrl')

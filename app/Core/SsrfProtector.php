@@ -109,7 +109,9 @@ class SsrfProtector
     public const BLOCKED_IPV6_CIDRS = [
         '::/128',             // Unspecified
         '::1/128',            // Loopback
+        '::/96',              // Deprecated IPv4-compatible IPv6 (e.g., ::127.0.0.1)
         '::ffff:0:0/96',      // IPv4-mapped IPv6
+        '::ffff:0:0:0/96',    // IPv4-translated IPv6 (RFC 2765)
         '64:ff9b::/96',       // IPv4/IPv6 translation (RFC 6052)
         '100::/64',           // Discard-Only Prefix (RFC 6666)
         '2001:db8::/32',      // Documentation (RFC 3849)
@@ -136,9 +138,12 @@ class SsrfProtector
             $host = substr($host, 0, -1);
         }
 
-        // IPv4-mapped IPv6 check: ::ffff:127.0.0.1 or ::ffff:7f00:1
+        // IPv4-mapped/translated IPv6 check: ::ffff:127.0.0.1, ::ffff:7f00:1, ::ffff:0:7f00:1
         if (str_starts_with($host, '::ffff:')) {
             $v4Part = substr($host, 7);
+            if (str_starts_with($v4Part, '0:')) {
+                $v4Part = substr($v4Part, 2);
+            }
             if (filter_var($v4Part, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
                 return $v4Part;
             }

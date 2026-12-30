@@ -35,9 +35,7 @@
 }
 
 html,
-body,
-body[data-theme="dark"],
-html[data-theme="dark"] body {
+body {
     background: #ffffff !important;
     color: #0f172a !important;
     font-size: 11pt !important;

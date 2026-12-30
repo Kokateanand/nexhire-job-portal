@@ -14,15 +14,14 @@ trait BackupMigrationStorageTrait {
         $rootPath = defined('ROOT_PATH') ? ROOT_PATH : dirname(__DIR__, 3);
         $migrationsDir = $rootPath . '/database/migrations';
 
-        // Ensure tracking tables exist
-        $db->exec("CREATE TABLE IF NOT EXISTS `migration_history` (`id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, `migration` VARCHAR(255) NOT NULL UNIQUE, `batch` INT UNSIGNED NOT NULL DEFAULT 1, `executed_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-        $db->exec("CREATE TABLE IF NOT EXISTS `migrations` (`id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, `migration` VARCHAR(255) NOT NULL UNIQUE, `batch` INT UNSIGNED NOT NULL DEFAULT 1, `executed_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        // Ensure tracking tables exist & have legacy `batch` column + synced names (BUG-J-01)
+        self::ensureMigrationTrackingTables($db);
 
         // Get executed list
         $executed = [];
         $stmt = $db->query("SELECT migration FROM migration_history");
         while ($r = $stmt->fetch(PDO::FETCH_ASSOC)) {
-            $canon = basename($r['migration'], '.php');
+            $canon = self::canonicalMigrationName((string)$r['migration']);
             $executed[$canon] = true;
         }
         $stmt->closeCursor();
@@ -81,6 +80,40 @@ trait BackupMigrationStorageTrait {
     }
 
     /**
+     * Ensure migration_history & migrations tables exist with `batch` column and normalized synced entries.
+     */
+    public static function ensureMigrationTrackingTables(PDO $db): void {
+        $db->exec("CREATE TABLE IF NOT EXISTS `migration_history` (`id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, `migration` VARCHAR(255) NOT NULL UNIQUE, `batch` INT UNSIGNED NOT NULL DEFAULT 1, `executed_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        $db->exec("CREATE TABLE IF NOT EXISTS `migrations` (`id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, `migration` VARCHAR(255) NOT NULL UNIQUE, `batch` INT UNSIGNED NOT NULL DEFAULT 1, `executed_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+        foreach (['migration_history', 'migrations'] as $tbl) {
+            try {
+                $col = $db->query("SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '{$tbl}' AND COLUMN_NAME = 'batch' LIMIT 1")->fetchColumn();
+                if (!$col) {
+                    $db->exec("ALTER TABLE `{$tbl}` ADD COLUMN `batch` INT UNSIGNED NOT NULL DEFAULT 1");
+                }
+            } catch (Throwable $_e) {}
+            try {
+                $rows = $db->query("SELECT id, migration, batch FROM `{$tbl}`")->fetchAll(PDO::FETCH_ASSOC) ?: [];
+                foreach ($rows as $r) {
+                    $orig = (string)($r['migration'] ?? '');
+                    $canon = self::canonicalMigrationName($orig);
+                    if ($orig !== '' && $canon !== $orig) {
+                        $db->prepare("INSERT IGNORE INTO `{$tbl}` (migration, batch) VALUES (?, ?)")->execute([$canon, (int)($r['batch'] ?? 1)]);
+                        $db->prepare("DELETE FROM `{$tbl}` WHERE id = ?")->execute([(int)$r['id']]);
+                    }
+                }
+            } catch (Throwable $_e) {}
+        }
+
+        // Two-way sync between legacy `migrations` and `migration_history`
+        try {
+            $db->exec("INSERT IGNORE INTO `migration_history` (migration, batch) SELECT migration, batch FROM `migrations`");
+            $db->exec("INSERT IGNORE INTO `migrations` (migration, batch) SELECT migration, batch FROM `migration_history`");
+        } catch (Throwable $_e) {}
+    }
+
+    /**
      * Canonical migration stem name (strips .php / .sql suffix)
      */
     public static function canonicalMigrationName(string $name): string {
@@ -102,12 +135,19 @@ trait BackupMigrationStorageTrait {
             if ($aIsPhase !== null) return -1;
             if ($bIsPhase !== null) return 1;
 
-            $aIsMigrate = str_starts_with($aKey, 'migrate_') || str_starts_with($aKey, 'add_');
-            $bIsMigrate = str_starts_with($bKey, 'migrate_') || str_starts_with($bKey, 'add_');
+            $aIsMigrateDate = preg_match('/^migrate_(\d{4}_\d{2}_\d{2})/i', $aKey, $dmA);
+            $bIsMigrateDate = preg_match('/^migrate_(\d{4}_\d{2}_\d{2})/i', $bKey, $dmB);
+            if ($aIsMigrateDate && $bIsMigrateDate) {
+                return strnatcasecmp($dmA[1] . '_' . $aKey, $dmB[1] . '_' . $bKey);
+            }
+            $aIsMigrate = !$aIsMigrateDate && (str_starts_with($aKey, 'migrate_') || str_starts_with($aKey, 'add_'));
+            $bIsMigrate = !$bIsMigrateDate && (str_starts_with($bKey, 'migrate_') || str_starts_with($bKey, 'add_'));
             if ($aIsMigrate && !$bIsMigrate) return -1;
             if (!$aIsMigrate && $bIsMigrate) return 1;
+            $aCmp = $aIsMigrateDate ? $dmA[1] . '_' . $aKey : $aKey;
+            $bCmp = $bIsMigrateDate ? $dmB[1] . '_' . $bKey : $bKey;
 
-            return strnatcasecmp($aKey, $bKey);
+            return strnatcasecmp($aCmp, $bCmp);
         });
     }
 
@@ -219,15 +259,18 @@ trait BackupMigrationStorageTrait {
         if ($trimmed === '' || preg_match('/^USE\s+/i', $trimmed)) {
             return;
         }
-        if (preg_match('/^(SELECT|SHOW)\b/i', $trimmed)) {
-            $s = $db->query($trimmed);
-            if ($s) {
-                $s->closeCursor();
-            }
-            return;
-        }
         try {
-            $db->exec($trimmed);
+            // Execute via unprepared text protocol (COM_QUERY) and drain any rowsets
+            // so dynamic PREPARE/EXECUTE/SELECT statements never leave unbuffered results (Error 2014).
+            $stmt = $db->query($trimmed);
+            if ($stmt instanceof PDOStatement) {
+                do {
+                    if ($stmt->columnCount() > 0) {
+                        $stmt->fetchAll();
+                    }
+                } while ($stmt->nextRowset());
+                $stmt->closeCursor();
+            }
         } catch (PDOException $pe) {
             $code = (int)($pe->errorInfo[1] ?? 0);
             $msg = $pe->getMessage();

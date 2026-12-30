@@ -138,21 +138,7 @@ html .nh-c-slate[class] { color: #475569; }
 html .nh-c-indigo[class] { color: #4338CA; }
 html .nh-c-indigo-d[class] { color: #4338CA; }
 html .nh-c-blue[class] { color: #1D4ED8; }
-[data-theme="dark"] .nh-c-primary[class] { color: #8B83FF; }
-[data-theme="dark"] .nh-c-primary-l[class] { color: #A5B4FC; }
-[data-theme="dark"] .nh-c-accent[class] { color: #2DD4BF; }
-[data-theme="dark"] .nh-c-danger[class] { color: #F87171; }
-[data-theme="dark"] .nh-c-success[class] { color: #34D399; }
-[data-theme="dark"] .nh-c-warning[class] { color: #FBBF24; }
-[data-theme="dark"] .nh-c-green[class] { color: #34D399; }
-[data-theme="dark"] .nh-c-emerald[class] { color: #34D399; }
-[data-theme="dark"] .nh-c-red[class] { color: #F87171; }
-[data-theme="dark"] .nh-c-amber[class] { color: #FBBF24; }
-[data-theme="dark"] .nh-c-amber-d[class] { color: #FBBF24; }
-[data-theme="dark"] .nh-c-slate[class] { color: #94A3B8; }
-[data-theme="dark"] .nh-c-indigo[class] { color: #A5B4FC; }
-[data-theme="dark"] .nh-c-indigo-d[class] { color: #A5B4FC; }
-[data-theme="dark"] .nh-c-blue[class] { color: #60A5FA; }
+
 html .nh-bg-card[class] { background: var(--bg-card); }
 html .nh-bg-sec[class] { background: var(--bg-secondary); }
 html .nh-bg-main[class] { background: var(--bg-main); }

@@ -93,6 +93,7 @@
             ]) ?>
         <?php else: ?>
             <div style="display:flex; flex-direction:column; gap:16px; padding:10px 0">
+                <?php $maxCatJobs = max(1, ...array_map(static fn($r) => (int)($r['jobs_count'] ?? 0), $topCategories)); ?>
                 <?php foreach ($topCategories as $tc): ?>
                     <div>
                         <div class="nh-d-flex nh-jc-between nh-fs-13 nh-fw-600 nh-mb-6">
@@ -100,7 +101,7 @@
                             <span class="nh-c-primary-l"><?= (int)$tc['jobs_count'] ?> active jobs</span>
                         </div>
                         <div style="width:100%; height:8px; background:var(--bg-secondary); border-radius:4px; overflow:hidden">
-                            <div style="width:<?= min(100, ($tc['jobs_count'] / 50) * 100) ?>%; height:100%; background:var(--primary); border-radius:4px"></div>
+                            <div style="width:<?= round(((int)$tc['jobs_count'] / $maxCatJobs) * 100, 1) ?>%; height:100%; background:var(--primary); border-radius:4px"></div>
                         </div>
                     </div>
                 <?php endforeach; ?>
@@ -214,43 +215,43 @@
         </div>
     <?php else: ?>
         <div class="nh-ovx-auto" tabindex="0">
-            <table class="table nh-w-100 nh-b-collapse nh-ta-left">
+            <table class="table nh-w-100 nh-b-collapse nh-ta-left nh-fs-13" style="width:100%; table-layout:fixed;">
                 <thead>
                     <tr class="nh-bb-border nh-c-muted">
-                        <th scope="col" class="nh-p-16">Transaction ID</th>
-                        <th scope="col" class="nh-p-16">Recruiter</th>
-                        <th scope="col" class="nh-p-16">Amount</th>
-                        <th scope="col" class="nh-p-16">Discount Details</th>
-                        <th scope="col" class="nh-p-16">Method</th>
-                        <th scope="col" class="nh-p-16">Status</th>
-                        <th scope="col" class="nh-p-16">Date</th>
-                        <th scope="col" class="nh-p-16 nh-ta-right">Actions</th>
+                        <th scope="col" class="nh-p-10-8 nh-fs-12 nh-fw-700" style="width:16%;">Transaction ID</th>
+                        <th scope="col" class="nh-p-10-8 nh-fs-12 nh-fw-700" style="width:20%;">Customer</th>
+                        <th scope="col" class="nh-p-10-8 nh-fs-12 nh-fw-700" style="width:10%;">Amount</th>
+                        <th scope="col" class="nh-p-10-8 nh-fs-12 nh-fw-700" style="width:11%;">Discount Details</th>
+                        <th scope="col" class="nh-p-10-8 nh-fs-12 nh-fw-700" style="width:9%;">Method</th>
+                        <th scope="col" class="nh-p-10-8 nh-fs-12 nh-fw-700" style="width:11%;">Status</th>
+                        <th scope="col" class="nh-p-10-8 nh-fs-12 nh-fw-700" style="width:12%;">Date</th>
+                        <th scope="col" class="nh-p-10-8 nh-fs-12 nh-fw-700 nh-ta-right" style="width:11%;">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
                     <?php foreach ($transactions as $txn): ?>
                         <?php $txnSym = function_exists('currencySymbolFor') ? currencySymbolFor($txn['currency'] ?? null) : $curSym; ?>
                         <tr class="nh-bb-border">
-                            <td class="nh-p-16 nh-ff-mono nh-fs-13 nh-fw-600 nh-c-text">
+                            <td class="nh-p-10-8 nh-ff-mono nh-fs-12 nh-fw-600 nh-c-text" style="overflow-wrap:anywhere; word-break:break-word;">
                                 <?= e($txn['transaction_id']) ?>
                                 <?php if (!empty($txn['invoice_number'])): ?>
                                     <div class="nh-fs-11 nh-c-primary nh-fw-500"><?= e($txn['invoice_number']) ?></div>
                                 <?php endif; ?>
                             </td>
-                            <td class="nh-p-16">
+                            <td class="nh-p-10-8" style="overflow-wrap:anywhere; word-break:break-word;">
                                 <?php if ($txn['full_name']): ?>
                                     <div class="nh-fw-600 nh-c-text"><?= e($txn['full_name']) ?></div>
-                                    <div class="nh-fs-12 nh-c-muted"><a href="mailto:<?= e($txn['email']) ?>" class="nh-c-inherit nh-td-none"><?= e($txn['email']) ?></a></div>
+                                    <div class="nh-fs-12 nh-c-muted"><a href="mailto:<?= e($txn['email']) ?>" class="nh-c-inherit nh-td-none" style="overflow-wrap:anywhere; word-break:break-word;"><?= e($txn['email']) ?></a></div>
                                 <?php else: ?>
                                     <span class="nh-c-muted">Unknown User</span>
                                 <?php endif; ?>
                             </td>
-                            <td class="nh-p-16 nh-fw-700 nh-c-text">
+                            <td class="nh-p-10-8 nh-fw-700 nh-c-text" style="overflow-wrap:anywhere; word-break:break-word;">
                                 <?= e(formatCurrency((float)$txn['amount'], null, $txn['currency'] ?? null)) ?>
                             </td>
-                            <td class="nh-p-16">
+                            <td class="nh-p-10-8" style="overflow-wrap:anywhere; word-break:break-word;">
                                 <?php if (!empty($txn['coupon_code'])): ?>
-                                    <span class="badge" style="background:rgba(108, 99, 255, 0.1); border:1px solid rgba(108, 99, 255, 0.2); color:var(--primary-light); text-transform:uppercase">
+                                    <span class="badge" style="background:rgba(108, 99, 255, 0.1); border:1px solid rgba(108, 99, 255, 0.2); color:var(--primary-light); text-transform:uppercase; max-width:100%; white-space:normal;">
                                         <?= e($txn['coupon_code']) ?>
                                     </span>
                                     <div class="nh-fs-11 nh-c-muted nh-mt-2">Saved <?= e(formatCurrency((float)$txn['discount_amount'], null, $txn['currency'] ?? null)) ?></div>
@@ -258,17 +259,17 @@
                                     <span class="nh-c-muted">None</span>
                                 <?php endif; ?>
                             </td>
-                            <td class="nh-p-16 nh-fs-13">
+                            <td class="nh-p-10-8 nh-fs-12" style="overflow-wrap:anywhere; word-break:break-word;">
                                 <?= e($txn['payment_method']) ?>
                             </td>
-                            <td class="nh-p-16">
+                            <td class="nh-p-10-8" style="overflow-wrap:anywhere; word-break:break-word;">
                                 <?php $txnSt = (string)($txn['status'] ?? 'pending'); ?>
                                 <span class="badge <?= match($txnSt) {
                                     'paid', 'success' => 'success',
                                     'refund_failed', 'refunded', 'failed' => 'error',
                                     'refund_pending', 'pending', 'created' => 'warning',
                                     default => 'secondary'
-                                } ?>">
+                                } ?>" style="max-width:100%; white-space:normal;">
                                     <?= e(ucfirst(str_replace('_', ' ', $txnSt))) ?>
                                 </span>
                                 <?php if ($txnSt === 'refunded'): ?>
@@ -277,19 +278,19 @@
                                     <div class="nh-fs-11 nh-c-danger nh-mt-2"><?= e($txn['refund_error']) ?></div>
                                 <?php endif; ?>
                             </td>
-                            <td class="nh-p-16 nh-fs-13 nh-c-sec">
+                            <td class="nh-p-10-8 nh-fs-12 nh-c-sec" style="white-space:normal; line-height:1.35;">
                                 <?= e(formatDateTime((string)$txn['created_at'])) ?>
                             </td>
-                            <td class="nh-p-16 nh-ta-right">
+                            <td class="nh-p-10-8 nh-ta-right">
                                 <?php if (in_array($txnSt, ['paid', 'success', 'refund_failed'], true) && $txn['amount'] > 0): ?>
                                     <form method="POST" action="<?= e(url('/admin/payments/refund/' . $txn['id'])) ?>" class="nh-d-iblock nh-m-0" data-confirm="Are you sure you want to refund this transaction of <?= e(formatCurrency((float)$txn['amount'], null, $txn['currency'] ?? null)) ?>? This will immediately expire their active subscription.">
                                         <?= csrf_field() ?>
-                                        <button type="submit" class="btn btn-danger btn-sm nh-p-6-12 nh-fs-12">
+                                        <button type="submit" class="btn btn-danger btn-sm nh-p-6-12 nh-fs-12" style="padding:6px 8px; white-space:normal;">
                                             <i class="fas fa-undo"></i> <?= $txnSt === 'refund_failed' ? 'Retry Refund' : 'Refund' ?>
                                         </button>
                                     </form>
                                 <?php else: ?>
-                                    <button type="button" class="btn btn-secondary btn-sm" disabled style="padding:6px 12px; font-size:12px; opacity:0.5">
+                                    <button type="button" class="btn btn-secondary btn-sm" disabled style="padding:6px 8px; font-size:12px; opacity:0.5; white-space:normal;">
                                         No Actions
                                     </button>
                                 <?php endif; ?>

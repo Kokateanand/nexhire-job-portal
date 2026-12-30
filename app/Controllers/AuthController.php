@@ -324,6 +324,13 @@ class AuthController extends Controller {
         if ($role === ROLE_ADMIN && (str_starts_with($lower, '/seeker/') || str_starts_with($lower, '/jobseeker/') || str_starts_with($lower, '/recruiter/'))) {
             return $defaultDashboard;
         }
+        // A01-BUG-02: Block cross-role ?intended= redirects between jobseeker and recruiter portals
+        if ($role === ROLE_JOBSEEKER && (str_starts_with($lower, '/recruiter/') || $lower === '/recruiter')) {
+            return $defaultDashboard;
+        }
+        if ($role === ROLE_RECRUITER && (str_starts_with($lower, '/seeker/') || $lower === '/seeker' || str_starts_with($lower, '/jobseeker/') || $lower === '/jobseeker')) {
+            return $defaultDashboard;
+        }
         return url($safePath);
     }
 
@@ -1225,6 +1232,9 @@ class AuthController extends Controller {
             'mobile_verified'    => 0,
             'mobile_verified_at' => null,
         ]);
+
+        // A01-BUG-05: Invalidate previous unused verify_mobile OTPs for this user before issuing a new one
+        getDB()->prepare("UPDATE otp_codes SET is_used = 1 WHERE user_id = ? AND type = 'verify_mobile' AND is_used = 0")->execute([$userId]);
 
         // Generate fresh mobile OTP for the new number
         $otpModel = new OTP();

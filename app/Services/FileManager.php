@@ -602,7 +602,7 @@ class FileManager {
     public static function sanitizeFilename(string $filename): string {
         $clean = str_replace(["\0", '%00', "\r", "\n"], '', $filename);
         $clean = basename($clean);
-        $clean = preg_replace('/[^\w\.\-\_]/u', '_', $clean);
+        $clean = preg_replace('/[^\p{L}\p{M}\p{N}\.\-\_]/u', '_', $clean);
         return substr(trim($clean, '._'), 0, 150) ?: 'upload';
     }
 

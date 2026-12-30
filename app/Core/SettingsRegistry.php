@@ -360,7 +360,7 @@ class SettingsRegistry {
             'contact_email'         => $d('contact', 'email', '', 'email_or_empty', 'public', 'Support Email'),
             'contact_phone'         => $d('contact', 'text', '', 'max:40', 'public', 'Support Phone'),
             'contact_address'       => $d('contact', 'textarea', '', 'max:500', 'public', 'Office Address'),
-            'contact_working_hours' => $d('contact', 'text', 'Mon - Sat: 9:00 AM - 7:00 PM', 'max:120', 'public', 'Support Working Hours'),
+            'contact_working_hours' => $d('contact', 'text', 'Mon - Fri: 9:00 AM - 6:00 PM (IST)', 'max:120', 'public', 'Support Working Hours'),
             'company_cin'           => $d('contact', 'text', '', 'max:80', 'public', 'Business CIN / Tax ID'),
             'social_linkedin'       => $d('contact', 'url', '', 'url_or_empty', 'public', 'LinkedIn Profile URL'),
             'social_twitter'        => $d('contact', 'url', '', 'url_or_empty', 'public', 'Twitter / X Profile URL'),

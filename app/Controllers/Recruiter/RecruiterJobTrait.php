@@ -182,7 +182,9 @@ trait RecruiterJobTrait {
         $validator = Validator::make($_POST)->required('title')->required('description')->required('category_id');
         if ($validator->fails()) {
             $validator->flashErrors();
-            $this->flash('error', $validator->allErrors()[0]);
+            $firstErr = $validator->allErrors()[0];
+            $firstErr = str_ireplace('Category id', 'Job category', $firstErr);
+            $this->flash('error', $firstErr);
             $this->redirect(url($errorRedirectUrl));
             return null;
         }
@@ -288,8 +290,10 @@ trait RecruiterJobTrait {
             }
 
             // Re-verify quota inside transaction with row-level locking to prevent mid-posting expiry or quota races
-            if (!empty($quota['has_active_sub']) && !empty($quota['sub']['id'])) {
-                $subLock = $db->prepare("SELECT id, jobs_posted, status, ends_at FROM user_subscriptions WHERE id = :id FOR UPDATE");
+            // Drafts do not consume paid posting slots (BUG-A11-02 / BUG-A17-09)
+            $consumesQuota = ($initialStatus !== 'draft');
+            if ($consumesQuota && !empty($quota['has_active_sub']) && !empty($quota['sub']['id'])) {
+                $subLock = $db->prepare("SELECT id, user_id, jobs_posted, status, starts_at, ends_at FROM user_subscriptions WHERE id = :id FOR UPDATE");
                 $subLock->execute(['id' => $quota['sub']['id']]);
                 $curSub = $subLock->fetch();
                 $subIsLive = $curSub && ($curSub['status'] ?? '') === 'active' && strtotime((string)($curSub['ends_at'] ?? '')) > time();
@@ -299,13 +303,18 @@ trait RecruiterJobTrait {
                     $this->redirect(url('/recruiter/plans'));
                     return;
                 }
-                if ($quota['limit_jobs'] !== null && (int)$curSub['jobs_posted'] >= $quota['limit_jobs']) {
-                    $db->rollBack();
-                    $this->flash('error', "Your plan posting limit has been reached. Please upgrade to post more jobs.");
-                    $this->redirect(url('/recruiter/plans'));
-                    return;
+                if ($quota['limit_jobs'] !== null) {
+                    $liveCntStmt = $db->prepare("SELECT COUNT(*) FROM jobs WHERE recruiter_id = :uid AND deleted_at IS NULL AND status NOT IN ('draft', 'rejected', 'removed') AND created_at > :starts_at");
+                    $liveCntStmt->execute(['uid' => (int)($curSub['user_id'] ?? Session::userId()), 'starts_at' => $curSub['starts_at']]);
+                    $liveUsed = (int)$liveCntStmt->fetchColumn();
+                    if ($liveUsed >= $quota['limit_jobs']) {
+                        $db->rollBack();
+                        $this->flash('error', "Your plan posting limit has been reached. Please upgrade to post more jobs.");
+                        $this->redirect(url('/recruiter/plans'));
+                        return;
+                    }
                 }
-            } else {
+            } elseif ($consumesQuota) {
                 // Free tier: re-verify active/published jobs count inside locked transaction
                 $freePlanStmt = $db->query("SELECT * FROM subscription_plans WHERE price = 0 AND is_active = 1 AND deleted_at IS NULL LIMIT 1");
                 $freePlan = $freePlanStmt->fetch();
@@ -373,8 +382,8 @@ trait RecruiterJobTrait {
                 );
             }
             
-            // Increment active subscription jobs_posted counter with atomic boundary verification
-            if (!empty($quota['has_active_sub']) && !empty($quota['sub']['id'])) {
+            // Increment active subscription jobs_posted counter ONLY for non-draft submissions (BUG-A11-02)
+            if ($consumesQuota && !empty($quota['has_active_sub']) && !empty($quota['sub']['id'])) {
                 if ($quota['limit_jobs'] !== null) {
                     $updSub = $db->prepare("UPDATE user_subscriptions SET jobs_posted = jobs_posted + 1 WHERE id = :id AND jobs_posted < :limit");
                     $updSub->execute(['id' => $quota['sub']['id'], 'limit' => $quota['limit_jobs']]);
@@ -501,6 +510,18 @@ trait RecruiterJobTrait {
             $newStatus = $requireJobApproval ? 'pending_review' : 'active';
             $isRenewed = true;
             $shouldNotifyAdmins = true;
+        } elseif ($job['status'] === 'closed' && $this->input('action') !== 'draft') {
+            if (!empty($parsed['form']['deadline']) && strtotime((string)$parsed['form']['deadline']) < strtotime(date('Y-m-d'))) {
+                $this->flash('error', 'Please set a valid application deadline (today or future) to reopen this closed job.');
+                $this->redirect(url('/recruiter/jobs/edit/' . $id));
+                return;
+            }
+            if (!$this->enforcePublishingQuotaOnTransition($job)) {
+                return;
+            }
+            $newStatus = $requireJobApproval ? 'pending_review' : 'active';
+            $isRenewed = true;
+            $shouldNotifyAdmins = true;
         } elseif ($job['status'] === 'active') {
             $cleanOldTitle = trim(strip_tags($job['title'] ?? ''));
             $cleanNewTitle = trim(strip_tags($this->input('title', '')));
@@ -612,14 +633,15 @@ trait RecruiterJobTrait {
             return;
         }
 
-        // Strict state transitions: only active <-> paused allowed
-        if (in_array($job['status'], ['draft', 'pending_review', 'rejected', 'removed', 'expired'], true)) {
+        // Strict state transitions: only active <-> paused allowed (A12-BUG-05: block closed)
+        if (in_array($job['status'], ['draft', 'pending_review', 'rejected', 'removed', 'expired', 'closed'], true)) {
             $statusLabels = [
                 'draft' => 'Draft jobs must be submitted and reviewed before they can be activated.',
                 'pending_review' => 'This job is currently pending admin review.',
                 'rejected' => 'This job was rejected by admin and cannot be published.',
                 'removed' => 'This job has been removed.',
-                'expired' => 'This job has expired. Please extend the application deadline first.'
+                'expired' => 'This job has expired. Please extend the application deadline first.',
+                'closed' => 'This job is closed. Please duplicate or edit it to reopen.'
             ];
             $this->flash('error', $statusLabels[$job['status']]);
             $this->redirect(url('/recruiter/jobs'));
@@ -647,6 +669,36 @@ trait RecruiterJobTrait {
             try { \SeoService::onJobChanged((int) $id, $newStatus === 'active' ? 'update' : 'delete'); } catch (\Throwable $e) { error_log('[RecruiterJobTrait] SeoService::onJobChanged(toggle) failed for job #' . (int)$id . ': ' . $e->getMessage()); }
         }
         $this->flash('success', "Job status changed to {$newStatus}.");
+        $this->redirect(url('/recruiter/jobs'));
+    }
+
+    /**
+     * Close an active or paused job posting without archiving/deleting it (A12-BUG-06).
+     */
+    public function closeJob(string $id): void {
+        $ctx = $this->authorizeManagedJobAccess((int) $id, true);
+        if ($ctx === null) return;
+        $jobModel = $ctx['model'];
+        $job = $ctx['job'];
+
+        if (!in_array((string)($job['status'] ?? ''), ['active', 'paused'], true)) {
+            $this->flash('error', 'Only active or paused jobs can be closed.');
+            $this->redirect(url('/recruiter/jobs'));
+            return;
+        }
+
+        $jobModel->update((int)$id, ['status' => 'closed', 'is_featured' => 0]);
+        require_once dirname(__DIR__, 2) . '/Services/AdMarketplaceService.php';
+        AdMarketplaceService::cascadeJobStateChange((int)$id, 'closed');
+        JobMutationService::invalidateJobCaches((int)$id, $job['slug'] ?? null);
+        if (class_exists('SeoService')) {
+            try {
+                \SeoService::onJobChanged((int)$id, 'delete');
+            } catch (\Throwable $e) {
+                error_log('[RecruiterJobTrait] SeoService::onJobChanged(close) failed for job #' . (int)$id . ': ' . $e->getMessage());
+            }
+        }
+        $this->flash('success', 'Job has been closed and will no longer accept new applications.');
         $this->redirect(url('/recruiter/jobs'));
     }
 

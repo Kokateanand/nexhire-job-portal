@@ -99,27 +99,46 @@ trait PasswordRecoveryTrait {
         }
         
         if ($otpType === 'registration') {
-            // Activate account
-            $userModel->activate($userId);
-            
-            // Auto-login
-            $user = $userModel->findById($userId);
+            // Mark ONLY email verified (never falsely mark mobile_verified=1 on email-only OTP)
+            $eval = $userModel->verifyEmail($userId);
+            $user = $eval['user'] ?? $userModel->findById($userId);
+
+            if (empty($eval['fully_verified'])) {
+                // Mobile OTP is still pending: keep verification session alive and route to dual-channel /verify-account
+                Session::set('verify_email', $user['email'] ?? $email);
+                if (!empty($user['mobile']) && empty(Session::get('verify_mobile'))) {
+                    Session::set('verify_mobile', $user['mobile']);
+                }
+                Session::set('verify_user_id', $userId);
+                Session::set('otp_type', 'registration');
+                Session::remove('dev_otp');
+
+                logActivity('email_verified', 'Email verified; awaiting mobile OTP verification', 'user', $userId);
+                $this->flash('success', 'Email verified! Please complete mobile verification to finish activating your account.');
+                $this->redirect(url('/verify-account'));
+                return;
+            }
+
+            // Both email & mobile are verified: auto-login
             if ($user) {
                 Session::login($user);
-                
+
                 // Send welcome email
                 Mailer::sendTemplate('welcome', $user['email'], $user['full_name'], [
                     'user_name' => $user['full_name'],
                 ]);
             }
-            
+
             // Cleanup
             Session::remove('verify_email');
+            Session::remove('verify_mobile');
             Session::remove('verify_user_id');
             Session::remove('dev_otp');
+            Session::remove('dev_email_otp');
+            Session::remove('dev_mobile_otp');
             Session::remove('otp_type');
-            
-            logActivity('account_activated', "Account activated", 'user', $userId);
+
+            logActivity('account_activated', "Account verified (status: " . ($user['status'] ?? 'unknown') . ")", 'user', $userId);
             try {
                 if (class_exists('CacheInvalidator')) {
                     CacheInvalidator::onUserMutated((int)$userId);
@@ -130,14 +149,14 @@ trait PasswordRecoveryTrait {
                     $notifModel->send(
                         (int)$userId,
                         'Welcome to ' . APP_NAME . '!',
-                        'Your account has been verified and activated successfully.',
+                        'Your email and mobile number have been verified successfully.',
                         'system',
                         $dashPath,
                         'fa-check-circle'
                     );
                     $notifModel->sendToAdmins(
                         'Account Activated',
-                        ($user['full_name'] ?? 'New user') . ' (' . ($user['role'] ?? 'user') . ') activated their account.',
+                        ($user['full_name'] ?? 'New user') . ' (' . ($user['role'] ?? 'user') . ') verified their account.',
                         'new_registration',
                         ($user['role'] === 'recruiter') ? url('/admin/companies') : url('/admin/users'),
                         'fa-user-check'
@@ -156,8 +175,13 @@ trait PasswordRecoveryTrait {
             } elseif ($user && $user['role'] === 'recruiter') {
                 // Pre-verify company profile association
                 (new Company())->getByRecruiterId($userId);
-                $this->flash('success', 'Account activated! Welcome to your employer portal. Your company profile is ready.');
-                $this->redirect(url('/recruiter/dashboard'));
+                if (($user['status'] ?? '') === 'pending_verification') {
+                    $this->flash('warning', 'Email and mobile verified! Complete employer KYC verification to unlock job publishing.');
+                    $this->redirect(url('/recruiter/approval'));
+                } else {
+                    $this->flash('success', 'Account activated! Welcome to your employer portal. Your company profile is ready.');
+                    $this->redirect(url('/recruiter/dashboard'));
+                }
             } else {
                 $this->flash('success', __('auth.account_activated'));
                 $this->redirect(url('/dashboard'));
@@ -464,6 +488,10 @@ trait PasswordRecoveryTrait {
             $rawNewPassword = (string)($_POST['password'] ?? '');
             $userModel->changePassword($userId, $rawNewPassword);
             $userModel->update($userId, ['remember_token' => null]);
+
+            // A01-BUG-03: Invalidate all remaining unused password_resets tokens & reset OTPs for this user
+            $db->prepare("UPDATE password_resets SET is_used = 1 WHERE user_id = ? AND is_used = 0")->execute([$userId]);
+            $db->prepare("UPDATE otp_codes SET is_used = 1 WHERE user_id = ? AND type = 'password_reset' AND is_used = 0")->execute([$userId]);
 
             // Clear any active brute-force lockouts so the user can sign in right away with their new password
             $resetUserEmail = strtolower(trim((string)($resetRecord['email'] ?? Session::get('verify_email', ''))));

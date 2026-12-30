@@ -85,7 +85,12 @@
                     <?php endif; ?>
                     <span class="nh-d-flex nh-ai-center nh-gap-8">
                         <i class="fas fa-map-marker-alt nh-c-muted nh-fs-15"></i>
-                        <?= e($job['city'] ?: 'India') ?><?= $job['state'] ? ', ' . e($job['state']) : '' ?>
+                        <?php
+                        $hdrCity = trim((string)($job['city'] ?: 'India'));
+                        $hdrState = trim((string)($job['state'] ?? ''));
+                        $hdrLoc = ($hdrState !== '' && stripos($hdrCity, $hdrState) === false) ? ($hdrCity . ', ' . $hdrState) : $hdrCity;
+                        ?>
+                        <?= e($hdrLoc) ?>
                     </span>
                 </div>
 
@@ -211,7 +216,7 @@
                     <div class="stats-grid-item">
                         <i class="fas fa-briefcase"></i>
                         <div class="stats-grid-info">
-                            <span class="stats-label"><?= $job['experience_min'] !== null ? e($job['experience_min'] . '-' . ($job['experience_max'] ?? '5') . ' Yrs') : '0-3 Yrs' ?></span>
+                            <span class="stats-label"><?= $job['experience_min'] !== null ? e($job['experience_min'] . ($job['experience_max'] !== null ? '-' . $job['experience_max'] : '+') . ' Yrs') : 'Not Specified' ?></span>
                             <span class="stats-sub">Experience</span>
                         </div>
                     </div>
@@ -235,7 +240,11 @@
                     <div class="stats-grid-item">
                         <i class="fas fa-map-marker-alt"></i>
                         <div class="stats-grid-info">
-                            <span class="stats-label"><?= e($job['city'] ?: 'Pune') ?><?= $job['state'] ? ', ' . e($job['state']) : '' ?></span>
+                            <span class="stats-label"><?php
+                                $gCity = trim((string)($job['city'] ?: 'India'));
+                                $gState = trim((string)($job['state'] ?? ''));
+                                echo e(($gState !== '' && stripos($gCity, $gState) === false) ? ($gCity . ', ' . $gState) : $gCity);
+                            ?></span>
                             <span class="stats-sub">Job Location</span>
                         </div>
                     </div>
@@ -322,7 +331,7 @@
                         </div>
                         <div class="spec-item">
                             <span class="spec-label">Education</span>
-                            <span class="spec-value"><?= e($job['qualification'] ?: 'Any Graduate, MBA/PGDM in Any Specialization') ?></span>
+                            <span class="spec-value"><?= e($job['qualification'] ?: 'Not Specified') ?></span>
                         </div>
                     </div>
                 </div>
@@ -348,10 +357,12 @@
                     </div>
                 </div>
 
-                <?php if ($job['company_description']): ?>
+                <?php if (!empty($job['company_description'])): ?>
                     <p class="nh-c-sec nh-fs-135 nh-lh-17 nh-mb-14"><?= nl2br(e($job['company_description'])) ?></p>
+                <?php elseif (!empty($job['company_verified'])): ?>
+                    <p class="nh-c-sec nh-fs-135 nh-lh-17 nh-mb-14">Verified employer hiring through our platform.</p>
                 <?php else: ?>
-                    <p class="nh-c-sec nh-fs-135 nh-lh-17 nh-mb-14">We are a verified recruiting partner focused on hiring high-caliber talent matching requirements across locations.</p>
+                    <p class="nh-c-sec nh-fs-135 nh-lh-17 nh-mb-14">No company overview provided yet.</p>
                 <?php endif; ?>
 
                 <div class="nh-d-flex nh-flex-col nh-gap-8 nh-fs-135 nh-c-sec nh-mb-16">
@@ -378,7 +389,7 @@
                 <div class="job-benefits-box">
                     <div class="nh-d-flex nh-ai-start nh-gap-12">
                         <i class="fas fa-gift nh-c-primary nh-fs-18 nh-mt-3"></i>
-                        <div class="job-benefits-text"><?= e($job['benefits']) ?></div>
+                        <div class="job-benefits-text"><?= nl2br(e($job['benefits'])) ?></div>
                     </div>
                 </div>
             </div>

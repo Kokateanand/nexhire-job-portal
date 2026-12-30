@@ -213,6 +213,9 @@ $isVerified = !empty($company['is_verified']) && (int)$company['is_verified'] ==
                             <option value="51-200" <?= $currSize === '51-200' ? 'selected' : '' ?>>51-200 employees</option>
                             <option value="201-500" <?= $currSize === '201-500' ? 'selected' : '' ?>>201-500 employees</option>
                             <option value="500-1000" <?= $currSize === '500-1000' ? 'selected' : '' ?>>500-1,000 employees</option>
+                            <option value="501-1000" <?= $currSize === '501-1000' ? 'selected' : '' ?>>501-1,000 employees</option>
+                            <option value="1001-5000" <?= $currSize === '1001-5000' ? 'selected' : '' ?>>1,001-5,000 employees</option>
+                            <option value="5000+" <?= $currSize === '5000+' ? 'selected' : '' ?>>5,000+ Enterprise</option>
                             <option value="1000+" <?= $currSize === '1000+' ? 'selected' : '' ?>>1,000+ Enterprise</option>
                         </select>
                     </div>
@@ -318,7 +321,7 @@ $isVerified = !empty($company['is_verified']) && (int)$company['is_verified'] ==
                 $locationPrefix      = 'company';
                 $showPincode         = true;
                 $showTaluka          = true;
-                $required            = true;
+                $required            = empty($company['state']);
                 $selectedStateId     = Validator::old('company_state_id', $company['state_id'] ?? '');
                 $selectedDistrictId  = Validator::old('company_district_id', $company['district_id'] ?? '');
                 $selectedTalukaId    = Validator::old('company_taluka_id', $company['taluka_id'] ?? '');

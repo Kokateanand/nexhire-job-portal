@@ -361,11 +361,23 @@ try {
     // =========================================================
     echo "\n--- Scenario 11: Job State Cascade ---\n";
 
-    // Pause the active job
+    // Pause the active job — preserves paid booking with is_paused=1 and clears is_featured (A12-BUG-03)
     AdMarketplaceService::cascadeJobStateChange($activeJobVerifiedId, 'paused');
-    
-    $cascadedBooking = AdMarketplaceService::getBookingById($verifiedBookingId);
-    assertTest("Pausing job automatically deactivates active ad booking", $cascadedBooking['status'] === 'cancelled');
+    $cascadedPaused = AdMarketplaceService::getBookingById($verifiedBookingId);
+    $featuredWhilePaused = (int)$db->query("SELECT is_featured FROM jobs WHERE id = {$activeJobVerifiedId}")->fetchColumn();
+    assertTest("Pausing job pauses active ad booking without destroying paid campaign", $cascadedPaused['status'] === 'active' && (int)$cascadedPaused['is_paused'] === 1 && $featuredWhilePaused === 0);
+
+    // Resuming the job restores the paused booking and is_featured
+    AdMarketplaceService::cascadeJobStateChange($activeJobVerifiedId, 'active');
+    $cascadedResumed = AdMarketplaceService::getBookingById($verifiedBookingId);
+    $featuredAfterResume = (int)$db->query("SELECT is_featured FROM jobs WHERE id = {$activeJobVerifiedId}")->fetchColumn();
+    assertTest("Resuming job restores paused ad booking and featured badge", $cascadedResumed['status'] === 'active' && (int)$cascadedResumed['is_paused'] === 0 && $featuredAfterResume === 1);
+
+    // Terminal state ('closed') cancels the active ad booking and clears is_featured
+    AdMarketplaceService::cascadeJobStateChange($activeJobVerifiedId, 'closed');
+    $cascadedClosed = AdMarketplaceService::getBookingById($verifiedBookingId);
+    $featuredAfterClose = (int)$db->query("SELECT is_featured FROM jobs WHERE id = {$activeJobVerifiedId}")->fetchColumn();
+    assertTest("Closing job cancels active ad booking and clears featured badge", $cascadedClosed['status'] === 'cancelled' && $featuredAfterClose === 0);
 
     // =========================================================
     // SCENARIO 12: Company Fraud / Suspension Cascade
@@ -725,16 +737,16 @@ try {
     echo "\n--- Scenario 23: Context Targeting Matching ---\n";
 
     $scen23StartDate = date('Y-m-d', strtotime('+20 days'));
+    // Scenario 23 uses a sponsored job (matching $pkg3Day's ad_type) to test device targeting
     $targetDeviceAdHold = AdMarketplaceService::createSoftHold(
         $verifiedRecruiterId,
         (int)$placement['id'],
-        'banner_image',
-        0,
+        'job',
+        $activeJobVerifiedId,
         (int)$pkg3Day['id'],
         $scen23StartDate,
         [
             'headline'        => 'Desktop Only Exclusive Banner',
-            'creative_path'   => '/uploads/ads/desk.webp',
             'destination_url' => 'https://example.com/desktop',
             'target_devices'  => 'desktop'
         ]

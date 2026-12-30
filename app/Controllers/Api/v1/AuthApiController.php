@@ -129,9 +129,14 @@ class AuthApiController extends BaseApiController {
             \RateLimiter::clearLogin($email);
 
             $apiTokenModel = new ApiToken();
+            $allowedAbilities = ['*', 'jobs:read', 'jobs:write', 'jobs:delete', 'applications:read', 'applications:write'];
             $abilities = ['*'];
             if (!empty($body['abilities']) && is_array($body['abilities'])) {
-                $abilities = array_values(array_filter($body['abilities'], 'is_string'));
+                $filtered = array_values(array_unique(array_intersect(
+                    array_filter($body['abilities'], 'is_string'),
+                    $allowedAbilities
+                )));
+                $abilities = !empty($filtered) ? $filtered : ['jobs:read'];
             }
 
             require_once APP_PATH . '/Core/JWTService.php';

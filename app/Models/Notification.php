@@ -17,6 +17,39 @@ class Notification extends Model {
     ];
     
     public function send(int $userId, string $title, string $message, string $type = 'system', string $link = '', string $icon = ''): int {
+        // BUG-A18-02: Deduplicate identical unread notifications within a 60-second window
+        if ($userId > 0) {
+            $dedupParams = [
+                'uid'     => $userId,
+                'type'    => $type,
+                'title'   => $title,
+                'message' => $message,
+            ];
+            if ($link === '') {
+                $linkClause = "(link IS NULL OR link = '')";
+            } else {
+                $linkClause = "link = :link";
+                $dedupParams['link'] = $link;
+            }
+            $dedupStmt = $this->db->prepare(
+                "SELECT id FROM {$this->table}
+                 WHERE user_id = :uid
+                   AND is_read = 0
+                   AND type = :type
+                   AND title = :title
+                   AND message = :message
+                   AND {$linkClause}
+                   AND created_at >= DATE_SUB(NOW(), INTERVAL 60 SECOND)
+                 ORDER BY id DESC
+                 LIMIT 1"
+            );
+            $dedupStmt->execute($dedupParams);
+            $existingId = $dedupStmt->fetchColumn();
+            if ($existingId !== false && (int) $existingId > 0) {
+                return (int) $existingId;
+            }
+        }
+
         $id = $this->create([
             'user_id' => $userId, 'title' => $title, 'message' => $message,
             'type' => $type, 'link' => $link, 'icon' => $icon ?: 'fa-bell',

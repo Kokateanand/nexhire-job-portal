@@ -17,10 +17,45 @@ class DocumentParserService {
     }
 
     /**
+     * Check whether extracted text appears readable rather than binary/CID-shifted garbage.
+     */
+    private static function isNonGarbageText(string $text): bool {
+        $trimmed = trim($text);
+        if ($trimmed === '') {
+            return false;
+        }
+        if (class_exists('ResumeParserService', false)) {
+            return !ResumeParserService::isGarbageText($trimmed);
+        }
+        if (preg_match('/[\x{0900}-\x{097F}]/u', $trimmed)) {
+            return true;
+        }
+        $totalLen = strlen($trimmed);
+        $alphanumericCount = preg_match_all('/[a-zA-Z0-9]/', $trimmed);
+        if (($alphanumericCount / $totalLen) < 0.40) {
+            return false;
+        }
+        if ($totalLen > 150) {
+            $textLower = strtolower($trimmed);
+            $commonWords = ['and', 'for', 'with', 'from', 'education', 'experience', 'skills', 'projects', 'summary', 'the', 'that'];
+            $wordCount = 0;
+            foreach ($commonWords as $word) {
+                if (str_contains($textLower, $word)) {
+                    $wordCount++;
+                }
+            }
+            if ($wordCount < 2) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
      * Extract text from PDF using multi-strategy layout preservation
      */
     public static function pdfToText(string $filename): string {
-        $text = "";
+        $pdftotextOut = "";
         
         // Strategy 1: pdftotext CLI (Layout Preserved) - guarded against disabled functions in shared hosting
         $disabledFns = array_map('trim', explode(',', (string)ini_get('disable_functions')));
@@ -37,12 +72,14 @@ class DocumentParserService {
                 exec("pdftotext -layout {$escaped} -", $output, $returnVar);
             }
             if ($returnVar === 0 && !empty($output)) {
-                $text = implode("\n", $output);
+                $pdftotextOut = implode("\n", $output);
             }
         }
         
         // Strategy 2: Enhanced Native Stream Parser with CMap /ToUnicode support
-        if (empty(trim($text))) {
+        // Always run when pdftotext is empty or potentially clipped (e.g. single-line MediaBox overflow)
+        $streamText = "";
+        {
             $content = function_exists('nhReadFile') ? nhReadFile($filename) : (is_readable($filename) ? file_get_contents($filename) : false);
             if ($content) {
                 $cmap = [];
@@ -60,9 +97,9 @@ class DocumentParserService {
                     if ($end === false) break;
                     
                     $streamData = substr($content, $streamDataStart, $end - $streamDataStart);
-                    $decompressed = nhStreamCall(static fn () => gzuncompress($streamData), $_);
+                    $decompressed = function_exists('nhStreamCall') ? nhStreamCall(static fn () => gzuncompress($streamData), $_) : @gzuncompress($streamData);
                     if ($decompressed === false) {
-                        $decompressed = nhStreamCall(static fn () => gzinflate(substr($streamData, 2)), $_);
+                        $decompressed = function_exists('nhStreamCall') ? nhStreamCall(static fn () => gzinflate(substr($streamData, 2)), $_) : @gzinflate(substr($streamData, 2));
                     }
                     
                     if ($decompressed !== false && strpos($decompressed, "begincmap") !== false) {
@@ -185,9 +222,9 @@ class DocumentParserService {
                     
                     $decompressed = false;
                     if (strpos($dict, "/FlateDecode") !== false) {
-                        $decompressed = nhStreamCall(static fn () => gzuncompress($streamData), $_);
+                        $decompressed = function_exists('nhStreamCall') ? nhStreamCall(static fn () => gzuncompress($streamData), $_) : @gzuncompress($streamData);
                         if ($decompressed === false) {
-                            $decompressed = nhStreamCall(static fn () => gzinflate(substr($streamData, 2)), $_);
+                            $decompressed = function_exists('nhStreamCall') ? nhStreamCall(static fn () => gzinflate(substr($streamData, 2)), $_) : @gzinflate(substr($streamData, 2));
                         }
                     } else {
                         $decompressed = $streamData;
@@ -396,8 +433,18 @@ class DocumentParserService {
                     $parsedText = preg_replace('/(?<=^|\s)([a-zA-Z0-9,.:;()|#+\-])\s(?=[a-zA-Z0-9,.:;()|#+\-](?:\s|$))/i', '$1', $parsedText);
                 }
                 
-                $text = $parsedText;
+                $streamText = $parsedText;
             }
+        }
+
+        $pdftotextNormLen = strlen((string)preg_replace('/\s+/', ' ', trim($pdftotextOut)));
+        $streamNormLen = strlen((string)preg_replace('/\s+/', ' ', trim($streamText)));
+        if ($pdftotextNormLen === 0) {
+            $text = $streamText;
+        } elseif ($streamNormLen > $pdftotextNormLen && self::isNonGarbageText($streamText)) {
+            $text = $streamText;
+        } else {
+            $text = $pdftotextOut;
         }
         
         // Strategy 3: Gemini OCR Fallback (for scanned or zero-extracted text PDFs)

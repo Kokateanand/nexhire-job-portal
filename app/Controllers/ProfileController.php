@@ -54,27 +54,33 @@ class ProfileController extends Controller {
     public function updatePersonal(): void {
         $this->requireRole(ROLE_JOBSEEKER); if (!$this->validateCsrf()) return;
         
-        // Validate DOB: must be a valid calendar date and at least 18 years old
+        // Validate DOB: must be a valid calendar date and at least 18 years old (A03-BUG-08: AJAX JSON support)
         $dob = $this->input('date_of_birth');
         if ($dob) {
             $parsedDate = DateTime::createFromFormat('Y-m-d', $dob);
             if (!$parsedDate || $parsedDate->format('Y-m-d') !== $dob) {
+                $msg = 'Invalid date of birth format. Please enter a valid date (YYYY-MM-DD).';
+                if ($this->isAjax()) { $this->json(['success' => false, 'error' => $msg], 422); return; }
                 Validator::make($_POST)->flashErrors();
-                $this->flash('error', 'Invalid date of birth format. Please enter a valid date (YYYY-MM-DD).');
+                $this->flash('error', $msg);
                 $this->redirect(url('/seeker/profile'));
                 return;
             }
             $today = new DateTime();
             if ($parsedDate > $today) {
+                $msg = 'Date of birth cannot be in the future.';
+                if ($this->isAjax()) { $this->json(['success' => false, 'error' => $msg], 422); return; }
                 Validator::make($_POST)->flashErrors();
-                $this->flash('error', 'Date of birth cannot be in the future.');
+                $this->flash('error', $msg);
                 $this->redirect(url('/seeker/profile'));
                 return;
             }
             $age = $today->diff($parsedDate)->y;
             if ($age < 18) {
+                $msg = 'You must be at least 18 years old. Current age from DOB: ' . $age . ' years.';
+                if ($this->isAjax()) { $this->json(['success' => false, 'error' => $msg], 422); return; }
                 Validator::make($_POST)->flashErrors();
-                $this->flash('error', 'You must be at least 18 years old. Current age from DOB: ' . $age . ' years.');
+                $this->flash('error', $msg);
                 $this->redirect(url('/seeker/profile'));
                 return;
             }
@@ -99,11 +105,22 @@ class ProfileController extends Controller {
         $villageText    = trim($this->input('village_text', '')) ?: $customVillage;
         
         if ($pincode) {
-            $pincodeClean = preg_replace('/[^0-9]/', '', $pincode);
+            $countryVal = strtolower(trim((string)$this->input('country', 'India')));
+            $pincodeClean = preg_replace('/[^0-9]/', '', (string)$pincode);
+            // A03-BUG-06: Validate Indian pincode format unconditionally when country != Outside India
+            if ($countryVal !== 'outside india' && !preg_match('/^[1-9]\d{5}$/', $pincodeClean)) {
+                $err = 'Please enter a valid 6-digit Indian pincode.';
+                if ($this->isAjax()) { $this->json(['success' => false, 'error' => $err], 422); return; }
+                Validator::make($_POST)->flashErrors();
+                $this->flash('error', $err);
+                $this->redirect(url('/seeker/profile'));
+                return;
+            }
             require_once dirname(__DIR__) . '/Core/LocationService.php';
             if ($stateId && $districtId) {
                 $err = LocationService::verifyLocationMapping((int)$stateId, (int)$districtId, (int)$talukaId, (int)$villageId, $pincodeClean);
                 if ($err) {
+                    if ($this->isAjax()) { $this->json(['success' => false, 'error' => $err], 422); return; }
                     Validator::make($_POST)->flashErrors();
                     $this->flash('error', $err);
                     $this->redirect(url('/seeker/profile'));
@@ -138,8 +155,8 @@ class ProfileController extends Controller {
         $currentSalary = $this->input('current_salary');
         if ($currentSalary !== null && trim((string)$currentSalary) !== '') {
             if (!is_numeric($currentSalary) || (float)$currentSalary < 0 || (float)$currentSalary > 99999999.99) {
-                if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Current salary must be a valid positive number.']); return; }
-                $this->flash('error', 'Current salary must be a valid positive number.');
+                if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Current salary must be 0 or a positive number.'], 422); return; }
+                $this->flash('error', 'Current salary must be 0 or a positive number.');
                 $this->redirect(url('/seeker/profile'));
                 return;
             }
@@ -151,8 +168,8 @@ class ProfileController extends Controller {
         $expectedSalary = $this->input('expected_salary');
         if ($expectedSalary !== null && trim((string)$expectedSalary) !== '') {
             if (!is_numeric($expectedSalary) || (float)$expectedSalary < 0 || (float)$expectedSalary > 99999999.99) {
-                if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Expected salary must be a valid positive number.']); return; }
-                $this->flash('error', 'Expected salary must be a valid positive number.');
+                if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Expected salary must be 0 or a positive number.'], 422); return; }
+                $this->flash('error', 'Expected salary must be 0 or a positive number.');
                 $this->redirect(url('/seeker/profile'));
                 return;
             }
@@ -161,10 +178,17 @@ class ProfileController extends Controller {
             $expectedSalary = null;
         }
 
+        if ($currentSalary !== null && $expectedSalary !== null && $currentSalary > $expectedSalary) {
+            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Expected salary must be greater than or equal to current salary.'], 422); return; }
+            $this->flash('error', 'Expected salary must be greater than or equal to current salary.');
+            $this->redirect(url('/seeker/profile'));
+            return;
+        }
+
         $expYears = $this->input('total_experience_years');
         if ($expYears !== null && trim((string)$expYears) !== '') {
             if (!is_numeric($expYears) || (float)$expYears < 0 || (float)$expYears > 70) {
-                if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Total experience years must be between 0 and 70.']); return; }
+                if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Total experience years must be between 0 and 70.'], 422); return; }
                 $this->flash('error', 'Total experience years must be between 0 and 70.');
                 $this->redirect(url('/seeker/profile'));
                 return;
@@ -187,7 +211,7 @@ class ProfileController extends Controller {
         if ($portfolioUrl !== '') {
             if (!CandidateProfileService::validateSafeUrl($portfolioUrl)) {
                 $err = 'Invalid website URL format (must include http:// or https://).';
-                if ($this->isAjax()) { $this->json(['success' => false, 'error' => $err]); return; }
+                if ($this->isAjax()) { $this->json(['success' => false, 'error' => $err], 422); return; }
                 $this->flash('error', $err);
                 $this->redirect(url('/seeker/profile'));
                 return;
@@ -200,7 +224,7 @@ class ProfileController extends Controller {
         $linkedinUrl = trim((string)$this->input('linkedin_url', ''));
         if ($linkedinUrl !== '') {
             if (!CandidateProfileService::validateSafeUrl($linkedinUrl)) {
-                if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Invalid LinkedIn profile URL.']); return; }
+                if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Invalid LinkedIn profile URL.'], 422); return; }
                 $this->flash('error', 'Invalid LinkedIn profile URL.');
                 $this->redirect(url('/seeker/profile'));
                 return;
@@ -210,7 +234,7 @@ class ProfileController extends Controller {
         $githubUrl = trim((string)$this->input('github_url', ''));
         if ($githubUrl !== '') {
             if (!CandidateProfileService::validateSafeUrl($githubUrl)) {
-                if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Invalid GitHub URL format (must include http:// or https://).']); return; }
+                if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Invalid GitHub URL format (must include http:// or https://).'], 422); return; }
                 $this->flash('error', 'Invalid GitHub URL format (must include http:// or https://).');
                 $this->redirect(url('/seeker/profile'));
                 return;
@@ -218,6 +242,20 @@ class ProfileController extends Controller {
             $userUpdates['github_url'] = mb_substr($githubUrl, 0, 255);
         } else if ($this->input('github_url') !== null) {
             $userUpdates['github_url'] = null;
+        }
+
+        $hasGenderPost = array_key_exists('gender', $_POST);
+        $validatedGender = null;
+        if ($hasGenderPost) {
+            $rawGender = strtolower(trim((string)$this->input('gender', '')));
+            // A03-BUG-07: Allowlist gender ENUM values before starting DB transaction
+            if ($rawGender !== '' && !in_array($rawGender, ['male', 'female', 'other'], true)) {
+                if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Please select a valid gender option.'], 422); return; }
+                $this->flash('error', 'Please select a valid gender option.');
+                $this->redirect(url('/seeker/profile'));
+                return;
+            }
+            $validatedGender = $rawGender !== '' ? $rawGender : null;
         }
 
         $expectedUpdatedAt = trim((string)$this->input('expected_updated_at', ''));
@@ -246,6 +284,8 @@ class ProfileController extends Controller {
                 $currentSalary,
                 $expectedSalary,
                 $expYears,
+                $hasGenderPost,
+                $validatedGender,
                 $userUpdates
             ): void {
                 $existingProfile = $profileModel->getByUserId(Session::userId());
@@ -276,7 +316,9 @@ class ProfileController extends Controller {
                 // Partial-tab safe merge: only overwrite columns belonging to the submitted form section
                 $updatePayload = [];
                 if (array_key_exists('date_of_birth', $_POST)) $updatePayload['date_of_birth'] = $dob ?: null;
-                if (array_key_exists('gender', $_POST)) $updatePayload['gender'] = $this->input('gender') ?: null;
+                if ($hasGenderPost) {
+                    $updatePayload['gender'] = $validatedGender;
+                }
                 if (array_key_exists('address', $_POST)) $updatePayload['address'] = $address;
                 if (array_key_exists('state_id', $_POST) || array_key_exists('district_id', $_POST) || array_key_exists('village_text', $_POST) || array_key_exists('village_custom', $_POST) || array_key_exists('country', $_POST) || array_key_exists('city', $_POST)) {
                     $updatePayload['city'] = $cityName !== '' ? $cityName : ($existingProfile['city'] ?? null);
@@ -325,7 +367,7 @@ class ProfileController extends Controller {
             if (!empty($saveRes['conflict'])) {
                 if ($this->isAjax()) { $this->json(['success' => false, 'error' => $saveRes['error'], 'code' => 409], 409); return; }
             } else {
-                if ($this->isAjax()) { $this->json(['success' => false, 'error' => $saveRes['error']]); return; }
+                if ($this->isAjax()) { $this->json(['success' => false, 'error' => $saveRes['error']], 500); return; }
             }
             $this->flash('error', $saveRes['error']);
             $this->redirect(url('/seeker/profile'));
@@ -348,7 +390,7 @@ class ProfileController extends Controller {
         $profileModel = new Profile();
         $profile = $profileModel->getByUserId(Session::userId());
         if (!$profile) {
-            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Please complete personal info first.']); return; }
+            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Please complete personal info first.'], 422); return; }
             $this->flash('error', 'Please complete personal info first.');
             $this->redirect(url('/seeker/profile'));
             return;
@@ -360,7 +402,7 @@ class ProfileController extends Controller {
         if ($isEdit) {
             $existing = $profileModel->findEducationById((int)$eduId, (int)$profile['id']);
             if (!$existing) {
-                if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Education record not found or access denied.']); return; }
+                if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Education record not found or access denied.'], 404); return; }
                 $this->flash('error', 'Education record not found or access denied.');
                 $this->redirect(url('/seeker/profile'));
                 return;
@@ -368,7 +410,7 @@ class ProfileController extends Controller {
         } else {
             $existingEdu = $profileModel->getEducation($profile['id']);
             if (count($existingEdu) >= 15) {
-                if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Maximum limit of 15 education entries reached.']); return; }
+                if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Maximum limit of 15 education entries reached.'], 422); return; }
                 $this->flash('error', 'Maximum limit of 15 education entries reached.');
                 $this->redirect(url('/seeker/profile'));
                 return;
@@ -377,7 +419,7 @@ class ProfileController extends Controller {
 
         $degree = trim((string)$this->input('degree', ''));
         if ($degree === '') {
-            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Degree / Qualification is required.']); return; }
+            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Degree / Qualification is required.'], 422); return; }
             $this->flash('error', 'Degree / Qualification is required.');
             $this->redirect(url('/seeker/profile'));
             return;
@@ -386,7 +428,7 @@ class ProfileController extends Controller {
 
         $institution = trim((string)$this->input('institution', ''));
         if ($institution === '') {
-            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Institution / School is required.']); return; }
+            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Institution / School is required.'], 422); return; }
             $this->flash('error', 'Institution / School is required.');
             $this->redirect(url('/seeker/profile'));
             return;
@@ -401,7 +443,7 @@ class ProfileController extends Controller {
         if ($rawYear !== null && trim((string)$rawYear) !== '') {
             $trimYear = trim((string)$rawYear);
             if (!is_numeric($trimYear) || !ctype_digit($trimYear)) {
-                if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Year of passing must be a valid 4-digit year.']); return; }
+                if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Year of passing must be a valid 4-digit year.'], 422); return; }
                 $this->flash('error', 'Year of passing must be a valid 4-digit year.');
                 $this->redirect(url('/seeker/profile'));
                 return;
@@ -409,7 +451,7 @@ class ProfileController extends Controller {
             $yearInt = (int)$trimYear;
             $maxYear = (int)date('Y') + 7;
             if ($yearInt < 1950 || $yearInt > $maxYear) {
-                if ($this->isAjax()) { $this->json(['success' => false, 'error' => "Invalid year of passing. Year must be between 1950 and {$maxYear}."]); return; }
+                if ($this->isAjax()) { $this->json(['success' => false, 'error' => "Invalid year of passing. Year must be between 1950 and {$maxYear}."], 422); return; }
                 $this->flash('error', "Invalid year of passing. Year must be between 1950 and {$maxYear}.");
                 $this->redirect(url('/seeker/profile'));
                 return;
@@ -421,14 +463,14 @@ class ProfileController extends Controller {
         $percentage = null;
         if ($rawPercentage !== null && trim((string)$rawPercentage) !== '') {
             if (!is_numeric($rawPercentage)) {
-                if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Percentage must be a valid number between 0 and 100.']); return; }
+                if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Percentage must be a valid number between 0 and 100.'], 422); return; }
                 $this->flash('error', 'Percentage must be a valid number between 0 and 100.');
                 $this->redirect(url('/seeker/profile'));
                 return;
             }
             $pctFloat = (float)$rawPercentage;
             if ($pctFloat < 0 || $pctFloat > 100) {
-                if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Percentage must be between 0 and 100.']); return; }
+                if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Percentage must be between 0 and 100.'], 422); return; }
                 $this->flash('error', 'Percentage must be between 0 and 100.');
                 $this->redirect(url('/seeker/profile'));
                 return;
@@ -439,7 +481,7 @@ class ProfileController extends Controller {
         // Duplicate education check
         $excludeId = $isEdit ? (int)$eduId : null;
         if ($profileModel->hasDuplicateEducation($profile['id'], $degree, $fieldOfStudy, $institution, $yearOfPassing, $excludeId)) {
-            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'A duplicate education record already exists.']); return; }
+            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'A duplicate education record already exists.'], 422); return; }
             $this->flash('error', 'A duplicate education record already exists.');
             $this->redirect(url('/seeker/profile'));
             return;
@@ -476,7 +518,7 @@ class ProfileController extends Controller {
         $profileModel = new Profile();
         $profile = $profileModel->getByUserId(Session::userId());
         if (!$profile) {
-            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Please complete personal info first.']); return; }
+            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Please complete personal info first.'], 422); return; }
             $this->flash('error', 'Please complete personal info first.');
             $this->redirect(url('/seeker/profile'));
             return;
@@ -489,7 +531,7 @@ class ProfileController extends Controller {
         $seen = [];
 
         foreach ($names as $i => $name) {
-            $cleanName = mb_substr(trim((string)$name), 0, 50);
+            $cleanName = mb_substr(trim(strip_tags((string)$name)), 0, 50);
             $lower = strtolower($cleanName);
             if (!empty($cleanName) && !isset($seen[$lower])) {
                 $seen[$lower] = true;
@@ -514,7 +556,7 @@ class ProfileController extends Controller {
         $profileModel = new Profile();
         $profile = $profileModel->getByUserId(Session::userId());
         if (!$profile) {
-            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Please complete personal info first.']); return; }
+            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Please complete personal info first.'], 422); return; }
             $this->flash('error', 'Please complete personal info first.');
             $this->redirect(url('/seeker/profile'));
             return;
@@ -526,7 +568,7 @@ class ProfileController extends Controller {
         if ($isEdit) {
             $existing = $profileModel->findExperienceById((int)$expId, (int)$profile['id']);
             if (!$existing) {
-                if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Experience record not found or access denied.']); return; }
+                if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Experience record not found or access denied.'], 404); return; }
                 $this->flash('error', 'Experience record not found or access denied.');
                 $this->redirect(url('/seeker/profile'));
                 return;
@@ -534,7 +576,7 @@ class ProfileController extends Controller {
         } else {
             $existingExp = $profileModel->getExperience($profile['id']);
             if (count($existingExp) >= 20) {
-                if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Maximum limit of 20 experience entries reached.']); return; }
+                if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Maximum limit of 20 experience entries reached.'], 422); return; }
                 $this->flash('error', 'Maximum limit of 20 experience entries reached.');
                 $this->redirect(url('/seeker/profile'));
                 return;
@@ -543,7 +585,7 @@ class ProfileController extends Controller {
 
         $companyName = trim((string)$this->input('company_name', ''));
         if ($companyName === '') {
-            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Company name is required.']); return; }
+            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Company name is required.'], 422); return; }
             $this->flash('error', 'Company name is required.');
             $this->redirect(url('/seeker/profile'));
             return;
@@ -552,7 +594,7 @@ class ProfileController extends Controller {
 
         $designation = trim((string)$this->input('designation', ''));
         if ($designation === '') {
-            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Designation is required.']); return; }
+            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Designation is required.'], 422); return; }
             $this->flash('error', 'Designation is required.');
             $this->redirect(url('/seeker/profile'));
             return;
@@ -561,20 +603,20 @@ class ProfileController extends Controller {
 
         $fromDate = trim((string)$this->input('from_date', ''));
         if ($fromDate === '') {
-            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Start date is required.']); return; }
+            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Start date is required.'], 422); return; }
             $this->flash('error', 'Start date is required.');
             $this->redirect(url('/seeker/profile'));
             return;
         }
         $parsedFrom = DateTime::createFromFormat('Y-m-d', $fromDate);
         if (!$parsedFrom || $parsedFrom->format('Y-m-d') !== $fromDate) {
-            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Invalid start date format (YYYY-MM-DD required).']); return; }
+            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Invalid start date format (YYYY-MM-DD required).'], 422); return; }
             $this->flash('error', 'Invalid start date format (YYYY-MM-DD required).');
             $this->redirect(url('/seeker/profile'));
             return;
         }
         if ($parsedFrom > new DateTime()) {
-            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Start date cannot be in the future.']); return; }
+            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Start date cannot be in the future.'], 422); return; }
             $this->flash('error', 'Start date cannot be in the future.');
             $this->redirect(url('/seeker/profile'));
             return;
@@ -587,19 +629,19 @@ class ProfileController extends Controller {
             if ($rawTo !== '') {
                 $parsedTo = DateTime::createFromFormat('Y-m-d', $rawTo);
                 if (!$parsedTo || $parsedTo->format('Y-m-d') !== $rawTo) {
-                    if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Invalid end date format (YYYY-MM-DD required).']); return; }
+                    if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Invalid end date format (YYYY-MM-DD required).'], 422); return; }
                     $this->flash('error', 'Invalid end date format (YYYY-MM-DD required).');
                     $this->redirect(url('/seeker/profile'));
                     return;
                 }
                 if ($parsedTo > new DateTime()) {
-                    if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'End date cannot be in the future for past roles.']); return; }
+                    if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'End date cannot be in the future for past roles.'], 422); return; }
                     $this->flash('error', 'End date cannot be in the future for past roles.');
                     $this->redirect(url('/seeker/profile'));
                     return;
                 }
                 if ($parsedTo < $parsedFrom) {
-                    if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'To Date cannot be earlier than From Date.']); return; }
+                    if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'To Date cannot be earlier than From Date.'], 422); return; }
                     $this->flash('error', 'To Date cannot be earlier than From Date.');
                     $this->redirect(url('/seeker/profile'));
                     return;
@@ -614,7 +656,7 @@ class ProfileController extends Controller {
         // Duplicate experience check
         $excludeId = $isEdit ? (int)$expId : null;
         if ($profileModel->hasDuplicateExperience($profile['id'], $companyName, $designation, $fromDate, $excludeId)) {
-            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'A duplicate work experience record already exists.']); return; }
+            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'A duplicate work experience record already exists.'], 422); return; }
             $this->flash('error', 'A duplicate work experience record already exists.');
             $this->redirect(url('/seeker/profile'));
             return;
@@ -654,9 +696,22 @@ class ProfileController extends Controller {
             return;
         }
         $file = $this->file('resume');
-        if (!$file || $file['error'] !== UPLOAD_ERR_OK) {
-            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Please select a resume file.']); return; }
+        // A04-BUG-04: Distinguish UPLOAD_ERR_NO_FILE from size/server upload errors
+        if (!$file || $file['error'] === UPLOAD_ERR_NO_FILE) {
+            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Please select a resume file.'], 400); return; }
             $this->flash('error', 'Please select a resume file.');
+            $this->redirect(url('/seeker/profile'));
+            return;
+        }
+        if ($file['error'] !== UPLOAD_ERR_OK) {
+            $maxMb = function_exists('getMaxResumeMb') ? getMaxResumeMb() : 5;
+            $errMsg = match ($file['error']) {
+                UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => "Resume file exceeds the maximum allowed upload size ({$maxMb}MB).",
+                UPLOAD_ERR_PARTIAL => 'Resume upload was interrupted. Please try again.',
+                default => 'Resume upload failed (error code ' . (int)$file['error'] . ').',
+            };
+            if ($this->isAjax()) { $this->json(['success' => false, 'error' => $errMsg], 400); return; }
+            $this->flash('error', $errMsg);
             $this->redirect(url('/seeker/profile'));
             return;
         }
@@ -664,7 +719,7 @@ class ProfileController extends Controller {
         $maxResume = function_exists('getMaxResumeBytes') ? getMaxResumeBytes() : MAX_RESUME_SIZE;
         $result = uploadFile($file, 'resumes', ALLOWED_RESUME_TYPES, $maxResume);
         if (!$result['success']) {
-            if ($this->isAjax()) { $this->json(['success' => false, 'error' => $result['error']]); return; }
+            if ($this->isAjax()) { $this->json(['success' => false, 'error' => $result['error']], 400); return; }
             $this->flash('error', $result['error']);
             $this->redirect(url('/seeker/profile'));
             return;
@@ -687,7 +742,13 @@ class ProfileController extends Controller {
             'resume_path' => $result['path'],
             'resume_original_name' => $result['original_name']
         ]);
+        if (class_exists('CandidateProfileService')) {
+            CandidateProfileService::clearCompletenessCache((int)Session::userId());
+        }
         $profileModel->calculateCompletion(Session::userId());
+        if (class_exists('CacheInvalidator')) {
+            CacheInvalidator::onUserMutated((int)Session::userId());
+        }
         logActivity('resume_uploaded', 'Resume uploaded: ' . $result['original_name'], 'user', Session::userId());
         if ($this->isAjax()) {
             $this->json(['success' => true, 'message' => 'Resume uploaded successfully!', 'path' => $result['path']]);
@@ -705,7 +766,7 @@ class ProfileController extends Controller {
         $profile = $profileModel->getByUserId(Session::userId());
         if (!$profile || empty($profile['resume_path'])) {
             if ($this->isAjax()) {
-                $this->json(['success' => false, 'error' => 'No resume to remove.']);
+                $this->json(['success' => false, 'error' => 'No resume to remove.'], 404);
                 return;
             }
             $this->flash('error', 'No resume to remove.');
@@ -729,7 +790,13 @@ class ProfileController extends Controller {
             'resume_path' => null,
             'resume_original_name' => null
         ]);
+        if (class_exists('CandidateProfileService')) {
+            CandidateProfileService::clearCompletenessCache((int)Session::userId());
+        }
         $profileModel->calculateCompletion(Session::userId());
+        if (class_exists('CacheInvalidator')) {
+            CacheInvalidator::onUserMutated((int)Session::userId());
+        }
         logActivity('resume_deleted', 'Profile resume removed', 'user', Session::userId());
 
         if ($this->isAjax()) {
@@ -745,7 +812,7 @@ class ProfileController extends Controller {
         if (!$this->validateCsrf()) return;
         $file = $this->file('photo');
         if (!$file || $file['error'] !== UPLOAD_ERR_OK) {
-            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Please select a photo.']); return; }
+            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Please select a photo.'], 400); return; }
             $this->flash('error', 'Please select a photo.');
             $this->redirect(url('/seeker/profile'));
             return;
@@ -754,7 +821,7 @@ class ProfileController extends Controller {
         $userId = (int) Session::userId();
         $result = AccountSecurityService::replaceUserAvatar($userId, $file);
         if (!$result['success']) {
-            if ($this->isAjax()) { $this->json(['success' => false, 'error' => $result['error']]); return; }
+            if ($this->isAjax()) { $this->json(['success' => false, 'error' => $result['error']], 400); return; }
             $this->flash('error', $result['error']);
             $this->redirect(url('/seeker/profile'));
             return;
@@ -789,7 +856,7 @@ class ProfileController extends Controller {
         $profileModel = new Profile();
         $profile = $profileModel->getByUserId(Session::userId());
         if (!$profile) {
-            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Profile not found.']); return; }
+            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Profile not found.'], 404); return; }
             $this->flash('error', 'Profile not found.');
             $this->redirect(url('/seeker/profile'));
             return;
@@ -798,7 +865,7 @@ class ProfileController extends Controller {
         $deleted = $profileModel->deleteEducation((int)$id, (int)$profile['id']);
         if (!$deleted) {
             if ($this->isAjax()) {
-                $this->json(['success' => false, 'error' => 'Education record not found or access denied.']);
+                $this->json(['success' => false, 'error' => 'Education record not found or access denied.'], 404);
                 return;
             }
             $this->flash('error', 'Education record not found or access denied.');
@@ -826,7 +893,7 @@ class ProfileController extends Controller {
         $profileModel = new Profile();
         $profile = $profileModel->getByUserId(Session::userId());
         if (!$profile) {
-            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Profile not found.']); return; }
+            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Profile not found.'], 404); return; }
             $this->flash('error', 'Profile not found.');
             $this->redirect(url('/seeker/profile'));
             return;
@@ -835,7 +902,7 @@ class ProfileController extends Controller {
         $deleted = $profileModel->deleteExperience((int)$id, (int)$profile['id']);
         if (!$deleted) {
             if ($this->isAjax()) {
-                $this->json(['success' => false, 'error' => 'Experience record not found or access denied.']);
+                $this->json(['success' => false, 'error' => 'Experience record not found or access denied.'], 404);
                 return;
             }
             $this->flash('error', 'Experience record not found or access denied.');
@@ -864,7 +931,7 @@ class ProfileController extends Controller {
         $profileModel = new Profile();
         $profile = $profileModel->getByUserId(Session::userId());
         if (!$profile) {
-            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Please complete personal profile first.']); return; }
+            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Please complete personal profile first.'], 422); return; }
             $this->flash('error', 'Please complete personal profile first.');
             $this->redirect(url('/seeker/profile'));
             return;
@@ -876,7 +943,7 @@ class ProfileController extends Controller {
         if ($isEdit) {
             $existing = $profileModel->findProjectById((int)$projId, (int)$profile['id']);
             if (!$existing) {
-                if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Project not found or access denied.']); return; }
+                if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Project not found or access denied.'], 404); return; }
                 $this->flash('error', 'Project not found or access denied.');
                 $this->redirect(url('/seeker/profile'));
                 return;
@@ -884,7 +951,7 @@ class ProfileController extends Controller {
         } else {
             $existingList = $profileModel->getProjects((int)$profile['id']);
             if (count($existingList) >= 20) {
-                if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Maximum limit of 20 projects reached.']); return; }
+                if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Maximum limit of 20 projects reached.'], 422); return; }
                 $this->flash('error', 'Maximum limit of 20 projects reached.');
                 $this->redirect(url('/seeker/profile'));
                 return;
@@ -893,7 +960,7 @@ class ProfileController extends Controller {
 
         $title = trim((string)$this->input('title', ''));
         if ($title === '') {
-            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Project title is required.']); return; }
+            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Project title is required.'], 422); return; }
             $this->flash('error', 'Project title is required.');
             $this->redirect(url('/seeker/profile'));
             return;
@@ -904,7 +971,7 @@ class ProfileController extends Controller {
 
         $projectUrl = trim((string)$this->input('project_url', ''));
         if ($projectUrl !== '' && !CandidateProfileService::validateSafeUrl($projectUrl)) {
-            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Invalid Project URL format or target.']); return; }
+            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Invalid Project URL format or target.'], 422); return; }
             $this->flash('error', 'Invalid Project URL format or target.');
             $this->redirect(url('/seeker/profile'));
             return;
@@ -912,7 +979,7 @@ class ProfileController extends Controller {
 
         $githubUrl = trim((string)$this->input('github_url', ''));
         if ($githubUrl !== '' && !CandidateProfileService::validateSafeUrl($githubUrl)) {
-            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Invalid GitHub repository URL format or target.']); return; }
+            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Invalid GitHub repository URL format or target.'], 422); return; }
             $this->flash('error', 'Invalid GitHub repository URL format or target.');
             $this->redirect(url('/seeker/profile'));
             return;
@@ -920,7 +987,7 @@ class ProfileController extends Controller {
 
         $demoUrl = trim((string)$this->input('demo_url', ''));
         if ($demoUrl !== '' && !CandidateProfileService::validateSafeUrl($demoUrl)) {
-            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Invalid Live Demo URL format or target.']); return; }
+            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Invalid Live Demo URL format or target.'], 422); return; }
             $this->flash('error', 'Invalid Live Demo URL format or target.');
             $this->redirect(url('/seeker/profile'));
             return;
@@ -932,7 +999,7 @@ class ProfileController extends Controller {
 
         $dateCheck = CandidateProfileService::validateDateRange($startDate, $endDate, $isOngoing);
         if (!$dateCheck['valid']) {
-            if ($this->isAjax()) { $this->json(['success' => false, 'error' => $dateCheck['error']]); return; }
+            if ($this->isAjax()) { $this->json(['success' => false, 'error' => $dateCheck['error']], 422); return; }
             $this->flash('error', $dateCheck['error']);
             $this->redirect(url('/seeker/profile'));
             return;
@@ -941,7 +1008,7 @@ class ProfileController extends Controller {
         // Duplicate check
         $excludeId = $isEdit ? (int)$projId : null;
         if ($profileModel->hasDuplicateProject((int)$profile['id'], $title, $excludeId)) {
-            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'A project with this title already exists.']); return; }
+            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'A project with this title already exists.'], 422); return; }
             $this->flash('error', 'A project with this title already exists.');
             $this->redirect(url('/seeker/profile'));
             return;
@@ -986,7 +1053,7 @@ class ProfileController extends Controller {
         $profileModel = new Profile();
         $profile = $profileModel->getByUserId(Session::userId());
         if (!$profile) {
-            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Profile not found.']); return; }
+            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Profile not found.'], 404); return; }
             $this->flash('error', 'Profile not found.');
             $this->redirect(url('/seeker/profile'));
             return;
@@ -994,7 +1061,7 @@ class ProfileController extends Controller {
 
         $deleted = $profileModel->deleteProject((int)$id, (int)$profile['id']);
         if (!$deleted) {
-            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Project not found or access denied.']); return; }
+            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Project not found or access denied.'], 404); return; }
             $this->flash('error', 'Project not found or access denied.');
             $this->redirect(url('/seeker/profile'));
             return;
@@ -1022,7 +1089,7 @@ class ProfileController extends Controller {
         $profileModel = new Profile();
         $profile = $profileModel->getByUserId(Session::userId());
         if (!$profile) {
-            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Please complete personal profile first.']); return; }
+            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Please complete personal profile first.'], 422); return; }
             $this->flash('error', 'Please complete personal profile first.');
             $this->redirect(url('/seeker/profile'));
             return;
@@ -1034,7 +1101,7 @@ class ProfileController extends Controller {
         if ($isEdit) {
             $existing = $profileModel->findCertificationById((int)$certId, (int)$profile['id']);
             if (!$existing) {
-                if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Certification not found or access denied.']); return; }
+                if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Certification not found or access denied.'], 404); return; }
                 $this->flash('error', 'Certification not found or access denied.');
                 $this->redirect(url('/seeker/profile'));
                 return;
@@ -1042,7 +1109,7 @@ class ProfileController extends Controller {
         } else {
             $existingList = $profileModel->getCertifications((int)$profile['id']);
             if (count($existingList) >= 20) {
-                if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Maximum limit of 20 certifications reached.']); return; }
+                if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Maximum limit of 20 certifications reached.'], 422); return; }
                 $this->flash('error', 'Maximum limit of 20 certifications reached.');
                 $this->redirect(url('/seeker/profile'));
                 return;
@@ -1051,7 +1118,7 @@ class ProfileController extends Controller {
 
         $title = trim((string)$this->input('title', ''));
         if ($title === '') {
-            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Certification title is required.']); return; }
+            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Certification title is required.'], 422); return; }
             $this->flash('error', 'Certification title is required.');
             $this->redirect(url('/seeker/profile'));
             return;
@@ -1060,7 +1127,7 @@ class ProfileController extends Controller {
 
         $issuer = trim((string)$this->input('issuing_organization', ''));
         if ($issuer === '') {
-            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Issuing organization is required.']); return; }
+            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Issuing organization is required.'], 422); return; }
             $this->flash('error', 'Issuing organization is required.');
             $this->redirect(url('/seeker/profile'));
             return;
@@ -1071,7 +1138,7 @@ class ProfileController extends Controller {
 
         $credUrl = trim((string)$this->input('credential_url', ''));
         if ($credUrl !== '' && !CandidateProfileService::validateSafeUrl($credUrl)) {
-            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Invalid Credential URL format or target.']); return; }
+            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Invalid Credential URL format or target.'], 422); return; }
             $this->flash('error', 'Invalid Credential URL format or target.');
             $this->redirect(url('/seeker/profile'));
             return;
@@ -1083,7 +1150,7 @@ class ProfileController extends Controller {
 
         $dateCheck = CandidateProfileService::validateDateRange($issueDate, $expiryDate, $doesNotExpire);
         if (!$dateCheck['valid']) {
-            if ($this->isAjax()) { $this->json(['success' => false, 'error' => $dateCheck['error']]); return; }
+            if ($this->isAjax()) { $this->json(['success' => false, 'error' => $dateCheck['error']], 422); return; }
             $this->flash('error', $dateCheck['error']);
             $this->redirect(url('/seeker/profile'));
             return;
@@ -1091,7 +1158,7 @@ class ProfileController extends Controller {
 
         $excludeId = $isEdit ? (int)$certId : null;
         if ($profileModel->hasDuplicateCertification((int)$profile['id'], $title, $issuer, $excludeId)) {
-            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'This certification is already recorded on your profile.']); return; }
+            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'This certification is already recorded on your profile.'], 422); return; }
             $this->flash('error', 'This certification is already recorded on your profile.');
             $this->redirect(url('/seeker/profile'));
             return;
@@ -1133,7 +1200,7 @@ class ProfileController extends Controller {
         $profileModel = new Profile();
         $profile = $profileModel->getByUserId(Session::userId());
         if (!$profile) {
-            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Profile not found.']); return; }
+            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Profile not found.'], 404); return; }
             $this->flash('error', 'Profile not found.');
             $this->redirect(url('/seeker/profile'));
             return;
@@ -1141,7 +1208,7 @@ class ProfileController extends Controller {
 
         $deleted = $profileModel->deleteCertification((int)$id, (int)$profile['id']);
         if (!$deleted) {
-            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Certification not found or access denied.']); return; }
+            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Certification not found or access denied.'], 404); return; }
             $this->flash('error', 'Certification not found or access denied.');
             $this->redirect(url('/seeker/profile'));
             return;
@@ -1169,7 +1236,7 @@ class ProfileController extends Controller {
         $profileModel = new Profile();
         $profile = $profileModel->getByUserId(Session::userId());
         if (!$profile) {
-            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Please complete personal profile first.']); return; }
+            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Please complete personal profile first.'], 422); return; }
             $this->flash('error', 'Please complete personal profile first.');
             $this->redirect(url('/seeker/profile'));
             return;
@@ -1178,9 +1245,28 @@ class ProfileController extends Controller {
         $langId = $this->input('id') ?: $this->input('language_id');
         $isEdit = !empty($langId) && is_numeric($langId);
 
+        if ($isEdit) {
+            $ownStmt = getDB()->prepare("SELECT id FROM jobseeker_languages WHERE id = ? AND profile_id = ? LIMIT 1");
+            $ownStmt->execute([(int)$langId, (int)$profile['id']]);
+            if (!$ownStmt->fetchColumn()) {
+                if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Language not found or access denied.'], 404); return; }
+                $this->flash('error', 'Language not found or access denied.');
+                $this->redirect(url('/seeker/profile'));
+                return;
+            }
+        } else {
+            // A03-BUG-09: Match maximum record cap enforced on other profile modules
+            $existingLangs = $profileModel->getLanguages((int)$profile['id']);
+            if (count($existingLangs) >= 20) {
+                if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Maximum limit of 20 languages reached.'], 422); return; }
+                $this->flash('error', 'Maximum limit of 20 languages reached.');
+                $this->redirect(url('/seeker/profile'));
+                return;
+            }
+        }
         $name = trim((string)$this->input('language_name', ''));
         if ($name === '') {
-            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Language name is required.']); return; }
+            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Language name is required.'], 422); return; }
             $this->flash('error', 'Language name is required.');
             $this->redirect(url('/seeker/profile'));
             return;
@@ -1195,7 +1281,7 @@ class ProfileController extends Controller {
 
         $excludeId = $isEdit ? (int)$langId : null;
         if ($profileModel->hasDuplicateLanguage((int)$profile['id'], $name, $excludeId)) {
-            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Language already added.']); return; }
+            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Language already added.'], 422); return; }
             $this->flash('error', 'Language already added.');
             $this->redirect(url('/seeker/profile'));
             return;
@@ -1235,7 +1321,7 @@ class ProfileController extends Controller {
         $profileModel = new Profile();
         $profile = $profileModel->getByUserId(Session::userId());
         if (!$profile) {
-            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Profile not found.']); return; }
+            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Profile not found.'], 404); return; }
             $this->flash('error', 'Profile not found.');
             $this->redirect(url('/seeker/profile'));
             return;
@@ -1243,7 +1329,7 @@ class ProfileController extends Controller {
 
         $deleted = $profileModel->deleteLanguage((int)$id, (int)$profile['id']);
         if (!$deleted) {
-            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Language not found or access denied.']); return; }
+            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Language not found or access denied.'], 404); return; }
             $this->flash('error', 'Language not found or access denied.');
             $this->redirect(url('/seeker/profile'));
             return;
@@ -1271,7 +1357,7 @@ class ProfileController extends Controller {
         $profileModel = new Profile();
         $profile = $profileModel->getByUserId(Session::userId());
         if (!$profile) {
-            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Please complete personal profile first.']); return; }
+            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Please complete personal profile first.'], 422); return; }
             $this->flash('error', 'Please complete personal profile first.');
             $this->redirect(url('/seeker/profile'));
             return;
@@ -1283,7 +1369,7 @@ class ProfileController extends Controller {
         if ($isEdit) {
             $existing = $profileModel->findAchievementById((int)$achId, (int)$profile['id']);
             if (!$existing) {
-                if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Achievement not found or access denied.']); return; }
+                if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Achievement not found or access denied.'], 404); return; }
                 $this->flash('error', 'Achievement not found or access denied.');
                 $this->redirect(url('/seeker/profile'));
                 return;
@@ -1291,7 +1377,7 @@ class ProfileController extends Controller {
         } else {
             $existingList = $profileModel->getAchievements((int)$profile['id']);
             if (count($existingList) >= 20) {
-                if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Maximum limit of 20 achievements reached.']); return; }
+                if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Maximum limit of 20 achievements reached.'], 422); return; }
                 $this->flash('error', 'Maximum limit of 20 achievements reached.');
                 $this->redirect(url('/seeker/profile'));
                 return;
@@ -1300,7 +1386,7 @@ class ProfileController extends Controller {
 
         $title = trim((string)$this->input('title', ''));
         if ($title === '') {
-            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Achievement title is required.']); return; }
+            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Achievement title is required.'], 422); return; }
             $this->flash('error', 'Achievement title is required.');
             $this->redirect(url('/seeker/profile'));
             return;
@@ -1314,7 +1400,7 @@ class ProfileController extends Controller {
         if ($dateReceived) {
             $ts = strtotime($dateReceived);
             if ($ts === false || (int)date('Y', $ts) < 1950 || $ts > strtotime('+1 year')) {
-                if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Invalid date received.']); return; }
+                if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Invalid date received.'], 422); return; }
                 $this->flash('error', 'Invalid date received.');
                 $this->redirect(url('/seeker/profile'));
                 return;
@@ -1327,6 +1413,22 @@ class ProfileController extends Controller {
             'date_received' => $dateReceived,
             'description'   => trim((string)$this->input('description', '')) !== '' ? mb_substr(trim((string)$this->input('description')), 0, 2000) : null,
         ];
+
+        // A03-BUG-12: Prevent exact duplicate achievement records
+        $dupAchSql = "SELECT id FROM jobseeker_achievements WHERE profile_id = ? AND LOWER(TRIM(title)) = LOWER(TRIM(?)) AND COALESCE(LOWER(TRIM(issuer)), '') = LOWER(TRIM(?)) AND COALESCE(date_received, '') = ?";
+        $dupAchParams = [(int)$profile['id'], $title, (string)($issuer ?? ''), (string)($dateReceived ?? '')];
+        if ($isEdit) {
+            $dupAchSql .= " AND id != ?";
+            $dupAchParams[] = (int)$achId;
+        }
+        $dupAchStmt = getDB()->prepare($dupAchSql . " LIMIT 1");
+        $dupAchStmt->execute($dupAchParams);
+        if ($dupAchStmt->fetchColumn()) {
+            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'A duplicate achievement record already exists.'], 422); return; }
+            $this->flash('error', 'A duplicate achievement record already exists.');
+            $this->redirect(url('/seeker/profile'));
+            return;
+        }
 
         if ($isEdit) {
             $profileModel->updateAchievement((int)$achId, (int)$profile['id'], $data);
@@ -1354,7 +1456,7 @@ class ProfileController extends Controller {
         $profileModel = new Profile();
         $profile = $profileModel->getByUserId(Session::userId());
         if (!$profile) {
-            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Profile not found.']); return; }
+            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Profile not found.'], 404); return; }
             $this->flash('error', 'Profile not found.');
             $this->redirect(url('/seeker/profile'));
             return;
@@ -1362,7 +1464,7 @@ class ProfileController extends Controller {
 
         $deleted = $profileModel->deleteAchievement((int)$id, (int)$profile['id']);
         if (!$deleted) {
-            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Achievement not found or access denied.']); return; }
+            if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Achievement not found or access denied.'], 404); return; }
             $this->flash('error', 'Achievement not found or access denied.');
             $this->redirect(url('/seeker/profile'));
             return;
@@ -1408,8 +1510,8 @@ class ProfileController extends Controller {
         $expectedSalary = $this->input('expected_salary');
         if ($expectedSalary !== null && trim((string)$expectedSalary) !== '') {
             if (!is_numeric($expectedSalary) || (float)$expectedSalary < 0 || (float)$expectedSalary > 99999999.99) {
-                if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Expected salary must be a valid positive number.']); return; }
-                $this->flash('error', 'Expected salary must be a valid positive number.');
+                if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Expected salary must be 0 or a positive number.'], 422); return; }
+                $this->flash('error', 'Expected salary must be 0 or a positive number.');
                 $this->redirect(url('/seeker/profile'));
                 return;
             }
@@ -1433,10 +1535,8 @@ class ProfileController extends Controller {
             'willing_to_relocate'  => (int)$this->input('willing_to_relocate', 0) === 1 ? 1 : 0,
             'preferred_job_type'   => trim((string)$this->input('preferred_job_type', '')) !== '' ? mb_substr(trim((string)$this->input('preferred_job_type')), 0, 50) : null,
             'is_actively_looking'  => (int)$this->input('is_actively_looking', 1) === 1 ? 1 : 0,
+            'expected_salary'      => $expectedSalary,
         ];
-        if ($expectedSalary !== null) {
-            $data['expected_salary'] = $expectedSalary;
-        }
 
         $profileModel->createOrUpdate(Session::userId(), $data);
         $profileModel->calculateCompletion(Session::userId());

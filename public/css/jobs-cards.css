@@ -244,9 +244,13 @@
     transition: all var(--transition-base);
 }
 
-.category-card:hover .category-icon {
+.category-card:hover .category-icon,
+.category-card:hover .category-icon i {
     background: linear-gradient(135deg, var(--primary), var(--accent));
-    color: white;
+    color: #ffffff !important;
+}
+.category-card:hover .category-icon i {
+    background: none;
 }
 
 .category-name {

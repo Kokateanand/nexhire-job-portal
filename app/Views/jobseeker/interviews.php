@@ -146,7 +146,7 @@
                                 <a href="<?= e(url('/interview/room/' . $iv['room_token'])) ?>" class="btn btn-primary" style="padding:10px 22px; font-weight:700; font-size:14px; display:inline-flex; align-items:center; gap:8px; border-radius:10px; box-shadow:0 4px 14px rgba(108,99,255,0.3);">
                                     <i class="fas fa-video"></i> Join Video Call
                                 </a>
-                            <?php elseif ($iv['type'] === 'online' && !empty($iv['meeting_link'])): ?>
+                            <?php elseif ($iv['type'] === 'online' && !empty($iv['meeting_link']) && preg_match('#^https?://#i', (string)$iv['meeting_link'])): ?>
                                 <a href="<?= e($iv['meeting_link']) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="padding:10px 20px; font-weight:700; font-size:14px; display:inline-flex; align-items:center; gap:8px; border-radius:10px; background:#2563eb; border-color:#2563eb;">
                                     <i class="fas fa-external-link-alt"></i> Open Meeting Link
                                 </a>
@@ -172,12 +172,7 @@
                         </div>
                     </div>
 
-                    <?php if (!empty($iv['notes'])): ?>
-                        <div style="margin-top:16px; padding-top:14px; border-top:1px dashed var(--border-color); font-size:13px; color:var(--text-secondary);">
-                            <strong class="nh-c-text"><i class="fas fa-sticky-note nh-c-warning nh-mr-4"></i> Instructions from Recruiter:</strong>
-                            <p style="margin:4px 0 0; line-height:1.5;"><?= nl2br(e($iv['notes'])) ?></p>
-                        </div>
-                    <?php endif; ?>
+                    <?php /* A14-BUG-02: Do not expose internal interview_schedules.notes (recruiter scratchpad/reschedule notes) to candidates. */ ?>
                 </div>
             <?php endforeach; ?>
         </div>

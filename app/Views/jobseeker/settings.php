@@ -39,6 +39,10 @@
             <p class="nh-fs-13 nh-c-muted nh-mb-16">Deleting your account is permanent. All profile data, resumes, applications, and saved jobs will be lost.</p>
             <form action="<?= url('/seeker/settings/delete') ?>" method="POST" data-confirm="WARNING: Are you absolutely sure you want to delete your account? This action is permanent and cannot be undone.">
                 <?= csrf_field() ?>
+                <div class="form-group nh-mb-12">
+                    <label for="deleteAccountPassword" class="form-label nh-fs-12 nh-fw-600">Confirm Current Password</label>
+                    <input type="password" id="deleteAccountPassword" name="current_password" class="form-control" placeholder="Enter your current password" required autocomplete="current-password">
+                </div>
                 <button type="submit" class="btn btn-danger btn-block"><i class="fas fa-trash-alt"></i> Delete My Account</button>
             </form>
         </div>

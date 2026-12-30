@@ -42,39 +42,11 @@ function assertTest(string $description, bool $condition, string $detail = ''): 
 }
 
 // Ensure ephemeral test server is running
-$serverProcess = null;
-$fp = @fsockopen('127.0.0.1', 8000, $errno, $errstr, 1);
-if ($fp) {
-    fclose($fp);
-} else {
-    $logFile = dirname(__DIR__, 2) . '/writable/logs/test_server.log';
-    $desc = [0 => ['pipe', 'r'], 1 => ['file', $logFile, 'a'], 2 => ['file', $logFile, 'a']];
-    $serverProcess = proc_open('php -S 127.0.0.1:8000 -t public public/index.php', $desc, $pipes, dirname(__DIR__, 2));
-    for ($i = 0; $i < 20; $i++) {
-        usleep(150000); // 150ms
-        $testFp = @fsockopen('127.0.0.1', 8000, $errno, $errstr, 0.5);
-        if ($testFp) {
-            fclose($testFp);
-            break;
-        }
-    }
-    register_shutdown_function(function() use (&$serverProcess) {
-        if ($serverProcess) {
-            $status = proc_get_status($serverProcess);
-            if (!empty($status['pid'])) {
-                if (stripos(PHP_OS, 'WIN') === 0) {
-                    shell_exec("taskkill /F /T /PID {$status['pid']} 2>&1");
-                } else {
-                    posix_kill($status['pid'], SIGKILL);
-                }
-            }
-            proc_close($serverProcess);
-        }
-    });
-}
+$srvInfo = \Tests\Support\SelfContainedTestBootstrap::ensureHttpServer('127.0.0.1', 8000);
+$GLOBALS['__nh_test_base_url'] = $srvInfo['baseUrl'];
 
 function apiRequest(string $path, string $method = 'GET', array $data = [], array $headers = []): array {
-    $baseUrl = 'http://127.0.0.1:8000';
+    $baseUrl = $GLOBALS['__nh_test_base_url'] ?? 'http://127.0.0.1:8000';
     $url = $baseUrl . $path;
     $ch = curl_init($url);
     
@@ -189,7 +161,7 @@ $seekerRecruiterEndpoints = [
     ['method' => 'GET',  'path' => '/api/v1/seeker/resumes/get/1',                'name' => 'Seeker Get Resume'],
     ['method' => 'POST', 'path' => '/api/v1/seeker/resumes/save',                 'name' => 'Seeker Save Resume'],
     ['method' => 'POST', 'path' => '/api/v1/seeker/resumes/delete/1',             'name' => 'Seeker Delete Resume'],
-    ['method' => 'POST', 'path' => '/api/v1/seeker/save-gemini-key',              'name' => 'Seeker Save AI Key'],
+    // A04-BUG-05: /api/v1/seeker/save-gemini-key was removed (admin-only action); confirm admin endpoint stays protected.
     ['method' => 'POST', 'path' => '/api/v1/recruiter/applicants/status',         'name' => 'Recruiter Update Applicant Status'],
     ['method' => 'GET',  'path' => '/api/v1/recruiter/applicants/details/1',      'name' => 'Recruiter Get Applicant Details'],
     ['method' => 'POST', 'path' => '/api/v1/recruiter/applicants/save-notes',     'name' => 'Recruiter Save Applicant Notes'],

@@ -130,9 +130,9 @@ if ($accountType === 'individual') {
     <div class="dashboard-card mb-3 rec-comp-card">
         <div class="nh-d-flex nh-jc-between nh-ai-center nh-mb-10 nh-flex-wrap nh-gap-8">
             <div>
-                <h4 class="nh-m-0 nh-ff-heading nh-fs-145 nh-fw-700">
+                <h2 class="nh-m-0 nh-ff-heading nh-fs-145 nh-fw-700">
                     <i class="fas fa-user-check nh-c-primary nh-mr-6"></i> Recruiter &amp; Employer Profile Completeness
-                </h4>
+                </h2>
                 <p class="rec-comp-desc">Increase your profile completeness across personal, company, and legal KYC records to attract more qualified candidates.</p>
             </div>
             <div class="nh-fw-800 nh-c-primary nh-fs-15"><?= (int)$compPercent ?>% Completed</div>
@@ -256,9 +256,9 @@ if ($accountType === 'individual') {
             </div>
             <div>
                 <div class="nh-d-flex nh-ai-center nh-gap-10 nh-flex-wrap">
-                    <h4 class="nh-m-0 nh-ff-heading nh-fs-17 nh-fw-800 nh-c-text">
+                    <h2 class="nh-m-0 nh-ff-heading nh-fs-17 nh-fw-800 nh-c-text">
                         <?= e($quota['plan_name']) ?> Plan
-                    </h4>
+                    </h2>
                     <span class="rec-quota-active-pill">
                         <i class="fas fa-check-circle rec-quota-active-dot"></i> Active
                     </span>
@@ -350,14 +350,14 @@ if ($accountType === 'individual') {
     <?= component('stat-card', ['title' => 'Total Jobs', 'value' => $totalJobs, 'valueId' => 'stat-total-jobs', 'icon' => 'fas fa-briefcase', 'variant' => 'primary']) ?>
     <?= component('stat-card', ['title' => 'Active Jobs', 'value' => $activeJobs, 'valueId' => 'stat-active-jobs', 'icon' => 'fas fa-check-circle', 'variant' => 'accent']) ?>
     <?= component('stat-card', ['title' => 'Total Applications', 'value' => $totalApps, 'valueId' => 'stat-total-apps', 'icon' => 'fas fa-users', 'variant' => 'info']) ?>
-    <?= component('stat-card', ['title' => 'Pending/Paused', 'value' => $totalJobs - $activeJobs, 'valueId' => 'stat-pending-jobs', 'icon' => 'fas fa-clock', 'variant' => 'warning']) ?>
+    <?= component('stat-card', ['title' => 'Other / Inactive', 'value' => max(0, $totalJobs - $activeJobs), 'valueId' => 'stat-pending-jobs', 'icon' => 'fas fa-clock', 'variant' => 'warning']) ?>
 </div>
 
 <!-- Help & Support Center Card -->
 <div class="dashboard-card mb-3">
     <div class="nh-d-flex nh-jc-between nh-ai-center nh-flex-wrap nh-gap-16">
         <div class="nh-flex-min-240">
-            <h4 class="rec-support-title"><i class="fas fa-headset nh-c-primary nh-mr-8"></i> Help & Support Center</h4>
+            <h2 class="rec-support-title"><i class="fas fa-headset nh-c-primary nh-mr-8"></i> Help & Support Center</h2>
             <p class="nh-c-muted nh-fs-12 nh-m-0">Raise a support ticket, register a complaint, or share feedback on site performance and suggestions.</p>
         </div>
         <div class="nh-d-flex nh-gap-10 nh-ai-center nh-flex-wrap">
@@ -369,7 +369,7 @@ if ($accountType === 'individual') {
 
 <div class="dashboard-card">
     <div class="dashboard-card-header">
-        <h3 class="dashboard-card-title">Recent Job Postings</h3>
+        <h2 class="dashboard-card-title">Recent Job Postings</h2>
         <a href="<?= url('/recruiter/jobs') ?>" class="dashboard-card-action">View All →</a>
     </div>
     <?php if (empty($recentJobs)): ?>
@@ -471,7 +471,7 @@ if ($accountType === 'individual') {
                 <div class="dashboard-card mb-3 animate-fade-in rec-kyc-alert rec-kyc-alert--verified">
                     <div class="rec-kyc-verified-icon"><i class="fas fa-check-circle"></i></div>
                     <div>
-                        <h4 class="rec-kyc-verified-title"><i class="fas fa-shield-alt"></i> Verified Employer Account</h4>
+                        <h2 class="rec-kyc-verified-title"><i class="fas fa-shield-alt"></i> Verified Employer Account</h2>
                         <p class="rec-kyc-verified-desc">Your company profile has been approved. You now enjoy uninhibited candidate reach and verified trust badges.</p>
                     </div>
                 </div>

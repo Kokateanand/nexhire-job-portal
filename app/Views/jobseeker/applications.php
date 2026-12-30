@@ -109,15 +109,36 @@
                                             <i class="fas fa-image"></i> View Proof
                                         </a>
                                     <?php endif; ?>
-                                    <?php if ($app['status'] !== 'withdrawn'): ?>
+                                    <?php if (!in_array($app['status'], ['withdrawn', 'rejected'], true)): ?>
                                         <button type="button" data-csp-click="openScreenshotModal" data-csp-arg0="<?= (int)$app['id'] ?>" data-csp-arg0-type="number" data-csp-arg1="<?= e($app['job_title']) ?>" class="btn btn-ghost nh-p-6-12 nh-fs-13" title="<?= $existingProof !== '' ? 'Update Submission Proof Screenshot' : 'Upload Submission Proof Screenshot' ?>">
                                             <i class="fas fa-camera"></i> <?= $existingProof !== '' ? 'Update Proof' : 'Proof' ?>
                                         </button>
                                     <?php endif; ?>
-                                    <button type="button" data-csp-click="viewNotes" data-csp-arg0="<?= e(json_encode($app['recruiter_notes'] ?? '')) ?>" data-csp-arg1="<?= e($app['job_title']) ?>" class="btn btn-ghost nh-p-6-12 nh-fs-13" title="View Application Details/Notes" aria-label="View Application Details">
+                                    <?php
+                                        $stVal = strtolower((string)($app['status'] ?? 'applied'));
+                                        $safeStatusDetail = match ($stVal) {
+                                            'applied'          => 'Your application has been received and is awaiting recruiter review.',
+                                            'under_review'     => 'Your application is currently under review by the hiring team.',
+                                            'shortlisted'      => 'Great news! You have been shortlisted for this role.',
+                                            'interview'        => 'Your application has progressed to the interview stage. Check your Interviews page for schedule details.',
+                                            'interview_missed' => 'A scheduled interview was marked as missed. Contact the recruiter if you need to reschedule.',
+                                            'offered'          => 'Congratulations! An offer has been extended for this position.',
+                                            'hired'            => 'You have been marked as hired for this position.',
+                                            'joined'           => 'Congratulations! You have joined this organization.',
+                                            'rejected'         => 'Thank you for applying. Unfortunately, your application was not selected to move forward for this role.',
+                                            'withdrawn'        => 'You withdrew this application'
+                                                . (!empty($app['withdrawn_at']) ? ' on ' . formatDate((string)$app['withdrawn_at']) : '')
+                                                . (!empty($app['withdrawal_reason']) ? '. Reason: ' . (string)$app['withdrawal_reason'] : '.'),
+                                            default            => 'Current status: ' . statusLabel($stVal) . '.',
+                                        };
+                                        if (!empty($app['applied_at'])) {
+                                            $safeStatusDetail = 'Status: ' . statusLabel($stVal) . "\nApplied on: " . formatDate((string)$app['applied_at']) . "\n\n" . $safeStatusDetail;
+                                        }
+                                    ?>
+                                    <button type="button" data-csp-click="viewNotes" data-csp-arg0="<?= e(json_encode($safeStatusDetail)) ?>" data-csp-arg1="<?= e($app['job_title']) ?>" class="btn btn-ghost nh-p-6-12 nh-fs-13" title="View Application Details" aria-label="View Application Details">
                                         <i class="far fa-comment-dots"></i> Details
                                     </button>
-                                    <?php if (in_array($app['status'], ['applied', 'under_review', 'shortlisted'], true)): ?>
+                                    <?php if (in_array($app['status'], ['applied', 'under_review', 'shortlisted', 'interview_missed'], true)): ?>
                                         <button type="button" data-csp-click="openWithdrawModal" data-csp-arg0="<?= (int)$app['id'] ?>" data-csp-arg0-type="number" data-csp-arg1="<?= e($app['job_title']) ?>" data-csp-arg2="<?= e($app['company_name']) ?>" class="btn btn-ghost nh-p-6-12 nh-fs-13 nh-c-danger" title="Withdraw Application" aria-label="Withdraw Application">
                                             <i class="fas fa-times-circle"></i> Withdraw
                                         </button>
@@ -163,9 +184,9 @@
 <div id="notesModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); backdrop-filter:blur(5px); z-index:9999; align-items:center; justify-content:center" data-backdrop-hide="notesModal">
     <div class="nh-modal-panel nh-mw-450" style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:16px; padding:24px; box-shadow:0 10px 40px rgba(0,0,0,0.2); position:relative;">
         <div class="nh-d-flex nh-jc-between nh-ai-center nh-mb-12">
-            <h3 id="modalTitle" class="nh-m-0 nh-ff-heading nh-c-text">Application Info</h3>
-            <button type="button" class="modal-close-btn" data-csp-click="closeModal" aria-label="Close dialog" title="Close (Esc)" style="min-width:44px; min-height:44px; display:inline-flex; align-items:center; justify-content:center;">
-                <i class="fas fa-times"></i>
+            <h2 id="modalTitle" class="nh-m-0 nh-ff-heading nh-c-text">Application Info</h2>
+            <button type="button" class="modal-close-btn" data-csp-click="closeModal" aria-label="Close dialog" title="Close (Esc)" style="min-width:44px; min-height:44px; display:inline-flex; align-items:center; justify-content:center; font-size:22px; line-height:1;">
+                &times;
             </button>
         </div>
         <hr style="border:0; border-top:1px solid var(--border-color); margin-bottom:16px">

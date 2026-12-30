@@ -67,7 +67,6 @@ class CalendarInviteService {
             $locationVal = $joinLink !== '' ? $joinLink : ($brandName . ' Online Interview');
         }
 
-        $notes = trim((string)($interview['notes'] ?? ''));
         $descParts = [
             "Position: {$jobTitle}",
             "Company: {$compName}",
@@ -76,12 +75,10 @@ class CalendarInviteService {
         if (!empty($interview['candidate_name'])) {
             $descParts[] = "Candidate: " . $interview['candidate_name'];
         }
-        if ($joinLink !== '') {
+        if ($joinLink !== '' && preg_match('#^https?://#i', $joinLink)) {
             $descParts[] = "Meeting Link: {$joinLink}";
         }
-        if ($notes !== '') {
-            $descParts[] = "Notes: {$notes}";
-        }
+        // A14-BUG-02: Never embed internal recruiter notes/scratchpad inside shared .ics calendar DESCRIPTION.
         $description = implode("\n", $descParts);
 
         $defaultNoreply = function_exists('siteNoreplyEmail') ? siteNoreplyEmail() : 'noreply@' . $host;
@@ -110,16 +107,16 @@ class CalendarInviteService {
             'SUMMARY:' . self::escapeIcsText($summary),
             'DESCRIPTION:' . self::escapeIcsText($description),
             'LOCATION:' . self::escapeIcsText($locationVal),
-            'ORGANIZER;CN="' . str_replace('"', '', $orgName) . '":mailto:' . $orgEmail,
+            'ORGANIZER;CN="' . preg_replace('/["\r\n;:]+/', '', $orgName) . '":mailto:' . $orgEmail,
             'STATUS:' . $statusVal,
-            'SEQUENCE:' . (int)($interview['sequence'] ?? 0),
+            'SEQUENCE:' . (int)($interview['calendar_sequence'] ?? $interview['sequence'] ?? 0),
         ];
 
         if ($joinLink !== '' && filter_var($joinLink, FILTER_VALIDATE_URL)) {
             $lines[] = 'URL:' . $joinLink;
         }
         if (!empty($interview['seeker_email']) && filter_var($interview['seeker_email'], FILTER_VALIDATE_EMAIL)) {
-            $sName = str_replace('"', '', trim((string)($interview['seeker_name'] ?? 'Candidate')));
+            $sName = preg_replace('/["\r\n;:]+/', '', trim((string)($interview['seeker_name'] ?? 'Candidate')));
             $lines[] = "ATTENDEE;CN=\"{$sName}\";RSVP=TRUE:mailto:" . $interview['seeker_email'];
         }
         if (!empty($interview['recruiter_email']) && filter_var($interview['recruiter_email'], FILTER_VALIDATE_EMAIL)) {
@@ -171,16 +168,12 @@ class CalendarInviteService {
             $joinLink = function_exists('url') ? url('/interview/room/' . $roomTok) : ('/interview/room/' . $roomTok);
         }
         $location = trim((string)($interview['location'] ?? '')) ?: $joinLink;
-        $notes    = trim((string)($interview['notes'] ?? ''));
-
         $brandName = function_exists('siteBrandName') ? siteBrandName() : 'Job Portal';
         $details = "Scheduled via {$brandName}.\nPosition: {$jobTitle}\nCompany: {$compName}";
         if ($joinLink !== '') {
             $details .= "\nJoin Link: {$joinLink}";
         }
-        if ($notes !== '') {
-            $details .= "\nNotes: {$notes}";
-        }
+        // Security (BUG-A13-03): Never expose internal interview_schedules.notes in candidate-facing Google Calendar URL.
 
         return 'https://calendar.google.com/calendar/render?' . http_build_query([
             'action'   => 'TEMPLATE',

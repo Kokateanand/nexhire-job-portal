@@ -12,18 +12,18 @@ function initPostJob() {
     jobForm.dataset.initialized = '1';
 
     const isEdit = jobForm.dataset.isEdit === '1';
-    const expMinVal = parseInt(jobForm.dataset.expMin || '0', 10);
-    const expMaxVal = parseInt(jobForm.dataset.expMax || '0', 10);
+    const expMinVal = parseFloat(jobForm.dataset.expMin || '0') || 0;
+    const expMaxVal = parseFloat(jobForm.dataset.expMax || '0') || 0;
     let qIndex = parseInt(jobForm.dataset.sqCount || '0', 10);
 
-    // 1. Character Counter for Job Description
+    // 1. Character Counter for Job Description (A11-BUG-09: match server 10,000 limit)
     const descTextarea = document.getElementById('jobDesc');
     const charCountLabel = document.getElementById('charCountLabel');
     if (descTextarea && charCountLabel) {
         function updateCounter() {
             const count = descTextarea.value.length;
-            charCountLabel.textContent = `${count} characters`;
-            if (count > 2000) {
+            charCountLabel.textContent = `${count} / 10,000 characters`;
+            if (count > 10000) {
                 charCountLabel.style.color = 'var(--danger)';
             } else {
                 charCountLabel.style.color = 'var(--text-muted)';
@@ -181,10 +181,10 @@ function initPostJob() {
         const minV = salMin.value !== '' ? parseFloat(salMin.value) : null;
         const maxV = salMax.value !== '' ? parseFloat(salMax.value) : null;
 
-        if (minSalFloor > 0 && minV !== null && minV > 0 && minV < minSalFloor) {
-            err = `Minimum monthly salary must be at least ${fmtFloor}.`;
-        } else if (minSalFloor > 0 && maxV !== null && maxV > 0 && maxV < minSalFloor) {
-            err = `Maximum monthly salary must be at least ${fmtFloor}.`;
+        if (minSalFloor > 0 && minV !== null && minV < minSalFloor) {
+            err = `Minimum annual salary must be at least ${fmtFloor}.`;
+        } else if (minSalFloor > 0 && maxV !== null && maxV < minSalFloor) {
+            err = `Maximum annual salary must be at least ${fmtFloor}.`;
         } else if (minV !== null && maxV !== null && maxV < minV) {
             err = 'Maximum salary must be greater than or equal to minimum salary.';
         }

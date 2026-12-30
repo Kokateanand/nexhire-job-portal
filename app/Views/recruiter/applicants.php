@@ -9,6 +9,10 @@
 </nav>
 
 <div class="dashboard-header nh-flex-wrap nh-gap-14 nh-max-w-100">
+<?php
+$allowedStatuses = ['applied','under_review','shortlisted','interview','offered','selected','interview_missed','offer_rescinded','hired','joined','rejected','withdrawn'];
+$currentStatus = isset($_GET['status']) && in_array($_GET['status'], $allowedStatuses, true) ? $_GET['status'] : '';
+?>
     <div class="nh-flex-min-240">
         <h1 class="dashboard-title">Applicants</h1>
         <p class="dashboard-subtitle">Hiring pipeline for: <strong class="nh-c-primary-l"><?= e($job['title']) ?></strong></p>
@@ -16,10 +20,10 @@
     <div class="nh-d-flex nh-gap-10 nh-ai-center nh-flex-wrap nh-max-w-100">
         <div class="report-export-btn-group nh-d-flex nh-flex-wrap nh-max-w-100 nh-gap-6 nh-ai-center">
             <span class="nh-fs-12 nh-fw-600 nh-c-muted nh-mr-4"><i class="fas fa-download"></i> Export:</span>
-            <a href="<?= e(url('/recruiter/applicants/' . $job['id'] . '/export?format=csv' . (!empty($currentStatus) ? '&status=' . $currentStatus : ''))) ?>" class="btn btn-outline btn-sm nh-appl-btn-csv"><i class="fas fa-file-csv"></i> CSV</a>
-            <a href="<?= e(url('/recruiter/applicants/' . $job['id'] . '/export?format=xlsx' . (!empty($currentStatus) ? '&status=' . $currentStatus : ''))) ?>" class="btn btn-outline btn-sm nh-appl-btn-xlsx"><i class="fas fa-file-excel"></i> Excel</a>
-            <a href="<?= e(url('/recruiter/applicants/' . $job['id'] . '/export?format=pdf' . (!empty($currentStatus) ? '&status=' . $currentStatus : ''))) ?>" class="btn btn-outline btn-sm nh-appl-btn-pdf"><i class="fas fa-file-pdf"></i> PDF</a>
-            <a href="<?= e(url('/recruiter/applicants/' . $job['id'] . '/export?format=print' . (!empty($currentStatus) ? '&status=' . $currentStatus : ''))) ?>" target="_blank" class="btn btn-secondary btn-sm"><i class="fas fa-print"></i> Print</a>
+            <a href="<?= e(url('/recruiter/applicants/' . $job['id'] . '/export?format=csv' . (!empty($currentStatus) ? '&status=' . urlencode($currentStatus) : ''))) ?>" class="btn btn-outline btn-sm nh-appl-btn-csv"><i class="fas fa-file-csv"></i> CSV</a>
+            <a href="<?= e(url('/recruiter/applicants/' . $job['id'] . '/export?format=xlsx' . (!empty($currentStatus) ? '&status=' . urlencode($currentStatus) : ''))) ?>" class="btn btn-outline btn-sm nh-appl-btn-xlsx"><i class="fas fa-file-excel"></i> Excel</a>
+            <a href="<?= e(url('/recruiter/applicants/' . $job['id'] . '/export?format=pdf' . (!empty($currentStatus) ? '&status=' . urlencode($currentStatus) : ''))) ?>" class="btn btn-outline btn-sm nh-appl-btn-pdf"><i class="fas fa-file-pdf"></i> PDF</a>
+            <a href="<?= e(url('/recruiter/applicants/' . $job['id'] . '/export?format=print' . (!empty($currentStatus) ? '&status=' . urlencode($currentStatus) : ''))) ?>" target="_blank" class="btn btn-secondary btn-sm"><i class="fas fa-print"></i> Print</a>
         </div>
         <a href="<?= e(url('/recruiter/jobs/' . $job['id'] . '/kanban')) ?>" class="btn btn-outline nh-appl-btn-kanban"><i class="fas fa-columns"></i> Kanban View</a>
         <a href="<?= url('/recruiter/jobs') ?>" class="btn btn-secondary"><i class="fas fa-arrow-left"></i> Back to Jobs</a>
@@ -29,10 +33,6 @@
 <!-- Status Tabs/Filters -->
 <div class="dashboard-card mb-3 nh-p-10-20">
     <div class="nh-d-flex nh-flex-wrap nh-gap-10 nh-ai-center">
-        <?php
-        $allowedStatuses = ['applied','under_review','shortlisted','interview','selected','hired','joined','rejected','withdrawn'];
-        $currentStatus = isset($_GET['status']) && in_array($_GET['status'], $allowedStatuses, true) ? $_GET['status'] : '';
-        ?>
         <span class="nh-fs-14 nh-c-muted nh-fw-600 nh-mr-10">Filter Status:</span>
         <a href="?status=" class="badge <?= empty($currentStatus) ? 'primary' : 'secondary' ?> nh-td-none">
             All (<?= (int)array_sum($statusCounts) ?>)
@@ -42,14 +42,20 @@
             'under_review' => 'Under Review', 
             'shortlisted' => 'Shortlisted', 
             'interview' => 'Interview', 
-            'selected' => 'Selected / Offered', 
+            'interview_missed' => 'Interview Missed',
+            'offered' => 'Selected / Offered', 
+            'offer_rescinded' => 'Offer Rescinded',
             'hired' => 'Hired',
             'joined' => 'Joined',
             'rejected' => 'Rejected',
             'withdrawn' => 'Withdrawn'
-        ] as $key => $label): ?>
-            <a href="?status=<?= e($key) ?>" class="badge <?= $currentStatus === $key ? 'primary' : 'secondary' ?> nh-td-none">
-                <?= e($label) ?> (<?= (int)($statusCounts[$key] ?? 0) ?>)
+        ] as $key => $label):
+            $tabCount = ($key === 'offered')
+                ? ((int)($statusCounts['offered'] ?? 0) + (int)($statusCounts['selected'] ?? 0))
+                : (int)($statusCounts[$key] ?? 0);
+        ?>
+            <a href="?status=<?= e($key) ?>" class="badge <?= ($currentStatus === $key || ($key === 'offered' && $currentStatus === 'selected')) ? 'primary' : 'secondary' ?> nh-td-none">
+                <?= e($label) ?> (<?= $tabCount ?>)
             </a>
         <?php endforeach; ?>
     </div>
@@ -180,9 +186,9 @@
                                         </a>
                                     </div>
                                 <?php endif; ?>
-                            <?php elseif ($app['interview_type'] === 'online' && !empty($app['interview_link'])): ?>
+                            <?php elseif ($app['interview_type'] === 'online' && !empty($app['interview_link']) && preg_match('#^https?://#i', (string)$app['interview_link'])): ?>
                                 <div class="nh-mt-10">
-                                    <a href="<?= e($app['interview_link']) ?>" target="_blank" class="btn btn-secondary btn-sm nh-d-iblock nh-w-100 nh-ta-center nh-p-6-12 nh-fs-12">
+                                    <a href="<?= e($app['interview_link']) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm nh-d-iblock nh-w-100 nh-ta-center nh-p-6-12 nh-fs-12">
                                         <i class="fas fa-external-link-alt"></i> Open Meeting Link
                                     </a>
                                 </div>
@@ -217,11 +223,8 @@
                         <?php if ($app['status'] === 'withdrawn'): ?>
                             <div class="nh-d-flex nh-ai-center nh-gap-8">
                                 <span class="nh-appl-rejected-pill">
-                                    <i class="fas fa-ban"></i> Withdrawn
+                                    <i class="fas fa-ban"></i> Withdrawn (Final)
                                 </span>
-                                <button type="button" data-csp-click="openStatusModal" data-csp-arg0="<?= (int)$app['id'] ?>" data-csp-arg0-type="number" data-csp-arg1="<?= e($app['status']) ?>" class="btn btn-ghost btn-sm nh-c-muted nh-fs-12" title="Change Status / Re-activate">
-                                    <i class="fas fa-edit"></i> Edit Status
-                                </button>
                             </div>
                         <?php else: ?>
                             <div class="nh-d-flex nh-gap-6">
@@ -371,6 +374,13 @@
                 </div>
             </div>
             
+            <div class="form-group nh-mb-18" id="offeredSalaryGroup" style="display:none;">
+                <label for="statusOfferedSalary" class="nh-fw-700 nh-fs-13 nh-c-text nh-mb-6 nh-d-block">
+                    Offered Salary (Optional)
+                </label>
+                <input type="number" name="offered_salary" id="statusOfferedSalary" class="form-control nh-appl-input" min="0" step="0.01" placeholder="e.g. 850000">
+            </div>
+
             <div class="form-group nh-mb-24">
                 <label for="statusNotes" class="nh-fw-700 nh-fs-13 nh-c-text nh-mb-8 nh-d-block">
                     Evaluation Notes / Comments
@@ -421,6 +431,17 @@
                     <input type="time" name="interview_time" id="interviewTime" class="form-control nh-appl-input" required>
                 </div>
             </div>
+
+            <div class="form-group nh-mb-16">
+                <label for="interviewDuration" class="nh-fw-700 nh-fs-13 nh-c-text nh-mb-6 nh-d-block">Duration</label>
+                <select name="duration_minutes" id="interviewDuration" class="form-control nh-appl-input">
+                    <option value="15">15 minutes</option>
+                    <option value="30">30 minutes</option>
+                    <option value="45" selected>45 minutes</option>
+                    <option value="60">60 minutes</option>
+                    <option value="90">90 minutes</option>
+                </select>
+            </div>
             
             <!-- Modern Interactive Interview Mode Cards (Zero native black select) -->
             <div class="form-group nh-mb-16">
@@ -454,7 +475,7 @@
             
             <div class="form-group nh-appl-cond-group" id="locationGroup">
                 <label for="location" class="nh-fw-700 nh-fs-13 nh-c-text nh-mb-6 nh-d-block">Office Location / Address</label>
-                <input type="text" name="location" id="location" class="form-control nh-appl-input" placeholder="e.g. Acme HQ, 5th Floor, Mumbai" value="<?= e($job['city'] . ', ' . $job['state']) ?>">
+                <input type="text" name="location" id="location" class="form-control nh-appl-input" placeholder="e.g. Acme HQ, 5th Floor, Mumbai" value="<?= e(implode(', ', array_filter([trim((string)($job['city'] ?? '')), trim((string)($job['state'] ?? ''))]))) ?>">
             </div>
             
             <div class="form-group nh-mb-24">
@@ -516,6 +537,8 @@ function openStatusModal(appId, currentStatus) {
     document.getElementById('statusAppId').value = appId;
     var expEl = document.getElementById('statusExpectedStatus');
     if (expEl) expEl.value = currentStatus || '';
+    var salEl = document.getElementById('statusOfferedSalary');
+    if (salEl) salEl.value = '';
     selectStatusOption(currentStatus || 'applied');
     document.getElementById('statusModal').style.display = 'flex';
 }
@@ -534,6 +557,16 @@ function selectStatusOption(statusVal) {
     if (badge) {
         const info = pipelineStatuses[statusVal] || { emoji: '', label: statusVal };
         badge.innerText = info.emoji + ' ' + info.label;
+    }
+
+    const salaryGroup = document.getElementById('offeredSalaryGroup');
+    const salaryInput = document.getElementById('statusOfferedSalary');
+    const isOfferStage = ['selected', 'offered', 'hired'].includes(statusVal);
+    if (salaryGroup) {
+        salaryGroup.style.display = isOfferStage ? 'block' : 'none';
+    }
+    if (!isOfferStage && salaryInput) {
+        salaryInput.value = '';
     }
     
     // Update active card styling
@@ -556,6 +589,8 @@ function selectStatusOption(statusVal) {
 function openInterviewModal(appId, name) {
     document.getElementById('interviewAppId').value = appId;
     document.getElementById('candidateName').innerText = name;
+    var durEl = document.getElementById('interviewDuration');
+    if (durEl) durEl.value = '45';
     selectInterviewMode('in_app');
     document.getElementById('interviewModal').style.display = 'flex';
 }

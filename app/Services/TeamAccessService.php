@@ -107,7 +107,12 @@ class TeamAccessService {
             $cid = (int)$legacy['company_id'];
             $chkOwner = $db->prepare("SELECT COUNT(*) FROM company_team_members WHERE company_id = ? AND status = 'active'");
             $chkOwner->execute([$cid]);
-            $role = ((int)$chkOwner->fetchColumn() === 0) ? 'owner' : 'admin';
+            // Security (A09-BUG-01): Only backfill as 'owner' for a legacy solo company with zero seats.
+            // Never auto-promote unseated accounts to 'admin' on an already-claimed company.
+            if ((int)$chkOwner->fetchColumn() !== 0) {
+                return self::$memberContextCache[$userId] = null;
+            }
+            $role = 'owner';
 
             $db->prepare("
                 INSERT IGNORE INTO company_team_members (company_id, user_id, invited_by, email, full_name, team_role, status, invited_at, accepted_at)
@@ -136,7 +141,19 @@ class TeamAccessService {
         }
         $ctx = self::getMemberContext($userId);
         if (!$ctx) {
-            return true; // Solo recruiter without company record yet (onboarding/profile creation)
+            // Security (STAT-A09-01): Fail closed if user points at an already-claimed company without an active seat.
+            $db = getDB();
+            $rpStmt = $db->prepare("SELECT company_id FROM recruiter_profiles WHERE user_id = ? LIMIT 1");
+            $rpStmt->execute([$userId]);
+            $cid = (int)($rpStmt->fetchColumn() ?: 0);
+            if ($cid > 0) {
+                $chk = $db->prepare("SELECT COUNT(*) FROM company_team_members WHERE company_id = ? AND status = 'active'");
+                $chk->execute([$cid]);
+                if ((int)$chk->fetchColumn() > 0) {
+                    return false;
+                }
+            }
+            return true; // Genuine solo recruiter without company record yet (onboarding/profile creation)
         }
         $role = $ctx['team_role'] ?? 'owner';
         $allowed = self::ROLE_PERMISSIONS[$role] ?? self::ROLE_PERMISSIONS['owner'];
@@ -183,7 +200,15 @@ class TeamAccessService {
         $db = getDB();
         $stmt = $db->prepare("SELECT company_id FROM recruiter_profiles WHERE user_id = ? LIMIT 1");
         $stmt->execute([$userId]);
-        return (int)($stmt->fetchColumn() ?: 0);
+        $cid = (int)($stmt->fetchColumn() ?: 0);
+        if ($cid > 0) {
+            $chk = $db->prepare("SELECT COUNT(*) FROM company_team_members WHERE company_id = ? AND status = 'active'");
+            $chk->execute([$cid]);
+            if ((int)$chk->fetchColumn() > 0) {
+                return 0; // Unseated user must not read claimed company metrics/jobs (BUG-A10-01 / STAT-A09-01)
+            }
+        }
+        return $cid;
     }
 
     /**

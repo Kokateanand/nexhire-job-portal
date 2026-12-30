@@ -35,14 +35,14 @@ class AdminDashboardService {
             ")->fetchAll();
         });
 
-        // 2. Job distribution status stats (scoped if company-restricted, otherwise cached 60s)
+        // 2. Job distribution status stats (scoped if company-restricted, otherwise cached 60s; A15-BUG-05)
         if (!empty($scope['company_id'])) {
-            $jobStatusStmt = $db->prepare("SELECT status, COUNT(*) as cnt FROM jobs WHERE company_id = :scope_comp GROUP BY status");
+            $jobStatusStmt = $db->prepare("SELECT status, COUNT(*) as cnt FROM jobs WHERE company_id = :scope_comp AND deleted_at IS NULL GROUP BY status");
             $jobStatusStmt->execute(['scope_comp' => $scope['company_id']]);
             $jobStatusStats = $jobStatusStmt->fetchAll();
         } else {
             $jobStatusStats = Cache::remember('admin_job_status_stats', 60, static function () use ($db): array {
-                return $db->query("SELECT status, COUNT(*) as cnt FROM jobs GROUP BY status")->fetchAll();
+                return $db->query("SELECT status, COUNT(*) as cnt FROM jobs WHERE deleted_at IS NULL GROUP BY status")->fetchAll();
             });
         }
 
@@ -54,7 +54,8 @@ class AdminDashboardService {
             $totalJobs += $cnt;
             if ($js['status'] === 'active') {
                 $activeJobs = $cnt;
-            } elseif (in_array($js['status'], ['pending_review', 'draft'], true)) {
+            } elseif ($js['status'] === 'pending_review') {
+                // A15-BUG-06: Match /admin/jobs?status=pending_review filter link
                 $pendingJobs += $cnt;
             }
         }

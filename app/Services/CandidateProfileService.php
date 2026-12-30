@@ -128,14 +128,14 @@ class CandidateProfileService {
 
         $isFresher = ($expYears == 0.0 && $counts['experience'] === 0);
 
-        // Sections and dynamic weights (Total = 100 points)
+        // Sections and dynamic weights (Total = 100 points: 15+10+15+15+15+15+5+5+5)
         // 1. Personal & Contact Details: 15 pts
         // 2. Professional Headline & Summary: 10 pts
         // 3. Resume Document: 15 pts
         // 4. Key Skills (>= 3): 15 pts
         // 5. Education (>= 1): 15 pts
         // 6. Experience OR Project (Fresher-fair): 15 pts
-        // 7. Profile Picture: 10 pts
+        // 7. Profile Picture: 5 pts
         // 8. Languages Known (>= 1): 5 pts
         // 9. Career Preferences & Availability: 5 pts
 
@@ -297,13 +297,13 @@ class CandidateProfileService {
             'tab'      => $isFresher ? 'projects' : 'experience'
         ];
 
-        // 7. Profile Photo (10 pts)
+        // 7. Profile Photo (5 pts — A03-BUG-03: weights sum to exactly 100)
         $hasPhoto = !empty($profile['profile_photo']);
-        $photoScore = $hasPhoto ? 10 : 0;
+        $photoScore = $hasPhoto ? 5 : 0;
         $totalEarned += $photoScore;
         $sections['photo'] = [
             'label'    => 'Profile Photo',
-            'weight'   => 10,
+            'weight'   => 5,
             'earned'   => $photoScore,
             'complete' => $hasPhoto,
             'tab'      => 'photo'
@@ -314,7 +314,7 @@ class CandidateProfileService {
                 'title'       => 'Upload Profile Picture',
                 'description' => 'A clear, professional headshot increases recruiter view rates.',
                 'tab'         => 'photo',
-                'points'      => 10
+                'points'      => 5
             ];
         }
 

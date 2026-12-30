@@ -240,7 +240,11 @@ foreach ($payments as $pRow) {
                     $pStatus = $pay['status'] ?? 'pending';
                     $statusColor = in_array($pStatus, ['paid', 'success'], true) ? '#047857' : (in_array($pStatus, ['refunded', 'refund_failed', 'failed'], true) ? '#b91c1c' : '#92400e');
                     $statusBg = in_array($pStatus, ['paid', 'success'], true) ? 'rgba(4,120,87,0.12)' : (in_array($pStatus, ['refunded', 'refund_failed', 'failed'], true) ? 'rgba(185,28,28,0.12)' : 'rgba(146,64,14,0.14)');
-                    $planTitle = !empty($pay['plan_name']) ? ($pay['plan_name'] . ' Plan') : 'Subscription Plan';
+                    $payEntityType = strtolower(trim((string)($pay['entity_type'] ?? '')));
+                    $isAdPayment = in_array($payEntityType, ['ad_booking', 'ad_promotion', 'candidate_boost'], true);
+                    $planTitle = !empty($pay['plan_name'])
+                        ? ($pay['plan_name'] . ' Plan')
+                        : ($isAdPayment ? 'Ad Promotion' : 'Subscription Plan');
                 ?>
                 <tr style="border-bottom:1px solid var(--border-color); transition:background 0.2s">
                     <td style="padding:14px 12px; color:var(--text-secondary); white-space:nowrap">
@@ -448,10 +452,13 @@ function openInvoiceModal(pay) {
     const disc = parseFloat(pay.discount_amount || 0);
     const orig = amt + disc;
     
+    const taxPct = <?= json_encode(class_exists('PaymentService') ? (float)\PaymentService::getTaxPercentage() : (float)(function_exists('getSetting') ? getSetting('tax_percentage', '18.00') : 18.0)) ?>;
+    const subtotalVal = taxPct > 0 ? Math.round((amt / (1 + taxPct / 100)) * 100) / 100 : amt;
+    const taxVal = Math.round((amt - subtotalVal) * 100) / 100;
     document.getElementById('inv-orig-price').textContent = formatBillMoney(orig, rowSym);
     document.getElementById('inv-row-total').textContent = formatBillMoney(orig, rowSym);
-    document.getElementById('inv-subtotal').textContent = formatBillMoney(orig, rowSym);
-    document.getElementById('inv-tax').textContent = formatBillMoney(0, rowSym);
+    document.getElementById('inv-subtotal').textContent = formatBillMoney(subtotalVal, rowSym);
+    document.getElementById('inv-tax').textContent = formatBillMoney(taxVal, rowSym);
     
     const discRow = document.getElementById('inv-discount-row');
     if (disc > 0) {

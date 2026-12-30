@@ -87,10 +87,10 @@ class RecruiterSubscriptionService {
 
             $subOwnerId = (int)($sub['user_id'] ?? $userId);
             if ($sharedCompanyId > 0) {
-                $countStmt = $db->prepare("SELECT COUNT(*) as c FROM jobs WHERE (recruiter_id = :uid OR company_id = :cid) AND created_at >= :starts_at");
+                $countStmt = $db->prepare("SELECT COUNT(*) as c FROM jobs WHERE (recruiter_id = :uid OR company_id = :cid) AND deleted_at IS NULL AND status NOT IN ('draft', 'rejected', 'removed') AND created_at > :starts_at");
                 $countStmt->execute(['uid' => $subOwnerId, 'cid' => $sharedCompanyId, 'starts_at' => $sub['starts_at']]);
             } else {
-                $countStmt = $db->prepare("SELECT COUNT(*) as c FROM jobs WHERE recruiter_id = :uid AND created_at >= :starts_at");
+                $countStmt = $db->prepare("SELECT COUNT(*) as c FROM jobs WHERE recruiter_id = :uid AND deleted_at IS NULL AND status NOT IN ('draft', 'rejected', 'removed') AND created_at > :starts_at");
                 $countStmt->execute(['uid' => $subOwnerId, 'starts_at' => $sub['starts_at']]);
             }
             $usedJobs = (int)$countStmt->fetch()['c'];
@@ -221,7 +221,7 @@ class RecruiterSubscriptionService {
             $maxPerUser = isset($coupon['max_uses_per_user']) ? (int)$coupon['max_uses_per_user'] : 1;
             $userChkStmt = $db->prepare("
                 SELECT COUNT(*) FROM payments 
-                WHERE user_id = :uid AND coupon_code = :code AND status IN ('paid', 'success', 'pending', 'created')
+                WHERE user_id = :uid AND coupon_code = :code AND status IN ('paid', 'success')
             ");
             $userChkStmt->execute(['uid' => $userId, 'code' => $code]);
             $userRedemptions = (int)$userChkStmt->fetchColumn();

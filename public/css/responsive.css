@@ -271,10 +271,7 @@ input, textarea, select {
         -webkit-overflow-scrolling: touch;
     }
 
-    [data-theme="dark"] .nav-menu {
-        background: #11111f !important;
-        border-left-color: rgba(255, 255, 255, 0.1) !important;
-    }
+    
 
     .nav-menu.active {
         transform: translateX(0) !important;
@@ -1549,8 +1546,8 @@ body, p, h1, h2, h3, h4, h5, h6, li, td, th, label {
     --z-floating-action: 1050;
     --z-dropdown: 1100;
     --z-bottom-nav: 1200;
-    --z-drawer-backdrop: 1290;
-    --z-drawer: 1300;
+    --z-drawer-backdrop: 1390;
+    --z-drawer: 1400;
     --z-backdrop: 2000;
     --z-modal: 2010;
     --z-popover: 2500;
@@ -1563,7 +1560,7 @@ body, p, h1, h2, h3, h4, h5, h6, li, td, th, label {
 
 body.mobile-menu-open .navbar,
 .navbar:has(.nav-menu.active) {
-    z-index: var(--z-drawer, 1300) !important;
+    z-index: var(--z-sticky-nav, 1000) !important;
 }
 
 .chatbot-fab, .back-to-top-btn, .floating-contact-wrapper {
@@ -1579,11 +1576,21 @@ body.mobile-menu-open .navbar,
 }
 
 .nav-menu, .mobile-menu-drawer, .sidebar {
-    z-index: var(--z-drawer, 1300) !important;
+    z-index: var(--z-drawer, 1400) !important;
+}
+
+.sidebar.active {
+    background: var(--bg-sidebar-solid, var(--bg-card, #ffffff)) !important;
+    z-index: var(--z-drawer, 1400) !important;
+}
+
+body:has(.sidebar.active) .toast-container {
+    top: auto !important;
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px)) !important;
 }
 
 .mobile-nav-backdrop, .sidebar-backdrop, .drawer-backdrop {
-    z-index: var(--z-drawer-backdrop, 1290) !important;
+    z-index: var(--z-drawer-backdrop, 1390) !important;
 }
 
 .modal-backdrop {
@@ -1848,9 +1855,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
     outline-offset: 2px !important;
 }
 
-[data-theme="dark"] :focus-visible {
-    outline-color: #a5b4fc !important;
-}
+
 
 /* 6. Form Inputs & Single Column Stacking on <= 768px (Prevents iOS Auto-Zoom) */
 @media (max-width: 768px) {
@@ -2072,5 +2077,18 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
     body:has(input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="reset"]):focus, textarea:focus, select:focus) #cookie-consent-banner,
     body:has(input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="reset"]):focus, textarea:focus, select:focus) .simple-cookie-banner {
         display: none !important;
+    }
+}
+
+/* Global accessible mobile touch-target guard (BUG-A22-02) */
+@media (max-width: 768px) {
+    .btn, .btn-sm, .modal-close-btn, .nav-toggle, .mobile-nav-item, .sidebar-link {
+        min-height: 44px;
+        min-width: 44px;
+    }
+    .btn-sm {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
     }
 }

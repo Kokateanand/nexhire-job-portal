@@ -202,11 +202,15 @@ class ReportExportService {
         foreach ($records as $r) {
             $amt = (float)($r['amount'] ?? 0);
             $ref = (float)($r['refunded_amount'] ?? 0);
-            if (in_array($r['status'], ['paid', 'completed', 'success', 'refund_pending', 'refund_failed'], true)) {
+            if (in_array($r['status'], ['paid', 'completed', 'success', 'refunded', 'refund_pending', 'refund_failed'], true)) {
                 $totalRevenue += $amt;
                 $successCount++;
             }
-            $totalRefunds += $ref;
+            if ($r['status'] === 'refunded') {
+                $totalRefunds += $ref > 0 ? $ref : $amt;
+            } else {
+                $totalRefunds += $ref;
+            }
 
             $rows[] = [
                 'tx_id'       => $r['transaction_id'] ?: '#' . $r['id'],
@@ -229,7 +233,7 @@ class ReportExportService {
                 ['label' => 'Total Transactions', 'value' => number_format(count($records))],
                 ['label' => 'Gross Revenue', 'value' => function_exists('formatCurrency') ? formatCurrency($totalRevenue) : ('₹' . number_format($totalRevenue, 2))],
                 ['label' => 'Total Refunds', 'value' => function_exists('formatCurrency') ? formatCurrency($totalRefunds) : ('₹' . number_format($totalRefunds, 2))],
-                ['label' => 'Net Profit', 'value' => function_exists('formatCurrency') ? formatCurrency($totalRevenue - $totalRefunds) : ('₹' . number_format($totalRevenue - $totalRefunds, 2))],
+                ['label' => 'Net Profit', 'value' => function_exists('formatCurrency') ? formatCurrency(max(0.0, $totalRevenue - $totalRefunds)) : ('₹' . number_format(max(0.0, $totalRevenue - $totalRefunds), 2))],
             ],
             'headers'  => ['Transaction ID', 'Customer Name', 'Email Address', 'Plan / Item', 'Amount', 'Currency', 'Payment Method', 'Status', 'Date / Time'],
             'rows'     => $rows
@@ -478,9 +482,15 @@ class ReportExportService {
             $db = null;
         }
         $db = $db ?? getDB();
-        // Enforce ownership: must belong to jobs posted by this recruiter
-        $where = ["j.recruiter_id = :recruiter_id"];
-        $params = ['recruiter_id' => $recruiterId];
+        // Enforce ownership/company team scoping (A13-BUG-02)
+        $accessibleCompanyId = class_exists('TeamAccessService') ? TeamAccessService::getAccessibleCompanyId($recruiterId) : 0;
+        if ($accessibleCompanyId > 0) {
+            $where = ["(j.recruiter_id = :recruiter_id OR j.company_id = :company_id)"];
+            $params = ['recruiter_id' => $recruiterId, 'company_id' => $accessibleCompanyId];
+        } else {
+            $where = ["j.recruiter_id = :recruiter_id"];
+            $params = ['recruiter_id' => $recruiterId];
+        }
 
         if (!empty($filters['job_id'])) {
             $where[] = "ja.job_id = :job_id";

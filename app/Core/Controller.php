@@ -132,30 +132,13 @@ class Controller {
                         return ['show' => true, 'pct' => $pct, 'link' => url('/seeker/profile')];
                     }
                 } elseif (Session::isRole(ROLE_RECRUITER)) {
-                    $stmt = $db->prepare("
-                        SELECT rp.designation, rp.phone, c.logo_path, c.website, c.description,
-                               c.address, c.pincode, c.industry, c.employee_count, rp.account_type
-                        FROM recruiter_profiles rp
-                        LEFT JOIN companies c ON rp.company_id = c.id AND c.deleted_at IS NULL
-                        WHERE rp.user_id = ? LIMIT 1
-                    ");
-                    $stmt->execute([$userId]);
-                    $c = $stmt->fetch();
-                    if ($c) {
-                        $rpPhone = !empty($c['phone']) ? \App\Core\Crypto::decryptField((string)$c['phone'], 'recruiter_profiles.phone', false) : '';
-                        $compAddr = !empty($c['address']) ? \App\Core\Crypto::decryptField((string)$c['address'], 'companies.address', false) : '';
-                        $score = 0;
-                        if (!empty($c['designation'])) $score += 15;
-                        if (!empty($rpPhone)) $score += 15;
-                        if (!empty($c['logo_path'])) $score += 15;
-                        if (!empty($c['website'])) $score += 15;
-                        if (!empty($c['description'])) $score += 20;
-                        if (!empty($compAddr) && !empty($c['pincode'])) $score += 10;
-                        if (!empty($c['industry']) && !empty($c['employee_count'])) {
-                            $score += 10;
-                        } elseif (($c['account_type'] ?? 'company') !== 'company') {
-                            $score += 10;
-                        }
+                    // A10-BUG-04: Share single authoritative completeness calculation with dashboard card
+                    if (!class_exists('RecruiterProfileService') && defined('APP_PATH') && file_exists(APP_PATH . '/Services/RecruiterProfileService.php')) {
+                        require_once APP_PATH . '/Services/RecruiterProfileService.php';
+                    }
+                    if (class_exists('RecruiterProfileService')) {
+                        $comp = \RecruiterProfileService::calculateCompleteness((int)$userId);
+                        $score = (int)($comp['score'] ?? $comp['percentage'] ?? 0);
                         if ($score < 100) {
                             return ['show' => true, 'pct' => $score, 'link' => url('/recruiter/company')];
                         }
@@ -205,7 +188,13 @@ class Controller {
                 header("{$header}: {$value}");
             }
             if (class_exists('\\App\\Core\\CorsService')) {
-                \App\Core\CorsService::applyHeaders(false, $_SERVER['REQUEST_URI'] ?? '/');
+                $corsAllowed = \App\Core\CorsService::applyHeaders(false, $_SERVER['REQUEST_URI'] ?? '/');
+                if (!$corsAllowed && !empty($_SERVER['HTTP_ORIGIN'])) {
+                    if (!defined('TESTING') || !TESTING) {
+                        exit;
+                    }
+                    return;
+                }
             }
         }
         echo $json;

@@ -397,7 +397,7 @@ Ensure all keys are populated as accurately as possible. If a section or field i
             }
             
             if (empty($name)) {
-                $name = "Tushar Bharat Landge";
+                $name = "";
             }
             
             $year = "";
@@ -577,7 +577,7 @@ Ensure all keys are populated as accurately as possible. If a section or field i
             }
         }
         if (empty($parsedSkills)) {
-            $techList = ['PHP', 'JavaScript', 'HTML', 'CSS', 'SQL', 'React', 'Node.js', 'Python', 'Java', 'AWS', 'Docker', 'Git', 'Figma', 'TypeScript', 'Agile', 'Laravel', 'Vue', 'Angular', 'C++', 'Ruby', 'Swift'];
+            $techList = ['PHP', 'JavaScript', 'HTML', 'CSS', 'SQL', 'MySQL', 'PostgreSQL', 'SQLite', 'React', 'Next.js', 'Node.js', 'Python', 'Java', 'AWS', 'Docker', 'Git', 'Figma', 'TypeScript', 'Tailwind', 'Agile', 'Laravel', 'Vue', 'Angular', 'C++', 'Ruby', 'Swift'];
             foreach ($techList as $tech) {
                 if (preg_match('/\b' . preg_quote($tech, '/') . '\b/i', $text)) {
                     $parsedSkills[] = ['skill_name' => $tech];
@@ -1110,7 +1110,7 @@ Ensure all keys are populated as accurately as possible. If a section or field i
         
         // Recovery Layer for Skills using keyword lookup on $text if empty
         if (empty($normalized['skills_data']) && !empty($text)) {
-            $techList = ['PHP', 'JavaScript', 'HTML', 'CSS', 'SQL', 'React', 'Node.js', 'Python', 'Java', 'AWS', 'Docker', 'Git', 'Figma', 'TypeScript', 'Agile', 'Laravel', 'Vue', 'Angular', 'C++', 'Ruby', 'Swift', 'MongoDB', 'Redis', 'GraphQL', 'REST', 'API', 'Linux', 'Azure', 'GCP'];
+            $techList = ['PHP', 'JavaScript', 'HTML', 'CSS', 'SQL', 'MySQL', 'PostgreSQL', 'SQLite', 'React', 'Next.js', 'Node.js', 'Python', 'Java', 'AWS', 'Docker', 'Git', 'Figma', 'TypeScript', 'Tailwind', 'Agile', 'Laravel', 'Vue', 'Angular', 'C++', 'Ruby', 'Swift', 'MongoDB', 'Redis', 'GraphQL', 'REST', 'API', 'Linux', 'Azure', 'GCP'];
             $recoveredSkills = [];
             foreach ($techList as $tech) {
                 if (preg_match('/\b' . preg_quote($tech, '/') . '\b/i', $text)) {
@@ -1193,6 +1193,9 @@ Ensure all keys are populated as accurately as possible. If a section or field i
                     ")->execute([$id]);
                     $job['status'] = 'failed';
                     $job['error_message'] = 'AI parsing timed out after maximum attempts.';
+                    if (!empty($job['file_path'])) {
+                        nhSafeUnlink((string)$job['file_path']);
+                    }
                 }
             }
         }
@@ -1217,7 +1220,13 @@ Ensure all keys are populated as accurately as possible. If a section or field i
     public static function processResumeParseJob(int $jobId): bool {
         $db = getDB();
         $job = self::findParseJobById($jobId);
-        if (!$job || $job['status'] === 'completed') {
+        if (!$job) {
+            return false;
+        }
+        if ($job['status'] === 'completed') {
+            if (!empty($job['file_path'])) {
+                nhSafeUnlink((string)$job['file_path']);
+            }
             return false;
         }
 
@@ -1243,6 +1252,9 @@ Ensure all keys are populated as accurately as possible. If a section or field i
                 SET status = 'completed', result_json = ?, error_message = NULL, updated_at = NOW() 
                 WHERE id = ?
             ")->execute([$json, $jobId]);
+            if (!empty($job['file_path'])) {
+                nhSafeUnlink((string)$job['file_path']);
+            }
             return true;
         }
 
@@ -1259,6 +1271,9 @@ Ensure all keys are populated as accurately as possible. If a section or field i
                 SET status = 'failed', error_message = ?, updated_at = NOW() 
                 WHERE id = ?
             ")->execute([$error, $jobId]);
+            if (!empty($job['file_path'])) {
+                nhSafeUnlink((string)$job['file_path']);
+            }
         }
         return false;
     }

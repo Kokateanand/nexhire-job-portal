@@ -22,14 +22,38 @@ class Category extends Model {
             return $this->query("
                 SELECT jc.*, COUNT(j.id) as job_count 
                 FROM job_categories jc 
-                LEFT JOIN jobs j ON j.category_id = jc.id AND j.status = 'active' AND j.deleted_at IS NULL
+                LEFT JOIN jobs j
+                    ON j.category_id = jc.id
+                   AND j.status = 'active'
+                   AND j.deleted_at IS NULL
+                   AND (j.deadline IS NULL OR j.deadline >= CURDATE())
+                   AND (
+                       j.company_id IS NULL
+                       OR EXISTS (
+                           SELECT 1 FROM companies c
+                           WHERE c.id = j.company_id
+                             AND c.deleted_at IS NULL
+                             AND c.is_active = 1
+                             AND c.status = 'active'
+                             AND (c.company_document_status IS NULL OR c.company_document_status != 'rejected')
+                       )
+                   )
+                   AND (
+                       j.recruiter_id IS NULL
+                       OR EXISTS (
+                           SELECT 1 FROM users u
+                           WHERE u.id = j.recruiter_id
+                             AND u.deleted_at IS NULL
+                             AND u.status = 'active'
+                       )
+                   )
                 WHERE jc.is_active = 1 
                 GROUP BY jc.id 
                 ORDER BY jc.sort_order ASC
             ");
         };
         if (class_exists('Cache')) {
-            return Cache::remember('active_categories_with_counts', 180, $fetch);
+            return Cache::remember('active_categories_with_counts', 180, $fetch, ['categories', 'jobs']);
         }
         return $fetch();
     }
@@ -47,14 +71,40 @@ class Category extends Model {
     public function getActiveApiList(): array {
         $fetch = function (): array {
             return $this->query("
-                SELECT id, name, slug, icon, (SELECT COUNT(*) FROM jobs WHERE category_id = jc.id AND status = 'active' AND deleted_at IS NULL) as jobs_count
+                SELECT id, name, slug, icon, (
+                    SELECT COUNT(*) FROM jobs j
+                    WHERE j.category_id = jc.id
+                      AND j.status = 'active'
+                      AND j.deleted_at IS NULL
+                      AND (j.deadline IS NULL OR j.deadline >= CURDATE())
+                      AND (
+                          j.company_id IS NULL
+                          OR EXISTS (
+                              SELECT 1 FROM companies c
+                              WHERE c.id = j.company_id
+                                AND c.deleted_at IS NULL
+                                AND c.is_active = 1
+                                AND c.status = 'active'
+                                AND (c.company_document_status IS NULL OR c.company_document_status != 'rejected')
+                          )
+                      )
+                      AND (
+                          j.recruiter_id IS NULL
+                          OR EXISTS (
+                              SELECT 1 FROM users u
+                              WHERE u.id = j.recruiter_id
+                                AND u.deleted_at IS NULL
+                                AND u.status = 'active'
+                          )
+                      )
+                ) as jobs_count
                 FROM job_categories jc
                 WHERE is_active = 1
                 ORDER BY sort_order ASC, name ASC
             ");
         };
         if (class_exists('Cache')) {
-            return Cache::remember('active_categories_api_list', 180, $fetch);
+            return Cache::remember('active_categories_api_list', 180, $fetch, ['categories', 'jobs']);
         }
         return $fetch();
     }

@@ -7,7 +7,7 @@
 $floatingContactEmail = function_exists('siteSupportEmail') ? siteSupportEmail() : getSetting('contact_email', getSetting('site_email', 'support@example.com'));
 $floatingContactPhone = trim((string) getSetting('contact_phone', getSetting('site_phone', '')));
 $floatingContactWhatsapp = preg_replace('/[^\d]/', '', $floatingContactPhone);
-$floatingContactHours = getSetting('contact_working_hours', 'Mon - Sat: 9:00 AM - 7:00 PM (IST)');
+$floatingContactHours = getSetting('contact_working_hours', 'Mon - Fri: 9:00 AM - 6:00 PM (IST)');
 
 // Central PageContext guard: Enforce allowed contexts (public, user, recruiter; NEVER admin, auth, print)
 if (function_exists('canShowWidget') && !canShowWidget('floating_contact')) {

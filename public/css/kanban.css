@@ -220,10 +220,7 @@
     border-color: rgba(71, 85, 105, 0.2);
     cursor: not-allowed;
 }
-[data-theme="dark"] .kanban-action-btn.disabled {
-    color: #94a3b8;
-    background: #1e293b;
-}
+
 .kanban-empty-placeholder {
     display: flex;
     align-items: center;

@@ -126,8 +126,11 @@ class KycService {
                 return ['success' => false, 'error' => 'Company document is already verified. Duplicate decision rejected.', 'already_verified' => true];
             }
 
-            $updateStmt = $this->db->prepare("UPDATE companies SET company_document_status = 'verified', company_document_notes = NULL, is_verified = 1, verified_at = NOW() WHERE id = ?");
+            $updateStmt = $this->db->prepare("UPDATE companies SET company_document_status = 'verified', company_document_notes = NULL, is_verified = 1, status = 'active', verified_at = NOW() WHERE id = ?");
             $updateStmt->execute([$companyId]);
+            if (class_exists('CacheInvalidator')) {
+                CacheInvalidator::onCompanyMutated($companyId);
+            }
 
             $this->notifyCompanyRecruiters(
                 $companyId,
@@ -279,7 +282,7 @@ class KycService {
         $this->db->beginTransaction();
         try {
             // Concurrency serialization with pessimistic row lock
-            $stmt = $this->db->prepare("SELECT user_id, owner_document_path, owner_document_status FROM recruiter_profiles WHERE user_id = ? FOR UPDATE");
+            $stmt = $this->db->prepare("SELECT user_id, company_id, owner_document_path, owner_document_status FROM recruiter_profiles WHERE user_id = ? FOR UPDATE");
             $stmt->execute([$userId]);
             $rp = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -350,7 +353,7 @@ class KycService {
         $this->db->beginTransaction();
         try {
             // Concurrency serialization with pessimistic row lock
-            $stmt = $this->db->prepare("SELECT user_id, owner_document_path, owner_document_status FROM recruiter_profiles WHERE user_id = ? FOR UPDATE");
+            $stmt = $this->db->prepare("SELECT user_id, company_id, owner_document_path, owner_document_status FROM recruiter_profiles WHERE user_id = ? FOR UPDATE");
             $stmt->execute([$userId]);
             $rp = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -439,7 +442,7 @@ class KycService {
 
         $this->db->beginTransaction();
         try {
-            $stmt = $this->db->prepare("SELECT user_id, owner_document_path, owner_document_status FROM recruiter_profiles WHERE user_id = ? FOR UPDATE");
+            $stmt = $this->db->prepare("SELECT user_id, company_id, owner_document_path, owner_document_status FROM recruiter_profiles WHERE user_id = ? FOR UPDATE");
             $stmt->execute([$userId]);
             $rp = $stmt->fetch(PDO::FETCH_ASSOC);
 

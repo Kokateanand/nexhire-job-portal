@@ -38,7 +38,38 @@ class InvoiceService {
         $gstAmount = (float)($booking['gst_amount'] ?? 0.00);
         $totalAmount = (float)($booking['total_amount'] ?? ($basePrice + $gstAmount));
         $cgstAmount = round($gstAmount / 2, 2);
-        $sgstAmount = round($gstAmount / 2, 2);
+        $sgstAmount = round($gstAmount - $cgstAmount, 2);
+
+        $bookingStatus = strtolower(trim((string)($booking['status'] ?? '')));
+        $paymentStatus = strtolower(trim((string)($booking['payment_status'] ?? '')));
+        if ($bookingStatus === 'rejected_refunded' || $paymentStatus === 'refunded') {
+            $statusLabel = 'Refunded';
+            $statusColor = '#b91c1c';
+        } elseif ($bookingStatus === 'cancelled') {
+            $statusLabel = 'Cancelled';
+            $statusColor = '#6b7280';
+        } elseif ($bookingStatus === 'expired') {
+            $statusLabel = 'Expired';
+            $statusColor = '#6b7280';
+        } elseif ($bookingStatus === 'cart' && $paymentStatus === '') {
+            $statusLabel = 'Unpaid Draft';
+            $statusColor = '#92400e';
+        } elseif ($bookingStatus === 'pending_payment' || $paymentStatus === 'pending' || $paymentStatus === 'created') {
+            $statusLabel = 'Pending Payment';
+            $statusColor = '#92400e';
+        } elseif ($paymentStatus === 'failed' || $paymentStatus === 'refund_failed') {
+            $statusLabel = ucwords(str_replace('_', ' ', $paymentStatus));
+            $statusColor = '#b91c1c';
+        } elseif ($paymentStatus === 'refund_pending') {
+            $statusLabel = 'Refund Pending';
+            $statusColor = '#92400e';
+        } else {
+            $statusLabel = 'Paid & Confirmed';
+            $statusColor = '#047857';
+        }
+
+        $rawMethod = trim((string)($booking['payment_method'] ?? ($booking['gateway'] ?? '')));
+        $paymentModeLabel = $rawMethod !== '' ? ucwords(str_replace('_', ' ', $rawMethod)) : 'Online Gateway';
 
         $defaultCode = defined('DEFAULT_CURRENCY_CODE') ? DEFAULT_CURRENCY_CODE : 'INR';
         $defaultSym = defined('DEFAULT_CURRENCY_SYMBOL') ? DEFAULT_CURRENCY_SYMBOL : '₹';
@@ -76,7 +107,10 @@ class InvoiceService {
             'company_subtitle'   => $invSubtitle,
             'place_of_supply'    => $invPlace,
             'jurisdiction'       => $invJurisdiction,
-            'status_label'       => 'Paid & Confirmed',
+            'status_label'       => $statusLabel,
+            'status_color'       => $statusColor,
+            'is_refunded'        => ($bookingStatus === 'rejected_refunded' || $paymentStatus === 'refunded'),
+            'payment_mode'       => $paymentModeLabel,
             'billed_to_name'     => $booking['company_name'] ?? $booking['user_name'] ?? 'Authorized Recruiter',
             'billed_to_attn'     => $booking['user_name'] ?? 'Authorized Account',
             'billed_to_email'    => $booking['user_email'] ?? '',

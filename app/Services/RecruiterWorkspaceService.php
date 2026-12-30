@@ -121,8 +121,8 @@ class RecruiterWorkspaceService {
                    SUM(CASE WHEN a.status='interview' THEN 1 ELSE 0 END) as interviews,
                    SUM(CASE WHEN a.status='offered' THEN 1 ELSE 0 END) as offers
             FROM jobs j
-            LEFT JOIN job_applications a ON a.job_id = j.id
-            WHERE {$scopeSql} {$dateConditions}
+            LEFT JOIN job_applications a ON a.job_id = j.id AND a.deleted_at IS NULL
+            WHERE {$scopeSql} AND j.deleted_at IS NULL AND j.status NOT IN ('deleted', 'removed') {$dateConditions}
             GROUP BY j.id ORDER BY j.created_at DESC
         ");
         $stmt->execute($params);

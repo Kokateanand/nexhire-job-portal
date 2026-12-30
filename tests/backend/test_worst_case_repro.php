@@ -204,15 +204,21 @@ try {
     $seekerId   = $insertUser('jobseeker', 'seeker');
     $adminId    = $insertUser('admin', 'admin');
 
-    $db->prepare("INSERT INTO companies (name, slug, industry, employee_count, is_verified, is_active, created_at, updated_at) VALUES (?, ?, 'IT', '11-50', 1, 1, NOW(), NOW())")
+    $db->prepare("INSERT INTO companies (name, slug, industry, employee_count, is_verified, company_document_status, is_active, created_at, updated_at) VALUES (?, ?, 'IT', '11-50', 1, 'approved', 1, NOW(), NOW())")
        ->execute(["WC Corp {$uniq}", "wc-corp-{$uniq}"]);
     $companyId = (int)$db->lastInsertId();
     $cleanupCompanyIds[] = $companyId;
 
-    $db->prepare("INSERT INTO recruiter_profiles (user_id, company_id, account_type, designation, created_at, updated_at) VALUES (?, ?, 'company', 'Owner', NOW(), NOW()) ON DUPLICATE KEY UPDATE company_id = VALUES(company_id), account_type = 'company'")
+    $db->prepare("INSERT INTO recruiter_profiles (user_id, company_id, account_type, designation, owner_document_status, created_at, updated_at) VALUES (?, ?, 'company', 'Owner', 'approved', NOW(), NOW()) ON DUPLICATE KEY UPDATE company_id = VALUES(company_id), account_type = 'company', owner_document_status = 'approved'")
        ->execute([$recOwnerId, $companyId]);
-    $db->prepare("INSERT INTO recruiter_profiles (user_id, company_id, account_type, designation, created_at, updated_at) VALUES (?, ?, 'company', 'Team Recruiter', NOW(), NOW()) ON DUPLICATE KEY UPDATE company_id = VALUES(company_id), account_type = 'company'")
+    $db->prepare("INSERT INTO recruiter_profiles (user_id, company_id, account_type, designation, owner_document_status, created_at, updated_at) VALUES (?, ?, 'company', 'Team Recruiter', 'approved', NOW(), NOW()) ON DUPLICATE KEY UPDATE company_id = VALUES(company_id), account_type = 'company', owner_document_status = 'approved'")
        ->execute([$recMateId, $companyId]);
+
+    // A09-BUG-01 / STAT-A09-01: Active company team seats required for multi-user company authorization
+    $db->prepare("INSERT IGNORE INTO company_team_members (company_id, user_id, invited_by, email, full_name, team_role, status, invited_at, accepted_at) VALUES (?, ?, ?, ?, ?, 'owner', 'active', NOW(), NOW())")
+       ->execute([$companyId, $recOwnerId, $recOwnerId, "wc_rec_owner_{$uniq}@example.test", "WC rec_owner"]);
+    $db->prepare("INSERT IGNORE INTO company_team_members (company_id, user_id, invited_by, email, full_name, team_role, status, invited_at, accepted_at) VALUES (?, ?, ?, ?, ?, 'hiring_manager', 'active', NOW(), NOW())")
+       ->execute([$companyId, $recMateId, $recOwnerId, "wc_rec_mate_{$uniq}@example.test", "WC rec_mate"]);
 
     $db->prepare("INSERT INTO jobseeker_profiles (user_id, profile_headline, profile_summary, total_experience_years, created_at, updated_at) VALUES (?, 'Senior PHP Engineer', 'PHP, MySQL', 5.0, NOW(), NOW()) ON DUPLICATE KEY UPDATE profile_headline = VALUES(profile_headline)")
        ->execute([$seekerId]);

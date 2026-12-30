@@ -57,4 +57,12 @@ public/llms.txt
 .gemini/
 .idea/
 .vscode/
-fetchColumn()
+
+# External/moved cleanup extras & future QA/audit outputs (never commit or ship)
+_PROJECT_EXTRAS/
+QA_REPORTS/
+old project data/
+hostinger_database/
+test zip file.zip
+NexHire-QA/
+testing/

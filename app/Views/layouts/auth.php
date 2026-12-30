@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="<?= e(class_exists('Lang') ? Lang::getLocale() : 'en') ?>" data-theme="light">
+<html lang="<?= e(class_exists('Lang') ? Lang::getLocale() : 'en') ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -82,13 +82,6 @@
     <!-- CSRF Token -->
     <meta name="csrf-token" content="<?= csrf_token() ?>">
     <meta name="base-url" content="<?= BASE_URL ?>">
-    
-    <!-- Theme Initializer script (avoid page flash) -->
-    <script nonce="<?= cspNonce() ?>">
-        (function() {
-            document.documentElement.setAttribute('data-theme', 'light');
-        })();
-    </script>
 
     <?php
     $authUriPath = '/' . trim((string)parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH), '/');

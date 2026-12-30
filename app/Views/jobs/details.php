@@ -43,7 +43,7 @@ $compRating = ($compReviews > 0 && isset($job['company_rating'])) ? number_forma
             <li><a href="<?= url('/jobs') ?>" class="nh-c-muted nh-td-none">Jobs</a></li>
             <?php if (!empty($job['category_name'])): ?>
             <li aria-hidden="true" class="site-breadcrumbs__sep">/</li>
-            <li><a href="<?= e(url('/jobs?category=' . urlencode($job['category_slug'] ?? $job['category_name']))) ?>" class="nh-c-muted nh-td-none"><?= e($job['category_name']) ?></a></li>
+            <li><a href="<?= e(url('/jobs?category_id=' . (int)$job['category_id'])) ?>" class="nh-c-muted nh-td-none"><?= e($job['category_name']) ?></a></li>
             <?php endif; ?>
             <li aria-hidden="true" class="site-breadcrumbs__sep">/</li>
             <li aria-current="page" class="nh-c-text nh-fw-600"><?= e(truncate($job['title'], 45)) ?></li>
@@ -95,6 +95,13 @@ $compRating = ($compReviews > 0 && isset($job['company_rating'])) ? number_forma
 
 <?php require __DIR__ . '/partials/details/mobile_bar_and_helper.php'; ?>
 
-<?php require __DIR__ . '/partials/details/one_click_apply_modal.php'; ?>
+<?php
+$jobAcceptsApply = ($job['status'] ?? '') === 'active'
+    && (empty($job['deadline']) || strtotime((string)$job['deadline'] . ' 23:59:59') >= time())
+    && empty($hasApplied);
+if ($jobAcceptsApply) {
+    require __DIR__ . '/partials/details/one_click_apply_modal.php';
+}
+?>
 
 <?php require __DIR__ . '/partials/details/report_modal.php'; ?>

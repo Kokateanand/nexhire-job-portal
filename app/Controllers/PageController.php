@@ -388,8 +388,8 @@ class PageController extends Controller {
         $stmt = $db->prepare("
             SELECT c.id, c.name, c.slug, c.logo_path, c.industry, c.city, c.state, COUNT(j.id) as open_jobs
             FROM companies c
-            LEFT JOIN jobs j ON j.company_id = c.id AND j.status = 'active'
-            WHERE c.is_active = 1 AND c.status = 'active' AND c.name LIKE :s
+            LEFT JOIN jobs j ON j.company_id = c.id AND j.status = 'active' AND j.deleted_at IS NULL AND (j.deadline IS NULL OR j.deadline >= CURDATE())
+            WHERE c.is_active = 1 AND c.status = 'active' AND c.deleted_at IS NULL AND c.name LIKE :s
             GROUP BY c.id
             ORDER BY 
                 (CASE 
@@ -443,8 +443,13 @@ class PageController extends Controller {
             return;
         }
 
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && str_starts_with($this->normalizedRequestPath(), 'company/')) {
+            $this->redirectCanonicalAlias('/companies/' . ltrim($cleanSlug, '/'));
+            return;
+        }
+
         if (ctype_digit($cleanSlug)) {
-            $idStmt = $db->prepare("SELECT slug FROM companies WHERE id = :id AND is_active = 1 AND status = 'active' LIMIT 1");
+            $idStmt = $db->prepare("SELECT slug FROM companies WHERE id = :id AND is_active = 1 AND status = 'active' AND deleted_at IS NULL LIMIT 1");
             $idStmt->execute(['id' => (int)$cleanSlug]);
             $foundSlug = $idStmt->fetchColumn();
             if ($foundSlug) {
@@ -464,10 +469,10 @@ class PageController extends Controller {
                 AVG(cr.overall_rating) as avg_rating, 
                 COUNT(DISTINCT cr.id) as review_count
             FROM companies c
-            LEFT JOIN jobs j ON j.company_id = c.id AND j.status = 'active'
+            LEFT JOIN jobs j ON j.company_id = c.id AND j.status = 'active' AND j.deleted_at IS NULL AND (j.deadline IS NULL OR j.deadline >= CURDATE())
             LEFT JOIN company_reviews cr ON cr.company_id = c.id AND cr.status = 'approved'
             WHERE (c.slug = :slug OR c.name = :name)
-              AND c.is_active = 1 AND c.status = 'active'
+              AND c.is_active = 1 AND c.status = 'active' AND c.deleted_at IS NULL
             GROUP BY c.id LIMIT 1
         ");
         $stmt->execute(['slug' => $cleanSlug, 'name' => str_replace('-', ' ', $cleanSlug)]);
@@ -481,7 +486,10 @@ class PageController extends Controller {
             return; 
         }
 
-        $jobsStmt = $db->prepare("SELECT j.*, st.name as state, COALESCE(vl.name, tk.name, j.location_text) as city FROM jobs j LEFT JOIN states st ON j.state_id = st.id LEFT JOIN talukas tk ON j.taluka_id = tk.id LEFT JOIN villages vl ON j.village_id = vl.id WHERE j.company_id = :cid AND j.status = 'active' ORDER BY j.created_at DESC LIMIT 10");
+        // A09-BUG-02: Decrypt encrypted contact fields (phone/address) before rendering public company page
+        $company = Company::decryptRecord($company);
+
+        $jobsStmt = $db->prepare("SELECT j.*, st.name as state, COALESCE(vl.name, tk.name, j.location_text) as city FROM jobs j LEFT JOIN states st ON j.state_id = st.id LEFT JOIN talukas tk ON j.taluka_id = tk.id LEFT JOIN villages vl ON j.village_id = vl.id WHERE j.company_id = :cid AND j.status = 'active' AND j.deleted_at IS NULL AND (j.deadline IS NULL OR j.deadline >= CURDATE()) ORDER BY j.created_at DESC LIMIT 10");
         $jobsStmt->execute(['cid' => $company['id']]);
 
         // Mask reviewer name in SQL when is_anonymous = 1 for privacy protection
@@ -610,14 +618,13 @@ class PageController extends Controller {
             $empType = 'full_time';
         }
 
-        // Abusive / offensive content filter
+        // Abusive / offensive content filter (A06-BUG-08: word-boundary profanity only; leave neutral safety terms for moderator review)
         $abusiveKeywords = [
-            'fraud', 'scam', 'bastard', 'idiot', 'asshole', 'bitch', 'fuck', 'shit',
-            'cunt', 'scammer', 'kill you', 'threat'
+            'bastard', 'idiot', 'asshole', 'bitch', 'fuck', 'shit', 'cunt', 'kill you'
         ];
         $textToCheck = strtolower($title . ' ' . $pros . ' ' . $cons);
         foreach ($abusiveKeywords as $word) {
-            if (str_contains($textToCheck, $word)) {
+            if (preg_match('/\b' . preg_quote($word, '/') . '\b/i', $textToCheck)) {
                 $this->flash('error', 'Your review contains abusive or inappropriate language. Please keep your feedback professional.');
                 $this->back();
                 return;
@@ -859,8 +866,8 @@ class PageController extends Controller {
         $db = getDB();
         $userSearch = trim($_GET['search'] ?? '');
 
-        // Base government keywords using valid MySQL fulltext boolean prefix tokens (avoids invalid leading wildcards)
-        $baseTokens = ['government*', 'govt*', 'sarkari*', 'municipal*', 'mpsc*', 'upsc*', 'ssc*', 'railway*', 'psu*'];
+        // Base government keywords using valid MySQL fulltext boolean prefix tokens (A05-BUG-07: require at least one govt keyword)
+        $baseTokens = ['+(government* govt* sarkari* municipal* mpsc* upsc* ssc* railway* psu*)'];
 
         if (!empty($userSearch)) {
             preg_match_all('/[\p{L}\p{N}_]+/u', $userSearch, $matches);
@@ -887,7 +894,9 @@ class PageController extends Controller {
                 LEFT JOIN states st ON j.state_id = st.id 
                 LEFT JOIN talukas tk ON j.taluka_id = tk.id 
                 LEFT JOIN villages vl ON j.village_id = vl.id
-                WHERE j.status = 'active' 
+                WHERE j.status = 'active' AND j.deleted_at IS NULL
+                  AND (j.deadline IS NULL OR j.deadline >= CURDATE())
+                  AND (c.id IS NULL OR (c.deleted_at IS NULL AND c.is_active = 1 AND c.status = 'active'))
                   AND MATCH(j.title, j.description, j.location_text) AGAINST(:ft_query IN BOOLEAN MODE){$blockedClause}
                 ORDER BY j.created_at DESC LIMIT 40
             ");
@@ -922,9 +931,19 @@ class PageController extends Controller {
         if (!$this->requireModuleEnabled('module_internships_enabled', 'Internships Directory')) return;
         $db = getDB();
         $search = trim($_GET['search'] ?? '');
-        $conditions = ["j.status = 'active'", "j.job_type = 'internship'"];
+        $conditions = [
+            "j.status = 'active'",
+            "j.deleted_at IS NULL",
+            "(j.deadline IS NULL OR j.deadline >= CURDATE())",
+            "(c.id IS NULL OR (c.deleted_at IS NULL AND c.is_active = 1 AND c.status = 'active'))",
+            "j.job_type = 'internship'",
+        ];
         $params = [];
-        if ($search) { $conditions[] = "(j.title LIKE :s OR c.name LIKE :s2)"; $params['s'] = $params['s2'] = "%{$search}%"; }
+        if ($search !== '') {
+            $escSearch = addcslashes($search, '%_\\');
+            $conditions[] = "(j.title LIKE :s ESCAPE '\\\\' OR c.name LIKE :s2 ESCAPE '\\\\')";
+            $params['s'] = $params['s2'] = "%{$escSearch}%";
+        }
         $govtJobCols = "j.id, j.title, j.slug, j.company_id, j.work_type, j.job_type, j.salary_min, j.salary_max, j.experience_min, j.experience_max, j.vacancies, j.deadline, j.created_at";
         $viewerSeekerId = (Session::isLoggedIn() && Session::isRole(ROLE_JOBSEEKER)) ? (int)Session::userId() : 0;
         if ($viewerSeekerId > 0) {
@@ -1100,21 +1119,37 @@ class PageController extends Controller {
                 }
             }
 
-            // Recruiters can download resumes of candidates who applied to their jobs
+            // Recruiters & authorized company teammates can download resumes of candidates who applied to their company's jobs (A13-BUG-01)
             $stmt = $db->prepare("
-                SELECT a.id FROM job_applications a
+                SELECT a.id, j.recruiter_id, j.company_id FROM job_applications a
                 JOIN jobs j ON a.job_id = j.id
                 JOIN jobseeker_profiles p ON a.jobseeker_id = p.user_id
-                WHERE j.recruiter_id = ? 
+                WHERE (j.recruiter_id = ? OR (? > 0 AND j.company_id = ?))
                   AND (a.resume_path IN (?, ?, ?) OR ((a.resume_path IS NULL OR a.resume_path = '') AND p.resume_path IN (?, ?, ?)))
-                LIMIT 1
+                LIMIT 10
             ");
             $stmt->execute([
                 $userId,
+                $recCompanyId,
+                $recCompanyId,
                 $fileVariants[0], $fileVariants[1], $fileVariants[2],
                 $fileVariants[0], $fileVariants[1], $fileVariants[2]
             ]);
-            if ($stmt->fetch()) {
+            $matchedApps = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+            $teamAuthorized = false;
+            foreach ($matchedApps as $mApp) {
+                $ownerRid = (int)($mApp['recruiter_id'] ?? 0);
+                $jobCid = (int)($mApp['company_id'] ?? 0);
+                if ($ownerRid === $userId) {
+                    $teamAuthorized = true;
+                    break;
+                }
+                if (class_exists('TeamAccessService') && TeamAccessService::canAccessCompanyResource($userId, $ownerRid, $jobCid, 'manage_applicants')) {
+                    $teamAuthorized = true;
+                    break;
+                }
+            }
+            if ($teamAuthorized) {
                 $allowed = true;
             } else {
                 // Talent Search Entitlement Authorization Flow:
@@ -1264,6 +1299,11 @@ class PageController extends Controller {
         }
 
         if (!$allowed) {
+            if ($userRole === ROLE_RECRUITER) {
+                $this->flash('warning', 'Resume download requires an active recruiter plan with available resume views (or an application to your job).');
+                $this->redirect(url('/recruiter/plans'));
+                return;
+            }
             $this->flash('error', 'Access denied. You do not have permission to download this resume.');
             $this->redirect(url('/dashboard'));
             return;
@@ -1657,6 +1697,10 @@ class PageController extends Controller {
     }
 
     public function privacyPolicy(): void {
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && $this->normalizedRequestPath() === 'privacy') {
+            $this->redirectCanonicalAlias('/privacy-policy');
+            return;
+        }
         $siteName = getSetting('site_name', APP_NAME);
         $this->renderCmsPageOrFallback('privacy-policy', 'pages.privacy', [
             'pageTitle' => 'Privacy Policy | ' . $siteName,
@@ -1667,6 +1711,10 @@ class PageController extends Controller {
     }
 
     public function cookiePolicy(): void {
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && $this->normalizedRequestPath() === 'cookies') {
+            $this->redirectCanonicalAlias('/cookie-policy');
+            return;
+        }
         $siteName = getSetting('site_name', APP_NAME);
         $this->renderCmsPageOrFallback('cookie-policy', 'pages.cookie-policy', [
             'pageTitle' => 'Cookie Policy | ' . $siteName,
@@ -1677,6 +1725,10 @@ class PageController extends Controller {
     }
 
     public function termsOfService(): void {
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && $this->normalizedRequestPath() === 'terms') {
+            $this->redirectCanonicalAlias('/terms-of-service');
+            return;
+        }
         $siteName = getSetting('site_name', APP_NAME);
         $this->renderCmsPageOrFallback('terms-of-service', 'pages.terms', [
             'pageTitle' => 'Terms of Service | ' . $siteName,
@@ -1718,15 +1770,22 @@ class PageController extends Controller {
      * GET /cron/run?token=YOUR_TOKEN
      */
     public function runHostingerCron(): void {
-        $token = $_GET['token'] ?? $_GET['key'] ?? '';
-        $configuredToken = defined('SCRAPER_CRON_TOKEN') && !empty(SCRAPER_CRON_TOKEN) 
-            ? SCRAPER_CRON_TOKEN 
-            : (defined('APP_KEY') ? substr(hash('sha256', APP_KEY), 0, 32) : null);
+        $token = (string)($_GET['token'] ?? $_GET['key'] ?? '');
+        $configuredToken = defined('SCRAPER_CRON_TOKEN') ? trim((string)SCRAPER_CRON_TOKEN) : '';
 
-        // Security: strictly disallow default predictable tokens in all environments
-        $isDefaultToken = in_array(strtolower(trim($token)), ['nexhire_cron_token', 'nexhire_scraper_secret_token', ''], true);
+        // Security: fail closed when SCRAPER_CRON_TOKEN is unset, short, or placeholder (never fall back to APP_KEY)
+        $blockedPlaceholders = [
+            '',
+            'nexhire_cron_token',
+            'nexhire_scraper_secret_token',
+            'generate_random_64_char_secure_token_for_cron',
+        ];
+        $isPlaceholder = in_array(strtolower($configuredToken), $blockedPlaceholders, true)
+            || str_starts_with(strtolower($configuredToken), 'change_this_to_')
+            || strlen($configuredToken) < 32
+            || in_array(strtolower(trim($token)), $blockedPlaceholders, true);
 
-        if (empty($token) || empty($configuredToken) || $isDefaultToken || !hash_equals($configuredToken, $token)) {
+        if ($token === '' || $configuredToken === '' || $isPlaceholder || !hash_equals($configuredToken, $token)) {
             $this->json(['status' => 'error', 'message' => 'Access Denied: Invalid or unauthorized cron authorization token.'], 403);
             return;
         }
@@ -2080,6 +2139,21 @@ class PageController extends Controller {
         if (PHP_SAPI !== 'cli' && (!defined('TESTING') || !TESTING)) {
             exit;
         }
+    }
+
+    private function normalizedRequestPath(): string {
+        $reqPath = trim((string)parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH), '/');
+        $basePath = trim((string)parse_url(defined('BASE_URL') ? BASE_URL : '', PHP_URL_PATH), '/');
+        if ($basePath !== '' && ($reqPath === $basePath || str_starts_with($reqPath, $basePath . '/'))) {
+            $reqPath = ltrim(substr($reqPath, strlen($basePath)), '/');
+        }
+        return $reqPath;
+    }
+
+    private function redirectCanonicalAlias(string $canonicalPath): void {
+        $query = (string)parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_QUERY);
+        $target = url($canonicalPath) . ($query !== '' ? '?' . $query : '');
+        $this->redirectPermanent($target);
     }
 
     public function redirectToolPdfCompressor(): void { header('Location: ' . url('/tools/pdf-compress'), true, 301); exit; }

@@ -75,7 +75,8 @@ function initPasswordStrength() {
         ruleLen: (v) => v.length >= 8,
         ruleUpper: (v) => /[A-Z]/.test(v),
         ruleLower: (v) => /[a-z]/.test(v),
-        ruleNumOrSpec: (v) => /[0-9!@#$%^&*_\-?]/.test(v),
+        // A01-BUG-04: Match server Validator::password() requiring BOTH number AND special character
+        ruleNumOrSpec: (v) => /[0-9]/.test(v) && /[\W_]/.test(v),
     };
 
     pwdInputs.forEach(pwdField => {

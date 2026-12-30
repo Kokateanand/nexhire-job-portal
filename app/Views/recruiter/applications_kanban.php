@@ -34,6 +34,19 @@
     </span>
 </div>
 
+<?php if (!empty($otherStatuses)): ?>
+<div class="dashboard-card nh-mb-16" style="padding:14px 18px; border-radius:12px; border:1px solid var(--border-color);">
+    <div class="nh-d-flex nh-ai-center nh-flex-wrap nh-gap-10">
+        <strong class="nh-fs-13 nh-c-muted"><i class="fas fa-layer-group nh-mr-4"></i> Other Statuses:</strong>
+        <?php foreach ($otherStatuses as $oStatus => $oList): ?>
+            <a href="<?= e(url('/recruiter/applicants/' . $job['id'] . '?status=' . $oStatus)) ?>" class="badge <?= e(statusBadgeClass((string)$oStatus)) ?> nh-td-none">
+                <?= e(statusLabel((string)$oStatus)) ?> (<?= count($oList) ?>)
+            </a>
+        <?php endforeach; ?>
+    </div>
+</div>
+<?php endif; ?>
+
 <!-- Kanban Grid -->
 <div class="kanban-board-container" tabindex="0">
     <div class="kanban-columns-grid">
@@ -667,9 +680,9 @@ function renderDrawerDetails(data) {
     if (application.status === 'withdrawn' || application.withdrawal_reason) {
         withdrawAlert.style.display = 'block';
         document.getElementById('drawerWithdrawalReason').innerText = application.withdrawal_reason || 'Candidate is no longer interested';
-        if (application.recruiter_notes && application.recruiter_notes.includes('withdrawal')) {
+        if (application.withdrawal_notes || (application.recruiter_notes && /candidate note:|withdrawal/i.test(application.recruiter_notes))) {
             document.getElementById('drawerWithdrawalNoteRow').style.display = 'block';
-            document.getElementById('drawerWithdrawalNote').innerText = application.recruiter_notes;
+            document.getElementById('drawerWithdrawalNote').innerText = application.withdrawal_notes || application.recruiter_notes;
         } else {
             document.getElementById('drawerWithdrawalNoteRow').style.display = 'none';
         }

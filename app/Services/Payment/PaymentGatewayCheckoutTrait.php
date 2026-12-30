@@ -221,8 +221,12 @@ trait PaymentGatewayCheckoutTrait {
         }
 
         $adapter = self::forGateway($gw)->getGateway();
-        $expectedPaise = (int)round($expectedAmount * 100);
-        $expectedCurrencyLower = strtolower(self::getConfiguredCurrencyCode());
+        $curCodeUpper = strtoupper(self::getConfiguredCurrencyCode());
+        $zeroDecimalCurrencies = ['BIF', 'CLP', 'DJF', 'GNF', 'JPY', 'KMF', 'KRW', 'MGA', 'PYG', 'RWF', 'UGX', 'VND', 'VUV', 'XAF', 'XOF', 'XPF'];
+        $expectedPaise = ($gw === 'stripe' && in_array($curCodeUpper, $zeroDecimalCurrencies, true))
+            ? (int)round($expectedAmount)
+            : (int)round($expectedAmount * 100);
+        $expectedCurrencyLower = strtolower($curCodeUpper);
 
         if ($gw === 'stripe') {
             $intentId = trim((string)($input['payment_intent_id'] ?? ''));

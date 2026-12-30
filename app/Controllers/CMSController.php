@@ -8,6 +8,10 @@ class CMSController extends Controller {
      * Display all published blogs
      */
     public function blogs(): void {
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && $this->normalizedRequestPath() === 'blog') {
+            $this->redirectCanonicalAlias('/blogs');
+            return;
+        }
         if (!$this->requireModuleEnabled('module_blogs_enabled', 'Career Blogs')) return;
         
         $category = (string)($_GET['category'] ?? 'all');
@@ -54,8 +58,20 @@ class CMSController extends Controller {
      * Show a single blog post
      */
     public function blogDetail(string $slug): void {
+        $cleanSlug = trim($slug);
+        if ($cleanSlug === '' || preg_match('/[<>"\'\r\n]/', $cleanSlug) || str_contains($cleanSlug, '..')) {
+            if (!headers_sent()) {
+                http_response_code(404);
+            }
+            $this->view('errors.404', ['pageTitle' => 'Blog Not Found'], 'main');
+            return;
+        }
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && str_starts_with($this->normalizedRequestPath(), 'blog/')) {
+            $this->redirectCanonicalAlias('/blogs/' . ltrim($cleanSlug, '/'));
+            return;
+        }
         if (!$this->requireModuleEnabled('module_blogs_enabled', 'Career Blogs')) return;
-        $blog = \App\Services\CmsPublicService::findBlogBySlug($slug);
+        $blog = \App\Services\CmsPublicService::findBlogBySlug($cleanSlug);
         
         if (!$blog || ($blog['status'] !== 'published' && !Session::isRole(ROLE_ADMIN))) {
             if (!headers_sent()) {
@@ -200,9 +216,9 @@ class CMSController extends Controller {
      * Display FAQ listings
      */
     public function faqs(): void {
-        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && rtrim((string)parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH), '/') === '/faq') {
-            header('Location: ' . url('/faqs'), true, 301);
-            exit;
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && in_array($this->normalizedRequestPath(), ['faq', 'help'], true)) {
+            $this->redirectCanonicalAlias('/faqs');
+            return;
         }
         if (!$this->requireModuleEnabled('module_faqs_enabled', 'FAQ Help Center')) return;
         $search = trim((string)($_GET['q'] ?? $_GET['search'] ?? ''));
@@ -222,5 +238,20 @@ class CMSController extends Controller {
             'searchQuery' => $search,
             'extraCss' => ['pages-home.css', 'jobs-cards.css']
         ], 'main');
+    }
+
+    private function normalizedRequestPath(): string {
+        $reqPath = trim((string)parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH), '/');
+        $basePath = trim((string)parse_url(defined('BASE_URL') ? BASE_URL : '', PHP_URL_PATH), '/');
+        if ($basePath !== '' && ($reqPath === $basePath || str_starts_with($reqPath, $basePath . '/'))) {
+            $reqPath = ltrim(substr($reqPath, strlen($basePath)), '/');
+        }
+        return $reqPath;
+    }
+
+    private function redirectCanonicalAlias(string $canonicalPath): void {
+        $query = (string)parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_QUERY);
+        $target = url($canonicalPath) . ($query !== '' ? '?' . $query : '');
+        $this->redirectPermanent($target);
     }
 }

@@ -40,8 +40,9 @@ Options -Indexes -ExecCGI
     RewriteRule ^google[a-f0-9]{12,64}\.html$ index.php [QSA,L]
     RewriteRule ^BingSiteAuth\.xml$ index.php [QSA,L]
 
-    # Remove trailing slash
+    # Remove trailing slash (exempt /install so locked installer returns 404 directly without 301)
     RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteCond %{REQUEST_URI} !^/install(?:/|$) [NC]
     RewriteRule ^(.*)/$ /$1 [L,R=301]
     
     # Route all requests to index.php

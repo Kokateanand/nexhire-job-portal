@@ -187,11 +187,11 @@ class RealtimeSyncService {
                     $recMetricsStmt = $db->prepare("
                         SELECT 
                             COUNT(DISTINCT j.id) as total_jobs,
-                            SUM(CASE WHEN j.status = 'active' THEN 1 ELSE 0 END) as active_jobs,
-                            COUNT(DISTINCT a.id) as total_apps
+                            COUNT(DISTINCT CASE WHEN j.status = 'active' THEN j.id END) as active_jobs,
+                            COUNT(DISTINCT CASE WHEN a.deleted_at IS NULL THEN a.id END) as total_apps
                         FROM jobs j
-                        LEFT JOIN job_applications a ON j.id = a.job_id
-                        WHERE j.recruiter_id = ?
+                        LEFT JOIN job_applications a ON j.id = a.job_id AND a.deleted_at IS NULL
+                        WHERE j.recruiter_id = ? AND j.deleted_at IS NULL AND j.status != 'deleted'
                     ");
                     $recMetricsStmt->execute([$userId]);
                     $recM = $recMetricsStmt->fetch(PDO::FETCH_ASSOC) ?: ['total_jobs' => 0, 'active_jobs' => 0, 'total_apps' => 0];
@@ -277,10 +277,10 @@ class RealtimeSyncService {
                     $seekerMetricsStmt = $db->prepare("
                         SELECT 
                             COUNT(*) as total_applied,
-                            SUM(CASE WHEN status IN ('shortlisted', 'interview', 'selected', 'offered', 'hired', 'joined') THEN 1 ELSE 0 END) as shortlisted,
+                            SUM(CASE WHEN status IN ('shortlisted', 'interview') THEN 1 ELSE 0 END) as shortlisted,
                             SUM(CASE WHEN status = 'under_review' THEN 1 ELSE 0 END) as under_review
                         FROM job_applications 
-                        WHERE jobseeker_id = ?
+                        WHERE jobseeker_id = ? AND deleted_at IS NULL
                     ");
                     $seekerMetricsStmt->execute([$userId]);
                     $seekM = $seekerMetricsStmt->fetch(PDO::FETCH_ASSOC) ?: ['total_applied' => 0, 'shortlisted' => 0, 'under_review' => 0];
@@ -296,13 +296,13 @@ class RealtimeSyncService {
             }
 
             $statusStmt = $db->prepare('
-                SELECT h.id as history_id, h.application_id, h.to_status, h.changed_at, h.notes,
+                SELECT h.id as history_id, h.application_id, h.to_status, h.changed_at,
                        j.id as job_id, j.title as job_title, c.name as company_name, c.logo_path as company_logo
                 FROM application_status_history h
                 JOIN job_applications a ON h.application_id = a.id
                 JOIN jobs j ON a.job_id = j.id
                 LEFT JOIN companies c ON j.company_id = c.id
-                WHERE a.jobseeker_id = :sid AND h.changed_at > :since
+                WHERE a.jobseeker_id = :sid AND a.deleted_at IS NULL AND h.changed_at > :since
                 ORDER BY h.changed_at DESC LIMIT 10
             ');
             $statusStmt->execute(['sid' => $userId, 'since' => $sinceTime]);
@@ -316,7 +316,7 @@ class RealtimeSyncService {
                     'status'         => $sc['to_status'],
                     'status_label'   => statusLabel((string)$sc['to_status']),
                     'status_class'   => statusBadgeClass((string)$sc['to_status']),
-                    'notes'          => $sc['notes'] ?: '',
+                    'notes'          => '',
                     'changed_at'     => $sc['changed_at'],
                 ];
             }
@@ -387,8 +387,9 @@ class RealtimeSyncService {
                         SELECT 
                             COUNT(*) as total_jobs,
                             SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) as active_jobs,
-                            SUM(CASE WHEN status = 'draft' THEN 1 ELSE 0 END) as pending_jobs
+                            SUM(CASE WHEN status = 'pending_review' THEN 1 ELSE 0 END) as pending_jobs
                         FROM jobs
+                        WHERE deleted_at IS NULL AND status NOT IN ('deleted', 'removed')
                     ")->fetch(PDO::FETCH_ASSOC) ?: [];
 
                     return [
@@ -398,8 +399,8 @@ class RealtimeSyncService {
                         'total_jobs'       => (int)($jobStats['total_jobs'] ?? 0),
                         'active_jobs'      => (int)($jobStats['active_jobs'] ?? 0),
                         'pending_jobs'     => (int)($jobStats['pending_jobs'] ?? 0),
-                        'total_apps'       => (int)$db->query('SELECT COUNT(*) FROM job_applications')->fetchColumn(),
-                        'pending_kyc'      => (int)$db->query('SELECT COUNT(*) FROM companies WHERE is_verified = 0')->fetchColumn(),
+                        'total_apps'       => (int)$db->query('SELECT COUNT(*) FROM job_applications WHERE deleted_at IS NULL')->fetchColumn(),
+                        'pending_kyc'      => (int)$db->query('SELECT COUNT(*) FROM companies WHERE is_verified = 0 AND deleted_at IS NULL')->fetchColumn(),
                         'open_fraud'       => (int)$db->query("SELECT COUNT(*) FROM fraud_reports WHERE status = 'open'")->fetchColumn(),
                         'total_hires'      => (int)$db->query("SELECT COUNT(*) FROM hiring_records WHERE status IN ('hired', 'joined')")->fetchColumn(),
                         'gross_revenue'    => (float)$db->query("SELECT COALESCE(SUM(amount), 0.00) FROM payments WHERE status IN ('paid', 'success', 'refunded', 'refund_pending', 'refund_failed')")->fetchColumn(),

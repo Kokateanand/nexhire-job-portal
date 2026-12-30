@@ -45,38 +45,11 @@ function assertTest(string $description, bool $condition, string $detail = ''): 
 
 // Ensure ephemeral test server is running
 $serverProcess = null;
-$fp = @fsockopen('127.0.0.1', 8000, $errno, $errstr, 1);
-if ($fp) {
-    fclose($fp);
-} else {
-    $logFile = dirname(__DIR__, 2) . '/writable/logs/test_server.log';
-    $desc = [0 => ['pipe', 'r'], 1 => ['file', $logFile, 'a'], 2 => ['file', $logFile, 'a']];
-    $serverProcess = proc_open('php -S 127.0.0.1:8000 -t public public/index.php', $desc, $pipes, dirname(__DIR__, 2));
-    for ($i = 0; $i < 20; $i++) {
-        usleep(150000); // 150ms
-        $testFp = @fsockopen('127.0.0.1', 8000, $errno, $errstr, 0.5);
-        if ($testFp) {
-            fclose($testFp);
-            break;
-        }
-    }
-    register_shutdown_function(function() use (&$serverProcess) {
-        if ($serverProcess) {
-            $status = proc_get_status($serverProcess);
-            if (!empty($status['pid'])) {
-                if (stripos(PHP_OS, 'WIN') === 0) {
-                    shell_exec("taskkill /F /T /PID {$status['pid']} 2>&1");
-                } else {
-                    posix_kill($status['pid'], SIGKILL);
-                }
-            }
-            proc_close($serverProcess);
-        }
-    });
-}
+$srvInfo = \Tests\Support\SelfContainedTestBootstrap::ensureHttpServer('127.0.0.1', 8000);
+$GLOBALS['__nh_test_base_url'] = $srvInfo['baseUrl'];
 
 function curlApi(string $path, string $method = 'GET', array $data = [], array $headers = []): array {
-    $baseUrl = 'http://127.0.0.1:8000';
+    $baseUrl = $GLOBALS['__nh_test_base_url'] ?? 'http://127.0.0.1:8000';
     $ch = curl_init($baseUrl . $path);
     
     $defaultHeaders = ['Accept: application/json', 'User-Agent: NexHire-Security-Audit/1.0'];
@@ -229,8 +202,9 @@ assertTest("Job Seeker directly invoking POST /api/v1/jobs rejected with HTTP 40
 $resSeekerStatus = curlApi('/api/v1/recruiter/applicants/status', 'POST', ['application_id' => 1, 'status' => 'shortlisted'], ["Authorization: Bearer {$seekerJwt}"]);
 assertTest("Job Seeker directly invoking POST /api/v1/recruiter/applicants/status rejected with HTTP 403/401", $resSeekerStatus['code'] === 403 || $resSeekerStatus['code'] === 401);
 
-// 3. Recruiter attempting to update another recruiter's job
-$otherJob = $liveDb->query("SELECT id, recruiter_id FROM jobs WHERE recruiter_id != {$recruiterUser['id']} AND status != 'removed' AND deleted_at IS NULL LIMIT 1")->fetch();
+// 3. Recruiter attempting to update another company's job (excludes legitimate same-company team seats)
+$recCompId = (int)($liveDb->query("SELECT company_id FROM recruiter_profiles WHERE user_id = " . (int)$recruiterUser['id'] . " LIMIT 1")->fetchColumn() ?: 0);
+$otherJob = $liveDb->query("SELECT id, recruiter_id, company_id FROM jobs WHERE recruiter_id != " . (int)$recruiterUser['id'] . ($recCompId > 0 ? " AND company_id != {$recCompId}" : '') . " AND status != 'removed' AND deleted_at IS NULL LIMIT 1")->fetch();
 if ($otherJob) {
     $resTamperJob = curlApi("/api/v1/jobs/{$otherJob['id']}", 'PUT', ['title' => 'Tampered Job Title'], ["Authorization: Bearer {$recruiterJwt}"]);
     assertTest("Recruiter attempting to update another recruiter's Job #{$otherJob['id']} rejected with HTTP 403 Forbidden", $resTamperJob['code'] === 403, "HTTP {$resTamperJob['code']}");

@@ -14,7 +14,7 @@ if (!headers_sent()) {
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <?= function_exists('renderDynamicGoogleFontsLink') ? renderDynamicGoogleFontsLink(false) : '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">' ?>
-    <link rel="stylesheet" href="<?= function_exists('asset') ? asset('vendor/fontawesome/css/all.min.css') : '/assets/vendor/fontawesome/css/all.min.css' ?>">
+    <link rel="stylesheet" href="<?= function_exists('asset') ? asset('vendor/fontawesome/css/all.min.css') : '/vendor/fontawesome/css/all.min.css' ?>">
     <?php $maintTokens = function_exists('siteThemeTokens') ? siteThemeTokens() : ['primary' => '#4f46e5', 'primary_dark' => '#4338ca', 'font_sans' => 'Inter, sans-serif', 'font_heading' => "'Plus Jakarta Sans', sans-serif"]; ?>
     <style nonce="<?= cspNonce() ?>">
         :root {

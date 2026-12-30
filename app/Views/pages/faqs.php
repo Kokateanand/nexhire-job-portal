@@ -167,13 +167,19 @@
         </div>
 
         <!-- Help / Support Card -->
+        <?php
+        $faqWorkingHours = trim((string) getSetting('contact_working_hours', 'Mon - Fri: 9:00 AM - 6:00 PM (IST)'));
+        if ($faqWorkingHours === '') {
+            $faqWorkingHours = 'Mon - Fri: 9:00 AM - 6:00 PM (IST)';
+        }
+        ?>
         <div class="glass-card text-center faq-support-card">
             <div class="faq-support-icon">
                 <i class="fas fa-comments"></i>
             </div>
             <h2 class="faq-support-title">Still have questions?</h2>
             <p class="nh-maxw-520 faq-support-sub">
-                Can't find the answer you're looking for? Our recruitment support team is available 24/7 to assist job seekers and hiring teams.
+                Can't find the answer you're looking for? Our recruitment support team is available during <?= e($faqWorkingHours) ?> to assist job seekers and hiring teams.
             </p>
             <a href="<?= url('/contact') ?>" class="btn btn-primary faq-support-cta">
                 <i class="fas fa-envelope nh-mr-6"></i> Contact Support

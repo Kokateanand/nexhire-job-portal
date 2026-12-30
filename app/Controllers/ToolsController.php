@@ -640,14 +640,22 @@ Format your response as pure JSON without any markdown code block wrapping (e.g.
             $mimeType = finfo_file($finfo, $tmpName);
             finfo_close($finfo);
 
+            // A04-BUG-08: Disallow application/octet-stream for PDF and verify magic bytes & script tags
             $allowedMimes = [
-                'pdf' => ['application/pdf', 'application/x-pdf', 'application/octet-stream'],
+                'pdf' => ['application/pdf', 'application/x-pdf'],
                 'docx' => ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/zip'],
                 'txt' => ['text/plain', 'text/x-c', 'text/x-c++']
             ];
             if (!in_array($mimeType, $allowedMimes[$ext], true)) {
                 $this->json(['error' => 'Invalid file content signature. File appears corrupted or unsupported.'], 400);
                 return;
+            }
+            if (class_exists('FileManager') || file_exists(ROOT_PATH . '/app/Services/FileManager.php')) {
+                require_once ROOT_PATH . '/app/Services/FileManager.php';
+                if (FileManager::containsScriptExecutionTags($tmpName) || !FileManager::verifyMagicBytes($tmpName, (string)$mimeType, $ext)) {
+                    $this->json(['error' => 'Security rejection: File signature or content failed validation.'], 400);
+                    return;
+                }
             }
 
             try {

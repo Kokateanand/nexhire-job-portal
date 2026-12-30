@@ -1254,33 +1254,50 @@ async function openHistoryModal(bookingId, ref) {
                 content.innerHTML = '<div class="nh-ads-history-msg">No history recorded yet.</div>';
                 return;
             }
-            let html = '<div class="nh-ads-timeline">';
+            const container = document.createElement('div');
+            container.className = 'nh-ads-timeline';
+            const curLocale = (typeof window.APP_CURRENCY_LOCALE === 'string' && window.APP_CURRENCY_LOCALE) ? window.APP_CURRENCY_LOCALE : 'en-IN';
             data.history.forEach(item => {
-                const curLocale = (typeof window.APP_CURRENCY_LOCALE === 'string' && window.APP_CURRENCY_LOCALE) ? window.APP_CURRENCY_LOCALE : 'en-IN';
                 const date = new Date(item.created_at).toLocaleString(curLocale, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
                 const actor = item.actor_type ? (item.actor_type.toUpperCase() + (item.actor_name ? ' (' + item.actor_name + ')' : '')) : 'SYSTEM';
-                html += `
-                    <div class="nh-ads-tl-item">
-                        <div class="nh-ads-tl-dot"></div>
-                        <div class="nh-ads-tl-head">
-                            <span class="badge nh-ads-tl-badge">
-                                ${item.from_status ? item.from_status + ' → ' : ''}${item.to_status}
-                            </span>
-                            <span class="nh-ads-tl-date">${date}</span>
-                        </div>
-                        <div class="nh-ads-tl-note">
-                            ${item.reason || 'Status changed'}
-                        </div>
-                        <div class="nh-ads-tl-actor">
-                            Triggered by: <span class="nh-ads-tl-actor-name">${actor}</span>
-                        </div>
-                    </div>
-                `;
+                const row = document.createElement('div');
+                row.className = 'nh-ads-tl-item';
+                const dot = document.createElement('div');
+                dot.className = 'nh-ads-tl-dot';
+                const head = document.createElement('div');
+                head.className = 'nh-ads-tl-head';
+                const badge = document.createElement('span');
+                badge.className = 'badge nh-ads-tl-badge';
+                badge.textContent = (item.from_status ? item.from_status + ' → ' : '') + (item.to_status || '');
+                const dt = document.createElement('span');
+                dt.className = 'nh-ads-tl-date';
+                dt.textContent = date;
+                head.appendChild(badge);
+                head.appendChild(dt);
+                const note = document.createElement('div');
+                note.className = 'nh-ads-tl-note';
+                note.textContent = item.reason || 'Status changed';
+                const act = document.createElement('div');
+                act.className = 'nh-ads-tl-actor';
+                act.appendChild(document.createTextNode('Triggered by: '));
+                const actName = document.createElement('span');
+                actName.className = 'nh-ads-tl-actor-name';
+                actName.textContent = actor;
+                act.appendChild(actName);
+                row.appendChild(dot);
+                row.appendChild(head);
+                row.appendChild(note);
+                row.appendChild(act);
+                container.appendChild(row);
             });
-            html += '</div>';
-            content.innerHTML = html;
+            content.textContent = '';
+            content.appendChild(container);
         } else {
-            content.innerHTML = '<div class="nh-ads-history-err">' + (data.message || 'Failed to load history.') + '</div>';
+            content.textContent = '';
+            const errDiv = document.createElement('div');
+            errDiv.className = 'nh-ads-history-err';
+            errDiv.textContent = data.message || 'Failed to load history.';
+            content.appendChild(errDiv);
         }
     } catch (err) {
         console.error('Failed to load history', err);
@@ -1344,17 +1361,38 @@ async function openAdminPreviewModal(bookingId) {
             document.getElementById('previewRefText').textContent = 'Ref: ' + b.booking_reference + ' (' + (b.placement_name || 'Placement') + ')';
             
             const creativeDiv = document.getElementById('adminPreviewCreative');
-            if (b.creative_path) {
-                creativeDiv.innerHTML = '<img src="' + b.creative_path + '" alt="Ad Creative" width="728" height="90" loading="lazy" decoding="async" class="nh-ads-preview-img">';
-            } else {
-                creativeDiv.innerHTML = '';
+            creativeDiv.textContent = '';
+            const safeImgSrc = (typeof b.creative_path === 'string' && (/^https?:\/\//i.test(b.creative_path) || b.creative_path.startsWith('/')) && !b.creative_path.startsWith('//')) ? b.creative_path : '';
+            if (safeImgSrc) {
+                const img = document.createElement('img');
+                img.src = safeImgSrc;
+                img.alt = 'Ad Creative';
+                img.width = 728;
+                img.height = 90;
+                img.loading = 'lazy';
+                img.decoding = 'async';
+                img.className = 'nh-ads-preview-img';
+                creativeDiv.appendChild(img);
             }
 
             document.getElementById('adminPreviewTitle').textContent = b.headline || b.job_title || 'Untitled Campaign';
             document.getElementById('adminPreviewDesc').textContent = b.description_text || (b.company_name ? ('Offered by ' + b.company_name) : '');
             
-            const targetUrl = b.destination_url || (b.job_slug ? ('<?= url("/jobs") ?>/' + b.job_slug) : '#');
-            document.getElementById('adminPreviewLink').innerHTML = '<i class="fas fa-external-link-alt"></i> Destination: <a href="' + targetUrl + '" target="_blank" class="nh-ads-preview-link">' + targetUrl + '</a>';
+            const rawTarget = b.destination_url || (b.job_slug ? ('<?= url("/jobs") ?>/' + encodeURIComponent(b.job_slug)) : '#');
+            const safeTarget = (typeof rawTarget === 'string' && (/^https?:\/\//i.test(rawTarget) || rawTarget.startsWith('/')) && !rawTarget.startsWith('//') && !/["'<>\s]/.test(rawTarget)) ? rawTarget : '#';
+            const linkDiv = document.getElementById('adminPreviewLink');
+            linkDiv.textContent = '';
+            const icon = document.createElement('i');
+            icon.className = 'fas fa-external-link-alt';
+            linkDiv.appendChild(icon);
+            linkDiv.appendChild(document.createTextNode(' Destination: '));
+            const a = document.createElement('a');
+            a.href = safeTarget;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            a.className = 'nh-ads-preview-link';
+            a.textContent = safeTarget;
+            linkDiv.appendChild(a);
         }
     } catch(err) {
         console.error('Failed to load preview', err);

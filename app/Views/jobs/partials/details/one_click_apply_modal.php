@@ -232,7 +232,7 @@
                                                     }
                                                 }
                                             }
-                                        } elseif ($qType === 'number') {
+                                        } elseif (in_array($qType, ['numeric', 'number'], true)) {
                                             if (preg_match('/\b(experience|years\s*of\s*exp|work\s*experience|how\s*many\s*years)\b/', $qLower) && $expYearsNumeric !== '') {
                                                 $prefillAns = $expYearsNumeric;
                                             }
@@ -279,7 +279,7 @@
                                                     <?php endforeach; ?>
                                                 </select>
                                             <?php else: ?>
-                                                <input type="<?= $qType === 'number' ? 'number' : 'text' ?>" <?= $qType === 'number' ? 'step="any" min="0"' : '' ?> name="answers[<?= (int)$sq['id'] ?>]" value="<?= e($prefillAns) ?>" <?= $sq['is_required'] ? 'required' : '' ?> placeholder="Your answer" class="form-control one-click-select">
+                                                <input type="<?= in_array($qType, ['numeric', 'number'], true) ? 'number' : 'text' ?>" <?= in_array($qType, ['numeric', 'number'], true) ? 'step="any" min="0"' : '' ?> name="answers[<?= (int)$sq['id'] ?>]" value="<?= e($prefillAns) ?>" <?= $sq['is_required'] ? 'required' : '' ?> placeholder="Your answer" class="form-control one-click-select">
                                             <?php endif; ?>
                                             <?php if ($prefillAns !== ''): ?>
                                             <div class="nh-fs-11 nh-c-accent nh-mt-3"><i class="fas fa-magic"></i> Pre-filled from your profile (editable)</div>

@@ -35,7 +35,8 @@ class SavedJob extends Model {
         $limit = (int) $perPage;
         $safeOffset = (int) $offset;
         
-        $sql = "SELECT s.*, j.title, j.slug, j.salary_min, j.salary_max, j.work_type, j.created_at as job_posted, j.status as job_status,
+        $sql = "SELECT s.id AS saved_id, s.job_id, s.jobseeker_id, s.saved_at,
+                       j.id, j.title, j.slug, j.salary_min, j.salary_max, j.work_type, j.created_at as job_posted, j.status as job_status,
                        j.description, j.requirements, j.skills_required, j.qualification, j.experience_min, j.experience_max,
                        c.name as company_name, c.logo_path as company_logo, COALESCE(vl.name, tk.name, j.location_text) as city
                 FROM saved_jobs s

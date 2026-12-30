@@ -500,7 +500,7 @@
                         $rawIcon = trim($cat['icon'] ?? '');
                         $iconClass = empty($rawIcon) ? 'fas fa-briefcase' : (str_starts_with($rawIcon, 'fa') ? $rawIcon : 'fas fa-' . $rawIcon);
                     ?>
-                    <label class="modal-cat-card <?= $isSelected ? 'selected' : '' ?>" data-name="<?= e(strtolower(e($cat['name']))) ?>">
+                    <label class="modal-cat-card <?= $isSelected ? 'selected' : '' ?>" data-name="<?= e(mb_strtolower((string)$cat['name'])) ?>">
                         <input type="checkbox" name="category_ids[]" value="<?= (int)$cat['id'] ?>" <?= $isSelected ? 'checked' : '' ?> data-csp-change="toggleAlertsCategoryCard" data-csp-arg0-type="this" class="seeker-wiz-hidden-input">
                         
                         <div class="mcat-icon">

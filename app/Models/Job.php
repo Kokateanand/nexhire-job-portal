@@ -67,7 +67,7 @@ class Job extends Model {
             "j.status = 'active'",
             "j.deleted_at IS NULL",
             "(j.deadline IS NULL OR j.deadline >= CURDATE())",
-            "(c.id IS NULL OR (c.deleted_at IS NULL AND c.is_active = 1 AND (c.company_document_status IS NULL OR c.company_document_status != 'rejected')))",
+            "(c.id IS NULL OR (c.deleted_at IS NULL AND c.is_active = 1 AND c.status = 'active' AND (c.company_document_status IS NULL OR c.company_document_status != 'rejected')))",
             "(u.id IS NULL OR (u.deleted_at IS NULL AND u.status = 'active'))"
         ];
         $params = [];
@@ -93,19 +93,21 @@ class Job extends Model {
             if (!$isSqlite && !empty($words)) {
                 $ftTokens = array_map(fn($w) => '+' . $w . '*', $words);
                 $searchFt = implode(' ', $ftTokens);
-                $conditions[] = "(MATCH(j.title, j.description, j.location_text) AGAINST(:search_ft IN BOOLEAN MODE) OR j.title LIKE :search OR j.slug LIKE :search_slug OR c.name LIKE :search2 OR j.skills_required LIKE :search_skills)";
+                $conditions[] = "(MATCH(j.title, j.description, j.location_text) AGAINST(:search_ft IN BOOLEAN MODE) OR j.title LIKE :search OR j.slug LIKE :search_slug OR j.city LIKE :search_city OR c.name LIKE :search2 OR j.skills_required LIKE :search_skills)";
                 $params['search_ft']     = $searchFt;
                 $params['search']        = "%{$escapedLike}%";
                 $params['search_slug']   = "%{$escapedLike}%";
+                $params['search_city']   = "%{$escapedLike}%";
                 $params['search2']       = "%{$escapedLike}%";
                 $params['search_skills'] = "%{$escapedLike}%";
             } else {
                 // If SQLite, or query has only punctuation, noise words, or short chars (e.g. "C++", "*", "@"), fallback to safe literal LIKE
-                $conditions[] = "(j.title LIKE :search OR j.slug LIKE :search_slug OR j.description LIKE :search_desc OR j.location_text LIKE :search_loc OR c.name LIKE :search2 OR j.skills_required LIKE :search_skills)";
+                $conditions[] = "(j.title LIKE :search OR j.slug LIKE :search_slug OR j.description LIKE :search_desc OR j.location_text LIKE :search_loc OR j.city LIKE :search_city OR c.name LIKE :search2 OR j.skills_required LIKE :search_skills)";
                 $params['search']        = "%{$escapedLike}%";
                 $params['search_slug']   = "%{$escapedLike}%";
                 $params['search_desc']   = "%{$escapedLike}%";
                 $params['search_loc']    = "%{$escapedLike}%";
+                $params['search_city']   = "%{$escapedLike}%";
                 $params['search2']       = "%{$escapedLike}%";
                 $params['search_skills'] = "%{$escapedLike}%";
             }
@@ -158,7 +160,7 @@ class Job extends Model {
                         if (!empty($stateAliases)) {
                             $alIdx = 0;
                             $alClauses = [];
-                            foreach (array_slice(array_keys($stateAliases), 0, 8) as $alToken) {
+                            foreach (array_keys($stateAliases) as $alToken) {
                                 $pkc = "st_al_c_{$alIdx}";
                                 $pkl = "st_al_l_{$alIdx}";
                                 $alVal = '%' . addcslashes($alToken, '%_\\') . '%';
@@ -250,7 +252,7 @@ class Job extends Model {
         }
         
         if (isset($filters['experience_max']) && $filters['experience_max'] !== '') {
-            if (is_numeric($filters['experience_max'])) {
+            if (is_numeric($filters['experience_max']) && (float)$filters['experience_max'] >= 0) {
                 $conditions[] = "(j.experience_min IS NULL OR j.experience_min <= :expmax)";
                 $params['expmax'] = (float)$filters['experience_max'];
             } else {
@@ -267,11 +269,11 @@ class Job extends Model {
             $params['edu_wild2'] = "%{$edu}%";
         }
         
-        if (!empty($filters['is_urgent'])) {
+        if (isset($filters['is_urgent']) && in_array(strtolower((string)$filters['is_urgent']), ['1', 'true', 'on', 'yes'], true)) {
             $conditions[] = "j.is_urgent = 1";
         }
         
-        if (!empty($filters['is_walk_in'])) {
+        if (isset($filters['is_walk_in']) && in_array(strtolower((string)$filters['is_walk_in']), ['1', 'true', 'on', 'yes'], true)) {
             $conditions[] = "j.is_walk_in = 1";
         }
         
@@ -311,7 +313,7 @@ class Job extends Model {
         } else {
             $orderBy = match($filters['sort'] ?? 'latest') {
                 'salary_high' => 'j.salary_max DESC, j.id DESC',
-                'salary_low'  => 'j.salary_min ASC, j.id DESC',
+                'salary_low'  => 'j.salary_min IS NULL ASC, j.salary_min ASC, j.id DESC',
                 default       => 'j.is_featured DESC, j.created_at DESC, j.id DESC',
             };
         }
@@ -656,14 +658,29 @@ class Job extends Model {
      *
      * @return array{titles: array<int, string>, companies: array<int, array<string, mixed>>}
      */
-    public function getAutocompleteSuggestions(string $query): array {
-        $stmt = $this->db->prepare("
-            SELECT DISTINCT title FROM jobs
-            WHERE status = 'active' AND deleted_at IS NULL AND title LIKE ?
-            ORDER BY (CASE WHEN LOWER(title) LIKE LOWER(?) THEN 1 ELSE 2 END) ASC, title ASC
+    public function getAutocompleteSuggestions(string $query, int $viewerSeekerId = 0): array {
+        $escapedQ = addcslashes($query, '%_\\');
+        $likeVal = '%' . $escapedQ . '%';
+        $prefixVal = $escapedQ . '%';
+        if ($viewerSeekerId === 0 && class_exists('Session') && Session::isLoggedIn() && Session::isRole(ROLE_JOBSEEKER)) {
+            $viewerSeekerId = (int)Session::userId();
+        }
+        $blockedClause = $viewerSeekerId > 0
+            ? " AND NOT EXISTS (SELECT 1 FROM blocked_companies bc WHERE bc.user_id = ? AND bc.company_id = j.company_id)"
+            : "";
+        $sqlTitles = "
+            SELECT DISTINCT j.title FROM jobs j
+            LEFT JOIN companies c ON j.company_id = c.id
+            WHERE j.status = 'active' AND j.deleted_at IS NULL
+              AND (j.deadline IS NULL OR j.deadline >= CURDATE())
+              AND (c.id IS NULL OR (c.deleted_at IS NULL AND c.is_active = 1 AND c.status = 'active' AND (c.company_document_status IS NULL OR c.company_document_status != 'rejected'))){$blockedClause}
+              AND j.title LIKE ? ESCAPE '\\\\'
+            ORDER BY (CASE WHEN LOWER(j.title) LIKE LOWER(?) ESCAPE '\\\\' THEN 1 ELSE 2 END) ASC, j.title ASC
             LIMIT 7
-        ");
-        $stmt->execute(['%' . $query . '%', $query . '%']);
+        ";
+        $stmt = $this->db->prepare($sqlTitles);
+        $titleParams = $viewerSeekerId > 0 ? [$viewerSeekerId, $likeVal, $prefixVal] : [$likeVal, $prefixVal];
+        $stmt->execute($titleParams);
         $rawTitles = $stmt->fetchAll(PDO::FETCH_COLUMN);
         $titles = [];
         foreach ($rawTitles as $t) {
@@ -673,13 +690,17 @@ class Job extends Model {
             }
         }
 
+        $compBlocked = $viewerSeekerId > 0
+            ? " AND NOT EXISTS (SELECT 1 FROM blocked_companies bc WHERE bc.user_id = ? AND bc.company_id = companies.id)"
+            : "";
         $stmtComp = $this->db->prepare("
             SELECT name, slug FROM companies
-            WHERE status = 'active' AND is_active = 1 AND deleted_at IS NULL AND name LIKE ?
-            ORDER BY (CASE WHEN LOWER(name) LIKE LOWER(?) THEN 1 ELSE 2 END) ASC, name ASC
+            WHERE status = 'active' AND is_active = 1 AND deleted_at IS NULL{$compBlocked} AND name LIKE ? ESCAPE '\\\\'
+            ORDER BY (CASE WHEN LOWER(name) LIKE LOWER(?) ESCAPE '\\\\' THEN 1 ELSE 2 END) ASC, name ASC
             LIMIT 4
         ");
-        $stmtComp->execute(['%' . $query . '%', $query . '%']);
+        $compParams = $viewerSeekerId > 0 ? [$viewerSeekerId, $likeVal, $prefixVal] : [$likeVal, $prefixVal];
+        $stmtComp->execute($compParams);
         $rawCompanies = $stmtComp->fetchAll(PDO::FETCH_ASSOC);
         $companies = [];
         foreach ($rawCompanies as $c) {

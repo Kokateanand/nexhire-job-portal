@@ -513,7 +513,11 @@ function siteSupportEmail(): string {
             if ($val !== '') return $val;
         }
     }
-    return 'support@' . siteDomainHost();
+    $host = siteDomainHost();
+    if (filter_var($host, FILTER_VALIDATE_IP) !== false || $host === 'localhost') {
+        $host = 'nexhire.local';
+    }
+    return 'support@' . $host;
 }
 }
 

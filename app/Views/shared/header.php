@@ -100,9 +100,9 @@ $isExploreActive = isActiveGroup($explorePaths);
                     <div class="mobile-drawer-section-title hide-on-desktop nh-mt-10">Explore Opportunities</div>
                     <!-- Explore Dropdown -->
                     <div class="dropdown nh-d-iblock">
-                        <a class="nav-link dropdown-toggle <?= $isExploreActive ? 'active' : '' ?> nh-cur-pointer nh-d-iflex nh-ai-center nh-gap-6" role="button" tabindex="0" aria-haspopup="true" aria-expanded="false" data-toggle-dropdown="1">
+                        <button type="button" class="nav-link dropdown-toggle <?= $isExploreActive ? 'active' : '' ?> nh-cur-pointer nh-d-iflex nh-ai-center nh-gap-6" style="background:none; border:none; font:inherit;" aria-haspopup="true" aria-expanded="false" data-toggle-dropdown="1">
                             <span><i class="fas fa-compass hide-on-desktop nh-mr-6"></i>Explore</span> <i class="fas fa-chevron-down nh-fs-10"></i>
-                        </a>
+                        </button>
                         <div class="dropdown-menu">
                             <?php if (isModuleEnabled('module_govt_jobs_enabled') && empty($topHeaderPaths['/govt-jobs'])): ?>
                             <a href="<?= url('/govt-jobs') ?>" class="dropdown-item"><i class="fas fa-landmark nh-c-accent nh-w-18 nh-ta-center"></i> Govt / Sarkari Jobs</a>
@@ -173,17 +173,6 @@ $isExploreActive = isActiveGroup($explorePaths);
                             </a>
                         </div>
                     <?php endif; ?>
-                </div>
-
-                <!-- Mobile Drawer Theme Switcher -->
-                <div class="mobile-drawer-theme-row hide-on-desktop">
-                    <div class="mobile-drawer-theme-info">
-                        <i class="fas fa-moon" id="mobileDrawerThemeIcon"></i>
-                        <span id="mobileDrawerThemeLabel">Dark Theme</span>
-                    </div>
-                    <button type="button" class="mobile-theme-switch-btn" id="mobileThemeToggleBtn" data-csp-click="toggleTheme" aria-label="Toggle dark/light theme">
-                        <span class="mobile-theme-switch-slider"></span>
-                    </button>
                 </div>
 
                 <!-- Mobile Drawer Bottom Actions -->

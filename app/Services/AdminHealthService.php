@@ -52,7 +52,13 @@ class AdminHealthService {
         ];
         if ($db instanceof \PDO) {
             try {
-                $paymentStats['needs_attention'] = (int)($db->query("SELECT COUNT(*) FROM payments WHERE needs_attention = 1")->fetchColumn() ?: 0);
+                // A15-BUG-09: Share single source of truth with Financial Reports Attention Queue
+                if (!class_exists('App\\Services\\PaymentReconciliationService') && file_exists($root . '/app/Services/PaymentReconciliationService.php')) {
+                    require_once $root . '/app/Services/PaymentReconciliationService.php';
+                }
+                $paymentStats['needs_attention'] = class_exists('App\\Services\\PaymentReconciliationService')
+                    ? \App\Services\PaymentReconciliationService::countPaymentsNeedingAttention($db)
+                    : (int)($db->query("SELECT COUNT(*) FROM payments WHERE needs_attention = 1")->fetchColumn() ?: 0);
                 $paymentStats['refund_failed'] = (int)($db->query("SELECT COUNT(*) FROM payments WHERE status = 'refund_failed'")->fetchColumn() ?: 0);
                 $paymentStats['stale_pending'] = (int)($db->query("SELECT COUNT(*) FROM payments WHERE status IN ('pending', 'created') AND created_at < DATE_SUB(NOW(), INTERVAL 15 MINUTE)")->fetchColumn() ?: 0);
             } catch (\Throwable $e) {

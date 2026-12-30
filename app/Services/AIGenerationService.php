@@ -290,9 +290,38 @@ Format output strictly as JSON array.";
      */
     public static function listUserResumes(int $userId): array {
         $db = getDB();
-        $stmt = $db->prepare("SELECT id, title, template, updated_at FROM user_resumes WHERE user_id = ? ORDER BY updated_at DESC");
+        $stmt = $db->prepare("SELECT id, title, template, is_primary, updated_at FROM user_resumes WHERE user_id = ? ORDER BY is_primary DESC, updated_at DESC");
         $stmt->execute([$userId]);
         return $stmt->fetchAll(\PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Mark an owned user resume as the primary/default resume atomically.
+     */
+    public static function setPrimaryUserResume(int $id, int $userId): bool {
+        if ($id <= 0 || $userId <= 0) {
+            return false;
+        }
+        $db = getDB();
+        $db->beginTransaction();
+        try {
+            $chk = $db->prepare("SELECT id FROM user_resumes WHERE id = ? AND user_id = ? LIMIT 1 FOR UPDATE");
+            $chk->execute([$id, $userId]);
+            if (!$chk->fetchColumn()) {
+                $db->rollBack();
+                return false;
+            }
+            $db->prepare("UPDATE user_resumes SET is_primary = 0 WHERE user_id = ? AND is_primary = 1")->execute([$userId]);
+            $db->prepare("UPDATE user_resumes SET is_primary = 1 WHERE id = ? AND user_id = ?")->execute([$id, $userId]);
+            $db->commit();
+            return true;
+        } catch (\Throwable $e) {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+            error_log("AIGenerationService::setPrimaryUserResume error: " . $e->getMessage());
+            return false;
+        }
     }
 
     /**
@@ -332,7 +361,10 @@ Format output strictly as JSON array.";
         if ($id > 0) {
             $stmt = $db->prepare("UPDATE user_resumes SET title = ?, template = ?, profile_data = ?, education_data = ?, experience_data = ?, skills_data = ?, settings_data = ? WHERE id = ? AND user_id = ?");
             $stmt->execute([$title, $template, $profileData, $educationData, $experienceData, $skillsData, $settingsData, $id, $userId]);
-            return ['updated' => true, 'id' => $id];
+            // A04-BUG-06: Verify ownership so non-owned IDs cannot return fake success
+            $chk = $db->prepare("SELECT id FROM user_resumes WHERE id = ? AND user_id = ? LIMIT 1");
+            $chk->execute([$id, $userId]);
+            return ['updated' => true, 'found' => (bool)$chk->fetchColumn(), 'id' => $id];
         }
         $stmt = $db->prepare("INSERT INTO user_resumes (user_id, title, template, profile_data, education_data, experience_data, skills_data, settings_data) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
         $stmt->execute([$userId, $title, $template, $profileData, $educationData, $experienceData, $skillsData, $settingsData]);
@@ -342,10 +374,11 @@ Format output strictly as JSON array.";
     /**
      * Delete a user resume owned by the given user.
      */
-    public static function deleteUserResume(int $id, int $userId): void {
+    public static function deleteUserResume(int $id, int $userId): bool {
         $db = getDB();
         $stmt = $db->prepare("DELETE FROM user_resumes WHERE id = ? AND user_id = ?");
         $stmt->execute([$id, $userId]);
+        return $stmt->rowCount() > 0;
     }
 
     /**

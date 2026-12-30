@@ -2,8 +2,9 @@
  * NexHire - Admin Dashboard Interactive Module
  * Manages Chart.js visualizations, tab switching, and real-time reactive metrics.
  */
-let growthChart = null;
-let jobStatusChart = null;
+window.__adminDashboardCharts = window.__adminDashboardCharts || { growthChart: null, jobStatusChart: null };
+var growthChart = window.__adminDashboardCharts.growthChart;
+var jobStatusChart = window.__adminDashboardCharts.jobStatusChart;
 
 function initAdminDashboard() {
     // 1. Growth Area Chart Setup
@@ -22,9 +23,8 @@ function initAdminDashboard() {
         }
 
         const growthCtx = growthCanvas.getContext('2d');
-        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-        const textColor = isDark ? '#8888A0' : '#60607A';
-        const gridColor = isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)';
+        const textColor = '#60607A';
+        const gridColor = 'rgba(0, 0, 0, 0.05)';
 
         let growthLabels = [];
         let seekersData = [];
@@ -113,8 +113,7 @@ function initAdminDashboard() {
             if (staleById && staleById !== staleByEl) staleById.destroy();
         }
         const statusCtx = statusCanvas.getContext('2d');
-        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-        const textColor = isDark ? '#8888A0' : '#60607A';
+        const textColor = '#60607A';
 
         let statusLabels = [];
         let statusCounts = [];
@@ -126,20 +125,43 @@ function initAdminDashboard() {
             console.error('Failed to parse status chart data', e);
         }
 
+        const statusColorMap = {
+            active: 'rgba(16, 185, 129, 0.85)',
+            published: 'rgba(16, 185, 129, 0.85)',
+            pending: 'rgba(245, 158, 11, 0.85)',
+            pending_review: 'rgba(245, 158, 11, 0.85)',
+            draft: 'rgba(148, 163, 184, 0.85)',
+            paused: 'rgba(59, 130, 246, 0.85)',
+            expired: 'rgba(249, 115, 22, 0.85)',
+            closed: 'rgba(239, 68, 68, 0.85)',
+            rejected: 'rgba(220, 38, 38, 0.85)',
+            removed: 'rgba(100, 116, 139, 0.85)',
+            archived: 'rgba(100, 116, 139, 0.85)'
+        };
+        const formattedStatusLabels = statusLabels.map(l => {
+            const raw = String(l || '');
+            return raw.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+        });
+        const fallbackPalette = [
+            'rgba(59, 130, 246, 0.85)',
+            'rgba(139, 92, 246, 0.85)',
+            'rgba(16, 185, 129, 0.85)',
+            'rgba(245, 158, 11, 0.85)',
+            'rgba(239, 68, 68, 0.85)'
+        ];
+        const statusColors = statusLabels.map((l, idx) => {
+            const key = String(l || '').trim().toLowerCase().replace(/\s+/g, '_');
+            return statusColorMap[key] || fallbackPalette[idx % fallbackPalette.length];
+        });
+
         jobStatusChart = new Chart(statusCtx, {
             type: 'doughnut',
             data: {
-                labels: statusLabels,
+                labels: formattedStatusLabels,
                 datasets: [{
                     data: statusCounts,
-                    backgroundColor: [
-                        'rgba(16, 185, 129, 0.85)', // active - success
-                        'rgba(245, 158, 11, 0.85)', // pending/draft - warning
-                        'rgba(239, 68, 68, 0.85)',  // closed - danger
-                        'rgba(59, 130, 246, 0.85)',  // info
-                        'rgba(139, 92, 246, 0.85)'   // purple
-                    ],
-                    borderColor: isDark ? '#121224' : '#ffffff',
+                    backgroundColor: statusColors,
+                    borderColor: '#ffffff',
                     borderWidth: 2,
                     hoverOffset: 6
                 }]
@@ -166,33 +188,14 @@ function initAdminDashboard() {
                 cutout: '65%'
             }
         });
+        window.__adminDashboardCharts.jobStatusChart = jobStatusChart;
     }
+    window.__adminDashboardCharts.growthChart = growthChart;
 }
 
-// 3. Global Reactive & Theme Engine (Bound Once)
+// 3. Global Reactive Engine (Bound Once)
 if (!window.__adminDashboardEventsBound) {
     window.__adminDashboardEventsBound = true;
-
-    // Re-adjust colors when theme toggles
-    window.addEventListener('themeChanged', function() {
-        const isDarkNow = document.documentElement.getAttribute('data-theme') === 'dark';
-        const newTextCol = isDarkNow ? '#8888A0' : '#60607A';
-        const newGridCol = isDarkNow ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)';
-        
-        if (growthChart) {
-            growthChart.options.plugins.legend.labels.color = newTextCol;
-            growthChart.options.scales.x.ticks.color = newTextCol;
-            growthChart.options.scales.y.ticks.color = newTextCol;
-            growthChart.options.scales.y.grid.color = newGridCol;
-            growthChart.update();
-        }
-
-        if (jobStatusChart) {
-            jobStatusChart.options.plugins.legend.labels.color = newTextCol;
-            jobStatusChart.data.datasets[0].borderColor = isDarkNow ? '#121224' : '#ffffff';
-            jobStatusChart.update();
-        }
-    });
 
     function animateVal(el, newVal) {
         if (!el) return;
@@ -269,7 +272,7 @@ if (!window.__adminDashboardEventsBound) {
                 item.innerHTML = `
                     <span class="timeline-dot"></span>
                     <div class="timeline-content-custom">
-                        <div class="timeline-header-custom">${escapeHtml(log.action ? log.action.replace(/_/g, ' ') : 'Action')}</div>
+                        <div class="timeline-header-custom">${escapeHtml(log.action ? log.action.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) : 'Action')}</div>
                         <div class="timeline-desc-custom">${escapeHtml(log.description || '')}</div>
                         <div class="timeline-time-custom">
                             <i class="far fa-clock" style="margin-right: 4px;"></i>just now
@@ -313,8 +316,24 @@ if (!window.__adminDashboardEventsBound) {
             }
             if (m.total_apps !== undefined) animateVal(document.getElementById('admin-stat-total-apps'), m.total_apps);
             if (m.total_hires !== undefined) animateVal(document.getElementById('admin-stat-hires'), m.total_hires);
-            if (m.open_fraud !== undefined) animateVal(document.getElementById('admin-stat-fraud'), m.open_fraud);
-            if (m.pending_kyc !== undefined) animateVal(document.getElementById('admin-stat-pending-kyc'), m.pending_kyc);
+            if (m.open_fraud !== undefined) {
+                animateVal(document.getElementById('admin-stat-fraud'), m.open_fraud);
+                const fraudBadge = document.getElementById('admin-hub-fraud-badge');
+                if (fraudBadge) {
+                    const cnt = parseInt(m.open_fraud, 10) || 0;
+                    fraudBadge.textContent = cnt + ' Active';
+                    fraudBadge.style.display = cnt > 0 ? '' : 'none';
+                }
+            }
+            if (m.pending_kyc !== undefined) {
+                animateVal(document.getElementById('admin-stat-pending-kyc'), m.pending_kyc);
+                const kycBadge = document.getElementById('admin-hub-kyc-badge');
+                if (kycBadge) {
+                    const cnt = parseInt(m.pending_kyc, 10) || 0;
+                    kycBadge.textContent = cnt + ' Unverified';
+                    kycBadge.style.display = cnt > 0 ? '' : 'none';
+                }
+            }
             if (m.gross_revenue !== undefined) {
                 const revEl = document.getElementById('admin-stat-revenue');
                 if (revEl) {

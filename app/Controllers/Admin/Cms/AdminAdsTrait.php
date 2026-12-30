@@ -38,7 +38,12 @@ trait AdminAdsTrait {
         $packages = $db->query("SELECT pkg.*, p.name as placement_name FROM ad_packages pkg LEFT JOIN ad_placements p ON pkg.placement_id = p.id ORDER BY pkg.id ASC")->fetchAll(PDO::FETCH_ASSOC);
         $blockedDates = $db->query("SELECT b.*, p.name as placement_name FROM ad_blocked_dates b JOIN ad_placements p ON b.placement_id = p.id ORDER BY b.start_date DESC")->fetchAll(PDO::FETCH_ASSOC);
 
-        $totalRevenue = (float)($db->query("SELECT SUM(total_amount) FROM ad_bookings WHERE status IN ('active', 'completed', 'scheduled')")->fetchColumn() ?: 0.0);
+        $totalRevenue = (float)($db->query("
+            SELECT COALESCE(SUM(pay.amount - COALESCE(pay.refunded_amount, 0)), 0.00)
+            FROM payments pay
+            INNER JOIN ad_bookings b ON b.payment_id = pay.id
+            WHERE pay.status IN ('paid', 'completed', 'success', 'refund_pending', 'refund_failed')
+        ")->fetchColumn() ?: 0.0);
 
         $adSettings = [
             'advertising_enabled'      => getSetting('advertising_enabled', '1'),
@@ -107,7 +112,7 @@ trait AdminAdsTrait {
             'placement' => $placement,
             'ad_type'   => $adType,
             'link_url'  => $linkUrl,
-            'ad_code'   => $this->input('ad_code'),
+            'ad_code'   => $this->input('ad_code', '', true),
         ];
     }
 

@@ -147,10 +147,12 @@ class CommunityService {
      */
     public static function leaveCommunity(int $commId, int $userId): void {
         $db = getDB();
-        $db->prepare('DELETE FROM community_members WHERE community_id = :cid AND user_id = :uid')
-           ->execute(['cid' => $commId, 'uid' => $userId]);
-        $db->prepare('UPDATE communities SET member_count = GREATEST(0, member_count - 1) WHERE id = :id')
-           ->execute(['id' => $commId]);
+        $del = $db->prepare('DELETE FROM community_members WHERE community_id = :cid AND user_id = :uid');
+        $del->execute(['cid' => $commId, 'uid' => $userId]);
+        if ($del->rowCount() > 0) {
+            $db->prepare('UPDATE communities SET member_count = GREATEST(0, member_count - 1) WHERE id = :id')
+               ->execute(['id' => $commId]);
+        }
     }
 
     /**
@@ -158,7 +160,7 @@ class CommunityService {
      */
     public static function createPost(int $communityId, int $userId, ?string $title, string $content, string $postType): bool {
         $db = getDB();
-        $mem = $db->prepare('SELECT id FROM community_members WHERE community_id = :cid AND user_id = :uid LIMIT 1');
+        $mem = $db->prepare('SELECT cm.id FROM community_members cm JOIN communities c ON cm.community_id = c.id WHERE cm.community_id = :cid AND cm.user_id = :uid AND c.is_active = 1 LIMIT 1');
         $mem->execute(['cid' => $communityId, 'uid' => $userId]);
         if (!$mem->fetch(PDO::FETCH_ASSOC)) {
             return false;
@@ -186,7 +188,7 @@ class CommunityService {
             return null;
         }
         $db = getDB();
-        $pChk = $db->prepare("SELECT id FROM community_posts WHERE id = :pid AND status = 'active' LIMIT 1");
+        $pChk = $db->prepare("SELECT cp.id FROM community_posts cp JOIN communities c ON cp.community_id = c.id WHERE cp.id = :pid AND cp.status = 'active' AND c.is_active = 1 LIMIT 1");
         $pChk->execute(['pid' => $postId]);
         if (!$pChk->fetch(PDO::FETCH_ASSOC)) {
             return null;
@@ -229,8 +231,10 @@ class CommunityService {
         $stmt = $db->prepare("
             SELECT cr.id, cr.post_id, cr.user_id, cr.content, cr.created_at, u.full_name, u.role as user_role
             FROM community_replies cr
+            JOIN community_posts cp ON cr.post_id = cp.id
+            JOIN communities c ON cp.community_id = c.id
             JOIN users u ON cr.user_id = u.id
-            WHERE cr.post_id = :pid AND cr.status = 'active' AND cr.id > :aid
+            WHERE cr.post_id = :pid AND cr.status = 'active' AND cp.status = 'active' AND c.is_active = 1 AND cr.id > :aid
             ORDER BY cr.id ASC
             LIMIT 30
         ");
@@ -251,7 +255,7 @@ class CommunityService {
             return null;
         }
         $db = getDB();
-        $pChk = $db->prepare("SELECT id FROM community_posts WHERE id = :pid AND status = 'active' LIMIT 1");
+        $pChk = $db->prepare("SELECT cp.id FROM community_posts cp JOIN communities c ON cp.community_id = c.id WHERE cp.id = :pid AND cp.status = 'active' AND c.is_active = 1 LIMIT 1");
         $pChk->execute(['pid' => $postId]);
         if (!$pChk->fetch(PDO::FETCH_ASSOC)) {
             return null;
@@ -287,7 +291,7 @@ class CommunityService {
             FROM community_posts cp
             JOIN users u ON cp.user_id = u.id
             JOIN communities c ON cp.community_id = c.id
-            WHERE cp.id = :id AND cp.status = 'active' LIMIT 1
+            WHERE cp.id = :id AND cp.status = 'active' AND c.is_active = 1 LIMIT 1
         ");
         $post->execute(['id' => $postId]);
         $postData = $post->fetch(PDO::FETCH_ASSOC);

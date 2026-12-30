@@ -4,6 +4,10 @@
  * Entrypoint alias delegating to cron_send_emails.php with exclusive lock & heartbeat.
  * Usage: php cron_match_alerts.php
  */
+if (PHP_SAPI !== 'cli') {
+    http_response_code(403);
+    exit("Access Denied: Command-line execution only.\n");
+}
 $matchLockDir = __DIR__ . '/writable/cache';
 if (!is_dir($matchLockDir)) {
     mkdir($matchLockDir, 0755, true);

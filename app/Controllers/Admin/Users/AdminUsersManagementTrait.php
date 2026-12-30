@@ -40,6 +40,9 @@ trait AdminUsersManagementTrait {
             if ($actionType === 'reset_password') {
                 return ['message' => 'Please change your own password from Admin → My Profile for security verification.', 'code' => 400];
             }
+            if ($actionType === 'disable_2fa') {
+                return ['message' => 'Please manage your own two-factor authentication from Admin → My Profile for security verification.', 'code' => 400];
+            }
             if ($newRole !== null && $newRole !== ROLE_ADMIN) {
                 return ['message' => 'Action prohibited: You cannot demote your own administrator account.', 'code' => 400];
             }

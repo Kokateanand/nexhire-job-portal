@@ -76,6 +76,8 @@
 
 <script nonce="<?= cspNonce() ?>">
 document.addEventListener('DOMContentLoaded', function() {
+    // A02-BUG-04 / A10-BUG-02 / A15-BUG-02: Prevent listener stacking when PJAX re-dispatches DOMContentLoaded
+    if (window.__nexhireNotifDropdownInit) return;
     const bellBtn = document.getElementById('notificationBellBtn');
     const panel = document.getElementById('notificationDropdownPanel');
     const closePanelBtn = document.getElementById('closeNotifPanelBtn');
@@ -87,6 +89,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const toggleMuteBtn = document.getElementById('toggleNotifMuteBtn');
     const muteIcon = document.getElementById('muteIcon');
     if (!bellBtn || !panel || !listContainer) return;
+    window.__nexhireNotifDropdownInit = true;
 
     const getCsrf = () => {
         const meta = document.querySelector('meta[name="csrf-token"]');

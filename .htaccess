@@ -15,7 +15,8 @@ Options -Indexes
     RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:[0-9]+)?$ [NC]
     RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
     
-    # Security: Block direct browser access to core application folders and sensitive data
+    # Security: Block direct browser access to core application folders and sensitive data (exempt FontAwesome public assets)
+    RewriteCond %{REQUEST_URI} !^/vendor/fontawesome/ [NC]
     RewriteRule ^(app|vendor|database|tests|writable|resources|node_modules|scratch|hostinger_live|version|vertion|bin|storage|production_release|cron|docs|scripts|playwright-report|test-results|qa-report)\b - [F,L]
     
     # Security: Block direct access to any source maps

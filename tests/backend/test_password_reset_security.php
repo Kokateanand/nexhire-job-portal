@@ -328,33 +328,9 @@ assertResetTest(
 echo "\n8. Testing Live HTTP Endpoints (cURL)...\n";
 
 $baseUrl = 'http://127.0.0.1:8000';
-
-// Ensure ephemeral test server is running
-$serverProcess = null;
-$fp = @fsockopen('127.0.0.1', 8000, $errno, $errstr, 1);
-if ($fp) {
-    fclose($fp);
-} else {
-    $desc = [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
-    $serverProcess = proc_open('php -S 127.0.0.1:8000 -t public public/index.php', $desc, $pipes, dirname(__DIR__, 2));
-    for ($i = 0; $i < 20; $i++) {
-        usleep(150000); // 150ms
-        $testFp = @fsockopen('127.0.0.1', 8000, $errno, $errstr, 0.5);
-        if ($testFp) {
-            fclose($testFp);
-            break;
-        }
-    }
-    register_shutdown_function(function() use (&$serverProcess) {
-        if ($serverProcess) {
-            $status = proc_get_status($serverProcess);
-            if (!empty($status['pid'])) {
-                exec("taskkill /F /PID " . $status['pid'] . " 2>&1");
-            }
-            proc_terminate($serverProcess);
-            proc_close($serverProcess);
-        }
-    });
+if (class_exists('\\Tests\\Support\\SelfContainedTestBootstrap')) {
+    $srvInfo = \Tests\Support\SelfContainedTestBootstrap::ensureHttpServer('127.0.0.1', 8000);
+    $baseUrl = $srvInfo['baseUrl'];
 }
 
 // 8.1 GET /forgot-password
@@ -424,27 +400,8 @@ $db->prepare("
     VALUES (?, ?, ?, DATE_ADD(NOW(), INTERVAL 60 MINUTE), 0, NOW())
 ")->execute([$userId, $testEmail, $liveHash]);
 
-// Also insert into nexhire_db if web server is running against it
+// Strictly never touch nexhire_db; ephemeral HTTP server shares the active isolated test DB
 $livePdo = null;
-try {
-    $serverDbName = 'nexhire_db';
-    $livePdo = new PDO(
-        "mysql:host=" . env('DB_HOST', '127.0.0.1') . ";port=" . env('DB_PORT', '3306') . ";dbname={$serverDbName};charset=utf8mb4",
-        env('DB_USER', 'root'),
-        env('DB_PASS', ''),
-        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
-    );
-    $stmtLiveUser = $livePdo->query("SELECT id, email FROM users WHERE status = 'active' LIMIT 1");
-    $liveUserRow = $stmtLiveUser->fetch(PDO::FETCH_ASSOC);
-    $liveUserId = $liveUserRow ? (int)$liveUserRow['id'] : $userId;
-    $liveEmail = $liveUserRow ? (string)$liveUserRow['email'] : $testEmail;
-    $livePdo->prepare("
-        INSERT INTO password_resets (user_id, email, token, expires_at, is_used, created_at)
-        VALUES (?, ?, ?, DATE_ADD(NOW(), INTERVAL 60 MINUTE), 0, NOW())
-    ")->execute([$liveUserId, $liveEmail, $liveHash]);
-} catch (\Throwable $e) {
-    // nexhire_db fallback
-}
 
 $ch = curl_init("{$baseUrl}/reset-password?token={$liveRawToken}");
 curl_setopt_array($ch, [

@@ -168,7 +168,9 @@ class JobController extends Controller {
         // can only be viewed by an admin or owning recruiter
         $jobStatus = strtolower((string)($job['status'] ?? 'active'));
         $isRecruiterActive = empty($job['recruiter_status']) || $job['recruiter_status'] === 'active';
-        $isCompanyValid = empty($job['company_document_status']) || $job['company_document_status'] !== 'rejected';
+        $isCompanyValid = (empty($job['company_document_status']) || $job['company_document_status'] !== 'rejected')
+            && empty($job['company_deleted_at'])
+            && (!isset($job['company_is_active']) || (int)$job['company_is_active'] === 1);
         $isModerationHidden = in_array($jobStatus, ['draft', 'pending_review', 'rejected'], true);
         $canViewRestricted = Session::isLoggedIn() && (
             Session::isRole(ROLE_ADMIN)
@@ -206,9 +208,13 @@ class JobController extends Controller {
             return;
         }
 
-        // Canonical 301 redirect from legacy /job/{slug} or numeric /jobs/id/{id} to /jobs/{slug}
+        // Canonical 301 redirect from legacy /job/{slug}, numeric /jobs/id/{id}, or numeric /jobs/{id} to /jobs/{slug} (BUG-A03-01)
         $reqPath = trim((string)parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH), '/');
-        if (!empty($job['slug']) && (str_starts_with($reqPath, 'job/') || str_starts_with($reqPath, 'jobs/id/'))) {
+        if (!empty($job['slug']) && (
+            str_starts_with($reqPath, 'job/')
+            || str_starts_with($reqPath, 'jobs/id/')
+            || preg_match('#^jobs/\d+$#', $reqPath) === 1
+        )) {
             $targetUrl = url('/jobs/' . $job['slug']);
             if (!headers_sent()) {
                 header('Location: ' . $targetUrl, true, 301);
@@ -348,6 +354,7 @@ class JobController extends Controller {
             'job_type'       => $this->input('job_type') ?? $this->input('employment_type'),
             'salary_min'     => $this->input('salary_min') ?? $this->input('salary'),
             'experience_max' => $this->input('experience_max') ?? $this->input('experience'),
+            'education'      => $this->input('education'),
             'sort'           => $this->input('sort', 'latest'),
         ];
         $filters = array_filter($filters, fn($v) => $v !== null && $v !== '');
@@ -390,6 +397,9 @@ class JobController extends Controller {
                     $prunedJobs[] = $item;
                 }
                 $data['jobs'] = $prunedJobs;
+                if ($compact && array_key_exists('data', $data)) {
+                    $data['data'] = $prunedJobs;
+                }
             }
             return $data;
         };
@@ -914,6 +924,16 @@ class JobController extends Controller {
         $q = trim((string)($this->input('q') ?? $this->input('search') ?? ''));
         if (strlen($q) < 1) {
             $this->json(['titles' => [], 'companies' => []]);
+            return;
+        }
+
+        $viewerSeekerId = (Session::isLoggedIn() && Session::isRole(ROLE_JOBSEEKER)) ? (int)Session::userId() : 0;
+        if ($viewerSeekerId > 0) {
+            // A05-BUG-08: Do not serve public cached suggestions containing blocked companies to logged-in seekers
+            $data = (new Job())->getAutocompleteSuggestions($q, $viewerSeekerId);
+            $this->json($data, 200, [
+                'Cache-Control' => 'private, no-store, no-cache, must-revalidate, max-age=0'
+            ]);
             return;
         }
 

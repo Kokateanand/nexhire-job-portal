@@ -27,7 +27,9 @@ $router->post('/recruiter/jobs/edit/{id}', 'RecruiterController', 'updateJob', '
 $router->post('/recruiter/jobs/delete/{id}', 'RecruiterController', 'deleteJob', 'recruiter.jobs.delete');
 $router->post('/recruiter/jobs/duplicate/{id}', 'RecruiterController', 'duplicateJob', 'recruiter.jobs.duplicate');
 $router->post('/recruiter/jobs/toggle/{id}', 'RecruiterController', 'toggleJob', 'recruiter.jobs.toggle');
+$router->post('/recruiter/jobs/close/{id}', 'RecruiterController', 'closeJob', 'recruiter.jobs.close');
 $router->get('/recruiter/applicants', 'RecruiterController', 'allApplicants', 'recruiter.applicants.index');
+$router->get('/recruiter/applicants/export', 'RecruiterController', 'exportReport', 'recruiter.applicants.export.all');
 $router->get('/recruiter/applicants/{id}', 'RecruiterController', 'viewApplicants', 'recruiter.applicants');
 $router->get('/recruiter/jobs/{id}/kanban', 'RecruiterController', 'applicationsKanban', 'recruiter.jobs.kanban');
 $router->post('/recruiter/applicants/status', 'RecruiterController', 'updateApplicantStatus', 'recruiter.applicants.status');
@@ -77,7 +79,6 @@ $router->post('/api/v1/coupons/validate', 'RecruiterController', 'validateCoupon
 // ============================================
 $router->get('/recruiter/reports', 'RecruiterController', 'reports', 'recruiter.reports');
 $router->get('/recruiter/reports/export', 'RecruiterController', 'exportReport', 'recruiter.reports.export');
-$router->get('/recruiter/applicants/export', 'RecruiterController', 'exportReport', 'recruiter.applicants.export.all');
 $router->get('/recruiter/applicants/{id}/export', 'RecruiterController', 'exportApplicants', 'recruiter.applicants.export');
 $router->get('/recruiter/analytics', 'RecruiterController', 'analytics', 'recruiter.analytics');
 $router->get('/recruiter/talent-search', 'RecruiterController', 'talentSearch', 'recruiter.talent.search');

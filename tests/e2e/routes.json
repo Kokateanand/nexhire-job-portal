@@ -1,18 +1,18 @@
 {
-    "generated_at": "2026-12-26T15:12:54+05:30",
+    "generated_at": "2026-12-30T09:28:41+05:30",
     "source": "app/Config/routes.php",
-    "total": 756,
+    "total": 759,
     "by_method": {
         "GET": 318,
-        "POST": 435,
+        "POST": 438,
         "DELETE": 2,
         "PUT": 1
     },
     "by_auth_level": {
         "public": 183,
         "auth": 26,
-        "role:jobseeker": 105,
-        "role:recruiter": 82,
+        "role:jobseeker": 106,
+        "role:recruiter": 84,
         "role:admin": 341,
         "auth:api": 16,
         "role:recruiter,admin": 3
@@ -2737,6 +2737,24 @@
         },
         {
             "method": "GET",
+            "path": "/recruiter/applicants/export",
+            "name": "recruiter.applicants.export.all",
+            "controller": "RecruiterController",
+            "action": "exportReport",
+            "middleware": [
+                "auth",
+                "role:recruiter"
+            ],
+            "allowed_roles": [
+                "recruiter_approved",
+                "recruiter_pending"
+            ],
+            "auth_level": "role:recruiter",
+            "is_api": false,
+            "params": []
+        },
+        {
+            "method": "GET",
             "path": "/recruiter/applicants/{id}",
             "name": "recruiter.applicants",
             "controller": "RecruiterController",
@@ -2982,24 +3000,6 @@
             "method": "GET",
             "path": "/recruiter/reports/export",
             "name": "recruiter.reports.export",
-            "controller": "RecruiterController",
-            "action": "exportReport",
-            "middleware": [
-                "auth",
-                "role:recruiter"
-            ],
-            "allowed_roles": [
-                "recruiter_approved",
-                "recruiter_pending"
-            ],
-            "auth_level": "role:recruiter",
-            "is_api": false,
-            "params": []
-        },
-        {
-            "method": "GET",
-            "path": "/recruiter/applicants/export",
-            "name": "recruiter.applicants.export.all",
             "controller": "RecruiterController",
             "action": "exportReport",
             "middleware": [
@@ -7710,6 +7710,25 @@
         },
         {
             "method": "POST",
+            "path": "/seeker/resumes/set-primary/{id}",
+            "name": "seeker.resumes.set-primary",
+            "controller": "AIController",
+            "action": "setPrimaryResume",
+            "middleware": [
+                "auth",
+                "role:jobseeker"
+            ],
+            "allowed_roles": [
+                "jobseeker"
+            ],
+            "auth_level": "role:jobseeker",
+            "is_api": false,
+            "params": [
+                "id"
+            ]
+        },
+        {
+            "method": "POST",
             "path": "/seeker/resumes/delete/{id}",
             "name": "seeker.resumes.delete",
             "controller": "AIController",
@@ -7854,6 +7873,25 @@
         },
         {
             "method": "POST",
+            "path": "/api/v1/seeker/resumes/set-primary/{id}",
+            "name": "api.v1.seeker.resumes.set-primary",
+            "controller": "AIController",
+            "action": "setPrimaryResume",
+            "middleware": [
+                "auth",
+                "role:jobseeker"
+            ],
+            "allowed_roles": [
+                "jobseeker"
+            ],
+            "auth_level": "role:jobseeker",
+            "is_api": true,
+            "params": [
+                "id"
+            ]
+        },
+        {
+            "method": "POST",
             "path": "/api/v1/seeker/resumes/delete/{id}",
             "name": "api.v1.seeker.resumes.delete",
             "controller": "AIController",
@@ -7881,23 +7919,6 @@
                 "auth",
                 "role:jobseeker",
                 "throttle:15,1"
-            ],
-            "allowed_roles": [
-                "jobseeker"
-            ],
-            "auth_level": "role:jobseeker",
-            "is_api": true,
-            "params": []
-        },
-        {
-            "method": "POST",
-            "path": "/api/v1/seeker/save-gemini-key",
-            "name": "api.v1.seeker.save-gemini-key",
-            "controller": "AIController",
-            "action": "saveGeminiKey",
-            "middleware": [
-                "auth",
-                "role:jobseeker"
             ],
             "allowed_roles": [
                 "jobseeker"
@@ -8260,6 +8281,26 @@
         },
         {
             "method": "POST",
+            "path": "/recruiter/jobs/close/{id}",
+            "name": "recruiter.jobs.close",
+            "controller": "RecruiterController",
+            "action": "closeJob",
+            "middleware": [
+                "auth",
+                "role:recruiter"
+            ],
+            "allowed_roles": [
+                "recruiter_approved",
+                "recruiter_pending"
+            ],
+            "auth_level": "role:recruiter",
+            "is_api": false,
+            "params": [
+                "id"
+            ]
+        },
+        {
+            "method": "POST",
             "path": "/recruiter/applicants/status",
             "name": "recruiter.applicants.status",
             "controller": "RecruiterController",
@@ -8390,6 +8431,26 @@
             "name": "recruiter.interview.reschedule",
             "controller": "InterviewController",
             "action": "reschedule",
+            "middleware": [
+                "auth",
+                "role:recruiter"
+            ],
+            "allowed_roles": [
+                "recruiter_approved",
+                "recruiter_pending"
+            ],
+            "auth_level": "role:recruiter",
+            "is_api": false,
+            "params": [
+                "id"
+            ]
+        },
+        {
+            "method": "POST",
+            "path": "/recruiter/interview/cancel/{id}",
+            "name": "recruiter.interview.cancel",
+            "controller": "InterviewController",
+            "action": "cancel",
             "middleware": [
                 "auth",
                 "role:recruiter"

@@ -196,7 +196,18 @@
                                 <?php endif; ?>
                             </div>
                         </td>
-                        <td class="nh-p-14-10 nh-c-text nh-fw-700 nh-fs-14"><?= e(formatCurrency((float)$sub['price'])) ?></td>
+                        <td class="nh-p-14-10 nh-c-text nh-fw-700 nh-fs-14">
+                            <?php if (!empty($sub['pay_record_id'])): ?>
+                                <?= e(formatCurrency((float)($sub['paid_amount'] ?? 0))) ?>
+                                <?php if (isset($sub['price']) && abs((float)$sub['price'] - (float)($sub['paid_amount'] ?? 0)) > 0.01): ?>
+                                    <div class="nh-fs-11 nh-c-muted" style="font-weight:500;">List: <?= e(formatCurrency((float)$sub['price'])) ?></div>
+                                <?php endif; ?>
+                            <?php elseif (!empty($sub['is_trial'])): ?>
+                                <?= e(formatCurrency(0.00)) ?> <span class="nh-fs-11 nh-c-muted">(Trial)</span>
+                            <?php else: ?>
+                                <?= e(formatCurrency(0.00)) ?> <span class="nh-fs-11 nh-c-muted">(Assigned)</span>
+                            <?php endif; ?>
+                        </td>
                         
                         <!-- Auto-Renew column -->
                         <td class="nh-p-14-10">
@@ -476,6 +487,18 @@
                     <label for="couponMaxUses" class="form-label nh-fs-12 nh-fw-600 nh-c-text">Max Total Uses (Optional)</label>
                     <input type="number" id="couponMaxUses" min="1" name="max_uses" class="form-control nh-fs-13" placeholder="Leave empty for unlimited">
                 </div>
+                <div class="form-group nh-mb-16">
+                    <label for="couponStartsAt" class="form-label nh-fs-12 nh-fw-600 nh-c-text">Start Date (Optional)</label>
+                    <input type="date" id="couponStartsAt" name="starts_at" class="form-control nh-fs-13">
+                </div>
+                <div class="form-group nh-mb-16">
+                    <label for="couponMaxUsesPerUser" class="form-label nh-fs-12 nh-fw-600 nh-c-text">Max Uses Per User (Optional)</label>
+                    <input type="number" id="couponMaxUsesPerUser" min="1" name="max_uses_per_user" class="form-control nh-fs-13" placeholder="Leave empty for unlimited">
+                </div>
+                <div class="form-group nh-mb-16">
+                    <label for="couponUserId" class="form-label nh-fs-12 nh-fw-600 nh-c-text">Restrict to User ID (Optional)</label>
+                    <input type="number" id="couponUserId" min="1" name="user_id" class="form-control nh-fs-13" placeholder="Optional specific user ID">
+                </div>
                 <div class="form-group nh-mb-20">
                     <label for="couponExpiresAt" class="form-label nh-fs-12 nh-fw-600 nh-c-text">Expiration Date (Optional)</label>
                     <input type="date" id="couponExpiresAt" name="expires_at" class="form-control nh-fs-13">
@@ -489,16 +512,17 @@
         <!-- Right Side: Coupons List -->
         <div class="grid-col-2 glass-card" style="padding:24px; border:1px solid var(--border-color); grid-column: span 2">
             <h3 class="nh-ff-heading nh-fs-18 nh-mb-20 nh-c-text">
-                <i class="fas fa-percent nh-c-primary nh-mr-8"></i> Active Coupon Codes
+                <i class="fas fa-percent nh-c-primary nh-mr-8"></i> All Coupon Codes
             </h3>
             <div class="nh-ovx-auto" tabindex="0">
                 <table class="table nh-w-100 nh-b-collapse nh-fs-13">
                     <thead>
                         <tr class="nh-bb-border nh-ta-left nh-c-sec nh-fw-700">
                             <th scope="col" class="nh-p-14-10">Code</th>
-                            <th scope="col" class="nh-p-14-10">Discount Percentage</th>
+                            <th scope="col" class="nh-p-14-10">Discount</th>
                             <th scope="col" class="nh-p-14-10">Usage Count</th>
                             <th scope="col" class="nh-p-14-10">Expires On</th>
+                            <th scope="col" class="nh-p-14-10">Status</th>
                             <th scope="col" class="nh-p-14-10 nh-ta-right">Actions</th>
                         </tr>
                     </thead>
@@ -525,6 +549,15 @@
                                     <i class="far fa-calendar-times" style="margin-right:4px; opacity:0.7"></i> <?= e($formattedExpires) ?>
                                 <?php endif; ?>
                             </td>
+                            <td class="nh-p-14-10">
+                                <?php if ($status === 'Active'): ?>
+                                    <span style="background:rgba(16,185,129,0.12); color:#047857; padding:3px 8px; border-radius:6px; font-size:11px; font-weight:700;">Active</span>
+                                <?php elseif ($status === 'Expired'): ?>
+                                    <span style="background:rgba(239,68,68,0.12); color:#b91c1c; padding:3px 8px; border-radius:6px; font-size:11px; font-weight:700;">Expired</span>
+                                <?php else: ?>
+                                    <span style="background:rgba(107,114,128,0.12); color:#475569; padding:3px 8px; border-radius:6px; font-size:11px; font-weight:700;">Inactive</span>
+                                <?php endif; ?>
+                            </td>
                             <td class="nh-p-14-10 nh-ta-right">
                                 <div class="nh-d-flex nh-jc-end nh-gap-6 nh-ai-center">
                                     <button type="button" class="btn btn-ghost btn-sm" data-csp-click="openEditCouponModal" data-csp-arg0="<?= e(json_encode($c)) ?>" data-csp-arg0-type="json" title="Edit Coupon" aria-label="Edit Coupon"><i class="fas fa-edit"></i></button>
@@ -544,7 +577,7 @@
                         <?php endforeach; ?>
                         <?php if (empty($coupons)): ?>
                         <tr>
-                            <td colspan="5" style="text-align:center; padding:40px; color:var(--text-muted)">
+                            <td colspan="6" style="text-align:center; padding:40px; color:var(--text-muted)">
                                 <i class="fas fa-percent" style="font-size:32px; margin-bottom:12px; opacity:0.3; display:block"></i>
                                 No coupon codes created yet.
                             </td>
@@ -840,7 +873,11 @@ function switchSubTab(tab) {
     }
 }
 
+let _planModalHideTimer = null;
+let _couponModalHideTimer = null;
+
 function openAddPlanModal() {
+    if (_planModalHideTimer) { clearTimeout(_planModalHideTimer); _planModalHideTimer = null; }
     document.getElementById('planModalTitle').textContent = 'Add Pricing Plan';
     document.getElementById('planForm').action = '<?= url("/admin/plans/add") ?>';
     var expAddEl = document.getElementById('field-expected-updated-at');
@@ -867,6 +904,7 @@ function openAddPlanModal() {
 }
 
 function openEditPlanModal(plan) {
+    if (_planModalHideTimer) { clearTimeout(_planModalHideTimer); _planModalHideTimer = null; }
     document.getElementById('planModalTitle').textContent = 'Edit Pricing Plan';
     document.getElementById('planForm').action = '<?= url("/admin/plans/edit/") ?>' + plan.id;
     var expEditEl = document.getElementById('field-expected-updated-at');
@@ -905,11 +943,14 @@ function openEditPlanModal(plan) {
 
 function closePlanModal() {
     const modal = document.getElementById('planModal');
+    if (!modal) return;
+    if (_planModalHideTimer) { clearTimeout(_planModalHideTimer); _planModalHideTimer = null; }
     modal.classList.remove('show');
-    setTimeout(() => modal.style.display = 'none', 300);
+    _planModalHideTimer = setTimeout(() => { modal.style.display = 'none'; _planModalHideTimer = null; }, 300);
 }
 
 function openEditCouponModal(coupon) {
+    if (_couponModalHideTimer) { clearTimeout(_couponModalHideTimer); _couponModalHideTimer = null; }
     document.getElementById('editCouponForm').action = '<?= url("/admin/coupons/edit/") ?>' + coupon.id;
     document.getElementById('edit-coupon-code').value = coupon.code || '';
     document.getElementById('edit-coupon-discount').value = coupon.discount_percent || '';
@@ -930,8 +971,9 @@ function openEditCouponModal(coupon) {
 function closeEditCouponModal() {
     const modal = document.getElementById('editCouponModal');
     if (!modal) return;
+    if (_couponModalHideTimer) { clearTimeout(_couponModalHideTimer); _couponModalHideTimer = null; }
     modal.classList.remove('show');
-    setTimeout(() => modal.style.display = 'none', 300);
+    _couponModalHideTimer = setTimeout(() => { modal.style.display = 'none'; _couponModalHideTimer = null; }, 300);
 }
 
 const onEscSubModal = function(e) {

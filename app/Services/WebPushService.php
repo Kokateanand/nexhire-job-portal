@@ -147,6 +147,11 @@ class WebPushService {
         if ($p256dh === '' || $auth === '') {
             return ['success' => false, 'error' => 'Subscription cryptographic keys are missing.'];
         }
+        $p256dhRaw = base64_decode(strtr($p256dh, '-_', '+/') . str_repeat('=', (4 - strlen($p256dh) % 4) % 4), true);
+        $authRaw = base64_decode(strtr($auth, '-_', '+/') . str_repeat('=', (4 - strlen($auth) % 4) % 4), true);
+        if ($p256dhRaw === false || strlen($p256dhRaw) !== 65 || $authRaw === false || strlen($authRaw) !== 16) {
+            return ['success' => false, 'error' => 'Invalid Web Push subscription key lengths.'];
+        }
 
         $endpointHash = hash('sha256', $endpoint);
         $db = getDB();

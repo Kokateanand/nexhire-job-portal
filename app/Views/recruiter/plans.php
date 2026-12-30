@@ -140,7 +140,26 @@
                         if (!empty($plan['features'])) {
                             $decoded = json_decode($plan['features'], true);
                             if (is_array($decoded) && !empty($decoded)) {
-                                $customFeatures = $decoded;
+                                // Deduplicate features already rendered from structured columns (BUG-A17-12)
+                                $seenLower = [
+                                    strtolower(($plan['job_post_limit'] === null ? 'unlimited' : (int)$plan['job_post_limit']) . ' job postings'),
+                                    strtolower(($plan['resume_view_limit'] === null ? 'unlimited' : (int)$plan['resume_view_limit']) . ' resume views'),
+                                ];
+                                if (!empty($plan['featured_jobs'])) {
+                                    $seenLower[] = strtolower('featured job credits: ' . (int)$plan['featured_jobs']);
+                                }
+                                if (!empty($plan['urgent_jobs'])) {
+                                    $seenLower[] = strtolower('urgent job tags: ' . (int)$plan['urgent_jobs']);
+                                }
+                                foreach ($decoded as $df) {
+                                    $dfTrim = trim((string)$df);
+                                    $dfLow = strtolower($dfTrim);
+                                    if ($dfTrim === '' || in_array($dfLow, $seenLower, true)) {
+                                        continue;
+                                    }
+                                    $seenLower[] = $dfLow;
+                                    $customFeatures[] = $dfTrim;
+                                }
                             }
                         }
                     ?>
@@ -190,7 +209,7 @@
                                 <i class="fas fa-shopping-cart"></i> Buy <?= e($plan['name']) ?>
                             </button>
                             
-                            <?php if (!$hasUsedTrial): ?>
+                            <?php if (!$hasUsedTrial && empty($activeSub)): ?>
                                 <form action="<?= url('/recruiter/plans/trial') ?>" method="POST" data-confirm="Would you like to start a 14-day Free Trial of the <?= e($plan['name']) ?> plan?" class="nh-m-0 nh-w-100">
                                     <?= csrf_field() ?>
                                     <input type="hidden" name="plan_id" value="<?= (int)$plan['id'] ?>">

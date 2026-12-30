@@ -259,9 +259,10 @@ if (window.NexHireActions) {
             return rawHtml;
         }
 
-        // Full HTML fallback
+        // Full HTML fallback (strip <head>/<style> before DOMParser to avoid CSP style-src-elem violations)
         const parser = new DOMParser();
-        const doc = parser.parseFromString(rawHtml, 'text/html');
+        const safeRawHtml = rawHtml.replace(/<head\b[^>]*>[\s\S]*?<\/head>/gi, '').replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '');
+        const doc = parser.parseFromString(safeRawHtml, 'text/html');
 
         const tabContent = doc.getElementById('dashboard-tab-content');
         if (tabContent) return tabContent.innerHTML;
@@ -344,17 +345,51 @@ if (window.NexHireActions) {
         return runIndex(0);
     }
 
-    // Update active state in sidebar navigation
+    // Update active state in sidebar navigation (A15-BUG-08 + A02-BUG-05: preserve query string & normalize aliases)
+    const SEEKER_PATH_ALIASES = {
+        '/jobseeker': '/seeker/dashboard',
+        '/jobseeker/dashboard': '/seeker/dashboard',
+        '/jobseeker/profile': '/seeker/profile',
+        '/jobseeker/applications': '/seeker/applications',
+        '/jobseeker/saved-jobs': '/seeker/saved-jobs',
+        '/jobseeker/job-alerts': '/seeker/job-alerts',
+        '/jobseeker/alerts': '/seeker/job-alerts',
+        '/jobseeker/settings': '/seeker/settings',
+        '/resume-builder': '/seeker/resume-builder',
+    };
     function updateActiveSidebarLink(currentUrl) {
-        const currentPath = getCleanPath(currentUrl);
-        document.querySelectorAll('.sidebar-link, .sidebar-submenu-link').forEach(link => {
+        const rawClean = getCleanPath(currentUrl);
+        const currentPath = SEEKER_PATH_ALIASES[rawClean] || rawClean;
+        let currentFull = currentPath;
+        try {
+            const u = new URL(currentUrl, window.location.origin);
+            currentFull = u.pathname.replace(/\/+$/, '') + (u.search || '');
+        } catch (e) {}
+        const allLinks = Array.from(document.querySelectorAll('.sidebar-link, .sidebar-submenu-link'));
+        const hasExactQueryMatch = allLinks.some(link => {
+            const href = link.getAttribute('href');
+            if (!href || !href.includes('?')) return false;
+            try {
+                const lu = new URL(href, window.location.origin);
+                return (lu.pathname.replace(/\/+$/, '') + (lu.search || '')) === currentFull;
+            } catch (e) {
+                return false;
+            }
+        });
+        allLinks.forEach(link => {
             const href = link.getAttribute('href');
             if (!href) return;
-            const linkPath = getCleanPath(href);
-            if (linkPath === currentPath) {
-                link.classList.add('active');
+            if (hasExactQueryMatch) {
+                try {
+                    const lu = new URL(href, window.location.origin);
+                    const linkFull = lu.pathname.replace(/\/+$/, '') + (lu.search || '');
+                    link.classList.toggle('active', linkFull === currentFull);
+                } catch (e) {
+                    link.classList.remove('active');
+                }
             } else {
-                link.classList.remove('active');
+                const linkPath = getCleanPath(href);
+                link.classList.toggle('active', !href.includes('?') && linkPath === currentPath);
             }
         });
     }
@@ -464,13 +499,30 @@ if (window.NexHireActions) {
         }
     }
 
+    // Monotonic sequence guard to discard stale PJAX responses (A02-BUG-03)
+    let navSeq = 0;
+
     // Navigate to tab
     function navigateToTab(url, pushState = true) {
         const key = getCleanUrlKey(url);
+        navSeq++;
+
+        // Always abort any pending in-flight tab fetch so stale responses cannot overwrite this navigation
+        if (currentAbortController) {
+            currentAbortController.abort();
+            currentAbortController = null;
+        }
+        endProgress();
 
         // 1. IN-MEMORY CACHE HIT: 0ms INSTANT NAVIGATION
         if (window.__tabCache.has(key)) {
             const cached = window.__tabCache.get(key);
+            const tabContainer = document.getElementById('dashboard-tab-content') || document.querySelector('.dashboard-content');
+            if (tabContainer) {
+                tabContainer.setAttribute('aria-busy', 'false');
+                tabContainer.style.opacity = '1';
+                tabContainer.style.pointerEvents = '';
+            }
             renderTab(cached.html, cached.title, url, pushState);
 
             // Non-blocking background revalidation if older than 20s
@@ -486,6 +538,7 @@ if (window.NexHireActions) {
 
     function fetchFreshTab(url, pushState = true) {
         startProgress();
+        const myNavSeq = navSeq;
 
         if (currentAbortController) {
             currentAbortController.abort();
@@ -529,7 +582,7 @@ if (window.NexHireActions) {
             }));
         })
         .then(result => {
-            if (!result) return;
+            if (!result || myNavSeq !== navSeq) return;
             const { html, title, finalUrl, redirected } = result;
 
             if (redirected) {

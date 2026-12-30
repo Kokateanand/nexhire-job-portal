@@ -10,6 +10,7 @@ function getResumeApiUrl(endpoint) {
 // State Management
 let resumeState = {
     id: 0,
+    is_primary: 0,
     title: 'Default Profile (Old Resume)',
     template: '1',
     profile_data: {
@@ -698,12 +699,87 @@ function removeCertificationItem(idx) {
     renderPreview();
 }
 
+let savedResumesList = [];
+
+function updatePrimaryResumeUi() {
+    const primaryBadge = document.getElementById('primaryResumeBadge');
+    const setPrimaryBtn = document.getElementById('setPrimaryResumeBtn');
+    const isSaved = Number(resumeState.id) > 0;
+    const isPrimary = isSaved && Number(resumeState.is_primary) === 1;
+
+    if (primaryBadge) {
+        primaryBadge.style.display = isPrimary ? 'inline-flex' : 'none';
+    }
+    if (setPrimaryBtn) {
+        setPrimaryBtn.style.display = (isSaved && !isPrimary) ? 'inline-flex' : 'none';
+    }
+}
+
+function renderSavedResumesList() {
+    const listEl = document.getElementById('savedResumesList');
+    if (!listEl) return;
+
+    listEl.innerHTML = '';
+    if (!Array.isArray(savedResumesList) || savedResumesList.length === 0) {
+        listEl.style.display = 'none';
+        return;
+    }
+
+    listEl.style.display = 'flex';
+    savedResumesList.forEach(r => {
+        const rid = Number(r.id);
+        const isPrimary = Number(r.is_primary) === 1;
+        const isActive = Number(resumeState.id) === rid;
+
+        const row = document.createElement('div');
+        row.className = 'saved-resume-row';
+        row.dataset.resumeId = String(rid);
+        row.style.cssText = 'display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border-radius:8px; border:1px solid ' + (isActive ? 'var(--primary)' : 'var(--border-color)') + '; background:var(--bg-secondary); font-size:12.5px;';
+
+        const titleBtn = document.createElement('button');
+        titleBtn.type = 'button';
+        titleBtn.className = 'btn-link';
+        titleBtn.style.cssText = 'background:none; border:none; padding:0; text-align:left; cursor:pointer; color:var(--text-primary); font-weight:' + (isActive ? '700' : '500') + '; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;';
+        titleBtn.textContent = r.title || ('Resume #' + rid);
+        titleBtn.addEventListener('click', function () {
+            const sel = document.getElementById('resumeSelector');
+            if (sel) {
+                sel.value = String(rid);
+                loadSelectedResume();
+            }
+        });
+        row.appendChild(titleBtn);
+
+        if (isPrimary) {
+            const badge = document.createElement('span');
+            badge.className = 'badge badge-success primary-resume-badge';
+            badge.style.cssText = 'font-size:11px; padding:2px 8px; flex-shrink:0;';
+            badge.innerHTML = '<i class="fas fa-star"></i> Primary';
+            row.appendChild(badge);
+        } else {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'btn btn-outline btn-xs set-primary-resume-btn';
+            btn.dataset.resumeId = String(rid);
+            btn.style.cssText = 'flex-shrink:0;';
+            btn.innerHTML = '<i class="far fa-star"></i> Set as Primary';
+            btn.addEventListener('click', function () {
+                setPrimaryResume(rid);
+            });
+            row.appendChild(btn);
+        }
+
+        listEl.appendChild(row);
+    });
+}
+
 // Fetch saved resumes for version dropdown
 function fetchResumesList() {
     fetch(getResumeApiUrl('/api/v1/seeker/resumes/list'))
         .then(r => r.json())
         .then(res => {
             if (res.success) {
+                savedResumesList = Array.isArray(res.resumes) ? res.resumes : [];
                 const selector = document.getElementById('resumeSelector');
                 const prevVal = selector ? selector.value : 'profile';
                 // Keep the first two default options
@@ -711,18 +787,90 @@ function fetchResumesList() {
                     <option value="profile">Default Profile (Old Resume)</option>
                     <option value="new">+ Create New Resume</option>
                 `;
-                res.resumes.forEach(r => {
-                    selector.innerHTML += `<option value="${r.id}">${r.title}</option>`;
+                savedResumesList.forEach(r => {
+                    const opt = document.createElement('option');
+                    opt.value = String(r.id);
+                    const isPrimary = Number(r.is_primary) === 1;
+                    opt.dataset.isPrimary = isPrimary ? '1' : '0';
+                    opt.textContent = isPrimary ? `${r.title} (Primary)` : (r.title || `Resume #${r.id}`);
+                    selector.appendChild(opt);
                 });
                 
                 // Select active one if it was just saved, or preserve user's 'new' choice
                 if (resumeState.id > 0) {
-                    selector.value = resumeState.id;
+                    selector.value = String(resumeState.id);
+                    const matched = savedResumesList.find(r => Number(r.id) === Number(resumeState.id));
+                    if (matched) {
+                        resumeState.is_primary = Number(matched.is_primary) === 1 ? 1 : 0;
+                    }
                 } else if (prevVal === 'new') {
                     selector.value = 'new';
                 }
+
+                renderSavedResumesList();
+                updatePrimaryResumeUi();
             }
         });
+}
+
+function setPrimaryResume(resumeId) {
+    const id = parseInt(resumeId, 10);
+    if (!id || id <= 0) return;
+
+    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    const token = csrfMeta ? csrfMeta.getAttribute('content') : '';
+    const fd = new FormData();
+    fd.append('_csrf_token', token);
+
+    fetch(getResumeApiUrl('/api/v1/seeker/resumes/set-primary/' + id), {
+        method: 'POST',
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest',
+            'Accept': 'application/json'
+        },
+        body: fd
+    })
+    .then(async r => {
+        const res = await r.json().catch(() => null);
+        if (r.ok && res && res.success) {
+            savedResumesList = savedResumesList.map(item => Object.assign({}, item, {
+                is_primary: Number(item.id) === id ? 1 : 0
+            }));
+            if (Number(resumeState.id) === id) {
+                resumeState.is_primary = 1;
+            } else if (Number(resumeState.id) > 0) {
+                resumeState.is_primary = 0;
+            }
+            const selector = document.getElementById('resumeSelector');
+            if (selector) {
+                Array.from(selector.options).forEach(opt => {
+                    const optId = parseInt(opt.value, 10);
+                    if (optId > 0) {
+                        const baseTitle = opt.textContent.replace(/\s+\(Primary\)$/, '');
+                        const isPrimary = optId === id;
+                        opt.dataset.isPrimary = isPrimary ? '1' : '0';
+                        opt.textContent = isPrimary ? `${baseTitle} (Primary)` : baseTitle;
+                    }
+                });
+            }
+            renderSavedResumesList();
+            updatePrimaryResumeUi();
+            if (typeof showToast === 'function') {
+                showToast(res.message || 'Primary resume updated.', 'success');
+            }
+        } else {
+            alert((res && res.error) ? res.error : 'Failed to set primary resume.');
+        }
+    })
+    .catch(() => {
+        alert('Error updating primary resume.');
+    });
+}
+
+function setPrimaryCurrentResume() {
+    if (Number(resumeState.id) > 0) {
+        setPrimaryResume(resumeState.id);
+    }
 }
 
 function handleResumeFileSelected() {
@@ -775,6 +923,8 @@ function applyParsedResumeData(res, file, fileInput, parseBtn, spinner) {
         resumeState.skills_data = res.data.skills_data || [];
             
         // Change dropdown selection to "new" to allow saving
+        resumeState.id = 0;
+        resumeState.is_primary = 0;
         const selector = document.getElementById('resumeSelector');
         if (selector) selector.value = 'new';
         const titleGroup = document.getElementById('resumeTitleGroup');
@@ -787,6 +937,8 @@ function applyParsedResumeData(res, file, fileInput, parseBtn, spinner) {
             
         populateFormFromState();
         renderPreview();
+        updatePrimaryResumeUi();
+        renderSavedResumesList();
             
         // Render Parse Integrity Report Banner
         const banner = document.getElementById('parseReviewBanner');
@@ -919,14 +1071,20 @@ function loadSelectedResume() {
         titleGroup.style.display = 'none';
         deleteBtn.style.display = 'none';
         resumeState.id = 0;
+        resumeState.is_primary = 0;
         resumeState.title = 'Default Profile (Old Resume)';
+        updatePrimaryResumeUi();
+        renderSavedResumesList();
         fetchProfileDefault();
     } else if (val === 'new') {
         titleGroup.style.display = 'block';
         deleteBtn.style.display = 'none';
         document.getElementById('resumeTitleInput').value = 'My Custom Resume';
         resumeState.id = 0;
+        resumeState.is_primary = 0;
         resumeState.title = 'My Custom Resume';
+        updatePrimaryResumeUi();
+        renderSavedResumesList();
         
         // Populate standard defaults
         fetchProfileDefault();
@@ -941,6 +1099,7 @@ function loadSelectedResume() {
             .then(res => {
                 if (res.success) {
                     resumeState.id = res.resume.id;
+                    resumeState.is_primary = Number(res.resume.is_primary || 0);
                     resumeState.title = res.resume.title;
                     resumeState.template = res.resume.template;
                     resumeState.profile_data = res.resume.profile_data;
@@ -962,6 +1121,8 @@ function loadSelectedResume() {
                     } finally {
                         window.__nhResumeHydrating = false;
                     }
+                    updatePrimaryResumeUi();
+                    renderSavedResumesList();
                     applySavedResumeDraftIfNewer();
                 }
             });
@@ -1054,6 +1215,7 @@ function deleteCurrentResume() {
         if (res.success) {
             alert(res.message);
             resumeState.id = 0;
+            resumeState.is_primary = 0;
             document.getElementById('resumeSelector').value = 'profile';
             loadSelectedResume();
             fetchResumesList();
@@ -1086,25 +1248,25 @@ function renderPreview() {
     const summary = prof.profile_summary || 'Provide a brief summary of your core strengths, highlights, and qualifications matching the target description.';
     
     // Contact string compilation
-    const emailContact = email ? `<div><i class="fas fa-envelope" style="width:14px; margin-right:4px"></i> ${escapeHTML(email)}</div>` : '';
-    const mobileContact = `<div><i class="fas fa-phone" style="width:14px; margin-right:4px"></i> ${escapeHTML(mobile)}</div>`;
-    const locationContact = `<div><i class="fas fa-map-marker-alt" style="width:14px; margin-right:4px"></i> ${escapeHTML(locationStr)}</div>`;
-    const linkedinContact = prof.linkedin ? `<div><i class="fab fa-linkedin" style="width:14px; margin-right:4px"></i> ${escapeHTML(prof.linkedin)}</div>` : '';
-    const githubContact = prof.github ? `<div><i class="fab fa-github" style="width:14px; margin-right:4px"></i> ${escapeHTML(prof.github)}</div>` : '';
-    const portfolioContact = prof.portfolio_url ? `<div><i class="fas fa-globe" style="width:14px; margin-right:4px"></i> ${escapeHTML(prof.portfolio_url)}</div>` : '';
+    const emailContact = email ? `<div style="overflow-wrap:anywhere; word-break:break-word; max-width:100%"><i class="fas fa-envelope" style="width:14px; margin-right:4px"></i> ${escapeHTML(email)}</div>` : '';
+    const mobileContact = `<div style="overflow-wrap:anywhere; word-break:break-word; max-width:100%"><i class="fas fa-phone" style="width:14px; margin-right:4px"></i> ${escapeHTML(mobile)}</div>`;
+    const locationContact = `<div style="overflow-wrap:anywhere; word-break:break-word; max-width:100%"><i class="fas fa-map-marker-alt" style="width:14px; margin-right:4px"></i> ${escapeHTML(locationStr)}</div>`;
+    const linkedinContact = prof.linkedin ? `<div style="overflow-wrap:anywhere; word-break:break-word; max-width:100%"><i class="fab fa-linkedin" style="width:14px; margin-right:4px"></i> ${escapeHTML(prof.linkedin)}</div>` : '';
+    const githubContact = prof.github ? `<div style="overflow-wrap:anywhere; word-break:break-word; max-width:100%"><i class="fab fa-github" style="width:14px; margin-right:4px"></i> ${escapeHTML(prof.github)}</div>` : '';
+    const portfolioContact = prof.portfolio_url ? `<div style="overflow-wrap:anywhere; word-break:break-word; max-width:100%"><i class="fas fa-globe" style="width:14px; margin-right:4px"></i> ${escapeHTML(prof.portfolio_url)}</div>` : '';
 
     // Inline social string (horizontal layout)
     const inlineContactsList = [];
-    if (email) inlineContactsList.push(`<span><i class="fas fa-envelope"></i> ${escapeHTML(email)}</span>`);
+    if (email) inlineContactsList.push(`<span style="overflow-wrap:anywhere; word-break:break-word; max-width:100%"><i class="fas fa-envelope"></i> ${escapeHTML(email)}</span>`);
     inlineContactsList.push(
-        `<span><i class="fas fa-phone"></i> ${escapeHTML(mobile)}</span>`,
-        `<span><i class="fas fa-map-marker-alt"></i> ${escapeHTML(locationStr)}</span>`
+        `<span style="overflow-wrap:anywhere; word-break:break-word; max-width:100%"><i class="fas fa-phone"></i> ${escapeHTML(mobile)}</span>`,
+        `<span style="overflow-wrap:anywhere; word-break:break-word; max-width:100%"><i class="fas fa-map-marker-alt"></i> ${escapeHTML(locationStr)}</span>`
     );
-    if (prof.linkedin) inlineContactsList.push(`<span><i class="fab fa-linkedin"></i> ${escapeHTML(prof.linkedin)}</span>`);
-    if (prof.github) inlineContactsList.push(`<span><i class="fab fa-github"></i> ${escapeHTML(prof.github)}</span>`);
-    if (prof.portfolio_url) inlineContactsList.push(`<span><i class="fas fa-globe"></i> ${escapeHTML(prof.portfolio_url)}</span>`);
+    if (prof.linkedin) inlineContactsList.push(`<span style="overflow-wrap:anywhere; word-break:break-word; max-width:100%"><i class="fab fa-linkedin"></i> ${escapeHTML(prof.linkedin)}</span>`);
+    if (prof.github) inlineContactsList.push(`<span style="overflow-wrap:anywhere; word-break:break-word; max-width:100%"><i class="fab fa-github"></i> ${escapeHTML(prof.github)}</span>`);
+    if (prof.portfolio_url) inlineContactsList.push(`<span style="overflow-wrap:anywhere; word-break:break-word; max-width:100%"><i class="fas fa-globe"></i> ${escapeHTML(prof.portfolio_url)}</span>`);
     
-    const inlineContactsHTML = `<div style="display:flex; flex-wrap:wrap; justify-content:center; gap:12px; font-size:12px; color:#555">${inlineContactsList.join(' | ')}</div>`;
+    const inlineContactsHTML = `<div style="display:flex; flex-wrap:wrap; justify-content:center; gap:6px 12px; font-size:12px; color:#555; overflow-wrap:anywhere; word-break:break-word; max-width:100%">${inlineContactsList.join(' | ')}</div>`;
 
     // Format Education HTML
     let eduHTML = '';
@@ -2578,6 +2740,7 @@ if (window.NexHireActions) {
         toggleAtsChecklist: toggleAtsChecklist,
         loadSelectedResume: loadSelectedResume,
         saveCurrentResume: saveCurrentResume,
+        setPrimaryCurrentResume: setPrimaryCurrentResume,
         deleteCurrentResume: deleteCurrentResume,
         handleResumeFileSelected: handleResumeFileSelected,
         uploadAndParseResumeFile: uploadAndParseResumeFile,

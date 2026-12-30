@@ -41,7 +41,7 @@ trait RecruiterApplicantTrait {
 
     public function viewApplicants(string $id): void {
         $this->requireRole(ROLE_RECRUITER);
-        $job = (new Job())->findById((int) $id);
+        $job = (new Job())->withTrashed()->findById((int) $id);
         if (!$job || !TeamAccessService::canAccessCompanyResource((int)Session::userId(), (int)$job['recruiter_id'], (int)($job['company_id'] ?? 0), 'manage_applicants')) {
             $this->redirect(url('/recruiter/jobs'));
             return;
@@ -74,7 +74,7 @@ trait RecruiterApplicantTrait {
 
     public function applicationsKanban(string $id): void {
         $this->requireRole(ROLE_RECRUITER);
-        $job = (new Job())->findById((int) $id);
+        $job = (new Job())->withTrashed()->findById((int) $id);
         if (!$job || !TeamAccessService::canAccessCompanyResource((int)Session::userId(), (int)$job['recruiter_id'], (int)($job['company_id'] ?? 0), 'manage_applicants')) {
             $this->redirect(url('/recruiter/jobs'));
             return;
@@ -101,6 +101,7 @@ trait RecruiterApplicantTrait {
         ];
         
         $withdrawnCount = 0;
+        $otherStatuses = [];
         foreach ($applicants as $app) {
             $status = $app['status'];
             if ($status === 'withdrawn') {
@@ -111,10 +112,11 @@ trait RecruiterApplicantTrait {
             if ($status === 'selected') {
                 $status = 'offered';
             }
+            // A08-BUG-06: Never dump interview_missed / offer_rescinded / unknown statuses into Applied
             if (isset($grouped[$status])) {
                 $grouped[$status][] = $app;
             } else {
-                $grouped['applied'][] = $app;
+                $otherStatuses[$status][] = $app;
             }
         }
         
@@ -122,7 +124,8 @@ trait RecruiterApplicantTrait {
             'pageTitle' => 'Kanban Pipeline - ' . $job['title'],
             'job' => $job,
             'grouped' => $grouped,
-            'withdrawnCount' => $withdrawnCount
+            'withdrawnCount' => $withdrawnCount,
+            'otherStatuses' => $otherStatuses,
         ], 'dashboard');
     }
     
@@ -133,8 +136,8 @@ trait RecruiterApplicantTrait {
         $appId = (int) $this->input('application_id');
         $notes = $this->input('notes');
         
-        // Allowlist valid statuses (includes full hiring lifecycle)
-        $allowedStatuses = ['applied','under_review','shortlisted','interview','offered','selected','hired','joined','rejected','withdrawn'];
+        // Allowlist valid statuses (A08-BUG-07: includes interview_missed & offer_rescinded)
+        $allowedStatuses = ['applied','under_review','shortlisted','interview','interview_missed','offered','offer_rescinded','selected','hired','joined','rejected','withdrawn'];
         $status = $this->input('status');
         if (!in_array($status, $allowedStatuses, true)) {
             if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Invalid status value.'], 400); return; }
@@ -147,7 +150,7 @@ trait RecruiterApplicantTrait {
             if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Application not found.'], 404); return; }
             $this->flash('error', 'Application not found.'); $this->back(); return;
         }
-        $job = (new Job())->findById($app['job_id']);
+        $job = (new Job())->withTrashed()->findById($app['job_id']);
         if (!$job || !TeamAccessService::canAccessCompanyResource((int)Session::userId(), (int)$job['recruiter_id'], (int)($job['company_id'] ?? 0), 'manage_applicants')) {
             if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Access denied.'], 403); return; }
             $this->flash('error', 'Access denied.'); $this->back(); return;
@@ -155,7 +158,12 @@ trait RecruiterApplicantTrait {
         
         $appService = new ApplicationService();
         $expectedStatus = trim((string)$this->input('expected_status', '')) ?: null;
-        $updRes = $appService->updateStatus($appId, $status, (int)Session::userId(), (string)($notes ?? ''), null, null, false, $expectedStatus);
+        $rawOffer = $this->input('offered_salary');
+        $offeredSalary = ($rawOffer !== null && trim((string)$rawOffer) !== '' && is_numeric($rawOffer) && (float)$rawOffer > 0)
+            ? round((float)$rawOffer, 2)
+            : null;
+        $offeredSalaryParam = $offeredSalary !== null ? number_format($offeredSalary, 2, '.', '') : null;
+        $updRes = $appService->updateStatus($appId, $status, (int)Session::userId(), (string)($notes ?? ''), $offeredSalaryParam, null, false, $expectedStatus);
         if (!$updRes['success']) {
             if ($this->isAjax()) {
                 $httpCode = str_contains((string)($updRes['error'] ?? ''), 'Status conflict:') ? 409 : 400;
@@ -378,7 +386,7 @@ trait RecruiterApplicantTrait {
             $targetStatus = 'rejected';
         }
 
-        $allowedStatuses = ['applied','under_review','shortlisted','interview','offered','selected','hired','joined','rejected'];
+        $allowedStatuses = ['applied','under_review','shortlisted','interview','interview_missed','offered','offer_rescinded','selected','hired','joined','rejected'];
         if (!in_array($targetStatus, $allowedStatuses, true)) {
             $err = 'Invalid target status for batch action.';
             if ($this->isAjax()) { $this->json(['success' => false, 'error' => $err], 400); return; }
@@ -536,7 +544,7 @@ trait RecruiterApplicantTrait {
             if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Application not found.'], 404); return; }
             $this->flash('error', 'Application not found.'); $this->back(); return;
         }
-        $job = (new Job())->findById($app['job_id']);
+        $job = (new Job())->withTrashed()->findById($app['job_id']);
         if (!$job || !TeamAccessService::canAccessCompanyResource((int)Session::userId(), (int)$job['recruiter_id'], (int)($job['company_id'] ?? 0), 'conduct_interviews')) {
             if ($this->isAjax()) { $this->json(['success' => false, 'error' => 'Access denied.'], 403); return; }
             $this->flash('error', 'Access denied.'); $this->back(); return;
@@ -553,9 +561,13 @@ trait RecruiterApplicantTrait {
         $date = trim((string)$this->input('interview_date', ''));
         $time = trim((string)$this->input('interview_time', ''));
         $notes = trim((string)$this->input('notes', ''));
+        $rawDuration = $this->input('duration_minutes');
+        $durationMinutes = ($rawDuration !== null && trim((string)$rawDuration) !== '' && is_numeric($rawDuration))
+            ? max(15, min(240, (int)$rawDuration))
+            : null;
 
         $interviewService = app(InterviewService::class);
-        $res = $interviewService->schedule($appId, (int)Session::userId(), $date, $time, $type, $location, $meetingLink, $notes);
+        $res = $interviewService->schedule($appId, (int)Session::userId(), $date, $time, $type, $location, $meetingLink, $notes, $durationMinutes);
 
         if (!$res['success']) {
             if ($this->isAjax()) {
@@ -575,6 +587,7 @@ trait RecruiterApplicantTrait {
                     'application_id' => $appId,
                     'date' => $date,
                     'time' => $time,
+                    'duration_minutes' => $durationMinutes ?? 45,
                     'type' => $type,
                     'meeting_link' => $res['meeting_link'] ?? '',
                     'room_token' => $res['room_token'] ?? null
@@ -679,73 +692,5 @@ trait RecruiterApplicantTrait {
         }
         $this->flash('success', 'Interview feedback saved!'); $this->back();
     }
-
-    public function exportApplicants(string $jobId): void {
-        $this->requireRole(ROLE_RECRUITER);
-        
-        if ($this->getKycStatus() !== 'approved') {
-            $this->flash('error', 'Please complete your employer KYC verification to export applicant data.');
-            $this->redirect(url('/recruiter/approval'));
-            return;
-        }
-
-        $jobId = (int)$jobId;
-        $job = (new Job())->findById($jobId);
-        if (!$job || !TeamAccessService::canAccessCompanyResource((int)Session::userId(), (int)$job['recruiter_id'], (int)($job['company_id'] ?? 0), 'manage_applicants')) {
-            $this->flash('error', 'Job not found.');
-            $this->redirect(url('/recruiter/jobs'));
-            return;
-        }
-
-        $db = getDB();
-        $stmt = $db->prepare("SELECT a.id, u.full_name, u.email, u.mobile, a.status, a.applied_at,
-                                     jp.city, jp.total_experience_years, jp.profile_headline
-                              FROM job_applications a
-                              JOIN users u ON u.id = a.jobseeker_id
-                              LEFT JOIN jobseeker_profiles jp ON jp.user_id = u.id
-                              WHERE a.job_id = :jid AND a.deleted_at IS NULL AND u.deleted_at IS NULL ORDER BY a.applied_at DESC");
-        $stmt->execute(['jid' => $jobId]);
-
-        if (!headers_sent()) {
-            header('Content-Type: text/csv; charset=UTF-8');
-            header('Content-Disposition: attachment; filename="applicants_job_' . $jobId . '_' . date('Ymd_His') . '.csv"');
-            header('X-Accel-Buffering: no');
-            header('Cache-Control: no-cache, no-store, must-revalidate');
-        }
-
-        $out = fopen('php://output', 'w');
-        fputs($out, "\xEF\xBB\xBF");
-        fputcsv($out, ['Application ID', 'Full Name', 'Email', 'Phone', 'Status', 'City', 'Experience (Years)', 'Headline', 'Applied At']);
-
-        $sanitizeCsv = function(mixed $val): string {
-            if ($val === null) return '';
-            $str = str_replace(chr(0), '', (string)$val);
-            // Defense against CSV / Spreadsheet Formula Injection (CWE-1236)
-            if (preg_match('/^[\=\+\-\@\t\r]/', $str)) {
-                $str = "'" . $str;
-            }
-            return $str;
-        };
-
-        // Stream row-by-row to prevent memory exhaustion on large applicant lists
-        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-            $decMob = !empty($row['mobile']) ? \App\Core\Crypto::decryptField((string)$row['mobile'], 'users.mobile', false) : '';
-            fputcsv($out, [
-                $row['id'],
-                $sanitizeCsv($row['full_name'] ?? ''),
-                $sanitizeCsv($row['email'] ?? ''),
-                $sanitizeCsv($decMob !== '' ? $decMob : 'N/A'),
-                statusLabel($row['status']),
-                $sanitizeCsv($row['city'] ?? 'N/A'),
-                $sanitizeCsv((string)($row['total_experience_years'] ?? '0')),
-                $sanitizeCsv($row['profile_headline'] ?? 'N/A'),
-                $row['applied_at']
-            ]);
-            fflush($out);
-        }
-        fclose($out);
-        if (PHP_SAPI !== 'cli') {
-            exit;
-        }
-    }
+    // A13-BUG-03: Removed dead shadowed exportApplicants() method (RecruiterController::exportApplicants handles all formats with ReportExportService).
 }

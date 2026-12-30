@@ -76,7 +76,7 @@ return array (
   `package_id` int(10) unsigned DEFAULT NULL,
   `start_date` date NOT NULL,
   `end_date` date NOT NULL,
-  `status` varchar(50) NOT NULL DEFAULT \'cart\',
+  `status` enum(\'cart\',\'expired\',\'paid_pending_review\',\'scheduled\',\'active\',\'completed\',\'rejected_refunded\',\'cancelled\',\'paused\',\'suspended\') NOT NULL DEFAULT \'cart\',
   `is_paused` tinyint(1) NOT NULL DEFAULT 0,
   `terms_accepted_at` datetime DEFAULT NULL,
   `price_paid` decimal(10,2) NOT NULL DEFAULT 0.00,
@@ -99,6 +99,8 @@ return array (
   KEY `idx_ad_bookings_lookup` (`placement_id`,`start_date`,`end_date`,`status`),
   KEY `idx_ad_bookings_user` (`user_id`,`status`),
   KEY `idx_ad_bookings_promoted` (`promoted_type`,`promoted_id`),
+  KEY `idx_ad_bookings_package_id` (`package_id`),
+  KEY `idx_ad_bookings_created_at` (`created_at`),
   KEY `fk_ad_bookings_payment` (`payment_id`),
   CONSTRAINT `fk_ad_bookings_payment` FOREIGN KEY (`payment_id`) REFERENCES `payments` (`id`),
   CONSTRAINT `fk_ad_bookings_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
@@ -153,7 +155,8 @@ return array (
   PRIMARY KEY (`id`),
   KEY `idx_booking_id` (`booking_id`),
   KEY `idx_to_status` (`to_status`),
-  KEY `idx_created_at` (`created_at`)
+  KEY `idx_created_at` (`created_at`),
+  KEY `idx_ash_changed_by_user` (`changed_by_user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
   17 => 'DROP TABLE IF EXISTS `addon_packages`',
   18 => 'CREATE TABLE `addon_packages` (
@@ -229,6 +232,7 @@ return array (
   PRIMARY KEY (`id`),
   KEY `idx_aa_user` (`user_id`),
   KEY `idx_aa_assessment` (`assessment_id`),
+  KEY `idx_aa_status` (`status`),
   CONSTRAINT `fk_aa_assessment` FOREIGN KEY (`assessment_id`) REFERENCES `skill_assessments` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_aa_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci',
@@ -256,7 +260,8 @@ return array (
   `is_active` tinyint(1) NOT NULL DEFAULT 1,
   `created_at` datetime NOT NULL DEFAULT current_timestamp(),
   `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_af_status` (`status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
   31 => 'DROP TABLE IF EXISTS `blocked_companies`',
   32 => 'CREATE TABLE `blocked_companies` (
@@ -295,7 +300,9 @@ return array (
   `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   PRIMARY KEY (`id`),
   KEY `idx_blog_comments_blog_id` (`blog_id`),
-  KEY `idx_blog_comments_status` (`status`)
+  KEY `idx_blog_comments_status` (`status`),
+  KEY `idx_blog_comments_user_id` (`user_id`),
+  KEY `idx_blog_comments_created_at` (`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
   37 => 'DROP TABLE IF EXISTS `blogs`',
   38 => 'CREATE TABLE `blogs` (
@@ -318,6 +325,7 @@ return array (
   KEY `fk_blogs_category` (`category_id`),
   KEY `idx_blogs_author` (`author_id`),
   KEY `idx_blogs_status_updated` (`status`,`updated_at`),
+  KEY `idx_blogs_created_at` (`created_at`),
   CONSTRAINT `fk_blogs_author` FOREIGN KEY (`author_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_blogs_category` FOREIGN KEY (`category_id`) REFERENCES `blog_categories` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
@@ -335,7 +343,8 @@ return array (
   `completed_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_status` (`status`),
-  KEY `idx_created_by` (`created_by`)
+  KEY `idx_created_by` (`created_by`),
+  KEY `idx_bib_created_at` (`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
   41 => 'DROP TABLE IF EXISTS `bulk_import_urls`',
   42 => 'CREATE TABLE `bulk_import_urls` (
@@ -359,6 +368,7 @@ return array (
   KEY `idx_batch_id` (`batch_id`),
   KEY `idx_status` (`status`),
   KEY `idx_job_id` (`job_id`),
+  KEY `idx_biu_created_at` (`created_at`),
   CONSTRAINT `fk_biu_job` FOREIGN KEY (`job_id`) REFERENCES `jobs` (`id`) ON DELETE SET NULL,
   CONSTRAINT `fk_bulk_url_batch` FOREIGN KEY (`batch_id`) REFERENCES `bulk_import_batches` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
@@ -457,6 +467,7 @@ return array (
   KEY `idx_cp_community` (`community_id`,`created_at`),
   KEY `idx_cp_pinned` (`community_id`,`is_pinned`),
   KEY `idx_comm_posts_user_created` (`user_id`,`created_at`),
+  KEY `idx_cp_status` (`status`),
   CONSTRAINT `fk_cp_community` FOREIGN KEY (`community_id`) REFERENCES `communities` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_cp_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci',
@@ -473,6 +484,7 @@ return array (
   KEY `idx_cr_post` (`post_id`),
   KEY `idx_comm_replies_post_user` (`post_id`,`user_id`),
   KEY `fk_crp_user` (`user_id`),
+  KEY `idx_cr_status` (`status`),
   CONSTRAINT `fk_crp_post` FOREIGN KEY (`post_id`) REFERENCES `community_posts` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_crp_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci',
@@ -535,6 +547,7 @@ return array (
   KEY `idx_companies_active_status` (`is_active`,`status`),
   KEY `idx_companies_deleted_at` (`deleted_at`),
   KEY `idx_companies_status_deleted` (`is_active`,`status`,`deleted_at`),
+  KEY `idx_companies_created_at` (`created_at`),
   CONSTRAINT `fk_comp_district` FOREIGN KEY (`district_id`) REFERENCES `districts` (`id`) ON DELETE SET NULL,
   CONSTRAINT `fk_comp_state` FOREIGN KEY (`state_id`) REFERENCES `states` (`id`) ON DELETE SET NULL,
   CONSTRAINT `fk_comp_taluka` FOREIGN KEY (`taluka_id`) REFERENCES `talukas` (`id`) ON DELETE SET NULL,
@@ -565,6 +578,7 @@ return array (
   KEY `idx_rev_company_status` (`company_id`,`status`),
   KEY `idx_rev_user` (`user_id`),
   KEY `idx_company_reviews_cover` (`company_id`,`status`,`overall_rating`),
+  KEY `idx_company_reviews_created_at` (`created_at`),
   CONSTRAINT `fk_cr_company` FOREIGN KEY (`company_id`) REFERENCES `companies` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_cr_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci',
@@ -589,6 +603,7 @@ return array (
   UNIQUE KEY `uk_ctm_invite_token` (`invite_token`),
   KEY `idx_ctm_user_status` (`user_id`,`status`),
   KEY `idx_ctm_company_status` (`company_id`,`status`),
+  KEY `idx_ctm_created_at` (`created_at`),
   CONSTRAINT `fk_ctm_company` FOREIGN KEY (`company_id`) REFERENCES `companies` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_ctm_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
@@ -629,6 +644,7 @@ return array (
   KEY `fk_conv_job` (`job_id`),
   KEY `idx_conv_seeker` (`seeker_id`),
   KEY `idx_conv_recruiter` (`recruiter_id`),
+  KEY `idx_conversations_created_at` (`created_at`),
   CONSTRAINT `fk_conv_job` FOREIGN KEY (`job_id`) REFERENCES `jobs` (`id`) ON DELETE SET NULL,
   CONSTRAINT `fk_conv_recruiter` FOREIGN KEY (`recruiter_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_conv_seeker` FOREIGN KEY (`seeker_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
@@ -653,7 +669,9 @@ return array (
   `is_active` tinyint(1) NOT NULL DEFAULT 1,
   `created_at` datetime DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `code` (`code`)
+  UNIQUE KEY `code` (`code`),
+  KEY `idx_coupons_user_id` (`user_id`),
+  KEY `idx_coupons_created_at` (`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
   71 => 'DROP TABLE IF EXISTS `credit_transactions`',
   72 => 'CREATE TABLE `credit_transactions` (
@@ -669,6 +687,7 @@ return array (
   `created_at` datetime NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   KEY `idx_ct_user_created` (`user_id`,`created_at`),
+  KEY `idx_ct_reference_id` (`reference_id`),
   CONSTRAINT `fk_ct_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
   73 => 'DROP TABLE IF EXISTS `credit_wallets`',
@@ -700,6 +719,8 @@ return array (
   KEY `idx_action` (`action`),
   KEY `idx_identifier` (`identifier`),
   KEY `idx_batch_items_batch_row` (`batch_id`,`row_number`,`id`),
+  KEY `idx_dibi_record_id` (`record_id`),
+  KEY `idx_dibi_created_at` (`created_at`),
   CONSTRAINT `data_import_batch_items_ibfk_1` FOREIGN KEY (`batch_id`) REFERENCES `data_import_batches` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
   77 => 'DROP TABLE IF EXISTS `data_import_batches`',
@@ -735,7 +756,8 @@ return array (
   KEY `idx_entity` (`entity_type`),
   KEY `idx_status` (`status`),
   KEY `idx_created_at` (`created_at`),
-  KEY `idx_batches_status_entity` (`status`,`entity_type`,`created_at`)
+  KEY `idx_batches_status_entity` (`status`,`entity_type`,`created_at`),
+  KEY `idx_dib_schedule_id` (`schedule_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
   79 => 'DROP TABLE IF EXISTS `data_import_schedules`',
   80 => 'CREATE TABLE `data_import_schedules` (
@@ -758,7 +780,8 @@ return array (
   `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   PRIMARY KEY (`id`),
   KEY `idx_import_schedules_active_freq` (`is_active`,`frequency`,`last_run_at`),
-  KEY `idx_import_schedules_entity` (`entity_type`)
+  KEY `idx_import_schedules_entity` (`entity_type`),
+  KEY `idx_dis_last_batch_id` (`last_batch_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
   81 => 'DROP TABLE IF EXISTS `districts`',
   82 => 'CREATE TABLE `districts` (
@@ -784,7 +807,8 @@ return array (
   `created_at` datetime NOT NULL DEFAULT current_timestamp(),
   `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   PRIMARY KEY (`id`),
-  KEY `idx_ec_status_sched` (`status`,`scheduled_at`)
+  KEY `idx_ec_status_sched` (`status`,`scheduled_at`),
+  KEY `idx_ec_created_at` (`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
   85 => 'DROP TABLE IF EXISTS `email_queue`',
   86 => 'CREATE TABLE `email_queue` (
@@ -818,7 +842,8 @@ return array (
   `created_by` int(10) unsigned DEFAULT NULL,
   `created_at` datetime NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_suppression_email` (`email`)
+  UNIQUE KEY `uk_suppression_email` (`email`),
+  KEY `idx_es_created_at` (`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
   89 => 'DROP TABLE IF EXISTS `email_templates`',
   90 => 'CREATE TABLE `email_templates` (
@@ -888,6 +913,7 @@ return array (
   KEY `idx_status` (`status`),
   KEY `idx_created` (`created_at`),
   KEY `fk_fr_reported_job` (`reported_job_id`),
+  KEY `idx_fr_target_id` (`target_id`),
   CONSTRAINT `fk_fr_reported_company` FOREIGN KEY (`reported_company_id`) REFERENCES `companies` (`id`) ON DELETE SET NULL,
   CONSTRAINT `fk_fr_reported_job` FOREIGN KEY (`reported_job_id`) REFERENCES `jobs` (`id`) ON DELETE SET NULL,
   CONSTRAINT `fk_fr_reported_user` FOREIGN KEY (`reported_user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
@@ -925,6 +951,7 @@ return array (
   KEY `idx_hiring_recruiter` (`recruiter_id`),
   KEY `idx_hr_company_hired` (`company_id`,`hired_date`),
   KEY `idx_hr_hired_date` (`hired_date`),
+  KEY `idx_hr_created_at` (`created_at`),
   CONSTRAINT `fk_hr_application` FOREIGN KEY (`application_id`) REFERENCES `job_applications` (`id`),
   CONSTRAINT `fk_hr_candidate` FOREIGN KEY (`candidate_id`) REFERENCES `users` (`id`),
   CONSTRAINT `fk_hr_company` FOREIGN KEY (`company_id`) REFERENCES `companies` (`id`) ON DELETE SET NULL,
@@ -941,7 +968,8 @@ return array (
   `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_idempotency_key` (`idempotency_key`),
-  KEY `idx_idemp_status_updated` (`status`,`updated_at`)
+  KEY `idx_idemp_status_updated` (`status`,`updated_at`),
+  KEY `idx_idemp_created_at` (`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci',
   101 => 'DROP TABLE IF EXISTS `interview_feedback`',
   102 => 'CREATE TABLE `interview_feedback` (
@@ -965,6 +993,7 @@ return array (
   KEY `idx_ifb_interview` (`interview_id`),
   KEY `idx_ifb_author` (`author_id`),
   KEY `idx_ifb_panelist` (`panelist_id`),
+  KEY `idx_ifb_created_at` (`created_at`),
   CONSTRAINT `fk_ifb_interview` FOREIGN KEY (`interview_id`) REFERENCES `interview_schedules` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
   103 => 'DROP TABLE IF EXISTS `interview_panelists`',
@@ -987,6 +1016,7 @@ return array (
   KEY `fk_ipanel_inviter` (`invited_by`),
   KEY `idx_ipanel_interview_email` (`interview_id`,`email`),
   KEY `idx_ipanel_room_token` (`room_token`),
+  KEY `idx_ipanel_status` (`status`),
   CONSTRAINT `fk_ipanel_inviter` FOREIGN KEY (`invited_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
   CONSTRAINT `fk_ipanel_schedule` FOREIGN KEY (`interview_id`) REFERENCES `interview_schedules` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
@@ -1055,7 +1085,10 @@ return array (
   `room_token` varchar(100) DEFAULT NULL,
   `started_at` timestamp NULL DEFAULT NULL,
   `notes` text DEFAULT NULL,
+  `internal_notes` text DEFAULT NULL,
+  `candidate_instructions` text DEFAULT NULL,
   `status` enum(\'scheduled\',\'completed\',\'cancelled\',\'rescheduled\',\'no_show\') NOT NULL DEFAULT \'scheduled\',
+  `calendar_sequence` int(10) unsigned NOT NULL DEFAULT 0,
   `feedback` text DEFAULT NULL,
   `created_at` datetime NOT NULL DEFAULT current_timestamp(),
   `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
@@ -1064,6 +1097,7 @@ return array (
   KEY `idx_isch_app_id` (`application_id`,`id`),
   KEY `idx_isch_sched_date_time` (`scheduled_by`,`interview_date`,`interview_time`,`status`),
   KEY `idx_isch_room_token` (`room_token`),
+  KEY `idx_isch_created_at` (`created_at`),
   CONSTRAINT `interview_schedules_ibfk_1` FOREIGN KEY (`application_id`) REFERENCES `job_applications` (`id`) ON DELETE CASCADE,
   CONSTRAINT `interview_schedules_ibfk_2` FOREIGN KEY (`scheduled_by`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
@@ -1092,6 +1126,7 @@ return array (
   KEY `idx_interviews_sched` (`scheduled_at`),
   KEY `idx_int_schedule_id` (`schedule_id`),
   KEY `idx_int_recruiter_sched` (`schedule_id`,`scheduled_at`,`status`),
+  KEY `idx_interviews_created_at` (`created_at`),
   CONSTRAINT `fk_interviews_app` FOREIGN KEY (`application_id`) REFERENCES `job_applications` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_interviews_schedule` FOREIGN KEY (`schedule_id`) REFERENCES `interview_schedules` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
@@ -1117,6 +1152,7 @@ return array (
   KEY `idx_ja_district_id` (`district_id`),
   KEY `idx_ja_category_id` (`category_id`),
   KEY `idx_ja_active_cat` (`is_active`,`category_id`),
+  KEY `idx_ja_created_at` (`created_at`),
   CONSTRAINT `fk_ja_cat` FOREIGN KEY (`category_id`) REFERENCES `job_categories` (`id`) ON DELETE SET NULL,
   CONSTRAINT `fk_ja_district` FOREIGN KEY (`district_id`) REFERENCES `districts` (`id`) ON DELETE SET NULL,
   CONSTRAINT `fk_ja_state` FOREIGN KEY (`state_id`) REFERENCES `states` (`id`) ON DELETE SET NULL,
@@ -1310,6 +1346,7 @@ return array (
   `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   PRIMARY KEY (`id`),
   KEY `idx_jsc_profile` (`profile_id`),
+  KEY `idx_jsc_credential_id` (`credential_id`),
   CONSTRAINT `fk_jsc_profile` FOREIGN KEY (`profile_id`) REFERENCES `jobseeker_profiles` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
   129 => 'DROP TABLE IF EXISTS `jobseeker_education`',
@@ -1425,6 +1462,7 @@ return array (
   KEY `idx_jsp_village_id` (`village_id`),
   KEY `idx_jsp_vis_completion` (`is_visible_to_recruiters`,`profile_completion`),
   KEY `idx_jsp_search_rank` (`is_visible_to_recruiters`,`profile_completion`,`updated_at`),
+  KEY `idx_jsp_created_at` (`created_at`),
   CONSTRAINT `fk_jsp_district` FOREIGN KEY (`district_id`) REFERENCES `districts` (`id`) ON DELETE SET NULL,
   CONSTRAINT `fk_jsp_state` FOREIGN KEY (`state_id`) REFERENCES `states` (`id`) ON DELETE SET NULL,
   CONSTRAINT `fk_jsp_taluka` FOREIGN KEY (`taluka_id`) REFERENCES `talukas` (`id`) ON DELETE SET NULL,
@@ -1485,7 +1523,8 @@ return array (
   KEY `idx_llm_provider` (`provider_key`),
   KEY `idx_llm_status` (`status`),
   KEY `idx_llm_feature` (`feature`),
-  KEY `idx_llm_created` (`created_at`)
+  KEY `idx_llm_created` (`created_at`),
+  KEY `idx_llm_logs_user_id` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
   145 => 'DROP TABLE IF EXISTS `llm_providers`',
   146 => 'CREATE TABLE `llm_providers` (
@@ -1638,6 +1677,7 @@ return array (
   KEY `idx_identifier_type` (`identifier`,`type`),
   KEY `idx_expires` (`expires_at`),
   KEY `user_id` (`user_id`),
+  KEY `idx_otp_created_at` (`created_at`),
   CONSTRAINT `otp_codes_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
   165 => 'DROP TABLE IF EXISTS `pages`',
@@ -1658,6 +1698,7 @@ return array (
   PRIMARY KEY (`id`),
   UNIQUE KEY `slug` (`slug`),
   KEY `created_by` (`created_by`),
+  KEY `idx_pages_status` (`status`),
   CONSTRAINT `pages_ibfk_1` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
   167 => 'DROP TABLE IF EXISTS `password_resets`',
@@ -1672,6 +1713,7 @@ return array (
   PRIMARY KEY (`id`),
   KEY `idx_token` (`token`),
   KEY `idx_user_id` (`user_id`),
+  KEY `idx_pr_created_at` (`created_at`),
   CONSTRAINT `fk_pr_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
   169 => 'DROP TABLE IF EXISTS `payments`',
@@ -1710,6 +1752,8 @@ return array (
   KEY `idx_payments_created_at` (`created_at`),
   KEY `idx_payments_gateway_order` (`gateway`,`gateway_order_id`),
   KEY `idx_payments_attention_status` (`needs_attention`,`status`,`created_at`),
+  KEY `idx_payments_entity_id` (`entity_id`),
+  KEY `idx_payments_refund_id` (`refund_id`),
   CONSTRAINT `payments_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
   171 => 'DROP TABLE IF EXISTS `personal_access_tokens`',
@@ -1728,7 +1772,8 @@ return array (
   UNIQUE KEY `uq_token_hash` (`token_hash`),
   KEY `idx_tokenable` (`tokenable_type`,`tokenable_id`),
   KEY `idx_expires_at` (`expires_at`),
-  KEY `fk_pat_tokenable_id` (`tokenable_id`)
+  KEY `fk_pat_tokenable_id` (`tokenable_id`),
+  KEY `idx_pat_created_at` (`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
   173 => 'DROP TABLE IF EXISTS `profile_views`',
   174 => 'CREATE TABLE `profile_views` (
@@ -1763,6 +1808,7 @@ return array (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_ps_endpoint_hash` (`endpoint_hash`),
   KEY `idx_ps_user_active` (`user_id`,`is_active`),
+  KEY `idx_ps_created_at` (`created_at`),
   CONSTRAINT `fk_ps_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
   177 => 'DROP TABLE IF EXISTS `recruiter_profiles`',
@@ -1825,6 +1871,7 @@ return array (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_ref_referred_user` (`referred_user_id`),
   KEY `idx_ref_referrer_status` (`referrer_id`,`status`),
+  KEY `idx_ref_created_at` (`created_at`),
   CONSTRAINT `fk_ref_referred` FOREIGN KEY (`referred_user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_ref_referrer` FOREIGN KEY (`referrer_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
@@ -1940,7 +1987,8 @@ return array (
   KEY `idx_url` (`url`(191)),
   KEY `idx_is_resolved` (`is_resolved`),
   KEY `idx_hits_count` (`hits_count`),
-  KEY `idx_last_detected` (`last_detected_at`)
+  KEY `idx_last_detected` (`last_detected_at`),
+  KEY `idx_seo404_created_at` (`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
   197 => 'DROP TABLE IF EXISTS `seo_audit_issues`',
   198 => 'CREATE TABLE `seo_audit_issues` (
@@ -1958,7 +2006,8 @@ return array (
   KEY `idx_audit_run` (`audit_run_id`),
   KEY `idx_url` (`url`(191)),
   KEY `idx_severity` (`severity`),
-  KEY `idx_is_resolved` (`is_resolved`)
+  KEY `idx_is_resolved` (`is_resolved`),
+  KEY `idx_sai_created_at` (`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
   199 => 'DROP TABLE IF EXISTS `seo_audit_runs`',
   200 => 'CREATE TABLE `seo_audit_runs` (
@@ -1976,7 +2025,8 @@ return array (
   `created_at` datetime DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   KEY `idx_health` (`health_score`),
-  KEY `idx_created` (`created_at`)
+  KEY `idx_created` (`created_at`),
+  KEY `idx_sar_status` (`status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
   201 => 'DROP TABLE IF EXISTS `seo_automation_jobs`',
   202 => 'CREATE TABLE `seo_automation_jobs` (
@@ -2267,7 +2317,9 @@ return array (
   `error_log` text DEFAULT NULL,
   `rolled_back_at` datetime DEFAULT NULL,
   `rolled_back_by` int(10) unsigned DEFAULT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_su_admin_user_id` (`admin_user_id`),
+  KEY `idx_su_status` (`status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
   235 => 'DROP TABLE IF EXISTS `talukas`',
   236 => 'CREATE TABLE `talukas` (
@@ -2300,10 +2352,13 @@ return array (
   `experience_data` longtext NOT NULL,
   `skills_data` longtext NOT NULL,
   `settings_data` longtext NOT NULL,
+  `is_primary` tinyint(1) NOT NULL DEFAULT 0,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   PRIMARY KEY (`id`),
   KEY `user_id` (`user_id`),
+  KEY `idx_ur_user_primary` (`user_id`,`is_primary`),
+  KEY `idx_ur_created_at` (`created_at`),
   CONSTRAINT `user_resumes_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
   241 => 'DROP TABLE IF EXISTS `user_subscriptions`',
@@ -2335,6 +2390,7 @@ return array (
   KEY `idx_us_payment_id` (`payment_id`),
   KEY `idx_subs_status_ends` (`status`,`ends_at`),
   KEY `idx_subs_starts_at` (`starts_at`),
+  KEY `idx_us_created_at` (`created_at`),
   CONSTRAINT `fk_us_payment` FOREIGN KEY (`payment_id`) REFERENCES `payments` (`id`) ON DELETE SET NULL,
   CONSTRAINT `user_subscriptions_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`),
   CONSTRAINT `user_subscriptions_ibfk_2` FOREIGN KEY (`plan_id`) REFERENCES `subscription_plans` (`id`)
@@ -2412,7 +2468,10 @@ return array (
   KEY `idx_utm_campaign` (`utm_campaign`),
   KEY `idx_event_type` (`event_type`),
   KEY `idx_user_id` (`user_id`),
-  KEY `idx_created_at` (`created_at`)
+  KEY `idx_created_at` (`created_at`),
+  KEY `idx_utm_session_id` (`session_id`),
+  KEY `idx_utm_reference_id` (`reference_id`),
+  KEY `idx_utm_click_id` (`click_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
   247 => 'DROP TABLE IF EXISTS `video_interviews`',
   248 => 'CREATE TABLE `video_interviews` (
@@ -2440,6 +2499,7 @@ return array (
   KEY `idx_vi_interview_schedule_id` (`interview_schedule_id`),
   KEY `idx_vi_job_id` (`job_id`),
   KEY `idx_vi_application_id` (`application_id`),
+  KEY `idx_vi_created_at` (`created_at`),
   CONSTRAINT `fk_vi_app` FOREIGN KEY (`application_id`) REFERENCES `job_applications` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_vi_applicant` FOREIGN KEY (`applicant_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_vi_job` FOREIGN KEY (`job_id`) REFERENCES `jobs` (`id`) ON DELETE CASCADE,
@@ -3405,11 +3465,11 @@ return array (
 (\'49\',\'recruiter_dashboard\',\'Post a Job\',\'/recruiter/jobs/create\',\'fas fa-plus-circle\',\'7\',\'1\',\'all\',\'2026-12-20 22:18:28\'),
 (\'50\',\'recruiter_dashboard\',\'Manage Jobs\',\'/recruiter/jobs\',\'fas fa-briefcase\',\'8\',\'1\',\'all\',\'2026-12-20 22:18:28\'),
 (\'52\',\'recruiter_dashboard\',\'Talent Search\',\'/recruiter/talent-search\',\'fas fa-users\',\'10\',\'1\',\'all\',\'2026-12-20 22:18:28\'),
-(\'53\',\'recruiter_dashboard\',\'Analytics\',\'/recruiter/analytics\',\'fas fa-chart-line\',\'12\',\'1\',\'all\',\'2026-12-20 22:18:28\'),
-(\'54\',\'recruiter_dashboard\',\'Messages\',\'/messages\',\'fas fa-comments\',\'13\',\'1\',\'all\',\'2026-12-20 22:18:28\'),
-(\'56\',\'recruiter_dashboard\',\'Upgrade Pricing Plans\',\'/recruiter/plans\',\'fas fa-credit-card\',\'15\',\'1\',\'all\',\'2026-12-20 22:18:28\'),
-(\'58\',\'recruiter_dashboard\',\'Notifications\',\'/notifications\',\'fas fa-bell\',\'19\',\'1\',\'all\',\'2026-12-20 22:18:28\'),
-(\'60\',\'recruiter_dashboard\',\'Settings\',\'/recruiter/settings\',\'fas fa-cog\',\'20\',\'1\',\'all\',\'2026-12-20 22:18:28\'),
+(\'53\',\'recruiter_dashboard\',\'Analytics\',\'/recruiter/analytics\',\'fas fa-chart-line\',\'13\',\'1\',\'all\',\'2026-12-20 22:18:28\'),
+(\'54\',\'recruiter_dashboard\',\'Messages\',\'/messages\',\'fas fa-comments\',\'15\',\'1\',\'all\',\'2026-12-20 22:18:28\'),
+(\'56\',\'recruiter_dashboard\',\'Upgrade Pricing Plans\',\'/recruiter/plans\',\'fas fa-credit-card\',\'17\',\'1\',\'all\',\'2026-12-20 22:18:28\'),
+(\'58\',\'recruiter_dashboard\',\'Notifications\',\'/notifications\',\'fas fa-bell\',\'21\',\'1\',\'all\',\'2026-12-20 22:18:28\'),
+(\'60\',\'recruiter_dashboard\',\'Settings\',\'/recruiter/settings\',\'fas fa-cog\',\'22\',\'1\',\'all\',\'2026-12-20 22:18:28\'),
 (\'61\',\'public_tools\',\'PDF Compressor\',\'/tools/pdf-compress\',\'fas fa-file-pdf\',\'1\',\'1\',\'all\',\'2026-12-20 22:18:28\'),
 (\'62\',\'public_tools\',\'Image Compressor\',\'/tools/image-compress\',\'fas fa-image\',\'2\',\'1\',\'all\',\'2026-12-20 22:18:28\'),
 (\'63\',\'public_tools\',\'Typing Speed Test\',\'/tools/typing-test\',\'fas fa-keyboard\',\'3\',\'1\',\'all\',\'2026-12-20 22:18:28\'),
@@ -3430,13 +3490,14 @@ return array (
 (\'98\',\'recruiter_dashboard\',\'KYC Verification\',\'/recruiter/approval\',\'fas fa-id-card\',\'5\',\'1\',\'all\',\'2026-12-20 22:18:47\'),
 (\'99\',\'recruiter_dashboard\',\'Jobs\',\'#section:Jobs\',\'\',\'6\',\'1\',\'all\',\'2026-12-20 22:18:47\'),
 (\'102\',\'recruiter_dashboard\',\'Talent & Pipeline\',\'#section:Talent & Pipeline\',\'\',\'9\',\'1\',\'all\',\'2026-12-20 22:18:47\'),
-(\'104\',\'recruiter_dashboard\',\'Interviews Hub\',\'/recruiter/interviews\',\'fas fa-video\',\'11\',\'1\',\'all\',\'2026-12-20 22:18:47\'),
-(\'107\',\'recruiter_dashboard\',\'Monetization\',\'#section:Monetization\',\'\',\'14\',\'1\',\'all\',\'2026-12-20 22:18:47\'),
-(\'109\',\'recruiter_dashboard\',\'Promote / Ads\',\'/recruiter/ads\',\'fas fa-bullhorn\',\'16\',\'1\',\'all\',\'2026-12-20 22:18:47\'),
-(\'110\',\'recruiter_dashboard\',\'Billing & Invoices\',\'/recruiter/billing\',\'fas fa-file-invoice-dollar\',\'17\',\'1\',\'all\',\'2026-12-20 22:18:47\'),
-(\'111\',\'recruiter_dashboard\',\'Activity & Account\',\'#section:Activity & Account\',\'\',\'18\',\'1\',\'all\',\'2026-12-20 22:18:47\'),
+(\'104\',\'recruiter_dashboard\',\'Interviews Hub\',\'/recruiter/interviews\',\'fas fa-video\',\'12\',\'1\',\'all\',\'2026-12-20 22:18:47\'),
+(\'107\',\'recruiter_dashboard\',\'Monetization\',\'#section:Monetization\',\'\',\'16\',\'1\',\'all\',\'2026-12-20 22:18:47\'),
+(\'109\',\'recruiter_dashboard\',\'Promote / Ads\',\'/recruiter/ads\',\'fas fa-bullhorn\',\'18\',\'1\',\'all\',\'2026-12-20 22:18:47\'),
+(\'110\',\'recruiter_dashboard\',\'Billing & Invoices\',\'/recruiter/billing\',\'fas fa-file-invoice-dollar\',\'19\',\'1\',\'all\',\'2026-12-20 22:18:47\'),
+(\'111\',\'recruiter_dashboard\',\'Activity & Account\',\'#section:Activity & Account\',\'\',\'20\',\'1\',\'all\',\'2026-12-20 22:18:47\'),
 (\'114\',\'public_footer_seekers\',\'Free Career Tools\',\'/tools\',\'fas fa-toolbox\',\'9\',\'1\',\'all\',\'2026-12-20 22:18:47\'),
-(\'115\',\'recruiter_dashboard\',\'My Profile\',\'/recruiter/profile\',\'fas fa-user-tie\',\'3\',\'1\',\'all\',\'2026-12-20 22:18:47\')',
+(\'115\',\'recruiter_dashboard\',\'My Profile\',\'/recruiter/profile\',\'fas fa-user-tie\',\'3\',\'1\',\'all\',\'2026-12-20 22:18:47\'),
+(\'116\',\'recruiter_dashboard\',\'Performance Reports\',\'/recruiter/reports\',\'fas fa-chart-line\',\'14\',\'1\',\'all\',\'2026-12-20 22:18:47\')',
   274 => 'INSERT IGNORE INTO `migration_history` (`id`,`migration`,`batch`,`executed_at`) VALUES
 (\'1\',\'migrate_phase1\',\'1\',\'2026-12-20 22:18:26\'),
 (\'2\',\'migrate_phase2\',\'1\',\'2026-12-20 22:18:26\'),

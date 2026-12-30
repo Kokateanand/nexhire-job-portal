@@ -369,6 +369,11 @@
             input.value = val;
             input.focus();
             document.getElementById('siteSearchClear').style.display = 'flex';
+            // A05-BUG-13: Keep "Full Search Page ->" link synced with clicked popular chip
+            const viewAll = document.getElementById('siteSearchViewAllLink');
+            if (viewAll) {
+                viewAll.href = '/search?q=' + encodeURIComponent(val);
+            }
             fetchSearchResults(val);
         }
     };

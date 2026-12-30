@@ -120,7 +120,20 @@ class JobSeekerController extends Controller {
             $this->render429('Too many profile boost hold requests. Please wait a moment.', ['retry_in' => 60, 'limit' => 10]);
             return;
         }
-        $placementId = (int)$this->input('placement_id');
+        $boostPlacement = AdMarketplaceService::getPlacementBySlug('candidate_boost');
+        $allowedPlacementId = (int)($boostPlacement['id'] ?? 0);
+        if ($allowedPlacementId <= 0) {
+            $this->flash('error', 'Candidate profile boost placement is not configured.');
+            $this->redirect(url('/seeker/boost-profile'));
+            return;
+        }
+        $requestedPlacementId = (int)$this->input('placement_id');
+        if ($requestedPlacementId > 0 && $requestedPlacementId !== $allowedPlacementId) {
+            $this->flash('error', 'Invalid placement selected for candidate profile boost.');
+            $this->redirect(url('/seeker/boost-profile'));
+            return;
+        }
+        $placementId = $allowedPlacementId;
         $packageId   = (int)$this->input('package_id');
         $startDate   = trim((string)$this->input('start_date', date('Y-m-d')));
 

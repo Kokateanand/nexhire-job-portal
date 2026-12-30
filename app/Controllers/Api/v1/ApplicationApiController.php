@@ -19,6 +19,9 @@ class ApplicationApiController extends BaseApiController {
      */
     public function index(): void {
         $user = $this->requireAuthenticatedUser();
+        if (!$this->requireAbility('applications:read')) {
+            return;
+        }
         $page = max(1, (int)($this->input('page') ?? 1));
         $perPage = min(50, max(1, (int)($this->input('per_page') ?? 15)));
 
@@ -28,7 +31,35 @@ class ApplicationApiController extends BaseApiController {
             if ($user['role'] === 'jobseeker') {
                 $applications = $appModel->getBySeeker((int)$user['id'], $page, $perPage);
                 $total = (int)($applications['total'] ?? 0);
-                $appData = $applications['data'] ?? $applications;
+                $rawData = $applications['data'] ?? $applications;
+                $appData = array_map(static function ($row) {
+                    if (is_array($row)) {
+                        unset($row['recruiter_notes'], $row['internal_notes'], $row['rating']);
+                    }
+                    return $row;
+                }, is_array($rawData) ? $rawData : []);
+            } elseif ($user['role'] === 'admin') {
+                if (class_exists('\AdminScopeService') && !\AdminScopeService::canAccessModule('jobs', (int)$user['id']) && !\AdminScopeService::canAccessModule('applications', (int)$user['id'])) {
+                    $this->respondForbidden('Your admin role does not have access to applications.');
+                    return;
+                }
+                $db = getDB();
+                $total = (int)$db->query("SELECT COUNT(*) FROM job_applications WHERE deleted_at IS NULL")->fetchColumn();
+                $offset = ($page - 1) * $perPage;
+                $stmt = $db->prepare("
+                    SELECT ja.*, j.title AS job_title, j.company_id, c.name AS company_name, u.full_name AS candidate_name, u.email AS candidate_email
+                    FROM job_applications ja
+                    LEFT JOIN jobs j ON ja.job_id = j.id
+                    LEFT JOIN companies c ON j.company_id = c.id
+                    LEFT JOIN users u ON ja.jobseeker_id = u.id
+                    WHERE ja.deleted_at IS NULL
+                    ORDER BY ja.applied_at DESC
+                    LIMIT :lim OFFSET :off
+                ");
+                $stmt->bindValue(':lim', $perPage, \PDO::PARAM_INT);
+                $stmt->bindValue(':off', $offset, \PDO::PARAM_INT);
+                $stmt->execute();
+                $appData = $stmt->fetchAll(\PDO::FETCH_ASSOC) ?: [];
             } else {
                 $recApps = $appModel->getRecruiterApplicationsPage((int)$user['id'], $page, $perPage);
                 $total = (int)$recApps['total'];
@@ -49,6 +80,9 @@ class ApplicationApiController extends BaseApiController {
      */
     public function show(string|int $id): void {
         $user = $this->requireAuthenticatedUser();
+        if (!$this->requireAbility('applications:read')) {
+            return;
+        }
         $appId = (int)$id;
 
         try {
@@ -65,13 +99,21 @@ class ApplicationApiController extends BaseApiController {
             $isEmployer = false;
             if ($user['role'] === 'recruiter') {
                 $job = (new Job())->findById((int)$app['job_id']);
-                $isEmployer = $job && ((int)$job['recruiter_id'] === $user['id']);
+                if ($job) {
+                    $isEmployer = (int)$job['recruiter_id'] === $user['id'];
+                    if (!$isEmployer && !empty($job['company_id']) && class_exists('TeamAccessService')) {
+                        $isEmployer = \TeamAccessService::canAccessCompanyResource((int)$user['id'], (int)$job['recruiter_id'], (int)$job['company_id'], 'manage_applicants');
+                    }
+                }
             }
             $isAdmin = false;
             if ($user['role'] === 'admin') {
-                $isAdmin = class_exists('\AdminScopeService') 
-                    ? \AdminScopeService::canAccessEntity('jobs', (int)$app['job_id'], (int)$user['id'])
-                    : true;
+                $moduleOk = !class_exists('\AdminScopeService')
+                    || \AdminScopeService::canAccessModule('jobs', (int)$user['id'])
+                    || \AdminScopeService::canAccessModule('applications', (int)$user['id']);
+                $entityOk = !class_exists('\AdminScopeService')
+                    || \AdminScopeService::canAccessEntity('jobs', (int)$app['job_id'], (int)$user['id']);
+                $isAdmin = $moduleOk && $entityOk;
             }
 
             if (!$isCandidate && !$isEmployer && !$isAdmin) {
@@ -96,6 +138,9 @@ class ApplicationApiController extends BaseApiController {
      */
     public function apply(string|int $id): void {
         $user = $this->requireAuthenticatedUser(['jobseeker']);
+        if (!$this->requireAbility('applications:write')) {
+            return;
+        }
         $jobId = (int)$id;
 
         try {
@@ -104,7 +149,7 @@ class ApplicationApiController extends BaseApiController {
             }
 
             $body = $this->getJsonBody();
-            $coverLetter = htmlspecialchars(trim((string)($body['cover_letter'] ?? '')), ENT_QUOTES, 'UTF-8');
+            $coverLetter = trim((string)($body['cover_letter'] ?? ''));
             $resumePath = isset($body['resume_path']) ? (string)$body['resume_path'] : null;
             $screeningAnswers = is_array($body['screening_answers'] ?? null) ? $body['screening_answers'] : [];
 

@@ -452,7 +452,7 @@ try {
     $minProbe = httpProbe($entBaseUrl . '/js/modules/pwa.min.js');
     assertEnt($minProbe['code'] === 200 && str_contains($minProbe['body'], 'PushManager'), 'Live /js/modules/pwa.min.js served cleanly (HTTP 200)');
 
-    $vapidProbe = httpProbe('http://127.0.0.1:8000/api/push/vapid-key');
+    $vapidProbe = httpProbe($entBaseUrl . '/api/push/vapid-key');
     assertEnt($vapidProbe['code'] === 401, 'Unauthenticated /api/push/vapid-key fails closed with HTTP 401');
 
     // Verify authenticated pushVapidKey controller response cleanly

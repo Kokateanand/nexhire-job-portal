@@ -448,8 +448,12 @@ assertWh($ctrl->lastWebhookStatusCode === 200, "Email: Valid signature responds 
 // ------------------------------------------------------------------------
 echo "\n[4/5] Live HTTP Server Webhook Endpoint Tests (http://127.0.0.1:8000)...\n";
 
-$baseUrl = 'http://127.0.0.1:8000';
-$liveSock = @fsockopen('127.0.0.1', 8000, $errno, $errstr, 0.2);
+$baseUrl = class_exists('\\Tests\\Support\\SelfContainedTestBootstrap')
+    ? \Tests\Support\SelfContainedTestBootstrap::ensureHttpServer('127.0.0.1', 8000)['baseUrl']
+    : 'http://127.0.0.1:8000';
+$baseHost = (string)(parse_url($baseUrl, PHP_URL_HOST) ?: '127.0.0.1');
+$basePort = (int)(parse_url($baseUrl, PHP_URL_PORT) ?: 8000);
+$liveSock = @fsockopen($baseHost, $basePort, $errno, $errstr, 0.5);
 if (!$liveSock) {
     echo " [INFO] Local HTTP server not running on port 8000; skipping live network tests (direct controller tests in [2/5] & [3/5] provide complete invariant coverage).\n";
 } else {

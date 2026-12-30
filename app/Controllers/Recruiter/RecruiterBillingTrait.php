@@ -371,6 +371,13 @@ trait RecruiterBillingTrait {
         }
 
         require_once ROOT_PATH . '/app/Services/PaymentService.php';
+        // Guard: do not allow immediate switch from an active paid subscription to a Free (₹0) plan
+        if ($activePaidSub && (float)($plan['price'] ?? 0.0) <= 0.0) {
+            $endsLbl = date('d M Y', strtotime((string)$activePaidSub['ends_at']));
+            $this->flash('error', "You currently have an active paid plan ({$activePaidSub['plan_name']}) valid until {$endsLbl}. Switching to a Free plan immediately is blocked so you don't lose remaining paid time.");
+            $this->redirect(url('/recruiter/plans'));
+            return;
+        }
         // Only 100% discounted or zero-amount promotional plans can activate directly
         $db->beginTransaction();
         try {
@@ -991,6 +998,7 @@ trait RecruiterBillingTrait {
                 $chkTx = $db->prepare("SELECT id, user_id, status, subscription_id FROM payments WHERE transaction_id = :tx FOR UPDATE");
                 $chkTx->execute(['tx' => $transactionId]);
                 $existingTx = $chkTx->fetch(PDO::FETCH_ASSOC);
+                $existingPendingTxId = 0;
                 if ($existingTx) {
                     if ((int)($existingTx['user_id'] ?? 0) === $userId
                         && PaymentService::isPaidStatus((string)($existingTx['status'] ?? ''))
@@ -1012,14 +1020,22 @@ trait RecruiterBillingTrait {
                         $this->redirect(url('/recruiter/dashboard'));
                         return;
                     }
-                    $db->rollBack();
-                    if (!empty($idempotencyKey)) {
-                        $db->prepare("UPDATE idempotency_keys SET status = 'failed' WHERE idempotency_key = :key")
-                           ->execute(['key' => $idempotencyKey]);
+                    // Allow promoting the user's own pre-created pending/created/failed checkout row
+                    if ((int)($existingTx['user_id'] ?? 0) === $userId
+                        && in_array(strtolower((string)($existingTx['status'] ?? '')), ['created', 'pending', 'failed'], true)
+                        && empty($existingTx['subscription_id'])
+                    ) {
+                        $existingPendingTxId = (int)$existingTx['id'];
+                    } else {
+                        $db->rollBack();
+                        if (!empty($idempotencyKey)) {
+                            $db->prepare("UPDATE idempotency_keys SET status = 'failed' WHERE idempotency_key = :key")
+                               ->execute(['key' => $idempotencyKey]);
+                        }
+                        $this->flash('error', 'Security Alert: This payment transaction has already been processed and cannot be reused.');
+                        $this->redirect(url('/recruiter/dashboard'));
+                        return;
                     }
-                    $this->flash('error', 'Security Alert: This payment transaction has already been processed and cannot be reused.');
-                    $this->redirect(url('/recruiter/dashboard'));
-                    return;
                 }
 
                 // Atomically lock & increment coupon use count (checks expiration + max_uses inside TX!)
@@ -1062,9 +1078,9 @@ trait RecruiterBillingTrait {
                 $invoiceNo = PaymentService::generateUniqueInvoiceNumber($db);
                 $paymentMethodLabel = ucfirst($paymentMethod) . ' Gateway';
 
-                // Promote pre-created 'created'/'pending' row if present, else insert new 'paid' payment
-                $pendingPayId = 0;
-                if ($gatewayOrderId !== '' && PaymentService::tableHasColumn($db, 'payments', 'gateway_order_id')) {
+                // Promote pre-created 'created'/'pending' row if present (matched by transaction_id OR gateway_order_id), else insert new 'paid' payment
+                $pendingPayId = $existingPendingTxId;
+                if ($pendingPayId <= 0 && $gatewayOrderId !== '' && PaymentService::tableHasColumn($db, 'payments', 'gateway_order_id')) {
                     $poStmt = $db->prepare("SELECT id FROM payments WHERE gateway_order_id = :goid AND user_id = :uid AND status IN ('created', 'pending') ORDER BY id DESC LIMIT 1 FOR UPDATE");
                     $poStmt->execute(['goid' => $gatewayOrderId, 'uid' => $userId]);
                     $pendingPayId = (int)($poStmt->fetchColumn() ?: 0);
@@ -1195,8 +1211,9 @@ trait RecruiterBillingTrait {
         $currencySym = class_exists('PaymentService') ? PaymentService::getConfiguredCurrencySymbol() : (function_exists('getSetting') ? (string)getSetting('currency_symbol', '₹') : '₹');
         $billSlug = preg_replace('/[^a-z0-9]+/i', '', strtolower($billSite)) ?: 'portal';
         $billEmail = function_exists('getSetting') ? getSetting('contact_email', getSetting('site_email', 'support@' . $billSlug . '.com')) : ('support@' . $billSlug . '.com');
-        $tax = round($amount * ($taxPct / 100), 2);
-        $subtotal = round($amount - $tax, 2);
+        // Inclusive GST extraction: amount already includes taxPct% GST (BUG-A17-07)
+        $subtotal = ($taxPct > 0) ? round($amount / (1 + ($taxPct / 100)), 2) : round($amount, 2);
+        $tax = round($amount - $subtotal, 2);
         
         $body = '
         <div style="font-family:\'Inter\',sans-serif; max-width:600px; margin:0 auto; padding:30px; background:#f8f9fa; border-radius:16px; border:1px solid #e2e8f0;">
@@ -1250,6 +1267,15 @@ trait RecruiterBillingTrait {
                         <tr>
                             <td style="padding:8px 0; color:#e53e3e;">Coupon Applied:</td>
                             <td style="padding:8px 0; text-align:right; font-weight:600; color:#e53e3e;">' . htmlspecialchars($coupon) . ' (-' . htmlspecialchars($currencySym) . number_format($discount, 2) . ')</td>
+                        </tr>' : '') . '
+                        <tr>
+                            <td style="padding:8px 0; color:#718096;">Taxable Subtotal:</td>
+                            <td style="padding:8px 0; text-align:right; font-weight:600; color:#4a5568;">' . htmlspecialchars($currencySym) . number_format($subtotal, 2) . '</td>
+                        </tr>
+                        ' . ($taxPct > 0 ? '
+                        <tr>
+                            <td style="padding:8px 0; color:#718096;">Included GST (' . number_format($taxPct, 2) . '%):</td>
+                            <td style="padding:8px 0; text-align:right; font-weight:600; color:#4a5568;">' . htmlspecialchars($currencySym) . number_format($tax, 2) . '</td>
                         </tr>' : '') . '
                         <tr style="border-top:1px solid #edf2f7; border-bottom:1px solid #edf2f7;">
                             <td style="padding:12px 0; font-weight:700; color:#2d3748;">Total Amount Paid:</td>

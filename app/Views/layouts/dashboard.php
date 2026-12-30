@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="<?= e(class_exists('Lang') ? Lang::getLocale() : 'en') ?>" data-theme="light">
+<html lang="<?= e(class_exists('Lang') ? Lang::getLocale() : 'en') ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -68,14 +68,6 @@
         }
     </style>
     
-    <!-- Theme Initializer script (avoid page flash) -->
-    <script nonce="<?= cspNonce() ?>">
-        (function() {
-            var savedTheme = 'light';
-            try { savedTheme = localStorage.getItem('nexhire_theme') || 'light'; } catch(e){}
-            document.documentElement.setAttribute('data-theme', savedTheme);
-        })();
-    </script>
     <?= renderInitialStateScript() ?>
 
     <!-- Core Stylesheets First; Non-Critical Icon/Widget/Webfont Sheets Load Non-Blocking -->

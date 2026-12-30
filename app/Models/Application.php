@@ -139,7 +139,10 @@ class Application extends Model {
         $page = max(1, min(1000000, (int)$page));
         $offset = (int)(($page - 1) * $perPage);
         $total = $this->count("jobseeker_id = :sid", ['sid' => $seekerId]);
-        $sql = "SELECT a.*, j.title as job_title, j.slug as job_slug, j.work_type, c.name as company_name, c.logo_path as company_logo,
+        $sql = "SELECT a.id, a.job_id, a.jobseeker_id, a.resume_path, a.cover_letter, a.status,
+                       a.submission_screenshot_path, a.hiring_for_client_snapshot,
+                       a.withdrawal_reason, a.withdrawn_at, a.applied_at, a.updated_at,
+                       j.title as job_title, j.slug as job_slug, j.work_type, c.name as company_name, c.logo_path as company_logo,
                        j.description as job_description, j.requirements as job_requirements, j.skills_required as job_skills_required, j.qualification as job_qualification, j.experience_min as job_experience_min, j.experience_max as job_experience_max
                 FROM job_applications a
                 JOIN jobs j ON a.job_id = j.id

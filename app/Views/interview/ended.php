@@ -43,7 +43,7 @@ $isSeekerView = !empty($isSeeker);
             </div>
             <div class="ended-info-row">
                 <span class="info-label">Status</span>
-                <span class="status-badge-ended"><i class="fas fa-check-circle"></i> Completed</span>
+                <span class="status-badge-ended"><i class="fas fa-check-circle"></i> <?= e(ucwords(str_replace('_', ' ', (string)($interview['status'] ?? 'completed')))) ?></span>
             </div>
         </div>
 

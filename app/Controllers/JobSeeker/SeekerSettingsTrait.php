@@ -22,7 +22,7 @@ trait SeekerSettingsTrait {
         return [
             'role'               => ROLE_JOBSEEKER,
             'redirect'           => '/seeker/settings',
-            'track_slice'        => false,
+            'track_slice'        => true,
             'allow_disable'      => true,
             'enable_log_action'  => 'seeker_2fa_enabled',
             'enable_log_desc'    => 'Jobseeker enabled Two-Factor Authentication',
@@ -48,9 +48,9 @@ trait SeekerSettingsTrait {
 
     protected function persistNotificationPreferences(): array {
         $userId              = (int) Session::userId();
-        $notifEmailJobs      = !empty($this->input('notif_email_jobs')) ? 1 : 0;
-        $notifEmailApps      = !empty($this->input('notif_email_apps')) ? 1 : 0;
-        $notifEmailMarketing = !empty($this->input('notif_email_marketing')) ? 1 : 0;
+        $notifEmailJobs      = (!empty($this->input('notif_email_jobs')) || !empty($this->input('email_jobs'))) ? 1 : 0;
+        $notifEmailApps      = (!empty($this->input('notif_email_apps')) || !empty($this->input('email_apps'))) ? 1 : 0;
+        $notifEmailMarketing = (!empty($this->input('notif_email_marketing')) || !empty($this->input('email_marketing'))) ? 1 : 0;
 
         $result = $this->seekerAccountService()->updateNotificationPreferences(
             $userId,
@@ -83,6 +83,14 @@ trait SeekerSettingsTrait {
         if (!$this->validateCsrf()) return;
 
         $userId = (int) Session::userId();
+        $user = $this->currentUser();
+        $currentPassword = (string) ($this->input('current_password') ?? $this->input('password') ?? '');
+        if ($currentPassword === '' || empty($user['password_hash']) || !password_verify($currentPassword, (string) $user['password_hash'])) {
+            $this->flash('error', 'Please enter your current password to confirm account deletion.');
+            $this->redirect(url('/seeker/settings'));
+            return;
+        }
+
         $this->seekerAccountService()->deactivateAccount($userId);
 
         logActivity('account_deleted', 'Account deleted', 'user', $userId);

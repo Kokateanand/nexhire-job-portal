@@ -318,7 +318,7 @@
 
                             <div class="nh-d-flex nh-flex-col nh-gap-14">
                                 <?php foreach ($topPinnedAds as $pJob): 
-                                    $adUrl = url('/ads/click/' . $pJob['id'] . '?type=marketplace');
+                                    $adUrl = url('/ads/click/' . $pJob['id'] . (empty($pJob['is_house_ad']) ? '?type=marketplace' : ''));
                                     $pCompany = $pJob['company_name'] ?? ((function_exists('siteBrandName') ? siteBrandName() : 'Featured') . ' Partner');
                                     $pTitle = $pJob['job_title'] ?? ($pJob['headline'] ?? 'Promoted Listing');
                                     $pExp = !empty($pJob['experience_text']) ? $pJob['experience_text'] : '0-5 Yrs / All Levels';
@@ -612,7 +612,7 @@
                         <div class="nh-d-flex nh-flex-col nh-gap-16">
                             <?php foreach ($sidebarAdsList as $sAd): 
                                 $sAdId = (int)($sAd['id'] ?? 0);
-                                $isMarketplace = isset($sAd['headline']) || isset($sAd['booking_reference']) || !empty($sAd['placement_slug']);
+                                $isMarketplace = empty($sAd['is_house_ad']) && (isset($sAd['booking_reference']) || !empty($sAd['placement_slug']));
                                 
                                 // Destination link resolution
                                 $rawLink = trim((string)($sAd['link_url'] ?? ($sAd['destination_url'] ?? ($sAd['target_url'] ?? ''))));
@@ -776,16 +776,19 @@ function getSearchCsrfToken() {
         || '';
 }
 
-function trackAdClick(adId) {
+function trackAdClick(adId, isMarketplace) {
     const csrf = getSearchCsrfToken();
-    fetch(`/api/ads/click/${adId}`, {
+    const qs = isMarketplace ? '?type=marketplace' : '';
+    const body = (csrf ? 'csrf_token=' + encodeURIComponent(csrf) : '')
+        + (isMarketplace ? (csrf ? '&' : '') + 'type=marketplace' : '');
+    fetch(`/api/ads/click/${adId}${qs}`, {
         method: 'POST',
         headers: {
             'X-Requested-With': 'XMLHttpRequest',
-            'X-CSRF-TOKEN': csrf,
+            ...(csrf ? { 'X-CSRF-TOKEN': csrf } : {}),
             'Content-Type': 'application/x-www-form-urlencoded'
         },
-        body: 'csrf_token=' + encodeURIComponent(csrf)
+        body
     }).catch(err => console.error('Ad click logging failed', err));
 }
 
@@ -969,7 +972,12 @@ function applyFiltersAjax(resetPage = true) {
     }
     if (searchForm) {
         new FormData(searchForm).forEach((val, key) => {
-            if (val !== '' && !params.has(key)) params.set(key, val);
+            // A05-BUG-05: Always overwrite stale hidden inputs in #filterForm with active search bar value
+            if (val === '') {
+                params.delete(key);
+            } else {
+                params.set(key, val);
+            }
         });
     }
 
@@ -1000,7 +1008,9 @@ function applyFiltersAjax(resetPage = true) {
     .then(res => res.text())
     .then(html => {
         const parser = new DOMParser();
-        const doc = parser.parseFromString(html, 'text/html');
+        // Strip <head> and <style> before DOMParser to prevent Chromium style-src-elem CSP violations (BUG-A07-06)
+        const safeHtml = html.replace(/<head\b[^>]*>[\s\S]*?<\/head>/gi, '').replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '');
+        const doc = parser.parseFromString(safeHtml, 'text/html');
 
         const newMain = doc.querySelector('.jobs-main-content');
         const curMain = document.querySelector('.jobs-main-content');
@@ -1136,11 +1146,17 @@ function bindJobSearchAutocomplete() {
 
         jobBox.innerHTML = '';
 
-        // Matching Job Titles
+        // Matching Job Titles (A05-BUG-01: safe DOM textContent to prevent HTML/XSS injection)
         titles.forEach(title => {
             const row = document.createElement('div');
             row.className = 'jobs-ac-item';
-            row.innerHTML = `<i class="fas fa-search jobs-ac-icon-primary"></i> <span>${title}</span>`;
+            const icon = document.createElement('i');
+            icon.className = 'fas fa-search jobs-ac-icon-primary';
+            const span = document.createElement('span');
+            span.textContent = String(title ?? '');
+            row.appendChild(icon);
+            row.appendChild(document.createTextNode(' '));
+            row.appendChild(span);
             row.onclick = () => {
                 jobInput.value = title;
                 jobBox.style.display = 'none';
@@ -1153,9 +1169,20 @@ function bindJobSearchAutocomplete() {
         comps.forEach(c => {
             const row = document.createElement('div');
             row.className = 'jobs-ac-item jobs-ac-item--company';
-            row.innerHTML = `<i class="fas fa-building jobs-ac-icon-accent"></i> <strong>${c.name}</strong> <span class="jobs-ac-comp-label">Company</span>`;
+            const icon = document.createElement('i');
+            icon.className = 'fas fa-building jobs-ac-icon-accent';
+            const strong = document.createElement('strong');
+            strong.textContent = String(c.name ?? '');
+            const tag = document.createElement('span');
+            tag.className = 'jobs-ac-comp-label';
+            tag.textContent = 'Company';
+            row.appendChild(icon);
+            row.appendChild(document.createTextNode(' '));
+            row.appendChild(strong);
+            row.appendChild(document.createTextNode(' '));
+            row.appendChild(tag);
             row.onclick = () => {
-                window.location.href = '<?= url('/companies/') ?>' + (c.slug || c.name);
+                window.location.href = '<?= url('/companies/') ?>' + encodeURIComponent(c.slug || c.name);
             };
             jobBox.appendChild(row);
         });

@@ -9,9 +9,16 @@
     <?php
     $items = $reports['data'] ?? [];
     $totalCount = $reports['total'] ?? count($items);
-    $openCount = count(array_filter($items, fn($r) => in_array($r['status'], ['open', 'investigating'])));
-    $resolvedCount = count(array_filter($items, fn($r) => $r['status'] === 'resolved'));
-    $dismissedCount = count(array_filter($items, fn($r) => $r['status'] === 'dismissed'));
+    $sc = $reports['status_counts'] ?? null;
+    if (is_array($sc)) {
+        $openCount = (int)($sc['open'] ?? 0) + (int)($sc['investigating'] ?? 0);
+        $resolvedCount = (int)($sc['resolved'] ?? 0) + (int)($sc['action_taken'] ?? 0);
+        $dismissedCount = (int)($sc['dismissed'] ?? 0);
+    } else {
+        $openCount = count(array_filter($items, fn($r) => in_array($r['status'], ['open', 'investigating'])));
+        $resolvedCount = count(array_filter($items, fn($r) => $r['status'] === 'resolved'));
+        $dismissedCount = count(array_filter($items, fn($r) => $r['status'] === 'dismissed'));
+    }
     ?>
     <div class="dashboard-card nh-p-18 nh-d-flex nh-ai-center nh-gap-16">
         <div style="width:44px; height:44px; border-radius:12px; background:rgba(108,99,255,0.1); color:var(--primary); display:flex; align-items:center; justify-content:center; font-size:20px;">

@@ -15,6 +15,21 @@ class InterviewService {
         $this->db = getDB();
     }
 
+    private static function hasColumn(PDO $db, string $table, string $column): bool {
+        static $cache = [];
+        $key = $table . '.' . $column;
+        if (array_key_exists($key, $cache)) {
+            return $cache[$key];
+        }
+        try {
+            $stmt = $db->prepare("SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ? LIMIT 1");
+            $stmt->execute([$table, $column]);
+            return $cache[$key] = (bool)$stmt->fetchColumn();
+        } catch (\Throwable $e) {
+            return $cache[$key] = false;
+        }
+    }
+
     /**
      * Generate secure room token
      */
@@ -152,7 +167,7 @@ class InterviewService {
     /**
      * Schedule an interview session for an application
      */
-    public function schedule(int $appId, int $recruiterId, string $date, string $time, string $type, string $location = '', string $meetingLink = '', string $notes = ''): array {
+    public function schedule(int $appId, int $recruiterId, string $date, string $time, string $type, string $location = '', string $meetingLink = '', string $notes = '', ?int $durationMinutes = null): array {
         if (empty($date) || empty($time)) {
             return ['success' => false, 'error' => 'Please specify both interview date and time.'];
         }
@@ -230,6 +245,9 @@ class InterviewService {
         $seekerId = (int)$app['jobseeker_id'];
         $normalizedDt = date('Y-m-d H:i:s', $timestamp);
 
+        if ($type === 'in_person') {
+            $type = 'offline';
+        }
         $validTypes = ['in_app', 'online', 'phone', 'offline'];
         if (!in_array($type, $validTypes, true)) {
             $type = 'in_app';
@@ -239,6 +257,17 @@ class InterviewService {
         if ($type === 'in_app') {
             $roomToken = $this->generateRoomToken($appId, $recruiterId);
             $meetingLink = url('/interview/room/' . $roomToken);
+        } elseif ($type === 'online') {
+            // A14-BUG-01 + BUG-A13-04: Require valid http(s) meeting link for online interviews
+            $meetingLink = trim((string)$meetingLink);
+            if ($meetingLink === '' || !preg_match('#^https?://#i', $meetingLink) || !filter_var($meetingLink, FILTER_VALIDATE_URL)) {
+                return ['success' => false, 'error' => 'Please provide a valid http:// or https:// meeting link for online interviews.'];
+            }
+        } elseif ($type === 'offline') {
+            $location = trim((string)$location);
+            if ($location === '') {
+                return ['success' => false, 'error' => 'Please provide an interview location for offline interviews.'];
+            }
         }
 
         $startedTx = false;
@@ -273,8 +302,14 @@ class InterviewService {
                 return ['success' => false, 'error' => 'An active interview is already scheduled for this candidate.'];
             }
 
+            $durVal = ($durationMinutes !== null)
+                ? max(15, min(240, $durationMinutes))
+                : (isset($_POST['duration_minutes']) && is_numeric($_POST['duration_minutes'])
+                    ? max(15, min(240, (int)$_POST['duration_minutes']))
+                    : 45);
+
             // Perform recruiter & candidate slot collision checks INSIDE locked transaction (preventing double-booking race)
-            $collisionError = $this->checkSlotCollisionsInTx($recruiterId, $seekerId, $cleanDate, $normalizedDt);
+            $collisionError = $this->checkSlotCollisionsInTx($recruiterId, $seekerId, $cleanDate, $normalizedDt, $durVal);
             if ($collisionError !== null) {
                 if ($startedTx && nhInTransaction($this->db)) {
                     $this->db->rollBack();
@@ -285,13 +320,14 @@ class InterviewService {
             $stmt = $this->db->prepare("
                 INSERT INTO interview_schedules 
                 (application_id, scheduled_by, interview_date, interview_time, duration_minutes, type, location, meeting_link, room_token, notes, status) 
-                VALUES (:aid, :uid, :date, :time, 45, :type, :loc, :link, :token, :notes, 'scheduled')
+                VALUES (:aid, :uid, :date, :time, :dur, :type, :loc, :link, :token, :notes, 'scheduled')
             ");
             $stmt->execute([
                 'aid'   => $appId,
                 'uid'   => $recruiterId,
                 'date'  => $cleanDate,
                 'time'  => $cleanTime,
+                'dur'   => $durVal,
                 'type'  => $type,
                 'loc'   => $location,
                 'link'  => $meetingLink,
@@ -353,7 +389,7 @@ class InterviewService {
                                 if (class_exists('CalendarInviteService') || file_exists(__DIR__ . '/CalendarInviteService.php')) {
                                     require_once __DIR__ . '/CalendarInviteService.php';
                                 }
-                                $durationMins = class_exists('CalendarInviteService') ? CalendarInviteService::getDefaultDurationMinutes() : 45;
+                                $durationMins = $durVal;
                                 $calendarPayload = [
                                     'id'               => $scheduleId,
                                     'interview_date'   => $cleanDate,
@@ -563,6 +599,9 @@ class InterviewService {
 
         try {
             $sql = "UPDATE interview_schedules SET status = :st, updated_at = NOW()";
+            if ($status === 'cancelled') {
+                $sql .= ", room_token = NULL";
+            }
             $params = ['st' => $status, 'id' => $interviewId];
             if ($feedback !== null) {
                 $sql .= ", feedback = :fb";
@@ -570,7 +609,16 @@ class InterviewService {
             }
             $sql .= " WHERE id = :id";
             $stmt = $this->db->prepare($sql);
-            return $stmt->execute($params);
+            $ok = $stmt->execute($params);
+            if ($ok && in_array($status, ['cancelled', 'completed', 'no_show'], true)) {
+                $tkStmt = $this->db->prepare("SELECT room_token FROM interview_schedules WHERE id = ? LIMIT 1");
+                $tkStmt->execute([$interviewId]);
+                $tk = (string)($tkStmt->fetchColumn() ?: '');
+                if ($tk !== '' && class_exists('Cache')) {
+                    \Cache::forget('room_sched_status_' . $tk);
+                }
+            }
+            return $ok;
         } catch (\Throwable $e) {
             error_log("InterviewService::updateStatus error: " . $e->getMessage());
             return false;
@@ -1048,23 +1096,32 @@ class InterviewService {
                 $notesUpdated = trim($notesUpdated . "\n[Rescheduled]: " . $reason);
             }
 
-            $upd = $this->db->prepare("
-                UPDATE interview_schedules
-                SET interview_date = :d,
-                    interview_time = :t,
-                    duration_minutes = :dur,
-                    status = 'rescheduled',
-                    notes = :notes,
-                    updated_at = NOW()
-                WHERE id = :id
-            ");
-            $upd->execute([
+            $hasInternalNotes = self::hasColumn($this->db, 'interview_schedules', 'internal_notes');
+            $hasCalSeq = self::hasColumn($this->db, 'interview_schedules', 'calendar_sequence');
+            $setParts = [
+                'interview_date = :d',
+                'interview_time = :t',
+                'duration_minutes = :dur',
+                "status = 'rescheduled'",
+                'notes = :notes',
+                'updated_at = NOW()',
+            ];
+            $execParams = [
                 'd'     => $cleanDate,
                 't'     => $normalizedTime,
                 'dur'   => $dur,
                 'notes' => $notesUpdated !== '' ? $notesUpdated : null,
                 'id'    => $interviewId,
-            ]);
+            ];
+            if ($hasInternalNotes) {
+                $setParts[] = 'internal_notes = :internal_notes';
+                $execParams['internal_notes'] = $notesUpdated !== '' ? $notesUpdated : null;
+            }
+            if ($hasCalSeq) {
+                $setParts[] = 'calendar_sequence = calendar_sequence + 1';
+            }
+            $upd = $this->db->prepare("UPDATE interview_schedules SET " . implode(', ', $setParts) . " WHERE id = :id");
+            $upd->execute($execParams);
 
             if ($startedTx && nhInTransaction($this->db)) {
                 $this->db->commit();
@@ -1075,7 +1132,8 @@ class InterviewService {
             }
         } catch (\Throwable $e) {
             if ($startedTx && nhInTransaction($this->db)) $this->db->rollBack();
-            return ['success' => false, 'error' => 'Failed to reschedule interview: ' . $e->getMessage()];
+            error_log("[InterviewService::reschedule] interview #{$interviewId}: " . $e->getMessage());
+            return ['success' => false, 'error' => 'Failed to reschedule interview. Please try again.'];
         }
 
         // Post-commit candidate notification & email update (fault-tolerant)
@@ -1156,14 +1214,17 @@ class InterviewService {
             }
 
             $cleanReason = trim($reason);
-            $upd = $this->db->prepare("
-                UPDATE interview_schedules
-                SET status = 'cancelled',
-                    room_token = NULL,
-                    feedback = COALESCE(NULLIF(:fb, ''), feedback),
-                    updated_at = NOW()
-                WHERE id = :id
-            ");
+            $hasCalSeqCancel = self::hasColumn($this->db, 'interview_schedules', 'calendar_sequence');
+            $cancelSets = [
+                "status = 'cancelled'",
+                'room_token = NULL',
+                "feedback = COALESCE(NULLIF(:fb, ''), feedback)",
+                'updated_at = NOW()',
+            ];
+            if ($hasCalSeqCancel) {
+                $cancelSets[] = 'calendar_sequence = calendar_sequence + 1';
+            }
+            $upd = $this->db->prepare("UPDATE interview_schedules SET " . implode(', ', $cancelSets) . " WHERE id = :id");
             $upd->execute([
                 'fb' => $cleanReason,
                 'id' => $interviewId,
@@ -1181,7 +1242,8 @@ class InterviewService {
             }
         } catch (\Throwable $e) {
             if ($startedTx && nhInTransaction($this->db)) $this->db->rollBack();
-            return ['success' => false, 'error' => 'Failed to cancel interview: ' . $e->getMessage()];
+            error_log("[InterviewService::cancel] interview #{$interviewId}: " . $e->getMessage());
+            return ['success' => false, 'error' => 'Failed to cancel interview. Please try again.'];
         }
 
         try {

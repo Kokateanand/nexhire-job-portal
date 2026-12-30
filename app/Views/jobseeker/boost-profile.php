@@ -57,8 +57,16 @@
                                         <span class="badge" style="background: rgba(16,185,129,0.12); color: #047857; font-weight: 700;">Active</span>
                                     <?php elseif ($c['status'] === 'paid_pending_review'): ?>
                                         <span class="badge" style="background: rgba(245,158,11,0.12); color: #92400e; font-weight: 700;">Under Review</span>
+                                    <?php elseif ($c['status'] === 'rejected_refunded'): ?>
+                                        <span class="badge" style="background: rgba(239,68,68,0.12); color: #b91c1c; font-weight: 700;">Rejected &amp; Refunded</span>
+                                    <?php elseif ($c['status'] === 'scheduled'): ?>
+                                        <span class="badge" style="background: rgba(59,130,246,0.12); color: #1d4ed8; font-weight: 700;">Scheduled</span>
+                                    <?php elseif ($c['status'] === 'completed'): ?>
+                                        <span class="badge" style="background: rgba(16,185,129,0.10); color: #065f46; font-weight: 700;">Completed</span>
+                                    <?php elseif ($c['status'] === 'cancelled'): ?>
+                                        <span class="badge" style="background: rgba(107,114,128,0.12); color: #475569; font-weight: 700;">Cancelled</span>
                                     <?php else: ?>
-                                        <span class="badge" style="background: rgba(107,114,128,0.12); color: #475569; font-weight: 700;"><?= e(ucfirst($c['status'])) ?></span>
+                                        <span class="badge" style="background: rgba(107,114,128,0.12); color: #475569; font-weight: 700;"><?= e(ucwords(str_replace('_', ' ', (string)$c['status']))) ?></span>
                                     <?php endif; ?>
                                 </td>
                                 <td class="nh-p-12 nh-ta-right" data-label="Actions">

@@ -58,6 +58,76 @@ function runProdProbe(string $phpBody): string {
     return implode("\n", $out);
 }
 
+/**
+ * Execute a probe script through PHP's built-in HTTP server (non-CLI SAPI)
+ * so web-only error/503 handlers run identically to Apache/LiteSpeed.
+ *
+ * @return array{status:int,body:string}
+ */
+function runProdHttpProbe(string $phpBody, string $path = '/', string $accept = 'text/html'): array {
+    $root = str_replace('\\', '/', dirname(__DIR__, 2));
+    $tmp = sys_get_temp_dir() . '/nh_prod_http_' . bin2hex(random_bytes(4)) . '.php';
+    file_put_contents($tmp, str_replace('__ROOT__', $root, $phpBody));
+
+    $sock = @stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
+    if (!$sock) {
+        @unlink($tmp);
+        return ['status' => 0, 'body' => "Failed to allocate ephemeral port: {$errstr}"];
+    }
+    $addr = stream_socket_get_name($sock, false);
+    fclose($sock);
+    $port = (int)substr((string)$addr, strrpos((string)$addr, ':') + 1);
+
+    $cmd = [PHP_BINARY ?: 'php', '-S', "127.0.0.1:{$port}", $tmp];
+    $descriptors = [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
+    $proc = @proc_open($cmd, $descriptors, $pipes, $root);
+    if (!is_resource($proc)) {
+        @unlink($tmp);
+        return ['status' => 0, 'body' => 'Failed to start probe HTTP server'];
+    }
+    fclose($pipes[0]);
+    stream_set_blocking($pipes[1], false);
+    stream_set_blocking($pipes[2], false);
+
+    // Wait briefly for server socket to listen
+    $ready = false;
+    for ($i = 0; $i < 40; $i++) {
+        $conn = @fsockopen('127.0.0.1', $port, $e1, $e2, 0.1);
+        if ($conn) {
+            fclose($conn);
+            $ready = true;
+            break;
+        }
+        usleep(50000);
+    }
+
+    $status = 0;
+    $body = '';
+    if ($ready) {
+        $ctx = stream_context_create([
+            'http' => [
+                'method' => 'GET',
+                'header' => "Accept: {$accept}\r\nConnection: close\r\n",
+                'ignore_errors' => true,
+                'timeout' => 10,
+            ],
+        ]);
+        $rawBody = @file_get_contents("http://127.0.0.1:{$port}{$path}", false, $ctx);
+        $body = is_string($rawBody) ? $rawBody : '';
+        if (isset($http_response_header[0]) && preg_match('/\s(\d{3})\s/', $http_response_header[0], $m)) {
+            $status = (int)$m[1];
+        }
+    }
+
+    proc_terminate($proc);
+    fclose($pipes[1]);
+    fclose($pipes[2]);
+    proc_close($proc);
+    @unlink($tmp);
+
+    return ['status' => $status, 'body' => $body];
+}
+
 echo "========================================================================\n";
 echo "   NexHire Production Debug Suppression & Zero Info Disclosure Tests\n";
 echo "========================================================================\n\n";
@@ -214,7 +284,7 @@ assertTest("BaseApiController strips exception class, file, and secrets in produ
 // =====================================================================
 echo "\nSection 4: Runtime Database Connection Outage Masking (503)\n";
 
-$dbOutHtml = runProdProbe(<<<'PHP'
+$dbOutHtmlRes = runProdHttpProbe(<<<'PHP'
 <?php
 putenv('APP_ENV=production');
 putenv('APP_DEBUG=true');
@@ -230,19 +300,18 @@ $_ENV['DB_HOST'] = '127.0.0.1';
 $_ENV['DB_PORT'] = '59998';
 $_ENV['DB_USER'] = 'ci_probe_user';
 $_ENV['DB_PASS'] = 'ci_probe_secret_98765';
-$_SERVER['HTTP_ACCEPT'] = 'text/html';
-$_SERVER['REQUEST_URI'] = '/';
 require '__ROOT__/app/Config/constants.php';
 require '__ROOT__/app/Config/database.php';
 require '__ROOT__/app/Core/helpers.php';
 require '__ROOT__/app/Core/Session.php';
 try { getDB(); } catch (\Throwable $e) {}
-PHP);
+PHP, '/', 'text/html');
+$dbOutHtml = $dbOutHtmlRes['body'];
 
-assertTest("Production DB outage renders clean 503 maintenance message", str_contains($dbOutHtml, '503') && str_contains($dbOutHtml, 'Database service temporarily unavailable'));
+assertTest("Production DB outage renders clean 503 maintenance message", $dbOutHtmlRes['status'] === 503 && str_contains($dbOutHtml, '503') && str_contains($dbOutHtml, 'Database service temporarily unavailable'), "HTTP={$dbOutHtmlRes['status']}");
 assertTest("Production DB outage never exposes DB_USER/DB_PASS/PDO DSN", !str_contains($dbOutHtml, 'ci_probe_secret_98765') && !str_contains($dbOutHtml, 'SQLSTATE'));
 
-$dbOutAjax = runProdProbe(<<<'PHP'
+$dbOutAjaxRes = runProdHttpProbe(<<<'PHP'
 <?php
 putenv('APP_ENV=production');
 putenv('APP_DEBUG=true');
@@ -258,14 +327,13 @@ $_ENV['DB_HOST'] = '127.0.0.1';
 $_ENV['DB_PORT'] = '59998';
 $_ENV['DB_USER'] = 'ci_probe_user';
 $_ENV['DB_PASS'] = 'ci_probe_secret_98765';
-$_SERVER['HTTP_ACCEPT'] = 'application/json';
-$_SERVER['REQUEST_URI'] = '/api/jobs/search';
 require '__ROOT__/app/Config/constants.php';
 require '__ROOT__/app/Config/database.php';
 try { getDB(); } catch (\Throwable $e) {}
-PHP);
+PHP, '/api/jobs/search', 'application/json');
+$dbOutAjax = $dbOutAjaxRes['body'];
 $dbAjaxJson = json_decode($dbOutAjax, true) ?: [];
-assertTest("Production DB outage for JSON returns HTTP 503 envelope without SQLSTATE", ($dbAjaxJson['code'] ?? null) === 503 && !str_contains($dbOutAjax, 'ci_probe_secret_98765'));
+assertTest("Production DB outage for JSON returns HTTP 503 envelope without SQLSTATE", $dbOutAjaxRes['status'] === 503 && ($dbAjaxJson['code'] ?? null) === 503 && !str_contains($dbOutAjax, 'ci_probe_secret_98765'), "HTTP={$dbOutAjaxRes['status']}");
 
 // =====================================================================
 // Section 5: Dev OTP Helper Suppression in Production Rendering

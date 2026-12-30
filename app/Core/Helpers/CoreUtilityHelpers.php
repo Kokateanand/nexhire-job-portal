@@ -336,6 +336,21 @@ function isActive(string $path): bool {
         $current = substr($current, strlen($basePath));
     }
     $uri = '/' . trim($current, '/');
+    // A02-BUG-05: Normalize legacy / alias seeker routes to canonical sidebar paths
+    $aliasMap = [
+        '/jobseeker'              => '/seeker/dashboard',
+        '/jobseeker/dashboard'    => '/seeker/dashboard',
+        '/jobseeker/profile'      => '/seeker/profile',
+        '/jobseeker/applications' => '/seeker/applications',
+        '/jobseeker/saved-jobs'   => '/seeker/saved-jobs',
+        '/jobseeker/job-alerts'   => '/seeker/job-alerts',
+        '/jobseeker/alerts'       => '/seeker/job-alerts',
+        '/jobseeker/settings'     => '/seeker/settings',
+        '/resume-builder'         => '/seeker/resume-builder',
+    ];
+    if (isset($aliasMap[$uri])) {
+        $uri = $aliasMap[$uri];
+    }
     $normTarget = '/' . trim($path, '/');
     if ($normTarget === '/') {
         return $uri === '/';
